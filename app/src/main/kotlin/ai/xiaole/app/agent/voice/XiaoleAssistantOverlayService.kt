@@ -10,6 +10,7 @@ import ai.xiaole.app.ui.components.LocalSpeechPlaybackEnabled
 import android.os.PowerManager
 import android.Manifest
 import android.app.ActivityOptions
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -32,6 +33,9 @@ import android.window.OnBackInvokedDispatcher
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,6 +44,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -51,6 +58,12 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.model.provider.AgentModelClient
 import ai.xiaole.app.agent.overlay.AgentOverlayVisibilityPolicy
+import ai.xiaole.app.agent.runtime.AssistantCommandState
+import ai.xiaole.app.agent.runtime.AssistantPermission
+import ai.xiaole.app.agent.runtime.AssistantPermissionHealth
+import ai.xiaole.app.agent.runtime.AssistantSurfaceInput
+import ai.xiaole.app.agent.runtime.AssistantSurfaceProjection
+import ai.xiaole.app.agent.runtime.AssistantTask
 import ai.xiaole.app.agent.runtime.ipc.AgentEvent
 import ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeClient
@@ -60,6 +73,7 @@ import ai.xiaole.app.data.model.AppearanceSettings
 import ai.xiaole.app.data.repository.AppearanceSettingsRepository
 import ai.xiaole.app.ui.MainActivity
 import ai.xiaole.app.ui.conversationHandoffStartMode
+import ai.xiaole.app.ui.components.ui2.AssistantSystemSurface
 import ai.xiaole.app.ui.app.AgentAppTheme
 import ai.xiaole.app.ui.state.AgentRunEventCoalescer
 import ai.xiaole.app.ui.state.AgentRunMessageProjector
@@ -153,6 +167,8 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
     private var hiddenForForegroundOperation = false
     private var handoffInProgress by mutableStateOf(false)
     private var handoffExitRequested by mutableStateOf(false)
+    private var assistantCommand by mutableStateOf<AssistantCommandState>(AssistantCommandState.Idle)
+    private var assistantTaskStopping by mutableStateOf(false)
     private val inputText = TextFieldState()
     private var inputFocusRequestKey by mutableIntStateOf(-1)
     private var uiState by mutableStateOf(XiaoleVoiceUiState())
@@ -262,6 +278,8 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
         hiddenForForegroundOperation = false
         handoffInProgress = false
         handoffExitRequested = false
+        assistantCommand = AssistantCommandState.Idle
+        assistantTaskStopping = false
         presentEntry(generation)
     }
 
@@ -366,7 +384,34 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
                     LocalSpeechPlayback provides playback,
                     LocalSpeechPlaybackEnabled provides (speechSettings?.let { it.tts != TtsProvider.NONE } == true)) {
                     SpeechPlaybackErrors(playback)
-                    XiaoleVoicePanel(
+                    val assistantSurface = AssistantSurfaceProjection.project(
+                        AssistantSurfaceInput(
+                            pendingDecisionsAvailable = false,
+                            currentTasks = activeRunId?.let { runId ->
+                                listOf(
+                                    AssistantTask(
+                                        id = runId,
+                                        title = uiState.messages
+                                            .filterIsInstance<AgentMessageUi>()
+                                            .lastOrNull()
+                                            ?.content
+                                            .orEmpty(),
+                                        stopping = assistantTaskStopping,
+                                    ),
+                                )
+                            }.orEmpty(),
+                            health = AssistantPermissionHealth(
+                                overlayGranted = true,
+                                microphoneGranted = speechSettings?.recognitionEnabled != true ||
+                                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+                                notificationsGranted = getSystemService(NotificationManager::class.java)
+                                    ?.areNotificationsEnabled() != false,
+                            ),
+                            command = assistantCommand,
+                        ),
+                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        XiaoleVoicePanel(
                         state = uiState,
                         speech = speechState,
                         recognitionEnabled = speechSettings?.recognitionEnabled,
@@ -394,7 +439,7 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
                         onCancelSpeech = ::cancelSpeech,
                         onFinishSpeech = { speechInput.finish() },
                         onOpenSpeechSettings = {
-                            openSpeechSettings(this)
+                            openSpeechSettings(this@XiaoleAssistantOverlayService)
                             dismissAndStop()
                         },
                         onKeyboard = ::switchToKeyboard,
@@ -417,6 +462,18 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
                         exitRequested = handoffExitRequested,
                         onOpenConversation = ::openConversation,
                     )
+                        if (assistantSurface.hasContent) {
+                            AssistantSystemSurface(
+                                state = assistantSurface,
+                                onOpenDecision = { decisionId, conversationId ->
+                                    openDecision(decisionId, conversationId)
+                                },
+                                onOpenTask = { openActiveTask() },
+                                onEnablePermission = ::openPermissionSettings,
+                                modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -520,6 +577,8 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
         inputText.clearText()
         activeRunId = UUID.randomUUID().toString()
         val runId = activeRunId ?: return
+        assistantCommand = AssistantCommandState.Sending
+        assistantTaskStopping = false
         uiState = uiState.copy(
             phase = XiaoleVoicePhase.PROCESSING,
             messages = uiState.messages + UserMessageUi(
@@ -561,6 +620,18 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
                 flushPendingDelta(runId)
                 activeRunId = null
                 runJob = null
+                assistantTaskStopping = false
+                assistantCommand = if (
+                    result.ok ||
+                    result.error == LEGACY_STOPPED_ERROR ||
+                    result.error == SYNTHETIC_STOPPED ||
+                    result.error == "Stopped" ||
+                    result.error == getString(R.string.runtime_err_stopped)
+                ) {
+                    AssistantCommandState.Created
+                } else {
+                    AssistantCommandState.Failed(result.error.orEmpty().ifBlank { SYNTHETIC_RUNTIME_FAILED })
+                }
                 if (result.contextSnapshot != null) {
                     conversationHistory = result.contextSnapshot.messages
                 } else if (result.ok) {
@@ -647,6 +718,10 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
                 if (messages.none { it.id == id }) {
                     messages = messages + UserMessageUi(id = id, content = event.text)
                 }
+            }
+            is AgentEvent.RunStarted -> {
+                assistantCommand = AssistantCommandState.Waiting
+                assistantTaskStopping = false
             }
             is AgentEvent.RunFailed -> phase = XiaoleVoicePhase.ERROR
             else -> Unit
@@ -835,8 +910,81 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
         }
     }
 
-    private fun openConversation() {
-        if (handoffInProgress || activeRunId != null || uiState.messages.isEmpty()) return
+    private fun openAppNotificationSettings() {
+        runCatching {
+            startActivity(
+                Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        dismissAndStop()
+    }
+
+    private fun openPermissionSettings(permission: AssistantPermission) {
+        val intent = when (permission) {
+            AssistantPermission.OVERLAY -> Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName"),
+            )
+            AssistantPermission.MICROPHONE ->
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            AssistantPermission.NOTIFICATIONS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        }
+        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        dismissAndStop()
+    }
+
+    /** S06 待决策行：复用 MainActivity 的会话深链；decisionId 供 P32/P21 宿主定位同一 Decision。 */
+    private fun openDecision(decisionId: String, conversationId: String?) {
+        val intent = Intent(this, MainActivity::class.java)
+            .setAction(MainActivity.ACTION_OPEN_CONVERSATION_ID)
+            .putExtra(MainActivity.EXTRA_CONVERSATION_ID, conversationId.orEmpty())
+            .putExtra(ai.xiaole.app.agent.runtime.PendingDecisionNotificationCenter.EXTRA_DECISION_ID, decisionId)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
+        runCatching { startActivity(intent) }
+        dismissAndStop()
+    }
+
+    /**
+     * 当前任务行：有运行态时打开归档会话，但不取消任务。
+     * 先隐藏入口并摘掉窗口，run 完成回调会自行收尾 Service。
+     */
+    private fun openActiveTask() {
+        if (activeRunId == null) {
+            openConversation()
+            return
+        }
+        val intent = Intent(this, MainActivity::class.java)
+            .setAction(MainActivity.ACTION_OPEN_ARCHIVED_CONVERSATION)
+            .putExtra(MainActivity.EXTRA_HANDOFF_SOURCE, AgentRuntimeWire.XIAOLE_VOICE_HANDOFF_SOURCE)
+            .putExtra(MainActivity.EXTRA_CONVERSATION_KEY, conversationKey)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION,
+            )
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            HANDOFF_REQUEST_CODE + 2,
+            intent,
+            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        hiddenForForegroundOperation = true
+        entryGeneration++
+        XiaoleAssistantScreenContexts.release(entryScreenContext?.id)
+        entryScreenContext = null
+        removeWindow()
+        runCatching { pendingIntent.send() }
+    }
+
+    private fun openConversation() {        if (handoffInProgress || activeRunId != null || uiState.messages.isEmpty()) return
         handoffInProgress = true
         AndroidAgentLogger.info("Xiaole assistant handoff requested")
         updateSoftInput(visible = false)

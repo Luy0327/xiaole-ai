@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.TopBarActionButton
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.navigation.AppRoute
+import ai.xiaole.app.ui.state.UnknownResultAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,12 +77,27 @@ internal fun TaskDetailScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val activeTaskIds by ScheduledTaskRunner.activeTaskIds.collectAsStateWithLifecycle()
     val providers by ProviderRepository.providersFlow().collectAsStateWithLifecycle(initialValue = emptyList())
+    var stopRequested by remember(taskId) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showClearMemoConfirm by remember { mutableStateOf(false) }
 
     val isRunning = taskId in activeTaskIds
+    LaunchedEffect(taskId, isRunning) { if (!isRunning) stopRequested = false }
     val currentTask = task
+    val latestUnknownRun = runs.firstOrNull { it.status == ScheduledTaskRunStatus.UNKNOWN_RESULT }
     val nowMs = System.currentTimeMillis()
+
+    val onResolveUnknown: (UnknownResultAction) -> Unit = onResolveUnknown@{ action ->
+        val runId = latestUnknownRun?.id ?: return@onResolveUnknown
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                ScheduledTaskRepository.resolveUnknownResult(runId, action, context = context)
+            }
+            if (action == UnknownResultAction.STILL_UNKNOWN) {
+                Toast.makeText(context, resources.getString(R.string.ui2_unknown_still_waiting), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     val customModelId = currentTask?.modelId?.takeIf { it.isNotBlank() }
     val resolvedModel = remember(providers, customModelId) {
@@ -94,6 +111,7 @@ internal fun TaskDetailScreen(
 
     val onRunOrStop: () -> Unit = {
         if (isRunning) {
+            stopRequested = true
             ScheduledTaskRunner.cancelRunningTask(context, taskId)
             Toast.makeText(
                 context,
@@ -117,6 +135,12 @@ internal fun TaskDetailScreen(
                             context,
                             resources.getString(R.string.scheduled_toast_already_running),
                             Toast.LENGTH_SHORT,
+                        ).show()
+                    ScheduledTaskRunner.ManualTriggerResult.RequiresReview ->
+                        Toast.makeText(
+                            context,
+                            resources.getString(R.string.ui2_unknown_title),
+                            Toast.LENGTH_LONG,
                         ).show()
                     ScheduledTaskRunner.ManualTriggerResult.NotFound ->
                         Toast.makeText(
@@ -192,10 +216,17 @@ internal fun TaskDetailScreen(
                 TaskControlCard(
                     task = currentTask,
                     isRunning = isRunning,
+                    stopping = stopRequested && isRunning,
                     nowMs = nowMs,
+                    resultUnknown = latestUnknownRun != null,
                     onRunOrStop = onRunOrStop,
                     onToggleEnabled = onToggleEnabled,
                 )
+            }
+            latestUnknownRun?.let { unknownRun ->
+                item(key = "unknown_result_${unknownRun.id}") {
+                    UnknownResultCard(run = unknownRun, onResolve = onResolveUnknown)
+                }
             }
             item(key = "prompt_section") {
                 SmallTitle(text = stringResource(R.string.scheduled_detail_section_config))
@@ -361,10 +392,61 @@ internal fun TaskDetailScreen(
 }
 
 @Composable
+private fun UnknownResultCard(
+    run: ScheduledTaskRun,
+    onResolve: (UnknownResultAction) -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 12.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.ui2_unknown_title),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.ui2_unknown_explanation),
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            SmallTitle(text = stringResource(R.string.ui2_unknown_last_action))
+            Text(
+                text = run.summary.ifBlank { stringResource(R.string.ui2_unknown_no_receipt) },
+                fontSize = 14.sp,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            TextButton(
+                text = stringResource(R.string.ui2_unknown_confirm_not_executed),
+                onClick = { onResolve(UnknownResultAction.CONFIRM_NOT_EXECUTED) },
+            )
+            TextButton(
+                text = stringResource(R.string.ui2_unknown_confirm_executed),
+                onClick = { onResolve(UnknownResultAction.CONFIRM_EXECUTED) },
+            )
+            TextButton(
+                text = stringResource(R.string.ui2_unknown_still_unknown),
+                onClick = { onResolve(UnknownResultAction.STILL_UNKNOWN) },
+            )
+        }
+    }
+}
+
+@Composable
 private fun TaskControlCard(
     task: ScheduledTask,
     isRunning: Boolean,
+    stopping: Boolean,
     nowMs: Long,
+    resultUnknown: Boolean,
     onRunOrStop: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
 ) {
@@ -403,18 +485,24 @@ private fun TaskControlCard(
                 fontSize = 13.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            TextButton(
-                text = if (isRunning) stringResource(R.string.scheduled_action_stop)
-                else stringResource(R.string.scheduled_action_run_now),
-                modifier = Modifier.fillMaxWidth(),
-                colors = if (isRunning) {
-                    ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error)
-                } else {
-                    ButtonDefaults.textButtonColorsPrimary()
-                },
-                onClick = onRunOrStop,
-            )
+            if (!resultUnknown) {
+                Spacer(modifier = Modifier.height(4.dp))
+                TextButton(
+                    text = when {
+                        stopping -> stringResource(R.string.run_status_stopping)
+                        isRunning -> stringResource(R.string.scheduled_action_stop)
+                        else -> stringResource(R.string.scheduled_action_run_now)
+                    },
+                    enabled = !stopping,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = if (isRunning) {
+                        ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error)
+                    } else {
+                        ButtonDefaults.textButtonColorsPrimary()
+                    },
+                    onClick = onRunOrStop,
+                )
+            }
         }
         SwitchPreference(
             title = stringResource(R.string.scheduled_detail_enable_schedule_title),

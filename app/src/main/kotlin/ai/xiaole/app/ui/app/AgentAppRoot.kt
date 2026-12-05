@@ -1,6 +1,19 @@
 package ai.xiaole.app.ui.app
 
 import ai.xiaole.app.agent.rootworker.RootCommandGatewayAdapter
+import ai.xiaole.app.agent.runtime.archive.AgentRunArchiveStore
+import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
+import ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload
+import ai.xiaole.app.agent.runtime.archive.AgentRuntimeResultStore
+import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeClient
+import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
+import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
+import ai.xiaole.app.agent.scheduler.ScheduledTaskRunner
+import ai.xiaole.app.autonomy.AutonomyPolicyRepository
+import ai.xiaole.app.autonomy.AutonomyRule
+import ai.xiaole.app.autonomy.SharedPreferencesAutonomyPolicyStorage
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -23,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,11 +63,22 @@ import ai.xiaole.app.agent.device.BoundedRootCommandExecutor
 import ai.xiaole.app.agent.device.DeviceLocationProvider
 import ai.xiaole.app.agent.device.RootAccess
 import ai.xiaole.app.agent.device.RootAccessState
+import ai.xiaole.app.agent.runtime.decision.DecisionOutcome
+import ai.xiaole.app.agent.runtime.decision.DecisionResolution
+import ai.xiaole.app.agent.runtime.decision.OnReject
+import ai.xiaole.app.agent.runtime.PendingDecisionNotificationCenter
+import ai.xiaole.app.agent.scheduler.ScheduledDecisionFlow
+import ai.xiaole.app.ui.components.decision.DecisionOnRejectUi
+import ai.xiaole.app.ui.components.decision.DecisionUiState
+import ai.xiaole.app.ui.components.decision.toDecisionUiState
+import ai.xiaole.app.ui.screens.taskdetail.DecisionDetailScreen
 import ai.xiaole.app.ui.screens.taskdetail.TaskDetailScreen
 import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskEditorScreen
 import ai.xiaole.app.ui.screens.scheduled.ScheduledTasksScreen
 import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
+import ai.xiaole.app.data.model.ScheduledTaskRunStatus
+import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.ui.screens.settings.AppearanceSettingsScreen
 import ai.xiaole.app.ui.IncomingShareRequest
 import ai.xiaole.app.ui.screens.settings.SettingsScreen
@@ -62,7 +87,13 @@ import ai.xiaole.app.ui.components.DialogActions
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.model.AgentHomeAction
+import ai.xiaole.app.ui.model.AgentHomeDashboardUiState
 import ai.xiaole.app.ui.model.AgentMemoryAction
+import ai.xiaole.app.ui.model.HomeCompletionUi
+import ai.xiaole.app.ui.model.HomeDecisionUi
+import ai.xiaole.app.ui.model.HomeRunStatus
+import ai.xiaole.app.ui.model.HomeRunUi
+import ai.xiaole.app.ui.model.HomeShortcutUi
 import ai.xiaole.app.ui.model.AgentSkillsAction
 import ai.xiaole.app.ui.model.AgentSystemEnhanceAction
 import ai.xiaole.app.ui.model.AgentToolsAction
@@ -86,9 +117,16 @@ import ai.xiaole.app.ui.screens.characters.CharacterLibraryScreen
 import ai.xiaole.app.ui.screens.characters.CharacterMemoryScreen
 import ai.xiaole.app.ui.screens.characters.CharacterPersonaScreen
 import ai.xiaole.app.ui.screens.enhance.SystemEnhanceScreen
+import ai.xiaole.app.ui.screens.home.AgentHomeDashboardScreen
 import ai.xiaole.app.ui.screens.home.AgentHomeScreen
+import ai.xiaole.app.ui.screens.dashboard.AutonomyPolicyScreen
+import ai.xiaole.app.ui.state.HomeDashboardProjection
+import ai.xiaole.app.ui.screens.inbox.TaskInboxScreen
+import ai.xiaole.app.ui.screens.dashboard.CapabilityCatalogScreen
+import ai.xiaole.app.ui.screens.dashboard.CapabilityDetailScreen
 import ai.xiaole.app.ui.screens.dashboard.CapabilityHubScreen
-import ai.xiaole.app.ui.screens.dashboard.DashboardScreen
+import ai.xiaole.app.ui.screens.dashboard.buildCapabilityCards
+import ai.xiaole.app.ui.screens.dashboard.capabilityGrantStore
 import ai.xiaole.app.ui.screens.dashboard.HubAction
 import ai.xiaole.app.ui.screens.mcp.McpServerDetailScreen
 import ai.xiaole.app.ui.screens.mcp.McpServersScreen
@@ -113,6 +151,8 @@ import ai.xiaole.app.ui.screens.voice.SpeechSettingsScreen
 import ai.xiaole.app.ui.screens.voice.SpeechSynthesisScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
@@ -132,6 +172,7 @@ import ai.xiaole.app.ui.state.AgentAppState
 import ai.xiaole.app.ui.state.ArchivedConversationRequest
 import ai.xiaole.app.ui.state.CharacterLibraryViewModel
 import ai.xiaole.app.ui.state.CommunityCatalogViewModel
+import ai.xiaole.app.ui.state.TaskInboxTask
 import ai.xiaole.app.ui.state.ConversationMarkdownExporter
 import ai.xiaole.app.ui.state.buildToolsState
 
@@ -178,6 +219,11 @@ fun AgentAppRoot(
     var navigationResetKey by rememberSaveable { mutableIntStateOf(0) }
     val appViewModel = viewModel<AgentAppViewModel>()
     val agentState = appViewModel.state
+    // P10/P63 共用同一个策略仓库；页面不得各自创建实例。
+    val autonomyRepository = remember(context.applicationContext) {
+        AutonomyPolicyRepository(SharedPreferencesAutonomyPolicyStorage(context.applicationContext))
+    }
+    val autonomyPolicy by autonomyRepository.policy.collectAsStateWithLifecycle()
     val skills = appViewModel.skills
     val memory = appViewModel.memory
     val permissionHealth = appViewModel.permissionHealth
@@ -429,63 +475,281 @@ fun AgentAppRoot(
             ) {
                     entry<AppRoute.Dashboard>(swipeDismiss = null) {
                         RoutedShell(route = AppRoute.Dashboard) {
-                            DashboardScreen(
-                                rootState = rootState,
-                                permissionAttention = permissionHealth.permissionHealthState.items.count { item ->
-                                    item.status == PermissionStatusUi.Missing || item.status == PermissionStatusUi.Warning
-                                },
-                                activeTasks = ai.xiaole.app.ui.screens.dashboard.dashboardActiveTaskCount(
-                                    chatRunning = agentState.homeState.isStreaming,
-                                    terminalSessionsRunning = terminalState.sessions.count { it.running },
-                                    detachedTasksRunning = terminalState.daemonTasks.count { it.running },
+                            val scheduledTasks by remember(context) {
+                                ScheduledTaskRepository.observeTasks(context)
+                            }.collectAsStateWithLifecycle(initialValue = emptyList())
+                            val facts by produceState(
+                                initialValue = ai.xiaole.app.ui.state.HomeDashboardFacts(),
+                                scheduledTasks,
+                                navigationResetKey,
+                            ) {
+                                while (isActive) {
+                                    value = ai.xiaole.app.ui.state.HomeDashboardFacts.load(context, scheduledTasks)
+                                    delay(1_000)
+                                }
+                            }
+                            val notificationsGranted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) == PackageManager.PERMISSION_GRANTED
+                            val shortcuts = listOf(
+                                HomeShortcutUi(
+                                    id = "organize_files",
+                                    label = stringResource(R.string.ui2_home_shortcut_organize_files_label),
+                                    prompt = stringResource(R.string.ui2_home_shortcut_organize_files_prompt),
                                 ),
-                                onOpenChat = { navigator.popToChat() },
-                                onOpenTerminal = { pushRoute(AppRoute.Terminal) },
-                                onOpenPermissions = { pushRoute(AppRoute.Permissions) },
-                                onOpenRoot = { pushRoute(AppRoute.SystemEnhance) },
-                                onRunCheck = {
-                                    RootAccess.refresh(context)
-                                    permissionHealth.refreshPermissionHealth()
+                                HomeShortcutUi(
+                                    id = "summarize",
+                                    label = stringResource(R.string.ui2_home_shortcut_summarize_label),
+                                    prompt = stringResource(R.string.ui2_home_shortcut_summarize_prompt),
+                                ),
+                                HomeShortcutUi(
+                                    id = "plan",
+                                    label = stringResource(R.string.ui2_home_shortcut_plan_label),
+                                    prompt = stringResource(R.string.ui2_home_shortcut_plan_prompt),
+                                ),
+                                HomeShortcutUi(
+                                    id = "device_check",
+                                    label = stringResource(R.string.ui2_home_shortcut_device_check_label),
+                                    prompt = stringResource(R.string.ui2_home_shortcut_device_check_prompt),
+                                ),
+                            )
+                            val dashboardState = facts.uiState(
+                                policy = autonomyPolicy,
+                                shortcuts = shortcuts,
+                                titleForRun = agentState::conversationTitleForRun,
+                                isStopRequested = agentState::isRunStopRequested,
+                                notificationUnavailable = !notificationsGranted,
+                                notificationActionAvailable = true,
+                            )
+                            fun stopDashboardRun(runId: String) {
+                                val scheduled = facts.scheduledRuns[runId]
+                                if (scheduled != null) {
+                                    ScheduledTaskRunner.cancelRunningTask(context, scheduled.taskId)
+                                } else {
+                                    agentState.stopRun(runId)
+                                }
+                            }
+                            AgentHomeDashboardScreen(
+                                state = dashboardState,
+                                onOpenAutonomy = { pushRoute(AppRoute.Autonomy) },
+                                onOpenDecision = { decision ->
+                                    pushRoute(
+                                        AppRoute.DecisionDetail(
+                                            decisionId = decision.decisionId,
+                                            taskId = decision.taskId,
+                                            runId = decision.runId,
+                                            conversationId = decision.conversationId,
+                                        ),
+                                    )
                                 },
+                                onOpenDecisionQueue = { navigator.selectTopLevel(AppRoute.Workbench) },
+                                onDeferDecision = { /* 仅调整本屏队列顺序，不裁决 Decision。 */ },
+                                onOpenRun = { runId ->
+                                    if (agentState.selectConversationForRun(runId)) {
+                                        conversationPaneOpen = false
+                                        navigator.popToChat()
+                                    } else {
+                                        val run = facts.scheduledRuns[runId]
+                                        val task = run?.let { facts.scheduledTasks[it.taskId] }
+                                        val archiveKey = run?.archiveConversationKey?.takeIf(String::isNotBlank)
+                                        if (run != null && task != null && archiveKey != null) {
+                                            uiScope.launch {
+                                                if (agentState.openScheduledTaskRun(
+                                                        runId = run.id,
+                                                        archiveConversationKey = archiveKey,
+                                                        taskTitle = task.name,
+                                                        taskPrompt = task.prompt,
+                                                        isRunning = facts.activeRuns.any { it.runId == run.id },
+                                                    )
+                                                ) {
+                                                    conversationPaneOpen = false
+                                                    navigator.popToChat()
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                onStopRun = ::stopDashboardRun,
+                                onStopAllRuns = { ids -> ids.forEach(::stopDashboardRun) },
+                                onOpenCompletion = { completion ->
+                                    val completed = facts.completions.firstOrNull {
+                                        it.result.runId.ifBlank { it.handoff.id } == completion.runId
+                                    } ?: return@AgentHomeDashboardScreen
+                                    uiScope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            AgentRuntimeResultStore.remove(context, completion.runId)
+                                        }
+                                        val payload = AgentUiHandoffPayload.from(completed.handoff.payload)
+                                        val external = AgentExternalArchivePayload.from(completed.handoff.payload)
+                                        val opened = when (completed.handoff.source) {
+                                            AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE -> {
+                                                agentState.selectConversation(payload.conversationId)
+                                                true
+                                            }
+                                            else -> external?.conversationKey?.let { key ->
+                                                agentState.openArchivedConversation(completed.handoff.source, key)
+                                            } == true
+                                        }
+                                        if (opened) {
+                                            conversationPaneOpen = false
+                                            navigator.popToChat()
+                                        }
+                                    }
+                                },
+                                onPrefillShortcut = { text ->
+                                    agentState.acceptSharedContent(IncomingShareRequest(text = text))
+                                    conversationPaneOpen = false
+                                    navigator.popToChat()
+                                    navigationResetKey++
+                                },
+                                onOpenNotificationSettings = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                            },
+                                        )
+                                    }
+                                },
+                                onOpenPermissionHealth = { pushRoute(AppRoute.Permissions) },
+                                onStartConversation = { navigator.popToChat() },
                             )
                         }
                     }
+                    entry<AppRoute.Autonomy>(swipeDismiss = activeSwipeDismiss) {
+                        AutonomyPolicyScreen(
+                            policy = autonomyPolicy,
+                            onSetRule = autonomyRepository::setRule,
+                            onSetAllDelegable = autonomyRepository::setAllDelegable,
+                            onRestoreDefaults = autonomyRepository::restoreDefaults,
+                            onSetScope = { domain, scope ->
+                                autonomyRepository.update { it.withScope(domain, scope) }
+                            },
+                            onSetExpiry = { domain, expiry ->
+                                autonomyRepository.update { it.withExpiry(domain, expiry) }
+                            },
+                            onRevokeException = { exceptionId ->
+                                autonomyRepository.update { it.removeException(exceptionId) }
+                            },
+                            onBack = ::popRoute,
+                        )
+                    }
                     entry<AppRoute.Workbench>(swipeDismiss = null) {
                         RoutedShell(route = AppRoute.Workbench) {
-                            CapabilityHubScreen(
-                                title = stringResource(R.string.workbench_title),
-                                summary = stringResource(R.string.workbench_summary),
-                                actions = listOf(
-                                    HubAction(
-                                        stringResource(R.string.workbench_chat),
-                                        agentState.currentConversationTitle.orEmpty(),
-                                    ) { navigator.popToChat() },
-                                    HubAction(
-                                        stringResource(R.string.workbench_terminal),
-                                        stringResource(R.string.route_linux_environment),
-                                    ) { pushRoute(AppRoute.Terminal) },
-                                    HubAction(
-                                        stringResource(R.string.workbench_scheduled),
-                                        stringResource(R.string.route_scheduled_tasks),
-                                    ) { pushRoute(AppRoute.ScheduledTasks) },
-                                ),
+                            val scheduledTasks by remember(context) {
+                                ScheduledTaskRepository.observeTasks(context)
+                            }.collectAsStateWithLifecycle(initialValue = emptyList())
+                            val inboxTasks by produceState(
+                                initialValue = emptyList<TaskInboxTask>(),
+                                scheduledTasks,
+                                navigationResetKey,
+                            ) {
+                                value = withContext(Dispatchers.IO) {
+                                    val titles = agentState.conversationTitlesSnapshot()
+                                    val scheduled = scheduledTasks.map { task ->
+                                        val latestRun = ScheduledTaskRepository.listRuns(
+                                            taskId = task.id,
+                                            limit = 1,
+                                            context = context,
+                                        ).firstOrNull()
+                                        TaskInboxTask.fromScheduled(
+                                            task = task,
+                                            pendingDecisionId = latestRun?.pendingDecisionId,
+                                            runId = latestRun?.id,
+                                        )
+                                    }
+                                    val chatDecisions = AgentRunCheckpointStore.list(context).mapNotNull { checkpoint ->
+                                        val decision = AgentRunCheckpointStore.findPendingDecision(checkpoint.events)
+                                            ?: return@mapNotNull null
+                                        val conversationId = AgentUiHandoffPayload
+                                            .from(checkpoint.handoff.payload)
+                                            .conversationId
+                                            .ifBlank { null }
+                                        TaskInboxTask(
+                                            id = decision.taskId,
+                                            title = conversationId?.let(titles::get).orEmpty(),
+                                            source = ai.xiaole.app.ui.state.TaskInboxSource.CHAT,
+                                            lastStatus = ScheduledTaskRunStatus.WAITING_FOR_DECISION,
+                                            updatedAt = checkpoint.updatedAt,
+                                            lastRunAt = checkpoint.updatedAt,
+                                            summary = decision.actionScope,
+                                            pendingDecisionId = decision.decisionId,
+                                            runId = decision.runId,
+                                            conversationId = conversationId,
+                                            archiveSource = checkpoint.handoff.source,
+                                        )
+                                    }
+                                    val archived = AgentRunArchiveStore.list(context).map(TaskInboxTask::fromArchivedRun)
+                                    (scheduled + chatDecisions).distinctBy(TaskInboxTask::id) + archived
+                                }
+                            }
+                            TaskInboxScreen(
+                                tasks = inboxTasks,
+                                onBack = { navigator.selectTopLevel(AppRoute.Dashboard) },
+                                onOpenTask = { item ->
+                                    when (item.source) {
+                                        ai.xiaole.app.ui.state.TaskInboxSource.SCHEDULED ->
+                                            pushRoute(AppRoute.TaskDetail(item.source.sourceType, item.id))
+                                        ai.xiaole.app.ui.state.TaskInboxSource.CHAT -> {
+                                            item.conversationId?.let(agentState::selectConversation)
+                                            navigator.popToChat()
+                                        }
+                                        ai.xiaole.app.ui.state.TaskInboxSource.SYSTEM -> {
+                                            val source = item.archiveSource
+                                            val key = item.conversationId
+                                            if (source != null && key != null) {
+                                                uiScope.launch {
+                                                    if (agentState.openArchivedConversation(source, key)) {
+                                                        navigator.popToChat()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                onOpenDecision = { item ->
+                                    val decisionId = item.pendingDecisionId ?: return@TaskInboxScreen
+                                    val runId = item.runId
+                                    if (runId == null) {
+                                        pushRoute(AppRoute.TaskDetail(item.source.sourceType, item.id))
+                                    } else {
+                                        pushRoute(
+                                            AppRoute.DecisionDetail(
+                                                decisionId = decisionId,
+                                                taskId = item.id,
+                                                runId = runId,
+                                                conversationId = item.conversationId,
+                                            ),
+                                        )
+                                    }
+                                },
+                                onOpenScheduled = { pushRoute(AppRoute.ScheduledTasks) },
+                                onCreateScheduled = { pushRoute(AppRoute.ScheduledTaskEditor()) },
                             )
                         }
                     }
                     entry<AppRoute.ToolCatalog>(swipeDismiss = null) {
                         RoutedShell(route = AppRoute.ToolCatalog) {
-                            AgentToolsScreen(
-                                state = toolsState,
-                                onAction = { action ->
-                                    when (action) {
-                                        AgentToolsAction.NavigateBack -> navigator.selectTopLevel(AppRoute.Dashboard)
-                                        AgentToolsAction.OpenBrowser -> openConversationBrowser()
-                                        AgentToolsAction.OpenWebToolsSettings -> pushRoute(AppRoute.WebToolsSettings)
-                                        AgentToolsAction.OpenImageGenSettings -> pushRoute(AppRoute.ImageGenSettings)
-                                        AgentToolsAction.OpenEnhancements -> pushRoute(AppRoute.SystemEnhance)
-                                        AgentToolsAction.OpenPermissions -> pushRoute(AppRoute.Permissions)
-                                    }
-                                },
+                            CapabilityCatalogScreen(
+                                groups = toolsState.groups,
+                                grants = capabilityGrantStore(context),
+                                onOpenCapability = { pushRoute(AppRoute.CapabilityDetail(it)) },
+                                onBack = { navigator.selectTopLevel(AppRoute.Dashboard) },
+                            )
+                        }
+                    }
+                    entry<AppRoute.CapabilityDetail>(swipeDismiss = activeSwipeDismiss) { route ->
+                        val grants = capabilityGrantStore(context)
+                        val card = buildCapabilityCards(toolsState.groups, grants::isEnabled)
+                            .firstOrNull { it.id == route.capabilityId }
+                        if (card == null) {
+                            LaunchedEffect(route) { popRoute() }
+                        } else {
+                            CapabilityDetailScreen(
+                                card = card,
+                                grants = grants,
+                                onBack = ::popRoute,
                             )
                         }
                     }
@@ -514,6 +778,10 @@ fun AgentAppRoot(
                                 title = stringResource(R.string.profile_title),
                                 summary = stringResource(R.string.profile_summary),
                                 actions = listOf(
+                                    HubAction(
+                                        stringResource(R.string.ui2_autonomy_title),
+                                        stringResource(R.string.ui2_autonomy_explanation),
+                                    ) { pushRoute(AppRoute.Autonomy) },
                                     HubAction(
                                         stringResource(R.string.profile_providers),
                                         stringResource(R.string.route_model_providers),
@@ -586,6 +854,28 @@ fun AgentAppRoot(
                                         AgentHomeAction.OpenBrowser -> openConversationBrowser()
                                         AgentHomeAction.ExpandRunTrace -> Unit
                                     }
+                                },
+                                onDecisionAllow = agentState::allowChatDecision,
+                                onDecisionReject = agentState::rejectChatDecision,
+                                onDecisionRationale = { decision ->
+                                    pushRoute(
+                                        AppRoute.DecisionDetail(
+                                            decisionId = decision.decisionId,
+                                            taskId = decision.taskId,
+                                            runId = decision.runId,
+                                            conversationId = agentState.conversationPaneState.selectedConversationId,
+                                        ),
+                                    )
+                                },
+                                onDecisionModifyInstruction = { decision ->
+                                    pushRoute(
+                                        AppRoute.DecisionDetail(
+                                            decisionId = decision.decisionId,
+                                            taskId = decision.taskId,
+                                            runId = decision.runId,
+                                            conversationId = agentState.conversationPaneState.selectedConversationId,
+                                        ),
+                                    )
                                 },
                                 isLoadingConversation = agentState.isLoadingConversation,
                                 conversationLoadFailed = agentState.conversationLoadFailed,
@@ -977,6 +1267,91 @@ fun AgentAppRoot(
                             },
                             onBack = ::popRoute,
                         )
+                    }
+                    entry<AppRoute.DecisionDetail>(swipeDismiss = activeSwipeDismiss) { route ->
+                        val chatDecision = agentState.homeState.decisions
+                            .firstOrNull { it.decisionId == route.decisionId }
+                        val decision by produceState<DecisionUiState?>(
+                            initialValue = chatDecision,
+                            route,
+                            navigationResetKey,
+                        ) {
+                            if (chatDecision != null) {
+                                value = chatDecision
+                            } else {
+                                value = withContext(Dispatchers.IO) {
+                                    AgentRunCheckpointStore
+                                        .pendingDecisionCheckpoint(context, route.runId)
+                                        ?.decision
+                                        ?.toDecisionUiState()
+                                }
+                            }
+                        }
+                        val current = decision
+                        if (current == null) {
+                            LaunchedEffect(route) { popRoute() }
+                        } else {
+                            fun resolveScheduled(outcome: DecisionOutcome) {
+                                val onReject = when (current.onReject) {
+                                    DecisionOnRejectUi.END_RUN -> OnReject.END_RUN
+                                    DecisionOnRejectUi.SKIP_ACTION -> OnReject.SKIP_ACTION
+                                }
+                                uiScope.launch {
+                                    val accepted = withContext(Dispatchers.IO) {
+                                        val resolution = DecisionResolution(
+                                            decisionId = current.decisionId,
+                                            outcome = outcome,
+                                            resolvedAt = System.currentTimeMillis(),
+                                        )
+                                        AgentRunCheckpointStore.resolvePendingDecision(
+                                            context = context,
+                                            runId = current.runId,
+                                            resolution = resolution,
+                                        ) to ScheduledDecisionFlow.onDecisionResolved(outcome, onReject)
+                                    }
+                                    val (persisted, flowAction) = accepted
+                                    if (!persisted) {
+                                        Toast.makeText(
+                                            context,
+                                            resources.getString(R.string.ui2_decision_write_failed),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        return@launch
+                                    }
+                                    withContext(Dispatchers.IO) {
+                                        if (route.conversationId == null) {
+                                            ScheduledTaskRepository.applyDecisionResolution(
+                                                runId = current.runId,
+                                                action = flowAction,
+                                                context = context,
+                                            )
+                                        }
+                                    }
+                                    PendingDecisionNotificationCenter.resolve(context, current.decisionId)
+                                    popRoute()
+                                }
+                            }
+                            DecisionDetailScreen(
+                                decision = current,
+                                onAllow = {
+                                    if (chatDecision != null) {
+                                        agentState.allowChatDecision(current)
+                                        popRoute()
+                                    } else {
+                                        resolveScheduled(DecisionOutcome.ALLOW)
+                                    }
+                                },
+                                onReject = {
+                                    if (chatDecision != null) {
+                                        agentState.rejectChatDecision(current)
+                                        popRoute()
+                                    } else {
+                                        resolveScheduled(DecisionOutcome.REJECT)
+                                    }
+                                },
+                                onBack = ::popRoute,
+                            )
+                        }
                     }
                     entry<AppRoute.ScheduledTaskEditor>(swipeDismiss = activeSwipeDismiss) { route ->
                         ScheduledTaskEditorScreen(

@@ -1,0 +1,47 @@
+<resources>
+    <!-- S02 待確認通知 -->
+    <string name="ui2_system_s02_title">需要你確認</string>
+    <string name="ui2_system_s02_action">去處理</string>
+    <string name="ui2_system_s02_risk_notice">支付或高風險不可逆操作需在應用程式內逐次核對，不會被自動通過。</string>
+    <string name="ui2_system_s02_channel">待確認通知</string>
+    <string name="ui2_system_s02_channel_desc">有決定需要你處理時提醒；不會代為允許或通過。</string>
+
+    <!-- S05 唯一常駐聚合 -->
+    <string name="ui2_system_s05_title_single">1 件事在忙</string>
+    <string name="ui2_system_s05_title_multi">%1$d 件事在忙</string>
+    <string name="ui2_system_s05_title_stopping">%1$d 個任務正在停止…</string>
+    <string name="ui2_system_s05_summary_single">小樂正在處理這件事。</string>
+    <string name="ui2_system_s05_summary_multi">小樂正在同時處理 %1$d 件事。</string>
+    <string name="ui2_system_s05_summary_stopping">正在等待執行端確認，確認前不會顯示為已停止。</string>
+    <string name="ui2_system_s05_run_running">執行中</string>
+    <string name="ui2_system_s05_run_generic">任務 %1$d</string>
+    <string name="ui2_system_s05_stopping">停止中…</string>
+    <string name="ui2_system_s05_stopped">已停止</string>
+    <string name="ui2_system_s05_stop_run">停止</string>
+    <string name="ui2_system_s05_stop_all">停止全部（%1$d 項）</string>
+    <string name="ui2_system_s05_impact">將停止全部 %1$d 個任務及其在途動作，影響範圍包含後續步驟。</string>
+    <string name="ui2_system_s05_impact_partial">將停止其餘任務；共 %1$d 個任務，其中 %2$d 個正在停止。</string>
+
+    <!-- D12 通知不可用兜底條 -->
+    <string name="ui2_system_d12_denied">小樂在背景工作，通知已關閉</string>
+    <string name="ui2_system_d12_dismissed">小樂在背景工作，通知被劃掉</string>
+    <string name="ui2_system_d12_action_enable">去開啟</string>
+    <string name="ui2_system_d12_action_open">開啟小樂</string>
+    <string name="ui2_system_d12_retained">完成結果已保存在應用程式內，不會遺失。</string>
+
+    <!-- S06 懸浮助手 -->
+    <string name="ui2_system_s06_pending_title">待你決定</string>
+    <string name="ui2_system_s06_pending_empty">暫無待確認</string>
+    <string name="ui2_system_s06_current_title">目前任務</string>
+    <string name="ui2_system_s06_current_empty">目前沒有執行中的任務</string>
+    <string name="ui2_system_s06_permission_title">權限</string>
+    <string name="ui2_system_s06_permission_overlay">懸浮視窗</string>
+    <string name="ui2_system_s06_permission_mic">麥克風</string>
+    <string name="ui2_system_s06_permission_notifications">通知</string>
+    <string name="ui2_system_s06_permission_missing">未開啟</string>
+    <string name="ui2_system_s06_action_enable">去開啟</string>
+    <string name="ui2_system_s06_sending">正在建立任務…</string>
+    <string name="ui2_system_s06_created">已建立任務</string>
+    <string name="ui2_system_s06_waiting">已建立任務，等待處理</string>
+    <string name="ui2_system_s06_failed">任務建立失敗：%1$s</string>
+</resources>

@@ -59,6 +59,8 @@ internal object ScheduledTaskUiFormatting {
                 AppStrings.get(R.string.scheduled_status_timeout, "已超时")
             ScheduledTaskRunStatus.CANCELLED ->
                 AppStrings.get(R.string.scheduled_status_cancelled, "已停止")
+            ScheduledTaskRunStatus.INTERRUPTED ->
+                AppStrings.get(R.string.run_status_interrupted, "已中断")
             ScheduledTaskRunStatus.RUNNING ->
                 AppStrings.get(R.string.scheduled_status_running, "运行中")
             null ->

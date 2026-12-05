@@ -7,10 +7,13 @@ import ai.xiaole.app.agent.roleplay.RoleplayBinding
 import ai.xiaole.app.agent.roleplay.RoleplayMessageState
 import ai.xiaole.app.data.model.ReasoningEffort
 import ai.xiaole.app.ui.components.RoleplayChatUi
+import ai.xiaole.app.ui.components.decision.DecisionUiState
 
 @Immutable
 internal data class AgentChatUiState(
     val messages: List<AgentChatMessageUi>,
+    /** Pending and recently resolved inline Decisions projected from the same Runtime Run events. */
+    val decisions: List<DecisionUiState> = emptyList(),
     val history: List<AgentModelClient.ConversationMessage> = emptyList(),
     // 完整脱敏历史独立于模型投影；摘要替换 history 时不覆盖 journal。
     val journal: List<AgentModelClient.ConversationMessage> = emptyList(),

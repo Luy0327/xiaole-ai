@@ -85,6 +85,8 @@ import ai.xiaole.app.ui.state.AgentConversationRevisionReducer
 import ai.xiaole.app.ui.layout.rememberFloatingBottomBarInsets
 import ai.xiaole.app.ui.markdown.StreamingMarkdownStateCache
 import ai.xiaole.app.ui.model.AgentChatMessageUi
+import ai.xiaole.app.ui.components.decision.DecisionUiState
+import ai.xiaole.app.ui.components.decision.DecisionInlineCard
 import ai.xiaole.app.ui.model.AgentContextUsageUi
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.AgentModelPickerUiState
@@ -185,6 +187,11 @@ internal fun AgentChatBody(
     historyLoadState: ConversationHistoryLoadState = ConversationHistoryLoadState.Idle,
     onLoadEarlierMessages: () -> Unit = {},
     onHistoryViewportChanged: (Boolean) -> Unit = {},
+    pendingDecisions: List<DecisionUiState> = emptyList(),
+    onDecisionAllow: (DecisionUiState) -> Unit = {},
+    onDecisionReject: (DecisionUiState) -> Unit = {},
+    onDecisionRationale: (DecisionUiState) -> Unit = {},
+    onDecisionModifyInstruction: (DecisionUiState) -> Unit = {},
     isDrawerOpen: Boolean = false,
     topInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
@@ -313,6 +320,11 @@ internal fun AgentChatBody(
             historyLoadState = historyLoadState,
             onLoadEarlierMessages = onLoadEarlierMessages,
             onHistoryViewportChanged = onHistoryViewportChanged,
+            pendingDecisions = pendingDecisions,
+            onDecisionAllow = onDecisionAllow,
+            onDecisionReject = onDecisionReject,
+            onDecisionRationale = onDecisionRationale,
+            onDecisionModifyInstruction = onDecisionModifyInstruction,
             topInset = topInset,
             modifier = modifier,
         )
@@ -374,6 +386,11 @@ private fun AgentChatScaffold(
     historyLoadState: ConversationHistoryLoadState,
     onLoadEarlierMessages: () -> Unit,
     onHistoryViewportChanged: (Boolean) -> Unit,
+    pendingDecisions: List<DecisionUiState>,
+    onDecisionAllow: (DecisionUiState) -> Unit,
+    onDecisionReject: (DecisionUiState) -> Unit,
+    onDecisionRationale: (DecisionUiState) -> Unit,
+    onDecisionModifyInstruction: (DecisionUiState) -> Unit,
     topInset: Dp,
     modifier: Modifier = Modifier,
 ) {
@@ -404,6 +421,11 @@ private fun AgentChatScaffold(
                 inputSyncVersion = inputSyncVersion,
                 focusInputOnSync = focusInputOnSync,
                 messageEdit = messageEdit,
+                pendingDecisions = pendingDecisions,
+                onDecisionAllow = onDecisionAllow,
+                onDecisionReject = onDecisionReject,
+                onDecisionRationale = onDecisionRationale,
+                onDecisionModifyInstruction = onDecisionModifyInstruction,
                 glassBackdrop = chatBackdrop,
                 onSubmit = onSubmit,
                 onInterruptAndSubmit = onInterruptAndSubmit,
@@ -1049,6 +1071,11 @@ private fun AgentChatBottomBar(
     inputSyncVersion: Int,
     focusInputOnSync: Boolean,
     messageEdit: MessageEditUiState?,
+    pendingDecisions: List<DecisionUiState>,
+    onDecisionAllow: (DecisionUiState) -> Unit,
+    onDecisionReject: (DecisionUiState) -> Unit,
+    onDecisionRationale: (DecisionUiState) -> Unit,
+    onDecisionModifyInstruction: (DecisionUiState) -> Unit,
     glassBackdrop: Backdrop?,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit,
@@ -1090,12 +1117,22 @@ private fun AgentChatBottomBar(
                     ),
                 ),
         )
-        Column(
+            Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(bottomBarInsets)
                 .padding(top = 14.dp, start = 14.dp, end = 14.dp, bottom = 10.dp),
         ) {
+            pendingDecisions.firstOrNull { it.resolution == null }?.let { decision ->
+                DecisionInlineCard(
+                    decision = decision,
+                    onAllow = { onDecisionAllow(decision) },
+                    onReject = { onDecisionReject(decision) },
+                    onShowRationaleAndAlternatives = { onDecisionRationale(decision) },
+                    onModifyInstruction = { onDecisionModifyInstruction(decision) },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                )
+            }
             AgentChatInputBar(
                 input = input,
                 isCompacting = isCompacting,

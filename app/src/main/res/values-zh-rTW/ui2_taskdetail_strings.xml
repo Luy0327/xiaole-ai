@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui2_unknown_title">結果未知，請先核對現狀</string>
+    <string name="ui2_unknown_explanation">最後動作已派發，但外部結果未確認。重跑可能造成重複副作用，請先人工核對；這裡不會把人工判斷偽裝成系統驗證。</string>
+    <string name="ui2_unknown_last_action">最後已知動作</string>
+    <string name="ui2_unknown_no_receipt">目前記錄沒有更多可確認的外部回執。</string>
+    <string name="ui2_unknown_confirm_not_executed">確認未執行</string>
+    <string name="ui2_unknown_confirm_executed">確認已執行</string>
+    <string name="ui2_unknown_still_unknown">仍無法確認</string>
+    <string name="ui2_unknown_still_waiting">保持懸置，重跑繼續停用；可稍後再核對。</string>
+</resources>

@@ -1,0 +1,34 @@
+<resources>
+    <string name="ui2_decision_allow_once">允許（僅限本次執行）</string>
+    <string name="ui2_decision_reject_end_run">不執行並結束本次執行</string>
+    <string name="ui2_decision_reject_skip">略過此動作並繼續</string>
+    <string name="ui2_decision_waiting">我會一直等到你允許</string>
+    <string name="ui2_decision_rationale_alternatives">依據與替代方案</string>
+    <string name="ui2_decision_modify_instruction">修改指令</string>
+    <string name="ui2_decision_no_alternatives">沒有更好的替代方案</string>
+    <string name="ui2_decision_impact_scope">影響範圍</string>
+    <string name="ui2_decision_risk">風險等級</string>
+    <string name="ui2_decision_reversible">可復原</string>
+    <string name="ui2_decision_irreversible">無法復原</string>
+    <string name="ui2_decision_compensation">補償建議</string>
+    <string name="ui2_decision_resolved_allowed">已允許（僅限本次執行）</string>
+    <string name="ui2_decision_resolved_skipped">已略過此動作並繼續</string>
+    <string name="ui2_decision_resolved_ended">未執行；本次執行已結束</string>
+    <string name="ui2_decision_detail_title">決策詳情</string>
+    <string name="ui2_decision_impact_unavailable">影響範圍尚未由執行端提供</string>
+    <string name="ui2_decision_risk_low">低風險</string>
+    <string name="ui2_decision_risk_medium">中風險</string>
+    <string name="ui2_decision_risk_high">高風險</string>
+    <string name="ui2_decision_risk_unavailable">風險等級尚未由執行端提供</string>
+    <string name="ui2_decision_reversibility_unavailable">能否撤銷尚未由執行端提供</string>
+    <string name="ui2_decision_payment_notice">涉及資金或支付：每次都必須單獨確認，不能自動執行。</string>
+    <string name="ui2_decision_policy_unavailable">策略求值尚未由執行端提供</string>
+    <string name="ui2_decision_no_recommendation">沒有推薦選項</string>
+    <string name="ui2_decision_evidence_unavailable">沒有可用證據；請不要把「未提示」當作已驗證。</string>
+    <string name="ui2_decision_single_grant_only">「允許」只授權本次執行中的這一個動作；不會自動開啟整個授權域。</string>
+    <string name="ui2_decision_allow_confirm_title">允許本次動作？</string>
+    <string name="ui2_decision_allow_confirm_message">只允許本次執行中的這一個動作。支付、不可撤銷和高風險操作仍需逐次確認。</string>
+    <string name="ui2_decision_reject_end_message">不會執行此動作，本次執行將結束；已產生的結果與回執會保留。</string>
+    <string name="ui2_decision_reject_skip_message">不會執行此動作，本次執行會跳過它並繼續後面的步驟。</string>
+    <string name="ui2_decision_write_failed">未能寫入決策結果；本次仍在等待，可重試。</string>
+</resources>

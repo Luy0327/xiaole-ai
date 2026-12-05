@@ -10,6 +10,9 @@ sealed interface AppRoute : NavKey {
     data object Dashboard : AppRoute
 
     @Serializable
+    data object Autonomy : AppRoute
+
+    @Serializable
     data object Workbench : AppRoute
 
     @Serializable
@@ -44,6 +47,18 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object Skills : AppRoute
+
+    @Serializable
+    data class CapabilityDetail(val capabilityId: String) : AppRoute
+
+    /** P32 决策详情；聊天来源带 conversationId，其他来源只按 runId 读 checkpoint。 */
+    @Serializable
+    data class DecisionDetail(
+        val decisionId: String,
+        val taskId: String,
+        val runId: String,
+        val conversationId: String? = null,
+    ) : AppRoute
 
     @Serializable
     data object ScheduledTasks : AppRoute

@@ -503,7 +503,7 @@ private fun TopBarOverflowMenu(
 
 @Composable
 private fun titleForRoute(route: AppRoute?): String = when (route) {
-    is AppRoute.Dashboard, is AppRoute.Workbench, is AppRoute.ToolCatalog,
+    is AppRoute.Dashboard, is AppRoute.Autonomy, is AppRoute.Workbench, is AppRoute.ToolCatalog,
     is AppRoute.Security, is AppRoute.Profile -> ""
     is AppRoute.Chat, is AppRoute.Browser -> ""
     is AppRoute.Terminal -> stringResource(R.string.route_terminal)
@@ -513,6 +513,8 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.ImageGenGallery -> stringResource(R.string.image_gen_gallery_title)
     is AppRoute.Skills -> stringResource(R.string.route_skills)
     is AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
+    is AppRoute.CapabilityDetail -> stringResource(R.string.ui2_capability_detail_title)
+    is AppRoute.DecisionDetail -> stringResource(R.string.ui2_decision_detail_title)
     // 统一详情（WP5 条目 50）：标题按 sourceType 归一（scheduled_task 沿用既有文案）
     is AppRoute.TaskDetail -> stringResource(R.string.route_scheduled_task_detail)
     is AppRoute.TaskReport -> stringResource(R.string.route_scheduled_task_detail)

@@ -26,13 +26,18 @@ import ai.xiaole.app.agent.roleplay.RoleplayMessageState
 import ai.xiaole.app.data.repository.ConversationBranchUnavailable
 import ai.xiaole.app.data.repository.CharacterRepository
 import ai.xiaole.app.agent.runtime.ipc.AgentEvent
+import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
+import ai.xiaole.app.agent.runtime.decision.DecisionOutcome
+import ai.xiaole.app.agent.runtime.decision.DecisionResolution
+import ai.xiaole.app.ui.components.chat.applyDecisionEvent
+import ai.xiaole.app.ui.components.chat.DecisionActionGate
+import ai.xiaole.app.ui.components.decision.DecisionUiState
 import ai.xiaole.app.agent.runtime.AgentConversationIdentity
 import ai.xiaole.app.agent.runtime.AgentConversationIdentity.archiveConversationId
 import ai.xiaole.app.agent.browser.BrowserSessionRegistry
 import ai.xiaole.app.agent.runtime.AgentExecutionService
 import ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload
 import ai.xiaole.app.agent.runtime.archive.AgentRunArchiveStore
-import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeClient
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
 import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
@@ -95,6 +100,7 @@ internal class AgentAppState(
 ) {
     private val appContext = context.applicationContext
     private val runMessageProjector = AgentRunMessageProjector()
+    private val decisionActionGate = DecisionActionGate()
     private val runStore = AgentRunStore(scope) { runId, event -> applyRunEvent(runId, event) }
     private val pendingConversationDeletes = mutableSetOf<String>()
     private val persistenceLock = Any()
@@ -2319,7 +2325,7 @@ internal class AgentAppState(
         stopRun(runId)
     }
 
-    private fun stopRun(runId: String) {
+    fun stopRun(runId: String) {
         conversationIdForRun(runId)?.let { id ->
             conversationsById[id]?.let { state ->
                 val cleared = AgentMessageQueueReducer.clearInterruptFlags(state)
@@ -2329,6 +2335,21 @@ internal class AgentAppState(
             }
         }
         requestCancelRun(runId, byUser = true)
+    }
+
+    /** P10 只读停止标志；不在 UI 侧提前把 Run 改成终态。 */
+    fun isRunStopRequested(runId: String): Boolean = runStore.isStopRequested(runId)
+
+    fun conversationTitleForRun(runId: String): String? =
+        conversationIdForRun(runId)?.let(conversationTitles::get)
+
+    /** 只读标题快照，供后台投影填充对话来源任务标题。 */
+    fun conversationTitlesSnapshot(): Map<String, String> = conversationTitles
+
+    fun selectConversationForRun(runId: String): Boolean {
+        val conversationId = conversationIdForRun(runId) ?: return false
+        selectConversation(conversationId)
+        return true
     }
 
     private fun requestCancelRun(runId: String, byUser: Boolean = false) {
@@ -2386,6 +2407,17 @@ internal class AgentAppState(
             return
         }
         when (event) {
+            is AgentEvent.DecisionRequired,
+            is AgentEvent.DecisionResolved,
+            -> {
+                val conversationId = conversationIdForRun(runId) ?: return
+                val conversation = conversationsById[conversationId] ?: return
+                updateConversation(
+                    conversationId,
+                    conversation.copy(decisions = conversation.decisions.applyDecisionEvent(event)),
+                )
+                persistConversations()
+            }
             is AgentEvent.GuiControlChanged -> {
                 runStore.updateGuiStatus(runId, event.status)
                 refreshConversationSummaries()
@@ -2406,6 +2438,24 @@ internal class AgentAppState(
             }
         }
     }
+
+    /** Persist the first Chat decision verdict through the shared Runtime checkpoint ledger. */
+    fun resolveChatDecision(decision: DecisionUiState, outcome: DecisionOutcome) {
+        if (!decisionActionGate.tryDispatch(decision.decisionId)) return
+        val resolution = DecisionResolution(decision.decisionId, outcome, System.currentTimeMillis())
+        scope.launch(Dispatchers.IO) {
+            val accepted = AgentRunCheckpointStore.resolvePendingDecision(appContext, decision.runId, resolution)
+            if (accepted) withContext(Dispatchers.Main) {
+                applyRunEvent(decision.runId, AgentEvent.DecisionResolved(resolution))
+            } else {
+                decisionActionGate.releaseAfterPersistenceFailure(decision.decisionId)
+            }
+        }
+    }
+
+    fun allowChatDecision(decision: DecisionUiState) = resolveChatDecision(decision, DecisionOutcome.ALLOW)
+
+    fun rejectChatDecision(decision: DecisionUiState) = resolveChatDecision(decision, DecisionOutcome.REJECT)
 
     private fun applyRunResult(
         runId: String,

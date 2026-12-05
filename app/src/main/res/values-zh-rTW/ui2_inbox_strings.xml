@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui2_inbox_title">任務</string>
+    <string name="ui2_inbox_needs_attention">需要處理</string>
+    <string name="ui2_inbox_in_progress">進行中</string>
+    <string name="ui2_inbox_history">歷史</string>
+    <string name="ui2_inbox_search">搜尋任務或結果</string>
+    <string name="ui2_inbox_scheduled">定時計畫</string>
+    <string name="ui2_inbox_new_scheduled">新增定時任務</string>
+    <string name="ui2_inbox_empty_attention">沒有需要處理的事</string>
+    <string name="ui2_inbox_empty_running">目前沒有正在執行的任務</string>
+    <string name="ui2_inbox_empty_history">還沒有歷史任務</string>
+    <string name="ui2_inbox_empty_search">沒有符合的任務</string>
+    <string name="ui2_inbox_decision_queue">等你決定 · %1$d 件</string>
+    <string name="ui2_inbox_go_decision">去處理</string>
+    <string name="ui2_inbox_open_task">查看任務</string>
+    <string name="ui2_inbox_source_chat">對話</string>
+    <string name="ui2_inbox_source_scheduled">定時</string>
+    <string name="ui2_inbox_source_system">系統</string>
+    <string name="ui2_inbox_status_never_run">尚未執行</string>
+</resources>

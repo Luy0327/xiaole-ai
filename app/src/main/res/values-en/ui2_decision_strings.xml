@@ -1,0 +1,34 @@
+<resources>
+    <string name="ui2_decision_allow_once">Allow (this run only)</string>
+    <string name="ui2_decision_reject_end_run">Do not execute and end this run</string>
+    <string name="ui2_decision_reject_skip">Skip this action and continue</string>
+    <string name="ui2_decision_waiting">I’ll keep waiting until you allow it</string>
+    <string name="ui2_decision_rationale_alternatives">Rationale and alternatives</string>
+    <string name="ui2_decision_modify_instruction">Modify instruction</string>
+    <string name="ui2_decision_no_alternatives">No better alternatives</string>
+    <string name="ui2_decision_impact_scope">Impact scope</string>
+    <string name="ui2_decision_risk">Risk level</string>
+    <string name="ui2_decision_reversible">Reversible</string>
+    <string name="ui2_decision_irreversible">Cannot be undone</string>
+    <string name="ui2_decision_compensation">Compensation suggestion</string>
+    <string name="ui2_decision_resolved_allowed">Allowed (this run only)</string>
+    <string name="ui2_decision_resolved_skipped">Action skipped; continuing</string>
+    <string name="ui2_decision_resolved_ended">Not executed; this run ended</string>
+    <string name="ui2_decision_detail_title">Decision details</string>
+    <string name="ui2_decision_impact_unavailable">The runtime has not provided an impact scope yet.</string>
+    <string name="ui2_decision_risk_low">Low risk</string>
+    <string name="ui2_decision_risk_medium">Medium risk</string>
+    <string name="ui2_decision_risk_high">High risk</string>
+    <string name="ui2_decision_risk_unavailable">The runtime has not provided a risk level yet.</string>
+    <string name="ui2_decision_reversibility_unavailable">The runtime has not provided reversibility yet.</string>
+    <string name="ui2_decision_payment_notice">This involves money or payment. It must be confirmed separately every time and cannot run automatically.</string>
+    <string name="ui2_decision_policy_unavailable">The runtime has not provided a policy evaluation.</string>
+    <string name="ui2_decision_no_recommendation">No recommended option</string>
+    <string name="ui2_decision_evidence_unavailable">No evidence is available. Do not treat the absence of a warning as verification.</string>
+    <string name="ui2_decision_single_grant_only">“Allow” grants only this one action in this run. It does not turn on automatic execution for the whole domain.</string>
+    <string name="ui2_decision_allow_confirm_title">Allow this action?</string>
+    <string name="ui2_decision_allow_confirm_message">Only this action in this run is allowed. Payments, irreversible actions, and high-risk actions still require separate confirmation.</string>
+    <string name="ui2_decision_reject_end_message">The action will not run and this run will end. Existing results and receipts are kept.</string>
+    <string name="ui2_decision_reject_skip_message">The action will not run. This run will skip it and continue with later steps.</string>
+    <string name="ui2_decision_write_failed">Could not save the decision. The run is still waiting; try again.</string>
+</resources>

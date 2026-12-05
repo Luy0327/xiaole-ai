@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui2_unknown_title">Result unknown — check first</string>
+    <string name="ui2_unknown_explanation">The last action was dispatched, but its external result is unconfirmed. Rerunning may duplicate side effects. Check manually first; your judgement is not presented as automatic verification.</string>
+    <string name="ui2_unknown_last_action">Last known action</string>
+    <string name="ui2_unknown_no_receipt">No additional external receipts are available in this record.</string>
+    <string name="ui2_unknown_confirm_not_executed">Confirm not executed</string>
+    <string name="ui2_unknown_confirm_executed">Confirm executed</string>
+    <string name="ui2_unknown_still_unknown">Still cannot confirm</string>
+    <string name="ui2_unknown_still_waiting">Still suspended. Rerun remains disabled; check again later.</string>
+</resources>

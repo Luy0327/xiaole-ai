@@ -18,6 +18,8 @@ import ai.xiaole.app.ui.model.ConversationHistoryLoadState
 import ai.xiaole.app.ui.model.AgentHomeAction
 import ai.xiaole.app.ui.model.AgentModelPickerUiState
 import ai.xiaole.app.ui.model.roleplayChatUi
+import ai.xiaole.app.ui.components.decision.DecisionUiState
+import ai.xiaole.app.ui.model.AgentHomeDashboardUiState
 
 /**
  * AgentChatHome：首屏为聊天主舞台。
@@ -36,12 +38,35 @@ internal fun AgentHomeScreen(
     historyLoadState: ConversationHistoryLoadState = ConversationHistoryLoadState.Idle,
     isDrawerOpen: Boolean = false,
     isBranching: Boolean = false,
+    onDecisionAllow: (DecisionUiState) -> Unit = {},
+    onDecisionReject: (DecisionUiState) -> Unit = {},
+    onDecisionRationale: (DecisionUiState) -> Unit = {},
+    onDecisionModifyInstruction: (DecisionUiState) -> Unit = {},
+    dashboardState: AgentHomeDashboardUiState? = null,
+    dashboardActions: AgentHomeDashboardActions? = null,
     topInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     // key 内保持完整分支，避免提前返回遗留无法转换为 DEX 的编译器标记。
     key(chatConversationCompositionKey(conversationKey)) {
-        if (!state.isConversationLoaded) {
+        if (dashboardState != null && dashboardActions != null) {
+            AgentHomeDashboardScreen(
+                state = dashboardState,
+                onOpenAutonomy = dashboardActions.onOpenAutonomy,
+                onOpenDecision = dashboardActions.onOpenDecision,
+                onOpenDecisionQueue = dashboardActions.onOpenDecisionQueue,
+                onDeferDecision = dashboardActions.onDeferDecision,
+                onOpenRun = dashboardActions.onOpenRun,
+                onStopRun = dashboardActions.onStopRun,
+                onStopAllRuns = dashboardActions.onStopAllRuns,
+                onOpenCompletion = dashboardActions.onOpenCompletion,
+                onPrefillShortcut = dashboardActions.onPrefillShortcut,
+                onOpenNotificationSettings = dashboardActions.onOpenNotificationSettings,
+                onOpenPermissionHealth = dashboardActions.onOpenPermissionHealth,
+                onStartConversation = dashboardActions.onStartConversation,
+                modifier = modifier,
+            )
+        } else if (!state.isConversationLoaded) {
             AgentConversationLoadState(
                 isLoading = isLoadingConversation,
                 failed = conversationLoadFailed,
@@ -101,6 +126,11 @@ internal fun AgentHomeScreen(
                     },
                     onRunTraceClick = { onAction(AgentHomeAction.ExpandRunTrace) },
                     onOpenBrowser = { onAction(AgentHomeAction.OpenBrowser) },
+                    pendingDecisions = state.decisions,
+                    onDecisionAllow = onDecisionAllow,
+                    onDecisionReject = onDecisionReject,
+                    onDecisionRationale = onDecisionRationale,
+                    onDecisionModifyInstruction = onDecisionModifyInstruction,
                     hasEarlierMessages = state.hasEarlierMessages,
                     messageStartIndex = state.messageStartIndex,
                     historyLoadState = historyLoadState,
