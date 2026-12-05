@@ -49,7 +49,7 @@ internal data class AgentUiHandoffPayload(
             .toString()
 
     companion object {
-        private const val TYPE = "agent_ui_handoff"
+        internal const val TYPE = "agent_ui_handoff"
         private const val VERSION = 3
 
         /**
