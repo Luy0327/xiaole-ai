@@ -513,7 +513,9 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.ImageGenGallery -> stringResource(R.string.image_gen_gallery_title)
     is AppRoute.Skills -> stringResource(R.string.route_skills)
     is AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
-    is AppRoute.ScheduledTaskDetail -> stringResource(R.string.route_scheduled_task_detail)
+    // 统一详情（WP5 条目 50）：标题按 sourceType 归一（scheduled_task 沿用既有文案）
+    is AppRoute.TaskDetail -> stringResource(R.string.route_scheduled_task_detail)
+    is AppRoute.TaskReport -> stringResource(R.string.route_scheduled_task_detail)
     is AppRoute.ScheduledTaskEditor -> stringResource(
         if (route.taskId.isNullOrBlank()) R.string.route_scheduled_task_new else R.string.route_scheduled_task_edit,
     )

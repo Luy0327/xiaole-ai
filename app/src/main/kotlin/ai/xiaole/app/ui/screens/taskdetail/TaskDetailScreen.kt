@@ -1,4 +1,6 @@
-package ai.xiaole.app.ui.screens.scheduled
+package ai.xiaole.app.ui.screens.taskdetail
+
+import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskUiFormatting
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -58,7 +60,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun ScheduledTaskDetailScreen(
+internal fun TaskDetailScreen(
     taskId: String,
     onNavigate: (AppRoute) -> Unit,
     onOpenRun: (ScheduledTaskRun, ScheduledTask, Boolean) -> Unit,

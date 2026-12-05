@@ -49,7 +49,7 @@ import ai.xiaole.app.agent.device.BoundedRootCommandExecutor
 import ai.xiaole.app.agent.device.DeviceLocationProvider
 import ai.xiaole.app.agent.device.RootAccess
 import ai.xiaole.app.agent.device.RootAccessState
-import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskDetailScreen
+import ai.xiaole.app.ui.screens.taskdetail.TaskDetailScreen
 import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskEditorScreen
 import ai.xiaole.app.ui.screens.scheduled.ScheduledTasksScreen
 import ai.xiaole.app.core.AndroidAgentLogger
@@ -271,7 +271,7 @@ fun AgentAppRoot(
     LaunchedEffect(requestedScheduledTaskId) {
         val taskId = requestedScheduledTaskId ?: return@LaunchedEffect
         conversationPaneOpen = false
-        navigator.push(AppRoute.ScheduledTaskDetail(taskId))
+        navigator.push(AppRoute.TaskDetail("scheduled_task", taskId))
         onScheduledTaskOpened()
     }
 
@@ -946,13 +946,13 @@ fun AgentAppRoot(
                             onBack = ::popRoute,
                         )
                     }
-                    entry<AppRoute.ScheduledTaskDetail>(swipeDismiss = activeSwipeDismiss) { route ->
-                        ScheduledTaskDetailScreen(
-                            taskId = route.taskId,
+                    entry<AppRoute.TaskDetail>(swipeDismiss = activeSwipeDismiss) { route ->
+                        TaskDetailScreen(
+                            taskId = route.sourceTaskId,
                             onNavigate = { target -> pushRoute(target) },
                             onOpenRun = { run, task, isLive ->
                                 val archiveKey = run.archiveConversationKey?.takeIf { it.isNotBlank() }
-                                    ?: return@ScheduledTaskDetailScreen
+                                    ?: return@TaskDetailScreen
                                 uiScope.launch {
                                     val opened = agentState.openScheduledTaskRun(
                                         runId = run.id,
@@ -984,7 +984,7 @@ fun AgentAppRoot(
                             presetId = route.presetId,
                             onSaved = { savedId ->
                                 if (route.taskId.isNullOrBlank()) {
-                                    navigator.replace(AppRoute.ScheduledTaskDetail(savedId))
+                                    navigator.replace(AppRoute.TaskDetail("scheduled_task", savedId))
                                 } else {
                                     popRoute()
                                 }

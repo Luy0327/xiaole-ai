@@ -48,8 +48,17 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object ScheduledTasks : AppRoute
 
+    /**
+     * 统一任务详情（WP5 条目 50）：`TaskDetail(sourceType, sourceTaskId)` 取代
+     * `ScheduledTaskDetail(taskId)`——映射规则 `TaskDetail("scheduled_task", taskId)`。
+     * 不并存两套详情页。
+     */
     @Serializable
-    data class ScheduledTaskDetail(val taskId: String) : AppRoute
+    data class TaskDetail(val sourceType: String, val sourceTaskId: String) : AppRoute
+
+    /** 统一报告路由（WP5 条目 50）。 */
+    @Serializable
+    data class TaskReport(val sourceType: String, val sourceTaskId: String) : AppRoute
 
     @Serializable
     data class ScheduledTaskEditor(

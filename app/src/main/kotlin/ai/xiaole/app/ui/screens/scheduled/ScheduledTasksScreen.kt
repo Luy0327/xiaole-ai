@@ -170,7 +170,7 @@ internal fun ScheduledTasksScreen(
                     task = task,
                     isRunning = task.id in activeTaskIds,
                     nowMs = nowMs,
-                    onClick = { onNavigate(AppRoute.ScheduledTaskDetail(task.id)) },
+                    onClick = { onNavigate(AppRoute.TaskDetail("scheduled_task", task.id)) },
                     onToggle = { checked -> onToggleEnabled(task, checked) },
                 )
             }
