@@ -17,6 +17,6 @@
 set -e
 ROOTFS=/data/user/0/ai.antigem/files/usr/var/lib/proot-distro/containers/ubuntu/rootfs
 JDK=/data/user/0/ai.antigem/files/home/.gradle/jdks/eclipse_adoptium-25-aarch64-linux
-proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -b /data -b /system -b /apex -b /vendor \
+proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -b /data -b /system -b /system_ext -b /apex -b /vendor -b /odm -b /my_product \
   -w /data/user/0/ai.antigem/files/home/xiaole-ai \
-  /bin/bash -c "export LC_ALL=C.UTF-8 LANG=C.UTF-8 JAVA_HOME=$JDK; export PATH=\$JAVA_HOME/bin:\$PATH; ./gradlew $*"
+  /bin/bash -c "export LC_ALL=C.UTF-8 LANG=C.UTF-8 JAVA_HOME=$JDK LD_LIBRARY_PATH=/apex/com.android.tethering/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.conscrypt/lib64:/system/lib64:/system_ext/lib64:/vendor/lib64:/odm/lib64:/my_product/lib64:\$JAVA_HOME/lib:\$LD_LIBRARY_PATH; export PATH=\$JAVA_HOME/bin:\$PATH; ./gradlew $*"
