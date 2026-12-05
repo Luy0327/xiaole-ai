@@ -131,6 +131,10 @@ internal object ScheduledTaskRunner {
         if (isTaskRunning(taskId)) {
             return ManualTriggerResult.AlreadyRunning
         }
+        val latestRun = ScheduledTaskRepository.listRuns(taskId, limit = 1, context = appContext).firstOrNull()
+        if (latestRun != null && ScheduledDecisionFlow.blocksDuplicateDispatch(latestRun.status)) {
+            return ManualTriggerResult.RequiresReview
+        }
         val launched = launchExecution(
             context = appContext,
             task = task,
@@ -144,6 +148,10 @@ internal object ScheduledTaskRunner {
     sealed interface ManualTriggerResult {
         data object Started : ManualTriggerResult
         data object AlreadyRunning : ManualTriggerResult
+
+        /** 待确认/结果未知未处理前禁止新 Run，避免重复外部副作用。 */
+        data object RequiresReview : ManualTriggerResult
+
         data object NotFound : ManualTriggerResult
     }
 

@@ -249,6 +249,10 @@ internal class ScheduledTaskToolExecutor(
                 "ALREADY_RUNNING",
                 "该定时任务正在运行中",
             )
+            ScheduledTaskRunner.ManualTriggerResult.RequiresReview -> errorJson(
+                "REVIEW_REQUIRED",
+                "该任务有待确认或结果未知的运行，请先人工处理，禁止重复派发",
+            )
             ScheduledTaskRunner.ManualTriggerResult.NotFound -> errorJson(
                 "TASK_NOT_FOUND",
                 "未找到 ID 为 $taskId 的定时任务",

@@ -33,6 +33,7 @@ internal class AgentExecutionService : Service() {
         super.onCreate()
         instance = this
         leases.attachOwner(owner)
+        s05Dismissed = false
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.execution_channel), NotificationManager.IMPORTANCE_LOW),
@@ -54,11 +55,14 @@ internal class AgentExecutionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopTasks()
-        } else {
-            ensureForeground()
-            refreshNotification()
+        when (intent?.action) {
+            ACTION_STOP -> requestStopAll()
+            ACTION_STOP_RUN -> intent.getStringExtra(EXTRA_LEASE_ID)?.let(::requestStopRun)
+            ACTION_NOTIFICATION_DISMISSED -> s05Dismissed = true
+            else -> {
+                ensureForeground()
+                refreshNotification()
+            }
         }
         return START_NOT_STICKY
     }
@@ -79,9 +83,27 @@ internal class AgentExecutionService : Service() {
         }
     }
 
+    /** 停止请求只把租约标成“停止中”；执行端确认并 release 后通知才消失。 */
+    private fun requestStopAll() {
+        val callbacks = leases.requestStopAll()
+        mainHandler.post { if (instance === this) refreshNotification() }
+        stopQueue.submit(callbacks) {
+            mainHandler.post { if (instance === this) refreshNotification() }
+        }
+    }
+
+    private fun requestStopRun(id: String) {
+        val callbacks = leases.requestStop(id)
+        mainHandler.post { if (instance === this) refreshNotification() }
+        stopQueue.submit(callbacks) {
+            mainHandler.post { if (instance === this) refreshNotification() }
+        }
+    }
+
     private fun refreshNotification() {
         if (leases.closeOwnerIfIdle(owner)) {
             foregroundActive = false
+            s05Dismissed = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         } else {
@@ -119,17 +141,54 @@ internal class AgentExecutionService : Service() {
             this, 1, Intent(this, AgentExecutionService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val taskCount = if (activeRunCount > 0) activeRunCount else leases.count()
-        val headline = executionHeadline(this, status, taskCount)
+        val dismissed = PendingIntent.getService(
+            this, 2, Intent(this, AgentExecutionService::class.java).setAction(ACTION_NOTIFICATION_DISMISSED),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val snapshots = leases.snapshot()
+        val aggregate = if (snapshots.size > 1 || snapshots.any { it.isStopping }) {
+            BusyAggregateUi.from(snapshots.map { BusyRun(id = it.id, label = it.label, isStopping = it.isStopping) })
+        } else {
+            null
+        }
+        val taskCount = aggregate?.total ?: if (activeRunCount > 0) activeRunCount else leases.count()
+        val headline = aggregate?.let { resolveSurfaceText(it.title) } ?: executionHeadline(this, status, taskCount)
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(BRAND_COLOR)
             .setContentTitle(headline)
             .setContentIntent(open)
+            .setDeleteIntent(dismissed)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
 
-        if (status != null) {
+        if (aggregate != null) {
+            val expanded = buildString {
+                append(resolveSurfaceText(aggregate.summary))
+                aggregate.rows.forEach { row ->
+                    append('\n')
+                    append(resolveSurfaceText(row.label))
+                    append(" · ")
+                    append(resolveSurfaceText(row.status))
+                }
+                aggregate.impact?.let { impact ->
+                    append("\n\n")
+                    append(resolveSurfaceText(impact))
+                }
+            }
+            builder.setContentText(resolveSurfaceText(aggregate.summary))
+            builder.setStyle(Notification.BigTextStyle().bigText(expanded))
+            aggregate.stopAll?.let { action ->
+                builder.addAction(
+                    Notification.Action.Builder(null, resolveSurfaceText(action.label), stop).build(),
+                )
+            }
+            aggregate.stopActions.forEach { action ->
+                builder.addAction(
+                    Notification.Action.Builder(null, resolveSurfaceText(action.label), stopRunPendingIntent(action.id)).build(),
+                )
+            }
+        } else if (status != null) {
             builder
                 .addAction(Notification.Action.Builder(null, getString(R.string.execution_action_open), open).build())
                 .addAction(Notification.Action.Builder(null, getString(R.string.execution_action_stop), stop).build())
@@ -153,10 +212,24 @@ internal class AgentExecutionService : Service() {
             }
             // 请求方法从 API 36.1 才公开；标准 extra 也可供支持该协议的 API 36 系统读取。
             builder.extras.putBoolean("android.requestPromotedOngoing", true)
-        } else if (status != null) {
+        } else if (status != null && aggregate == null) {
             builder.setContentText(resources.getQuantityString(R.plurals.execution_summary, taskCount, taskCount))
         }
         return builder.build()
+    }
+
+    private fun stopRunPendingIntent(id: String): PendingIntent = PendingIntent.getService(
+        this,
+        ("stop_run:$id".hashCode() and 0x7FFFFFFF),
+        Intent(this, AgentExecutionService::class.java)
+            .setAction(ACTION_STOP_RUN)
+            .putExtra(EXTRA_LEASE_ID, id),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun resolveSurfaceText(text: SurfaceText): String = when (text) {
+        is SurfaceText.Literal -> text.value
+        is SurfaceText.Resource -> getString(systemSurfaceStringRes(text.key), *text.args.asSurfaceFormatArgs())
     }
 
     /** 状态栏胶囊约 7 个字符可完整显示；更长时只取动作，具体目标留在应用内。 */
@@ -171,7 +244,10 @@ internal class AgentExecutionService : Service() {
     companion object {
         private const val CHANNEL = "xiaole_execution"
         private const val NOTIFICATION_ID = 1107
-        private const val ACTION_STOP = "ai.xiaole.app.action.STOP_USER_EXECUTION"
+        internal const val ACTION_STOP = "ai.xiaole.app.action.STOP_USER_EXECUTION"
+        internal const val ACTION_STOP_RUN = "ai.xiaole.app.action.STOP_USER_RUN"
+        internal const val EXTRA_LEASE_ID = "ai.xiaole.app.extra.LEASE_ID"
+        private const val ACTION_NOTIFICATION_DISMISSED = "ai.xiaole.app.action.EXECUTION_NOTIFICATION_DISMISSED"
         private const val BRAND_COLOR = 0xFF4285F4.toInt()
         private val leases = ExecutionLeaseRegistry()
         private val ownerSequence = AtomicLong()
@@ -185,6 +261,11 @@ internal class AgentExecutionService : Service() {
         private var currentStartedAtEpochMs: Long = 0L
         private var suppressLiveUpdate: Boolean = false
         private var publishedSignature: String? = null
+        @Volatile private var s05Dismissed = false
+
+        /** D12 只读取真实前台租约与系统通知状态，不另建运行态库。 */
+        fun isExecutionActive(): Boolean = leases.count() > 0
+        fun isS05Dismissed(): Boolean = s05Dismissed
 
         /**
          * Agent run 的当前状态，供通知与状态栏胶囊展示；null 表示没有 Agent run 在跑。
@@ -232,10 +313,12 @@ internal class AgentExecutionService : Service() {
             context: Context,
             id: String,
             allowBoundFallback: Boolean = false,
+            label: String = "",
             onStop: () -> Unit,
         ): Boolean {
             if (instance?.startRejected == true) return false
-            if (!leases.acquire(id, allowBoundFallback, onStop)) return true
+            if (!leases.acquire(id, allowBoundFallback, label, onStop)) return true
+            s05Dismissed = false
             return try {
                 context.applicationContext.startForegroundService(Intent(context, AgentExecutionService::class.java))
                 true

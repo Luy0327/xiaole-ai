@@ -4,6 +4,8 @@ import android.content.Context
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.scheduler.ScheduledDecisionFlow
 import ai.xiaole.app.agent.scheduler.ScheduledTaskAlarmScheduler
+import ai.xiaole.app.ui.state.UnknownResultAction
+import ai.xiaole.app.ui.state.UnknownResultResolution
 import ai.xiaole.app.agent.scheduler.ScheduledTaskScheduleCalculator
 import ai.xiaole.app.core.AppStrings
 import ai.xiaole.app.data.db.XiaoleDatabase
@@ -342,6 +344,22 @@ internal object ScheduledTaskRepository {
         val unknown = ScheduledDecisionFlow.markUnknown(existing, nowMs)
         recordRunFinished(unknown, advanceSchedule = true, nowMs = nowMs, context = context)
         return unknown
+    }
+
+    /** P30：人工核对结果未知；排期在进入未知态时已推进，此处绝不二次推进。 */
+    suspend fun resolveUnknownResult(
+        runId: String,
+        action: UnknownResultAction,
+        nowMs: Long = System.currentTimeMillis(),
+        context: Context? = null,
+    ): ScheduledTaskRun? {
+        val existing = getRun(runId, context) ?: return null
+        if (action == UnknownResultAction.STILL_UNKNOWN || existing.status != ScheduledTaskRunStatus.UNKNOWN_RESULT) {
+            return existing
+        }
+        val resolved = UnknownResultResolution.resolve(existing, action, nowMs)
+        recordRunFinished(resolved, advanceSchedule = false, nowMs = nowMs, context = context)
+        return resolved
     }
 
     /** 进程重启或系统时间/时区变化时，清理上次进程残留的 running 状态并重算所有已启用任务的下次触发点。 */

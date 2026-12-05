@@ -151,7 +151,9 @@ enum class ScheduledTaskRunStatus(val wireValue: String) {
     SKIPPED("skipped"),
     FAILED("failed"),
     TIMEOUT("timeout"),
-    CANCELLED("cancelled");
+    CANCELLED("cancelled"),
+    /** 外部副作用已人工确认未执行，或执行端明确中断；区别于“结果未知”。 */
+    INTERRUPTED("interrupted");
 
     val isTerminal: Boolean get() = this != RUNNING && this != WAITING_FOR_DECISION && this != UNKNOWN_RESULT
     val isSuccess: Boolean get() = this == DELIVERED || this == NO_CHANGE

@@ -38,6 +38,47 @@ class ExecutionLeaseRegistryTest {
     }
 
     @Test
+    fun stopRequestKeepsLeaseVisibleUntilWorkerConfirms() {
+        val registry = ExecutionLeaseRegistry()
+        val stopped = mutableListOf<String>()
+        assertTrue(registry.acquire("run:1", label = "整理目录") { stopped += "run" })
+
+        val callbacks = registry.requestStop("run:1")
+
+        assertEquals(1, callbacks.size)
+        assertEquals(1, registry.count())
+        assertTrue(registry.isStopping("run:1"))
+        assertTrue(registry.requestStop("run:1").isEmpty())
+        assertEquals("整理目录", registry.snapshot().single().label)
+
+        callbacks.forEach { it() }
+        assertEquals(listOf("run"), stopped)
+        // 回调只表示执行端收到停止请求，通知仍需等到 release 才消失。
+        assertEquals(1, registry.count())
+        registry.release("run:1")
+        assertEquals(0, registry.count())
+        assertFalse(registry.isStopping("run:1"))
+    }
+
+    @Test
+    fun stopAllMarksEveryLiveLeaseWithoutPretendingTheyAlreadyStopped() {
+        val registry = ExecutionLeaseRegistry()
+        val stopped = mutableListOf<String>()
+        registry.acquire("run:1") { stopped += "one" }
+        registry.acquire("run:2") { stopped += "two" }
+
+        val callbacks = registry.requestStopAll()
+
+        assertEquals(2, callbacks.size)
+        assertEquals(2, registry.count())
+        assertEquals(listOf("run:1", "run:2"), registry.snapshot().filter { it.isStopping }.map { it.id })
+        assertTrue(registry.requestStopAll().isEmpty())
+        callbacks.forEach { it() }
+        assertEquals(listOf("one", "two"), stopped)
+        assertEquals(2, registry.count())
+    }
+
+    @Test
     fun stoppingOnlyConsumesLiveOwnedTasksOnce() {
         val registry = ExecutionLeaseRegistry()
         val stopped = mutableListOf<String>()

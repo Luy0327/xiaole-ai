@@ -58,6 +58,68 @@ class AgentExecutionServiceTest {
     }
 
     @Test
+    @Config(sdk = [34])
+    fun multipleRunsUseOneAggregateNotificationWithPerRunAndStopAllActions() {
+        val context = RuntimeEnvironment.getApplication()
+        val first = "test:multi-run-1"
+        val second = "test:multi-run-2"
+        assertTrue(AgentExecutionService.acquire(context, first) {})
+        assertTrue(AgentExecutionService.acquire(context, second) {})
+        AgentExecutionService.updateRunStatus(context, AgentOverlayStatus.Reasoning, activeRunCount = 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        val controller = Robolectric.buildService(AgentExecutionService::class.java).create()
+        try {
+            val notification = requireNotNull(shadowOf(controller.get()).lastForegroundNotification)
+            assertEquals(
+                context.getString(R.string.ui2_system_s05_title_multi, 2),
+                notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+            )
+            assertTrue(notification.actions.any { it.title.toString() == context.getString(R.string.ui2_system_s05_stop_all, 2) })
+            assertEquals(2, notification.actions.count { it.title.toString() == context.getString(R.string.ui2_system_s05_stop_run) })
+        } finally {
+            AgentExecutionService.release(first)
+            AgentExecutionService.release(second)
+            shadowOf(Looper.getMainLooper()).idle()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun explicitStopKeepsForegroundNotificationInStoppingStateUntilWorkerReleases() {
+        val context = RuntimeEnvironment.getApplication()
+        val leaseId = "test:stop-confirmation"
+        assertTrue(AgentExecutionService.acquire(context, leaseId) {})
+        AgentExecutionService.updateRunStatus(context, AgentOverlayStatus.Reasoning, activeRunCount = 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        val controller = Robolectric.buildService(AgentExecutionService::class.java).create()
+        try {
+            val service = controller.get()
+            service.onStartCommand(
+                android.content.Intent(service, AgentExecutionService::class.java)
+                    .setAction(AgentExecutionService.ACTION_STOP),
+                0,
+                1,
+            )
+            shadowOf(Looper.getMainLooper()).idle()
+            val stopping = context.getSystemService(NotificationManager::class.java).activeNotifications.single().notification
+            assertEquals(
+                context.getString(R.string.overlay_stopping),
+                stopping.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+            )
+            assertTrue(stopping.actions.isNullOrEmpty())
+
+            AgentExecutionService.release(leaseId)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(context.getSystemService(NotificationManager::class.java).activeNotifications.isEmpty())
+        } finally {
+            AgentExecutionService.release(leaseId)
+            shadowOf(Looper.getMainLooper()).idle()
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun foregroundExecutionUsesOnlyServiceTypesSupportedByThePlatform() {
         val controller = Robolectric.buildService(AgentExecutionService::class.java).create()
         try {
