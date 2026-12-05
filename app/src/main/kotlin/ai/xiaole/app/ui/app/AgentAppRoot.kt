@@ -180,7 +180,7 @@ fun AgentAppRoot(
     val skills = appViewModel.skills
     val memory = appViewModel.memory
     val permissionHealth = appViewModel.permissionHealth
-    val rootState by RootAccess.state.collectAsStateWithLifecycle(initialValue = RootAccessState())
+    val rootState by RootAccess.state.collectAsStateWithLifecycle(initialValue = RootAccess.state.value)
     val terminalState by appViewModel.terminalStore.uiState.collectAsStateWithLifecycle()
     val configuration = LocalConfiguration.current
     val toolsState = remember(configuration) { buildToolsState(context) }

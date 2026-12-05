@@ -77,4 +77,27 @@ class AgentNavigatorTest {
 
         assertEquals(listOf(AppRoute.Workbench, AppRoute.Terminal), backStack.toList())
     }
+
+    @Test
+    fun recreatedActiveStackWinsOverStaleSavedEntryOnSwitchBack() {
+        // 活跃栈与保存映射不同步：保存映射里 Workbench 是旧条目 [Workbench, Terminal]，
+        // 而活跃栈已继续长出 LinuxEnvironment。重建后切走再切回，应以切换瞬间的活跃栈为准。
+        val backStack = navBackStackOf(AppRoute.Dashboard)
+        val navigator = AgentNavigator(backStack)
+        navigator.selectTopLevel(AppRoute.Workbench)
+        navigator.push(AppRoute.Terminal)
+        navigator.selectTopLevel(AppRoute.Dashboard) // 保存映射记入 [Workbench, Terminal]
+        navigator.selectTopLevel(AppRoute.Workbench) // 恢复后继续长栈
+        navigator.push(AppRoute.LinuxEnvironment)
+
+        val restoredStack = navBackStackOf(AppRoute.Workbench, AppRoute.Terminal, AppRoute.LinuxEnvironment)
+        val recreated = AgentNavigator(restoredStack, navigator.savedSectionStacksJson())
+        recreated.selectTopLevel(AppRoute.Dashboard)
+        recreated.selectTopLevel(AppRoute.Workbench)
+
+        assertEquals(
+            listOf(AppRoute.Workbench, AppRoute.Terminal, AppRoute.LinuxEnvironment),
+            restoredStack.toList(),
+        )
+    }
 }
