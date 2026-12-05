@@ -92,6 +92,9 @@ internal class AgentRunMessageProjector(
         is AgentEvent.ProviderResponseStarted,
         is AgentEvent.ToolImagesAttached,
         is AgentEvent.RoundStarted,
+        // Decision/Resolution 不是聊天气泡：由任务/决策表面投影（T3），消息流保持不变。
+        is AgentEvent.DecisionRequired,
+        is AgentEvent.DecisionResolved,
         -> messages
     }
 

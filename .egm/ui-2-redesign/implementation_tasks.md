@@ -18,7 +18,7 @@
 ## 包 2 执行模型（与包 1 可并行，包 3 依赖它）
 
 - [x] T2.1 Chat Task ID 传播：`chat:<conversationId>:<originUserMessageId>` 随 handoff payload JSON 传播（checkpoint/result/archive 已有 payload 列，**无需 Room 迁移**）；派发=新消息新 Task、重生成=同消息同 Task、补充回合=新消息新 Task、旧记录回退 `(conversationId, runId)` → `ChatTaskId.kt`、`AgentUiHandoffPayload.kt`、`AgentContinuationBuilder.kt`、`AgentAppState.kt`（2026-12-05 完成；Robolectric 派发集成测试归 proot 批次）
-- [ ] T2.2 Decision event + continuation cursor：checkpoint 原子持久化后再发布待确认；decisionId 幂等 resolution → 改 runtime 事件与 checkpoint 通道
+- [x] T2.2 Decision 事件 + 幂等裁决：`PendingDecision`（六字段最小元数据 + OnReject 二选一）、`DecisionResolutionLedger`（decisionId 幂等）、`PendingDecisionGate`（先持久化成功才发布）；`AgentEvent.DecisionRequired/DecisionResolved` 进既有事件通道（wire 编解码 + checkpoint/恢复投影 + 消息/浮层投影分支）；顺带修复 codec 的 Int/Long 往返缺陷（`resolvedAt` 等时间戳丢失）→ `decision/` 包、`AgentEvent.kt`、`AgentRuntimeWire.kt`（2026-12-05 完成。宿主定向运行下 Robolectric 类首方法必吃 setup 阶段 native 加载失败，属 glibc 环境墙，断言验证以 proot 门为准）
 - [ ] T2.3 scheduled checkpoint 扩展：接受 `SCHEDULED_TASK_HANDOFF_SOURCE`，保存 Decision + cursor → 改 `AgentRunCheckpointStore.kt`
 - [ ] T2.4 无人值守决策策略字段（等待并提醒/跳过本次）+ 旧记录迁移默认"等待"；misfire 策略保持独立 → 改 `ScheduledTaskModels.kt`、`ScheduledTaskEntities.kt`、`XiaoleDatabase.kt`（migration）、`ScheduledTaskEditorScreen.kt`
 - [ ] T2.5 `ScheduledTaskRun` 增 `WAITING_FOR_DECISION` + `pending_decision_id`；Scheduler 等待/恢复/防重复派发 → 改 `ScheduledTaskEntities.kt`、`ScheduledTaskRunner.kt`

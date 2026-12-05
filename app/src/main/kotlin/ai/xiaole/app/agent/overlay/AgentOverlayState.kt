@@ -54,6 +54,10 @@ internal fun AgentOverlayState.applyEvent(event: AgentEvent): AgentOverlayState 
 }
 
 private fun AgentOverlayState.projectEvent(event: AgentEvent): AgentOverlayState = when (event) {
+    // Decision/Resolution 由任务/决策表面呈现（T3）；浮层状态文字暂不随其变化。
+    is AgentEvent.DecisionRequired,
+    is AgentEvent.DecisionResolved,
+    -> this
     is AgentEvent.GuiControlChanged -> when (event.status) {
         GuiControlStatus.UserPaused -> copy(phase = AgentOverlayPhase.PAUSED, status = AgentOverlayStatus.Paused)
         GuiControlStatus.Acquired -> copy(phase = AgentOverlayPhase.RUNNING, status = AgentOverlayStatus.Continuing)

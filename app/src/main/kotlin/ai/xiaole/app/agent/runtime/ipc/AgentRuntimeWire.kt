@@ -28,6 +28,10 @@ import ai.xiaole.app.agent.model.format.CitationFormatter
 import ai.xiaole.app.agent.model.format.CitationSource
 import ai.xiaole.app.agent.runtime.AgentRuntimeService
 import ai.xiaole.app.agent.runtime.AgentTokenUsage
+import ai.xiaole.app.agent.runtime.decision.DecisionOutcome
+import ai.xiaole.app.agent.runtime.decision.DecisionResolution
+import ai.xiaole.app.agent.runtime.decision.OnReject
+import ai.xiaole.app.agent.runtime.decision.PendingDecision
 import ai.xiaole.app.agent.runtime.GuiControlStatus
 import ai.xiaole.app.agent.runtime.archive.AgentLegacyConversationProjection
 
@@ -639,7 +643,7 @@ internal object AgentRuntimeWire {
         CompletedRun(
             handoff = entryHandoffFromBundle(bundle.getBundle(KEY_HANDOFF) ?: Bundle()),
             result = runResultFromBundle(bundle.getBundle(KEY_RESULT) ?: Bundle()),
-            createdAt = bundle.getLong(KEY_CREATED_AT)
+            createdAt = bundle.longValue(KEY_CREATED_AT)
         )
 
     fun completedRunsToBundle(results: List<CompletedRun>): Bundle = Bundle().apply {
@@ -918,6 +922,23 @@ internal object AgentRuntimeWire {
                 putString(KEY_TYPE, "run_failed")
                 putString("reason", event.reason)
             }
+
+            is AgentEvent.DecisionRequired -> {
+                putString(KEY_TYPE, "decision_required")
+                putString("decision_id", event.decision.decisionId)
+                putString("task_id", event.decision.taskId)
+                putString("run_id", event.decision.runId)
+                putString("node_id", event.decision.nodeId)
+                putString("action_scope", event.decision.actionScope)
+                putString("on_reject", event.decision.onReject.name)
+            }
+
+            is AgentEvent.DecisionResolved -> {
+                putString(KEY_TYPE, "decision_resolved")
+                putString("decision_id", event.resolution.decisionId)
+                putString("outcome", event.resolution.outcome.name)
+                putLong("resolved_at", event.resolution.resolvedAt)
+            }
         }
     }
 
@@ -1072,11 +1093,35 @@ internal object AgentRuntimeWire {
             reason = bundle.getString("reason").orEmpty(),
         )
 
+        "decision_required" -> AgentEvent.DecisionRequired(
+            PendingDecision(
+                decisionId = bundle.getString("decision_id").orEmpty(),
+                taskId = bundle.getString("task_id").orEmpty(),
+                runId = bundle.getString("run_id").orEmpty(),
+                nodeId = bundle.getString("node_id").orEmpty(),
+                actionScope = bundle.getString("action_scope").orEmpty(),
+                onReject = OnReject.entries.firstOrNull { it.name == bundle.getString("on_reject") }
+                    ?: OnReject.SKIP_ACTION,
+            ),
+        )
+
+        "decision_resolved" -> AgentEvent.DecisionResolved(
+            DecisionResolution(
+                decisionId = bundle.getString("decision_id").orEmpty(),
+                outcome = DecisionOutcome.entries.firstOrNull { it.name == bundle.getString("outcome") }
+                    ?: DecisionOutcome.REJECT,
+                resolvedAt = bundle.longValue("resolved_at"),
+            ),
+        )
+
         else -> null
     }
 
     private fun Bundle.optionalInt(key: String): Int? =
         if (containsKey(key)) getInt(key) else null
+
+    /** JSON 数字往返丢失 Int/Long 区分（org.json 对小整数回读为 Int）；按 Number 宽容读取。 */
+    private fun Bundle.longValue(key: String): Long = (get(key) as? Number)?.toLong() ?: 0L
 
     @Suppress("DEPRECATION")
     private fun Bundle.optionalLong(key: String): Long? =

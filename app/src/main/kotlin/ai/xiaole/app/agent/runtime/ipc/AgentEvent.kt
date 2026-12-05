@@ -1,5 +1,8 @@
 package ai.xiaole.app.agent.runtime.ipc
 
+import ai.xiaole.app.agent.runtime.decision.DecisionResolution
+import ai.xiaole.app.agent.runtime.decision.PendingDecision
+
 import ai.xiaole.app.core.toSafeLogToken
 import ai.xiaole.app.agent.model.format.CitationSource
 import ai.xiaole.app.agent.runtime.AgentTokenUsage
@@ -258,6 +261,22 @@ internal sealed interface AgentEvent {
     ) : AgentEvent {
         override fun toLogLine(): String =
             "run_failed reason_chars=${reason.length}"
+    }
+
+    /** R30：决策元数据与续行状态已持久化成功，该 Run 进入待确认。 */
+    data class DecisionRequired(
+        val decision: PendingDecision,
+    ) : AgentEvent {
+        override fun toLogLine(): String =
+            "decision_required id=${decision.decisionId.toSafeLogToken()}, scope_chars=${decision.actionScope.length}"
+    }
+
+    /** R30：决策裁决（按 decisionId 幂等；重复裁决由台账忽略）。 */
+    data class DecisionResolved(
+        val resolution: DecisionResolution,
+    ) : AgentEvent {
+        override fun toLogLine(): String =
+            "decision_resolved id=${resolution.decisionId.toSafeLogToken()}, outcome=${resolution.outcome.name}"
     }
 }
 
