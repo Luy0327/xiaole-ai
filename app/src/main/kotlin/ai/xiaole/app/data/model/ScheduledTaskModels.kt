@@ -2,6 +2,7 @@ package ai.xiaole.app.data.model
 
 import androidx.annotation.StringRes
 import ai.xiaole.app.R
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -65,6 +66,29 @@ enum class ScheduledTaskMisfirePolicy(val wireValue: String) {
     companion object {
         fun fromWireValue(raw: String?): ScheduledTaskMisfirePolicy =
             entries.firstOrNull { it.wireValue == raw } ?: RUN_ONCE_WITHIN_WINDOW
+    }
+}
+
+/**
+ * 定时任务的无人值守决策策略（design_draft §5.2 / §7.4 P36 / R29）。
+ *
+ * 新增配置字段，与 [ScheduledTaskMisfirePolicy]（错过触发的补跑/跳过）语义无关，不得混用或复用。
+ * 永不自动通过：任何选项都不会自动批准任务产出的决策。
+ */
+@Serializable
+enum class ScheduledTaskUnattendedPolicy(val wireValue: String) {
+    /** 默认：该次运行转待确认，进 P35「需要处理」队列并发送 S02 通知，等待用户处理。 */
+    @SerialName("wait_and_remind")
+    WAIT_AND_REMIND("wait_and_remind"),
+
+    /** 该次运行记为已跳过：不产生决策、不进队列，触发记录写“本次已跳过”。 */
+    @SerialName("skip_occurrence")
+    SKIP_OCCURRENCE("skip_occurrence");
+
+    companion object {
+        /** 兼容回退：旧记录/旧 JSON 无该字段或值无法识别时，等价于默认等待并提醒。 */
+        fun fromPersistedValue(raw: String?): ScheduledTaskUnattendedPolicy =
+            entries.firstOrNull { it.wireValue == raw } ?: WAIT_AND_REMIND
     }
 }
 
@@ -149,6 +173,7 @@ enum class ScheduledTaskTriggerSource(val wireValue: String) {
 }
 
 /** 定时任务领域模型。 */
+@Serializable
 data class ScheduledTask(
     val id: String,
     val name: String,
@@ -161,6 +186,11 @@ data class ScheduledTask(
     val deliveryMode: ScheduledTaskDeliveryMode = ScheduledTaskDeliveryMode.ALWAYS,
     /** 执行期间是否展示前台运行进度通知与状态栏胶囊；关闭后具备后台豁免条件时静默运行，仅在完成时按 [deliveryMode] 推送结果。 */
     val showRunningNotification: Boolean = false,
+    /**
+     * 无人值守决策策略（新字段，design_draft §5.2 / §7.4 P36）。
+     * 与 [misfirePolicy] 无关；旧 JSON/旧记录缺该字段时等价于 [ScheduledTaskUnattendedPolicy.WAIT_AND_REMIND]。
+     */
+    val unattendedPolicy: ScheduledTaskUnattendedPolicy = ScheduledTaskUnattendedPolicy.WAIT_AND_REMIND,
     val sessionMode: ScheduledTaskSessionMode = ScheduledTaskSessionMode.ISOLATED,
     val dedicatedConversationKey: String? = null,
     /** null 表示跟随全局默认模型。 */

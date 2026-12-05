@@ -1627,4 +1627,7 @@
   <string name="scheduled_notification_gui_ready_title">Ready to run: %1$s</string>
   <string name="scheduled_action_run_now">Run now</string>
   <string name="scheduled_action_stop">Stop</string>
+  <string name="unattended_policy_title">Unattended decision policy</string>
+  <string name="unattended_policy_option_wait_and_remind">Wait for my decision and remind me</string>
+  <string name="unattended_policy_option_skip_occurrence">Skip this occurrence</string>
 </resources>

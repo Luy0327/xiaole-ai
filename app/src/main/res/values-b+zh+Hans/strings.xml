@@ -1608,4 +1608,7 @@
   <string name="scheduled_notification_gui_ready_title">定时任务就绪：%1$s</string>
   <string name="scheduled_action_run_now">立即试跑</string>
   <string name="scheduled_action_stop">停止运行</string>
+  <string name="unattended_policy_title">无人值守决策策略</string>
+  <string name="unattended_policy_option_wait_and_remind">等待用户处理并提醒</string>
+  <string name="unattended_policy_option_skip_occurrence">跳过本次触发</string>
 </resources>

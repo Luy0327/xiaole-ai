@@ -1505,4 +1505,7 @@
   <string name="scheduled_notification_gui_ready_title">排程任務就緒：%1$s</string>
   <string name="scheduled_action_run_now">立即試跑</string>
   <string name="scheduled_action_stop">停止執行</string>
+  <string name="unattended_policy_title">無人值守決策策略</string>
+  <string name="unattended_policy_option_wait_and_remind">等待用戶處理並提醒</string>
+  <string name="unattended_policy_option_skip_occurrence">跳過本次觸發</string>
 </resources>

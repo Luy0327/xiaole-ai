@@ -56,6 +56,7 @@ import ai.xiaole.app.data.model.ScheduledTask
 import ai.xiaole.app.data.model.ScheduledTaskCapabilities
 import ai.xiaole.app.data.model.ScheduledTaskDeliveryMode
 import ai.xiaole.app.data.model.ScheduledTaskMisfirePolicy
+import ai.xiaole.app.data.model.ScheduledTaskUnattendedPolicy
 import ai.xiaole.app.data.model.ScheduledTaskPresets
 import ai.xiaole.app.data.model.ScheduledTaskQuietHours
 import ai.xiaole.app.data.model.ScheduledTaskSchedule
@@ -123,6 +124,7 @@ internal fun ScheduledTaskEditorScreen(
     val cronExpressionState = remember { TextFieldState("0 9 * * 1-5") }
     var deliveryMode by remember { mutableStateOf(preset?.deliveryMode ?: ScheduledTaskDeliveryMode.ALWAYS) }
     var showRunningNotification by remember { mutableStateOf(false) }
+    var unattendedPolicy by remember { mutableStateOf(ScheduledTaskUnattendedPolicy.WAIT_AND_REMIND) }
     var sessionMode by remember { mutableStateOf(preset?.sessionMode ?: ScheduledTaskSessionMode.ISOLATED) }
     var misfirePolicy by remember { mutableStateOf(ScheduledTaskMisfirePolicy.RUN_ONCE_WITHIN_WINDOW) }
     var quietHoursEnabled by remember { mutableStateOf(false) }
@@ -157,6 +159,7 @@ internal fun ScheduledTaskEditorScreen(
                 cronExpressionState.setTextAndPlaceCursorAtEnd(existing.schedule.cronExpression.ifBlank { "0 9 * * 1-5" })
                 deliveryMode = existing.deliveryMode
                 showRunningNotification = existing.showRunningNotification
+                unattendedPolicy = existing.unattendedPolicy
                 sessionMode = existing.sessionMode
                 misfirePolicy = existing.misfirePolicy
                 quietHoursEnabled = existing.quietHours.enabled
@@ -266,6 +269,7 @@ internal fun ScheduledTaskEditorScreen(
                     quietHours = ScheduledTaskQuietHours(enabled = quietHoursEnabled),
                     deliveryMode = deliveryMode,
                     showRunningNotification = showRunningNotification,
+                    unattendedPolicy = unattendedPolicy,
                     sessionMode = sessionMode,
                     modelId = selectedModelId,
                     reasoningEffort = selectedReasoningEffort,
@@ -321,6 +325,10 @@ internal fun ScheduledTaskEditorScreen(
     val misfireOptions = listOf(
         ScheduledTaskMisfirePolicy.RUN_ONCE_WITHIN_WINDOW to stringResource(R.string.scheduled_misfire_option_catchup),
         ScheduledTaskMisfirePolicy.SKIP to stringResource(R.string.scheduled_misfire_option_skip),
+    )
+    val unattendedPolicyOptions = listOf(
+        ScheduledTaskUnattendedPolicy.WAIT_AND_REMIND to stringResource(R.string.unattended_policy_option_wait_and_remind),
+        ScheduledTaskUnattendedPolicy.SKIP_OCCURRENCE to stringResource(R.string.unattended_policy_option_skip_occurrence),
     )
     val timeoutChoices = remember { listOf(120, 300, 600, 900) }
     val timeoutLabels = listOf(
@@ -592,6 +600,13 @@ internal fun ScheduledTaskEditorScreen(
                     summary = stringResource(R.string.scheduled_editor_show_progress_summary),
                     checked = showRunningNotification,
                     onCheckedChange = { showRunningNotification = it },
+                )
+                GlassDropdownPreference(
+                    title = stringResource(R.string.unattended_policy_title),
+                    items = unattendedPolicyOptions.map { it.second },
+                    selectedIndex = unattendedPolicyOptions.indexOfFirst { it.first == unattendedPolicy }.coerceAtLeast(0),
+                    onSelectedIndexChange = { idx -> unattendedPolicy = unattendedPolicyOptions[idx].first },
+                    backdrop = currentGlassOverlayBackdrop(),
                 )
             }
         }

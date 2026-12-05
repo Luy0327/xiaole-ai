@@ -13,6 +13,7 @@ import ai.xiaole.app.data.model.ScheduledTask
 import ai.xiaole.app.data.model.ScheduledTaskCapabilities
 import ai.xiaole.app.data.model.ScheduledTaskDeliveryMode
 import ai.xiaole.app.data.model.ScheduledTaskMisfirePolicy
+import ai.xiaole.app.data.model.ScheduledTaskUnattendedPolicy
 import ai.xiaole.app.data.model.ScheduledTaskQuietHours
 import ai.xiaole.app.data.model.ScheduledTaskRun
 import ai.xiaole.app.data.model.ScheduledTaskRunStatus
@@ -360,6 +361,7 @@ internal object ScheduledTaskRepository {
             quietHours = parsedQuietHours,
             deliveryMode = ScheduledTaskDeliveryMode.fromWireValue(deliveryMode),
             showRunningNotification = showRunningNotification,
+            unattendedPolicy = ScheduledTaskUnattendedPolicy.fromPersistedValue(unattendedPolicy),
             sessionMode = ScheduledTaskSessionMode.fromWireValue(sessionMode),
             dedicatedConversationKey = dedicatedConversationKey,
             modelId = modelId,
@@ -392,6 +394,7 @@ internal object ScheduledTaskRepository {
             quietHoursJson = json.encodeToString(quietHours),
             deliveryMode = deliveryMode.wireValue,
             showRunningNotification = showRunningNotification,
+            unattendedPolicy = unattendedPolicy.wireValue,
             sessionMode = sessionMode.wireValue,
             dedicatedConversationKey = dedicatedConversationKey,
             modelId = modelId,
