@@ -1,5 +1,7 @@
 package ai.xiaole.app.agent.virtualdisplay
 
+import ai.xiaole.app.agent.rootworker.executeSubprocess
+import ai.xiaole.app.agent.rootworker.openSubprocessSession
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -85,10 +87,9 @@ internal class RootVirtualDisplayBridge private constructor(
             var process: Process? = null
             var accepted = false
             try {
-                val apkPath = appContext.applicationInfo.sourceDir
-                val command = "CLASSPATH=${DeviceToolContract.quote(apkPath)} app_process /system/bin " +
-                    "ai.xiaole.app.agent.virtualdisplay.VirtualDisplayCommandMain"
-                val started = supervisor.startShellProcess("root", command, mergeStderr = true) ?: return null
+                // WP4 条目 45：worker 子进程入口（入口类/CLASSPATH 由 worker 侧映射）
+                val started = ai.xiaole.app.agent.rootworker.RootWorkerRuntime.get()
+                    ?.openSubprocessSession("virtual_display") ?: return null
                 process = started
                 val readyLatch = CountDownLatch(1)
                 val disconnected = AtomicBoolean(false)

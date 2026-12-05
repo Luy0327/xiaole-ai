@@ -1,5 +1,7 @@
 package ai.xiaole.app.agent.virtualdisplay
 
+import ai.xiaole.app.agent.rootworker.executeSubprocess
+import ai.xiaole.app.agent.rootworker.openSubprocessSession
 import ai.xiaole.app.agent.rootworker.RootCommandGatewayAdapter
 import android.app.ActivityOptions
 import android.content.Context
@@ -714,18 +716,16 @@ internal object VirtualDisplayController {
 
         if (movedInProcess) return true
 
-        // 2. Root 特权桥调用 moveRootTaskToDisplay
+        // 2. Root 特权桥调用 moveRootTaskToDisplay（WP4 条目 45：worker 子进程入口，
+        // 入口类与 CLASSPATH 由 worker 侧映射，调用方不再拼 app_process 命令串）
         if (rootAvailable()) {
-            val apkPath = context.applicationInfo.sourceDir
-            val cmd = "CLASSPATH=${DeviceToolContract.quote(apkPath)} app_process /system/bin " +
-                "ai.xiaole.app.agent.virtualdisplay.VirtualDisplayCommandMain"
             val req = JSONObject()
                 .put("action", "move_to_main")
                 .put("display_id", displayId)
                 .put("package_name", packageName)
                 .toString() + "\n"
-            val supervisor = ShellProcessSupervisor(rootAvailable = rootAvailable)
-            val proc = supervisor.startShellProcess("root", cmd, mergeStderr = true)
+            val proc = ai.xiaole.app.agent.rootworker.RootWorkerRuntime.get()
+                ?.openSubprocessSession("virtual_display")
             if (proc != null) {
                 val movedByRoot = try {
                     proc.outputStream.write(req.toByteArray(Charsets.UTF_8))
@@ -737,9 +737,8 @@ internal object VirtualDisplayController {
                 } catch (_: Throwable) {
                     false
                 } finally {
-                    supervisor.beginClosing()
-                    if (proc.isAlive) supervisor.terminateAndReap(proc) else supervisor.reapProcess(proc)
-                    supervisor.unregisterProcess(proc)
+                    // worker 会话清理：销毁即杀组（原 supervisor.reap 语义）
+                    runCatching { proc.destroyForcibly() }
                 }
                 if (movedByRoot) return true
             }

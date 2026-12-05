@@ -128,8 +128,9 @@ internal class RootWorkerRootService : RootService() {
                     entry = entryFor(request),
                     deadlineElapsedRealtimeMs = deadline,
                     nowElapsed = { android.os.SystemClock.elapsedRealtime() },
-                    // FIXED_COMMAND 的 payload 即脚本本身，不再入 stdin；子进程入口的 payload 即 stdin
-                    input = if (request.operation == RootWorkerOperation.FIXED_COMMAND) {
+                    // FIXED_COMMAND（sourceType=fixed_command）的 payload 即脚本本身，不入 stdin；
+                    // 子进程入口（phone_tool/virtual_display）的 payload 即 stdin JSON
+                    input = if (request.sourceType == "fixed_command") {
                         null
                     } else {
                         request.payload

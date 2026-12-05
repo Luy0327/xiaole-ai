@@ -1,5 +1,7 @@
 package ai.xiaole.app.agent.phone
 
+import ai.xiaole.app.agent.rootworker.executeSubprocess
+import ai.xiaole.app.agent.rootworker.openSubprocessSession
 import android.content.Context
 import ai.xiaole.app.agent.device.BoundedRootCommandExecutor
 import ai.xiaole.app.agent.device.DeviceToolContract
@@ -46,15 +48,14 @@ internal class PhoneAppTools(
                 .put("tool", tool)
                 .put("user_id", DeviceToolContract.appUserId(context))
                 .put("arguments", arguments)
-        val command =
-            "CLASSPATH=${DeviceToolContract.quote(context.applicationInfo.sourceDir)} app_process /system/bin ai.xiaole.app.agent.phone.PhoneCommandMain"
-        val result =
-            root.execute(
-                command,
-                timeoutMillis = 25000,
-                maxOutputBytes = 768 * 1024,
-                input = request.toString().toByteArray(Charsets.UTF_8),
-            )
+        // 子进程入口（WP4 条目 44）：JSON 入 stdin，入口类与 CLASSPATH 由 worker 侧映射
+        val runtime = ai.xiaole.app.agent.rootworker.RootWorkerRuntime.get()
+        val result = runtime?.gateway?.executeSubprocess(
+            sourceType = "phone_tool",
+            input = request.toString().toByteArray(Charsets.UTF_8),
+            timeoutMillis = 25000,
+            maxOutputBytes = 768 * 1024,
+        ) ?: ai.xiaole.app.agent.device.BoundedRootCommandExecutor.Result.failed("ROOT_WORKER_UNAVAILABLE")
         if (!result.ok || result.truncated)
             return PhoneOperation.failure(
                     result.errorCode.ifBlank { "PHONE_OPERATION_UNCONFIRMED" },

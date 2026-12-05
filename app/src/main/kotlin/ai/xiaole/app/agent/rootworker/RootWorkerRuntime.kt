@@ -113,6 +113,75 @@ internal class RootCommandGatewayAdapter : BoundedRootCommandExecutor(NoopLogger
 }
 
 /**
+ * 子进程入口会话（WP4 条目 45）：worker 侧映射入口类 + CLASSPATH，返回 `java.lang.Process`
+ * 形状（stdin/stdout/waitFor 不变）；调用方不再拼 `app_process` 命令串。
+ */
+internal fun RootWorkerRuntime.openSubprocessSession(
+    sourceType: String,
+    initialInput: ByteArray = ByteArray(0),
+): java.lang.Process? {
+    val client = ensureClient(RootWorkerTimeouts.CALL_TIMEOUT_MS) ?: return null
+    val handle = client.openSession(
+        RootWorkerRequest(
+            magic = RootWorkerContract.MAGIC,
+            protocolVersion = RootWorkerContract.CURRENT_PROTOCOL_VERSION,
+            appVersion = "1.0.0",
+            ownerUid = android.os.Process.myUid(),
+            androidUserId = android.os.Process.myUid() / 100000,
+            sourceType = sourceType,
+            sourceTaskId = "$sourceType-${System.nanoTime()}",
+            operation = RootWorkerOperation.TERMINAL_SESSION_START,
+            callTimeoutMs = RootWorkerTimeouts.callTimeoutFor(RootWorkerOperation.TERMINAL_SESSION_START),
+            taskDeadlineElapsedRealtimeMs = null,
+            payload = initialInput,
+        ),
+    ) ?: return null
+    return RootWorkerSessionProcess(handle)
+}
+
+/**
+ * 子进程入口调用面（WP4 条目 44/45）：payload 即 stdin JSON，入口类由 worker 侧
+ * 按 sourceType 映射（phone_tool→PhoneCommandMain、virtual_display→
+ * VirtualDisplayCommandMain）并装配 CLASSPATH——调用方不再拼 `app_process` 命令串。
+ */
+internal fun RootExecutionGateway.executeSubprocess(
+    sourceType: String,
+    input: ByteArray,
+    timeoutMillis: Long = RootWorkerTimeouts.TASK_DEADLINE_DEFAULT_MS,
+    maxOutputBytes: Int = 768 * 1024,
+): BoundedRootCommandExecutor.Result {
+    val request = RootWorkerRequest(
+        magic = RootWorkerContract.MAGIC,
+        protocolVersion = RootWorkerContract.CURRENT_PROTOCOL_VERSION,
+        appVersion = "1.0.0",
+        ownerUid = android.os.Process.myUid(),
+        androidUserId = android.os.Process.myUid() / 100000,
+        sourceType = sourceType,
+        sourceTaskId = "$sourceType-${System.nanoTime()}",
+        operation = RootWorkerOperation.FIXED_COMMAND,
+        callTimeoutMs = RootWorkerTimeouts.callTimeoutFor(RootWorkerOperation.FIXED_COMMAND),
+        taskDeadlineElapsedRealtimeMs = android.os.SystemClock.elapsedRealtime() + timeoutMillis,
+        payload = input,
+    )
+    return when (val outcome = executeRoot(request)) {
+        is RootExecutionGateway.GatewayResult.RootExecuted -> {
+            val result = outcome.result
+            BoundedRootCommandExecutor.Result(
+                exitCode = result.exitCode,
+                stdout = String(result.inlineTail, Charsets.UTF_8),
+                stderr = "",
+                timedOut = result.state == RootWorkerTaskState.TIMED_OUT,
+                truncated = result.outputTruncated,
+            )
+        }
+        is RootExecutionGateway.GatewayResult.FailClosed ->
+            BoundedRootCommandExecutor.Result.failed(outcome.reasonCode)
+        is RootExecutionGateway.GatewayResult.AppUidExecuted ->
+            BoundedRootCommandExecutor.Result.failed("ROOT_REQUIRED")
+    }
+}
+
+/**
  * 有界执行调用面（保留既有 `BoundedRootCommandExecutor.Result` 形状，调用方无需改结果处理）。
  *
  * 单流语义（修正案 spool 单流）：stderr 与 stdout 合并在 worker 输出中；
