@@ -205,8 +205,9 @@ internal class RootWorkerRootService : RootService() {
     )
 
     private fun entryFor(request: RootWorkerRequest): RootWorkerSupervisor.Entry = when {
+        // 会话型：payload 即 launcher 串（含 ownership 写入/环境装配），长驻执行
         request.sourceType == "terminal_session" ->
-            RootWorkerSupervisor.Entry.SessionShell(cols = 80, rows = 24)
+            RootWorkerSupervisor.Entry.FixedCommand(String(request.payload, Charsets.UTF_8))
         request.sourceType in setOf("phone_tool", "virtual_display") ->
             RootWorkerSupervisor.Entry.SubprocessMain(
                 className = when (request.sourceType) {

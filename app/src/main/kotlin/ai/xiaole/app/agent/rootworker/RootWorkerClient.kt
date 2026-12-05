@@ -172,6 +172,12 @@ internal class RootWorkerSessionHandle(
         }
     }
 
+    /** 当前退出码（未退出为 null）。 */
+    fun exitCode(): Int? = client.sessionExitCode(taskId)
+
+    /** worker 侧进程 id（诊断用；不可得为 -1）。 */
+    fun pid(): Long = -1L
+
     /** 退出码可得时返回；否则超时返回 null（保持旧 waitFor 语义）。 */
     fun waitFor(timeoutMs: Long): Int? {
         val deadline = System.currentTimeMillis() + timeoutMs

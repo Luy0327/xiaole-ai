@@ -1,5 +1,6 @@
 package ai.xiaole.app.agent.terminal
 
+import ai.xiaole.app.agent.rootworker.executeFixedCommand
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -18,6 +19,11 @@ internal class ShellProcessSupervisor(
     private val setsidCommand: String = "setsid",
     private val rootAvailable: () -> Boolean = { TerminalRuntime.rootAvailable },
     private val ptyExecutable: () -> File? = { TerminalRuntime.nativeExecutable(PTY_EXECUTABLE) },
+    /**
+     * root 会话进程工厂（WP4 条目 41）：null 时走 Root worker 会话（生产路径）；
+     * 测试注入本地工厂（如 `sh -c`）以在无 worker 环境保持旧行为。
+     */
+    private val rootProcessFactory: ((command: String) -> Process?)? = null,
 ) {
     private companion object {
         const val PROCESS_REAP_TIMEOUT_MS = 1_000L
@@ -86,17 +92,43 @@ internal class ShellProcessSupervisor(
             ownershipFile.delete()
             return null
         }
-        val process = runCatching {
-            val builder = if (identity == "root") {
-                ProcessBuilder("su", "-c", launcher)
-            } else {
-                ProcessBuilder("sh", "-c", launcher)
+        // root 分支：走 Root worker 会话（WP4 条目 41——不再直启 su）；
+        // user 分支：本地 sh（无特权，不涉迁移）。
+        val process: Process? = if (identity == "root") {
+            rootProcessFactory?.invoke(launcher) ?: run {
+                val runtime = ai.xiaole.app.agent.rootworker.RootWorkerRuntime.get()
+                val client = runtime?.ensureClient(
+                    ai.xiaole.app.agent.rootworker.RootWorkerTimeouts.CALL_TIMEOUT_MS,
+                )
+                val handle = client?.openSession(
+                    ai.xiaole.app.agent.rootworker.RootWorkerRequest(
+                        magic = ai.xiaole.app.agent.rootworker.RootWorkerContract.MAGIC,
+                        protocolVersion = ai.xiaole.app.agent.rootworker.RootWorkerContract.CURRENT_PROTOCOL_VERSION,
+                        appVersion = "1.0.0",
+                        ownerUid = android.os.Process.myUid(),
+                        androidUserId = android.os.Process.myUid() / 100000,
+                        sourceType = "terminal_session",
+                        sourceTaskId = "term-$ownershipToken",
+                        operation = ai.xiaole.app.agent.rootworker.RootWorkerOperation.TERMINAL_SESSION_START,
+                        callTimeoutMs = ai.xiaole.app.agent.rootworker.RootWorkerTimeouts.callTimeoutFor(
+                            ai.xiaole.app.agent.rootworker.RootWorkerOperation.TERMINAL_SESSION_START,
+                        ),
+                        taskDeadlineElapsedRealtimeMs = null,
+                        payload = launcher.toByteArray(Charsets.UTF_8),
+                    ),
+                )
+                handle?.let { ai.xiaole.app.agent.rootworker.RootWorkerSessionProcess(it) }
             }
-            if (identity == "user" && environment == TerminalEnvironment.ANDROID) {
-                builder.environment()["HOME"] = TerminalRuntime.userWorkspacePath
-            }
-            builder.redirectErrorStream(mergeStderr).start()
-        }.getOrElse {
+        } else {
+            runCatching {
+                val builder = ProcessBuilder("sh", "-c", launcher)
+                if (environment == TerminalEnvironment.ANDROID) {
+                    builder.environment()["HOME"] = TerminalRuntime.userWorkspacePath
+                }
+                builder.redirectErrorStream(mergeStderr).start()
+            }.getOrNull()
+        }
+        if (process == null) {
             ownershipFile.delete()
             return null
         }
@@ -476,22 +508,35 @@ internal class ShellProcessSupervisor(
         } else {
             command
         }
-        val process = runCatching {
-            val builder = if (metadata.identity == "root") {
-                ProcessBuilder("su", "-c", guardedCommand)
-            } else {
-                ProcessBuilder("sh", "-c", guardedCommand)
+        // root 信号路径：走 worker 一次性命令（WP4 条目 41——不再直启 su）；输出弃置。
+        val signalled = if (metadata.identity == "root") {
+            rootProcessFactory?.let { factory ->
+                val process = factory(guardedCommand) ?: return
+                runCatching {
+                    process.waitFor(PROCESS_SIGNAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                }.isSuccess
+            } ?: run {
+                val runtime = ai.xiaole.app.agent.rootworker.RootWorkerRuntime.get() ?: return
+                val result = runtime.gateway.executeFixedCommand(
+                    command = guardedCommand,
+                    timeoutMillis = PROCESS_SIGNAL_TIMEOUT_MS,
+                )
+                result.ok || result.exitCode == 0
             }
-            builder
-                .redirectOutput(File("/dev/null"))
-                .redirectError(File("/dev/null"))
-                .start()
-        }.getOrNull() ?: return
-        runCatching { process.outputStream.close() }
-        val finished = runCatching {
-            process.waitFor(PROCESS_SIGNAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        }.getOrDefault(false)
-        if (!finished) runCatching { process.destroyForcibly() }
+        } else {
+            runCatching {
+                ProcessBuilder("sh", "-c", guardedCommand)
+                    .redirectOutput(File("/dev/null"))
+                    .redirectError(File("/dev/null"))
+                    .start()
+            }.getOrNull()?.let { process ->
+                runCatching { process.outputStream.close() }
+                runCatching {
+                    process.waitFor(PROCESS_SIGNAL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                }.getOrDefault(false) || runCatching { process.destroyForcibly() }.isSuccess
+            } == true
+        }
+        if (!signalled) return
     }
 
     private class ProcessMetadata(

@@ -199,7 +199,7 @@ class RootShellTerminalControllerCancellationTest {
         val directory = java.nio.file.Files.createTempDirectory("xiaole-background-test").toFile().also { taskDirectories += it }
         val supervisor = DetachedTaskSupervisor(NoOpLogger, File(directory, "tasks.json"),
             daemonDir = File(directory, "logs").path,
-            oneShotSupervisor = ShellProcessSupervisor(allowTreeFallback = false, setsidCommand = setsid.absolutePath))
+            oneShotSupervisor = ShellProcessSupervisor(allowTreeFallback = false, setsidCommand = setsid.absolutePath, rootProcessFactory = { cmd -> java.lang.ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start() }))
         val jobs = BackgroundTerminalJobs(supervisor, NoOpLogger).also { hosts += it }
         return RootShellTerminalController(
             logger = NoOpLogger,
@@ -208,6 +208,7 @@ class RootShellTerminalControllerCancellationTest {
             processSupervisor = ShellProcessSupervisor(
                 allowTreeFallback = false,
                 setsidCommand = setsid.absolutePath,
+                rootProcessFactory = { cmd -> java.lang.ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start() },
             ),
         )
     }
