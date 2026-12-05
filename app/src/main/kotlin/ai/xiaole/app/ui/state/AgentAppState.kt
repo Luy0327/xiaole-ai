@@ -1876,6 +1876,7 @@ internal class AgentAppState(
             images = pendingImages,
             history = history,
             userHistoryMessage = userHistoryMessage,
+            originUserMessageId = userMessage.id,
             messages = messages,
             state = if (preserveCurrentDraft) {
                 state.copy(
@@ -2032,7 +2033,14 @@ internal class AgentAppState(
             val prefix = RoleplayConversationReducer.rewriteHistory(homeState, messageId) ?: return
             val runId = "run-${UUID.randomUUID()}"
             launchConversationRun(
-                conversationId, runId, target.content, emptyList(), prefix, null, homeState.messages,
+                conversationId = conversationId,
+                runId = runId,
+                prompt = target.content,
+                images = emptyList(),
+                history = prefix,
+                userHistoryMessage = null,
+                originUserMessageId = null,
+                messages = homeState.messages,
                 homeState.copy(roleplayMessages = homeState.roleplayMessages.copy(
                     pendingRewrites = homeState.roleplayMessages.pendingRewrites + (runId to messageId),
                 )), homeState.reasoningEffort, operation = AgentRuntimeWire.OP_REWRITE_REPLY,
@@ -2062,6 +2070,8 @@ internal class AgentAppState(
             images = images,
             history = boundary.historyPrefix,
             userHistoryMessage = userHistoryMessage,
+            // 重生成沿用原持久化消息 → 同一 Task（R28），runId 新建
+            originUserMessageId = boundary.userMessage.id,
             messages = homeState.messages.take(boundary.userMessageIndex + 1),
             state = homeState.copy(
                 history = boundary.historyPrefix,
@@ -2090,6 +2100,7 @@ internal class AgentAppState(
         images: List<PendingImageUi>,
         history: List<AgentModelClient.ConversationMessage>,
         userHistoryMessage: AgentModelClient.ConversationMessage?,
+        originUserMessageId: String? = null,
         messages: List<AgentChatMessageUi>,
         state: AgentChatHomeUiState,
         reasoningEffort: ReasoningEffort,
@@ -2216,7 +2227,7 @@ internal class AgentAppState(
                         handoff = AgentRuntimeWire.EntryHandoff(
                             id = runId,
                             source = AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
-                            payload = conversationId,
+                            payload = AgentUiHandoffPayload.forChatRun(conversationId, originUserMessageId).toJson(),
                         ),
                     ),
                     onEvent = { event -> enqueueRunEvent(runId, event) },

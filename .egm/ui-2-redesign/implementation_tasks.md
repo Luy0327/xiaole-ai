@@ -17,7 +17,7 @@
 
 ## 包 2 执行模型（与包 1 可并行，包 3 依赖它）
 
-- [ ] T2.1 Chat Task ID 传播：`chat:<conversationId>:<originUserMessageId>` 写入 RunRequest/handoff/checkpoint/result/archive；旧记录回退 `(conversationId, runId)` → 改 `AgentRuntimeWire.kt`、`AgentAppState.kt`、`AgentRunCheckpointStore.kt`、`AgentRuntimeResultStore.kt`、`AgentRunArchiveStore.kt`
+- [x] T2.1 Chat Task ID 传播：`chat:<conversationId>:<originUserMessageId>` 随 handoff payload JSON 传播（checkpoint/result/archive 已有 payload 列，**无需 Room 迁移**）；派发=新消息新 Task、重生成=同消息同 Task、补充回合=新消息新 Task、旧记录回退 `(conversationId, runId)` → `ChatTaskId.kt`、`AgentUiHandoffPayload.kt`、`AgentContinuationBuilder.kt`、`AgentAppState.kt`（2026-12-05 完成；Robolectric 派发集成测试归 proot 批次）
 - [ ] T2.2 Decision event + continuation cursor：checkpoint 原子持久化后再发布待确认；decisionId 幂等 resolution → 改 runtime 事件与 checkpoint 通道
 - [ ] T2.3 scheduled checkpoint 扩展：接受 `SCHEDULED_TASK_HANDOFF_SOURCE`，保存 Decision + cursor → 改 `AgentRunCheckpointStore.kt`
 - [ ] T2.4 无人值守决策策略字段（等待并提醒/跳过本次）+ 旧记录迁移默认"等待"；misfire 策略保持独立 → 改 `ScheduledTaskModels.kt`、`ScheduledTaskEntities.kt`、`XiaoleDatabase.kt`（migration）、`ScheduledTaskEditorScreen.kt`

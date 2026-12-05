@@ -32,10 +32,14 @@ internal object AgentContinuationBuilder {
                 text = supplement,
                 createdAt = createdAt,
             )
+            // 补充输入是新的持久化用户消息 → 新 Task（R28），不继承原 Task ID。
+            val nextMessageId = AgentUiHandoffPayload(conversationId = payload.conversationId, promptSupplement = nextSupplement)
+                .promptMessageId(newRunId)
             original.copy(
                 id = newRunId,
                 payload = AgentUiHandoffPayload(
                     conversationId = payload.conversationId,
+                    taskId = ChatTaskId.of(payload.conversationId, nextMessageId),
                     promptSupplement = nextSupplement,
                 ).toJson(),
             )
