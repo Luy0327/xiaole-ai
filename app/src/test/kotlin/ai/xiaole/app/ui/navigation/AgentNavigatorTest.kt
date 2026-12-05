@@ -100,4 +100,35 @@ class AgentNavigatorTest {
             restoredStack.toList(),
         )
     }
+
+    @Test
+    fun deepLinkLandsInItsSectionWithoutDestroyingOtherSectionStacks() {
+        val backStack = navBackStackOf(AppRoute.Dashboard, AppRoute.Chat)
+        val navigator = AgentNavigator(backStack)
+        navigator.selectTopLevel(AppRoute.Workbench)
+        navigator.push(AppRoute.Terminal) // Workbench 栈存 [Workbench, Terminal]
+        navigator.selectTopLevel(AppRoute.Dashboard)
+
+        navigator.onDeepLink(AppRoute.TaskDetail("scheduled_task", "t-1"))
+
+        // 深链落位 Dashboard 栏：[Dashboard, TaskDetail]（直达，不保留目标后历史）
+        assertEquals(
+            listOf(AppRoute.Dashboard, AppRoute.TaskDetail("scheduled_task", "t-1")),
+            backStack.toList(),
+        )
+        // 其余栏的保存栈不动
+        navigator.selectTopLevel(AppRoute.Workbench)
+        assertEquals(listOf(AppRoute.Workbench, AppRoute.Terminal), backStack.toList())
+    }
+
+    @Test
+    fun pushAndReplacePersistSectionStacksImmediately() {
+        var saved = ""
+        val backStack = navBackStackOf(AppRoute.Dashboard)
+        val navigator = AgentNavigator(backStack, onSavedStacksChanged = { saved = it })
+        navigator.push(AppRoute.ScheduledTasks)
+        assertTrue("push 应立即保存映射，实际 saved=[$saved]", saved.contains("ScheduledTasks"))
+        navigator.onDeepLink(AppRoute.TaskDetail("root_task", "x"))
+        assertTrue("深链应立即保存映射", saved.contains("TaskDetail"))
+    }
 }

@@ -18,6 +18,25 @@ class AgentNavigator(
         if (route !in backStack) {
             backStack.add(route)
         }
+        saveSectionStacks()
+    }
+
+    /**
+     * 深链落位（WP5 条目 51）：把深链目标落进其所属栏的返回栈
+     * （该栏栈重建为 `[root, ..., route]`，其余栏的保存栈不动）。
+     */
+    fun onDeepLink(route: AppRoute) {
+        val root = route.topLevelRoot
+        // 落位后当前栈 = 目标栏栈；先把当前栏栈存好
+        (backStack.firstOrNull() as? AppRoute)?.let { current ->
+            if (current != root) sectionBackStacks[current] = backStack.map { it as AppRoute }
+        }
+        // 深链直达语义：栈 = [root, route]（不把旧历史垫在目标之下；根深链则 [root]）
+        val landed = if (route == root) listOf(root) else listOf(root, route)
+        sectionBackStacks[root] = landed
+        backStack.clear()
+        backStack.addAll(landed)
+        saveSectionStacks()
     }
 
     fun selectTopLevel(route: AppRoute) {
@@ -49,6 +68,7 @@ class AgentNavigator(
         } else {
             backStack.add(route)
         }
+        saveSectionStacks()
     }
 
     fun pop(): Boolean {
@@ -87,6 +107,11 @@ class AgentNavigator(
     )
 
     private fun saveSectionStacks() {
+        // 同步保存映射（WP5 条目 51）：任何栈变更都把当前栏的活跃栈实时写入映射，
+        // 重建时活跃栈与保存映射一致（snapshotFlow 调用方亦以此持久化）。
+        (backStack.firstOrNull() as? AppRoute)?.let { current ->
+            sectionBackStacks[current] = backStack.map { it as AppRoute }
+        }
         onSavedStacksChanged(savedSectionStacksJson())
     }
 
@@ -111,3 +136,15 @@ val AppRoute.isTopLevel: Boolean
         AppRoute.Security,
         AppRoute.Profile,
     )
+
+/**
+ * 路由的所属栏根（WP5 条目 51 深链落位用）：顶层路由即自身；详情/下钻页按
+ * 语义归栏（TaskDetail/TaskReport 归 Dashboard 任务域）；未识别的归 Dashboard。
+ */
+val AppRoute.topLevelRoot: AppRoute
+    get() = when {
+        isTopLevel -> this
+        this is AppRoute.TaskDetail || this is AppRoute.TaskReport -> AppRoute.Dashboard
+        this is AppRoute.ScheduledTasks || this is AppRoute.ScheduledTaskEditor -> AppRoute.Dashboard
+        else -> AppRoute.Dashboard
+    }
