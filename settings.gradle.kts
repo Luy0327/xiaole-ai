@@ -19,8 +19,14 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven {
+            url = uri("https://jitpack.io")
+            content {
+                includeGroup("com.github.topjohnwu.libsu")
+            }
+        }
     }
 }
 
-rootProject.name = "Eta"
+rootProject.name = "XiaoleAI"
 include(":app")

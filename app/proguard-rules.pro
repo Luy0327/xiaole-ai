@@ -24,7 +24,7 @@
 # 允许入口类混淆时，需要同步改写 java_init.list，避免 release 裁剪后模块失效。
 -dontwarn io.github.libxposed.annotation.**
 -adaptresourcefilecontents META-INF/xposed/java_init.list
--keep,allowoptimization,allowobfuscation class io.github.mangi.eta.ModuleMain {
+-keep,allowoptimization,allowobfuscation class ai.xiaole.app.ModuleMain {
     public <init>();
 }
 
@@ -38,19 +38,19 @@
 # 配置 key 是字符串常量并通过静态调用访问，不需要保留类名或成员名。
 
 # ── Release 日志策略 ────────────────────────────────────────────────────────
-# 仅删除 Eta 自有代码中的 Android VERBOSE/DEBUG 调用；INFO/WARN/ERROR 必须保留，
+# 仅删除 Xiaole 自有代码中的 Android VERBOSE/DEBUG 调用；INFO/WARN/ERROR 必须保留，
 # 第三方依赖的日志策略由依赖自身决定。
--maximumremovedandroidloglevel 3 class io.github.mangi.eta.** { *; }
+-maximumremovedandroidloglevel 3 class ai.xiaole.app.** { *; }
 
 # XposedModule.log 不是 android.util.Log，R8 无法通过上面的规则识别。
 # debug supplier 是纯观察 API；禁止在 supplier 内执行任何业务副作用。
--assumenosideeffects interface io.github.mangi.eta.core.AgentLogger {
+-assumenosideeffects interface ai.xiaole.app.core.AgentLogger {
     public abstract void debug(kotlin.jvm.functions.Function0);
 }
--assumenosideeffects class io.github.mangi.eta.core.AndroidAgentLogger {
+-assumenosideeffects class ai.xiaole.app.core.AndroidAgentLogger {
     public void debug(kotlin.jvm.functions.Function0);
 }
--assumenosideeffects class io.github.mangi.eta.core.ModuleLogger {
+-assumenosideeffects class ai.xiaole.app.core.ModuleLogger {
     public void debug(kotlin.jvm.functions.Function0);
 }
 
@@ -64,9 +64,9 @@
 -keepattributes SourceFile,LineNumberTable
 
 # app_process 通过固定类名启动受控的一方应用与虚拟屏操作入口。
--keep class io.github.mangi.eta.agent.phone.PhoneCommandMain {
+-keep class ai.xiaole.app.agent.phone.PhoneCommandMain {
     public static void main(java.lang.String[]);
 }
--keep class io.github.mangi.eta.agent.virtualdisplay.VirtualDisplayCommandMain {
+-keep class ai.xiaole.app.agent.virtualdisplay.VirtualDisplayCommandMain {
     public static void main(java.lang.String[]);
 }

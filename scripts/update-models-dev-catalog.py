@@ -23,7 +23,7 @@ def download_catalog() -> bytes:
     request = urllib.request.Request(
         CATALOG_URL,
         headers={
-            "User-Agent": "Eta-Catalog-Updater (+https://github.com/Mangi-11/Eta)",
+            "User-Agent": "Xiaole-Catalog-Updater (+https://github.com/Luy0327/xiaole-ai)",
             "Accept": "application/json",
             "Accept-Encoding": "identity",
         },

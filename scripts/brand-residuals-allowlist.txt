@@ -1,0 +1,18 @@
+# brand-residuals-allowlist.txt — 品牌残留扫描豁免清单
+# 仅下列文件/目录前缀的命中归入「豁免」类别；其余文件命中一律为真残留。
+# 规则：精确路径整行匹配；以 / 结尾的行按目录前缀匹配。
+# 依据：上位设计"上游版权和许可证归属继续保留"（LICENSE/NOTICES/署名/历史文档），
+#      散文体 Eta 品牌指称（README 与技术文档中的上游叙述），
+#      以及 EGM 工件目录（设计/评审文档中的历史引文，非产品代码）与扫描工具自身。
+
+LICENSE
+THIRD_PARTY_NOTICES.md
+README.md
+README_EN.md
+docs/WHY_ETA.md
+docs/WHY_XIAOLE_EN.md
+docs/TECHNICAL.md
+docs/AGENT_RUNTIME.md
+.egm/
+scripts/scan-brand-residuals.sh
+scripts/brand-residuals-allowlist.txt

@@ -38,13 +38,17 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <permission
-        android:name="io.github.mangi.eta.permission.CONTROL_ACCESSIBILITY_PROTECTION"
+        android:name="ai.xiaole.app.permission.CONTROL_ACCESSIBILITY_PROTECTION"
         android:protectionLevel="signature" />
 
-    <uses-permission android:name="io.github.mangi.eta.permission.CONTROL_ACCESSIBILITY_PROTECTION" />
+    <uses-permission android:name="ai.xiaole.app.permission.CONTROL_ACCESSIBILITY_PROTECTION" />
 
     <queries>
         <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="me.bmax.apatch" />
+        <package android:name="com.resukisu.resukisu" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
@@ -55,7 +59,7 @@
     </queries>
 
     <application
-        android:name=".EtaApp"
+        android:name=".XiaoleApp"
         android:allowBackup="false"
         android:description="@string/xposed_description"
         android:enableOnBackInvokedCallback="true"
@@ -71,7 +75,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.Eta"
+            android:theme="@style/Theme.Xiaole"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -92,17 +96,17 @@
         <activity
             android:name=".ui.screens.browser.AgentBrowserActivity"
             android:exported="false"
-            android:theme="@style/Theme.Eta"
+            android:theme="@style/Theme.Xiaole"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".agent.voice.EtaVoiceAssistActivity"
+            android:name=".agent.voice.XiaoleVoiceAssistActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"
             android:process=":voice"
             android:showWhenLocked="true"
-            android:theme="@style/Theme.EtaVoiceAssistBridge">
+            android:theme="@style/Theme.XiaoleVoiceAssistBridge">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -110,7 +114,7 @@
         </activity>
 
         <service
-            android:name=".agent.voice.EtaVoiceInteractionService"
+            android:name=".agent.voice.XiaoleVoiceInteractionService"
             android:exported="true"
             android:label="@string/voice_interaction_service_label"
             android:permission="android.permission.BIND_VOICE_INTERACTION"
@@ -124,12 +128,12 @@
         </service>
 
         <service
-            android:name=".agent.voice.EtaVoiceInteractionSessionService"
+            android:name=".agent.voice.XiaoleVoiceInteractionSessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
 
         <service
-            android:name=".agent.voice.EtaRecognitionService"
+            android:name=".agent.voice.XiaoleRecognitionService"
             android:exported="true"
             android:label="@string/recognition_service_label"
             android:permission="android.permission.BIND_SPEECH_RECOGNITION_SERVICE"
@@ -143,7 +147,7 @@
         </service>
 
         <service
-            android:name=".agent.voice.EtaAssistantOverlayService"
+            android:name=".agent.voice.XiaoleAssistantOverlayService"
             android:foregroundServiceType="microphone|mediaPlayback"
             android:exported="false" />
 
@@ -190,7 +194,7 @@
 
         <provider
             android:name=".agent.accessibility.AgentAccessibilityHealthProvider"
-            android:authorities="io.github.mangi.eta.accessibility.health"
+            android:authorities="ai.xiaole.app.accessibility.health"
             android:exported="true"
             android:grantUriPermissions="false"
             android:permission="android.permission.MANAGE_ACCESSIBILITY" />
@@ -212,13 +216,13 @@
         </receiver>
 
         <provider
-            android:name=".agent.imagegen.EtaFileProvider"
+            android:name=".agent.imagegen.XiaoleFileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/eta_file_paths" />
+                android:resource="@xml/xiaole_file_paths" />
         </provider>
     </application>
 

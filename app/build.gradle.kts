@@ -5,10 +5,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val releaseStoreFile = System.getenv("ETA_RELEASE_STORE_FILE")
-val releaseStorePassword = System.getenv("ETA_RELEASE_STORE_PASSWORD")
-val releaseKeyAlias = System.getenv("ETA_RELEASE_KEY_ALIAS")
-val releaseKeyPassword = System.getenv("ETA_RELEASE_KEY_PASSWORD")
+val releaseStoreFile = System.getenv("XIAOLE_RELEASE_STORE_FILE")
+val releaseStorePassword = System.getenv("XIAOLE_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("XIAOLE_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("XIAOLE_RELEASE_KEY_PASSWORD")
 val hasReleaseSigning = listOf(
     releaseStoreFile,
     releaseStorePassword,
@@ -23,14 +23,14 @@ java {
 }
 
 // CI 对非发版构建传入提交号，按 SemVer 构建元数据追加为 +<sha>，不影响版本先后；本地与发版构建不传
-val buildMetadata = providers.gradleProperty("eta.buildMetadata").orNull?.takeIf { it.isNotBlank() }
+val buildMetadata = providers.gradleProperty("xiaole.buildMetadata").orNull?.takeIf { it.isNotBlank() }
 require(buildMetadata == null || buildMetadata.matches(Regex("[0-9A-Za-z.-]+"))) {
-    "eta.buildMetadata 只能包含字母、数字、点和连字符"
+    "xiaole.buildMetadata 只能包含字母、数字、点和连字符"
 }
 val buildMetadataSuffix = buildMetadata?.let { "+$it" }.orEmpty()
 
 android {
-    namespace = "io.github.mangi.eta"
+    namespace = "ai.xiaole.app"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -39,7 +39,7 @@ android {
     ndkVersion = libs.versions.ndk.get()
 
     defaultConfig {
-        applicationId = "io.github.mangi.eta"
+        applicationId = "ai.xiaole.app"
         minSdk = 34
         targetSdk = 37
         // versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
@@ -91,6 +91,7 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
+        aidl = true
     }
 
     androidResources {
@@ -103,7 +104,7 @@ android {
         }
         jniLibs {
             useLegacyPackaging = true
-            keepDebugSymbols += setOf("**/libproot_exec.so", "**/libproot_loader.so", "**/libeta_pty.so")
+            keepDebugSymbols += setOf("**/libproot_exec.so", "**/libproot_loader.so", "**/libxiaole_pty.so")
         }
         resources {
             // 合并 Xposed 模块声明，避免 release 裁剪后模块入口失效
@@ -138,6 +139,26 @@ android {
                 "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
                 "--enable-native-access=ALL-UNNAMED",
             )
+            // 本机 Bionic 无法加载 robolectric-nativeruntime 的 glibc JNI（符号版本墙），
+            // 且 legacy SQLite 无 aarch64 支持（SQLiteLibraryLoader 架构映射直接抛异常）。
+            // 下列用例在类上声明了 NATIVE 图形/SQLite 模式（覆盖 robolectric.properties 的
+            // LEGACY/BINARY），会 UnsatisfiedLinkError（AgentImageCodecTest）甚至 SIGSEGV
+            // 拖垮整个测试进程（XiaoleWaveShaderTest）。
+            // 完整验证走 glibc proot 环境：./gradlew -PfullSuite=true …（见 docs/XIAOLE_RELEASE.md）。
+            if (providers.gradleProperty("fullSuite").orNull == "true") {
+                // glibc 环境（proot）：NATIVE 图形类照跑；SQLite 依赖 robolectric.properties
+                // 的 sqliteMode=NATIVE（legacy 模式无 aarch64 支持）。
+                // proot 下 JVM 原生层偶发 SIGABRT，按类 fork 隔离：崩溃只死单类、可定位。
+                it.forkEvery = 1
+            } else {
+                it.exclude(
+                    "**/BrowserScreenshotTest",
+                    "**/AgentImageCodecTest",
+                    "**/XiaoleWaveShaderTest",
+                    "**/XiaoleVoicePanelTouchTest",
+                    "**/CharacterRepositoryTest",
+                )
+            }
         }
     }
 }
@@ -146,7 +167,7 @@ androidComponents {
     onVariants { variant ->
         // 文件名只取 versionName：构建类型标记与 CI 构建元数据都由 versionNameSuffix 带出
         variant.outputs.forEach { output ->
-            output.outputFileName.set(output.versionName.map { "Eta-v$it.apk" })
+            output.outputFileName.set(output.versionName.map { "XiaoleAI-v$it.apk" })
         }
     }
 }
@@ -204,5 +225,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.json)
     testImplementation(libs.room.testing)
+    // Robolectric 沙箱在 Bionic 环境无法加载 manylinux JNI；conscrypt/图形/资源的
+    // 原生模式由 app/src/test/resources/robolectric.properties 统一关闭（conscryptMode=OFF 等）。
     testImplementation(libs.robolectric)
+    implementation(libs.libsu.service)
 }
