@@ -51,19 +51,37 @@ internal class RootWorkerRootService : RootService() {
         override fun fetchAuditRing(maxEvents: Int): Bundle = withCaller { uid, userId ->
             RootWorkerTransport.encodeAuditEvents(audit.tailFor(uid, userId, maxEvents))
         }
-        override fun startSession(bundle: Bundle?): Bundle = dispatch(bundle, ::handleSubmit)
-        override fun sessionInput(sessionTaskId: String?, data: ByteArray?): Bundle = withCaller { _, _ ->
-            // 通道调用：不入注册表，按会话句柄路由
-            Bundle().apply { putBoolean("accepted", data != null) }
+        override fun startSession(bundle: Bundle?): Bundle = dispatch(bundle, ::handleSessionStart)
+        override fun sessionInput(sessionTaskId: String?, data: ByteArray?): Bundle = withCaller { uid, userId ->
+            val accepted = data != null && supervisor.writeSessionInput(sessionTaskId.orEmpty(), data)
+            Bundle().apply {
+                putBoolean("accepted", accepted)
+                putInt("ownerUid", uid)
+                putInt("androidUserId", userId)
+            }
+        }
+        override fun sessionOutput(sessionTaskId: String?, maxBytes: Int): Bundle = withCaller { _, _ ->
+            val bytes = supervisor.readSessionOutput(sessionTaskId.orEmpty(), maxBytes.coerceIn(0, 256 * 1024))
+            Bundle().apply {
+                putByteArray("output", bytes ?: ByteArray(0))
+                putBoolean("eof", bytes != null && bytes.isEmpty())
+                putBoolean("known", bytes != null)
+                putInt("exit_code", supervisor.sessionExitCode(sessionTaskId.orEmpty()) ?: -1)
+            }
         }
         override fun sessionResize(sessionTaskId: String?, cols: Int, rows: Int): Bundle = withCaller { _, _ ->
             Bundle().apply { putBoolean("accepted", true) }
         }
         override fun cancelSession(sessionTaskId: String?): Bundle = withCaller { uid, userId ->
-            val cancelled = supervisor.cancel(sessionTaskId.orEmpty())
+            val taskId = sessionTaskId.orEmpty()
+            val cancelled = supervisor.cancel(taskId)
+            registry.cancel(RootWorkerTaskRegistry.Key(uid, userId, "terminal_session", taskId))
             Bundle().apply {
                 putBoolean("cancelled", cancelled)
-                putString("reasonCode", if (cancelled) RootWorkerReasonCodes.TASK_CANCELLED else RootWorkerReasonCodes.TASK_NOT_FOUND)
+                putString(
+                    "reasonCode",
+                    if (cancelled) RootWorkerReasonCodes.TASK_CANCELLED else RootWorkerReasonCodes.TASK_NOT_FOUND,
+                )
                 putInt("ownerUid", uid)
                 putInt("androidUserId", userId)
             }
@@ -110,6 +128,12 @@ internal class RootWorkerRootService : RootService() {
                     entry = entryFor(request),
                     deadlineElapsedRealtimeMs = deadline,
                     nowElapsed = { android.os.SystemClock.elapsedRealtime() },
+                    // FIXED_COMMAND 的 payload 即脚本本身，不再入 stdin；子进程入口的 payload 即 stdin
+                    input = if (request.operation == RootWorkerOperation.FIXED_COMMAND) {
+                        null
+                    } else {
+                        request.payload
+                    },
                 )
                 val terminal = when (outcome) {
                     is RootWorkerSupervisor.RunOutcome.Exited -> registry.complete(
@@ -123,21 +147,7 @@ internal class RootWorkerRootService : RootService() {
                     )
                 }
                 (terminal as? RootWorkerTaskRegistry.UpdateOutcome.Updated)?.result?.let { result ->
-                    audit.record(
-                        RootWorkerAudit.Event(
-                            ownerUid = uid,
-                            androidUserId = userId,
-                            sourceType = request.sourceType,
-                            sourceTaskId = request.sourceTaskId,
-                            workerTaskId = result.workerTaskId,
-                            generation = result.generation,
-                            operationName = request.operation.name,
-                            signerFingerprint = "",
-                            timestampMs = android.os.SystemClock.elapsedRealtime(),
-                            state = result.state,
-                            reasonCode = result.reasonCode,
-                        ),
-                    )
+                    audit.record(auditEvent(uid, userId, request, result))
                     return RootWorkerTransport.encodeResult(result)
                 }
                 RootWorkerTransport.encodeRejection(RootWorkerReasonCodes.TASK_STALE_GENERATION)
@@ -145,8 +155,67 @@ internal class RootWorkerRootService : RootService() {
         }
     }
 
-    private fun entryFor(request: RootWorkerRequest): RootWorkerSupervisor.Entry = when (request.operation) {
-        RootWorkerOperation.FIXED_COMMAND ->
+    /** 会话建立：入注册表（RUNNING 至会话结束）+ supervisor 开会话通道。 */
+    private fun handleSessionStart(request: RootWorkerRequest, uid: Int, userId: Int): Bundle {
+        if (lifecycle.isRefusingNewWork()) {
+            return RootWorkerTransport.encodeRejection(RootWorkerReasonCodes.WORKER_SELF_SUPERSEDED)
+        }
+        val key = RootWorkerTaskRegistry.Key(uid, userId, request.sourceType, request.sourceTaskId)
+        return when (val admission = registry.accept(request)) {
+            RootWorkerTaskRegistry.Admission.RejectedCapacity ->
+                RootWorkerTransport.encodeRejection(RootWorkerReasonCodes.TASK_REJECTED_CAPACITY)
+            is RootWorkerTaskRegistry.Admission.Conflict ->
+                RootWorkerTransport.encodeResult(admission.envelope)
+            is RootWorkerTaskRegistry.Admission.Duplicate ->
+                RootWorkerTransport.encodeResult(admission.result)
+            is RootWorkerTaskRegistry.Admission.Accepted -> {
+                val accepted = admission.result
+                registry.markRunning(key, accepted.workerTaskId, accepted.generation)
+                val channel = supervisor.openSession(
+                    taskId = "${request.sourceType}:${request.sourceTaskId}",
+                    entry = entryFor(request),
+                )
+                if (channel == null) {
+                    registry.complete(key, accepted.workerTaskId, accepted.generation, exitCode = -1)
+                    return RootWorkerTransport.encodeRejection(RootWorkerReasonCodes.WORKER_UNAVAILABLE)
+                }
+                audit.record(auditEvent(uid, userId, request, accepted))
+                RootWorkerTransport.encodeResult(accepted)
+            }
+        }
+    }
+
+    private fun auditEvent(
+        uid: Int,
+        userId: Int,
+        request: RootWorkerRequest,
+        result: RootWorkerResult,
+    ) = RootWorkerAudit.Event(
+        ownerUid = uid,
+        androidUserId = userId,
+        sourceType = request.sourceType,
+        sourceTaskId = request.sourceTaskId,
+        workerTaskId = result.workerTaskId,
+        generation = result.generation,
+        operationName = request.operation.name,
+        signerFingerprint = "",
+        timestampMs = android.os.SystemClock.elapsedRealtime(),
+        state = result.state,
+        reasonCode = result.reasonCode,
+    )
+
+    private fun entryFor(request: RootWorkerRequest): RootWorkerSupervisor.Entry = when {
+        request.sourceType == "terminal_session" ->
+            RootWorkerSupervisor.Entry.SessionShell(cols = 80, rows = 24)
+        request.sourceType in setOf("phone_tool", "virtual_display") ->
+            RootWorkerSupervisor.Entry.SubprocessMain(
+                className = when (request.sourceType) {
+                    "phone_tool" -> "ai.xiaole.app.agent.phone.PhoneCommandMain"
+                    else -> "ai.xiaole.app.agent.virtualdisplay.VirtualDisplayCommandMain"
+                },
+                args = emptyList(),
+            )
+        request.operation == RootWorkerOperation.FIXED_COMMAND ->
             RootWorkerSupervisor.Entry.FixedCommand(String(request.payload, Charsets.UTF_8))
         else -> RootWorkerSupervisor.Entry.SubprocessMain(className = request.sourceType, args = emptyList())
     }

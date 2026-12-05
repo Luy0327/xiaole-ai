@@ -23,6 +23,7 @@ internal interface IRootWorker {
     fun fetchAuditRing(maxEvents: Int): Bundle?
     fun startSession(bundle: Bundle?): Bundle?
     fun sessionInput(sessionTaskId: String?, data: ByteArray?): Bundle?
+    fun sessionOutput(sessionTaskId: String?, maxBytes: Int): Bundle?
     fun sessionResize(sessionTaskId: String?, cols: Int, rows: Int): Bundle?
     fun cancelSession(sessionTaskId: String?): Bundle?
     fun asBinder(): IBinder
@@ -77,6 +78,11 @@ internal interface IRootWorker {
                     reply?.writeNoException()
                     reply?.writeBundle(result)
                 }
+                TRANSACTION_sessionOutput -> {
+                    val result = sessionOutput(data.readString(), data.readInt())
+                    reply?.writeNoException()
+                    reply?.writeBundle(result)
+                }
                 TRANSACTION_cancelSession -> {
                     val result = cancelSession(data.readString())
                     reply?.writeNoException()
@@ -127,6 +133,12 @@ internal interface IRootWorker {
                 parcel.writeInt(rows)
             }
 
+        override fun sessionOutput(sessionTaskId: String?, maxBytes: Int): Bundle? =
+            transactWithBundle(TRANSACTION_sessionOutput) { parcel ->
+                parcel.writeString(sessionTaskId)
+                parcel.writeInt(maxBytes)
+            }
+
         override fun cancelSession(sessionTaskId: String?): Bundle? =
             transactWithBundle(TRANSACTION_cancelSession) { data -> data.writeString(sessionTaskId) }
 
@@ -158,6 +170,7 @@ internal interface IRootWorker {
         const val TRANSACTION_sessionInput = IBinder.FIRST_CALL_TRANSACTION + 6
         const val TRANSACTION_sessionResize = IBinder.FIRST_CALL_TRANSACTION + 7
         const val TRANSACTION_cancelSession = IBinder.FIRST_CALL_TRANSACTION + 8
+        const val TRANSACTION_sessionOutput = IBinder.FIRST_CALL_TRANSACTION + 9
     }
 }
 

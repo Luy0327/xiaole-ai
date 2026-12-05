@@ -47,6 +47,7 @@ class RootWorkerClientTest {
         override fun startSession(bundle: Bundle?): Bundle? = null
         override fun sessionInput(sessionTaskId: String?, data: ByteArray?): Bundle? = null
         override fun sessionResize(sessionTaskId: String?, cols: Int, rows: Int): Bundle? = null
+        override fun sessionOutput(sessionTaskId: String?, maxBytes: Int): Bundle? = null
         override fun cancelSession(sessionTaskId: String?): Bundle? = null
         override fun asBinder(): IBinder = Binder()
     }

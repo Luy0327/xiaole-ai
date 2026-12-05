@@ -3,6 +3,7 @@ package ai.xiaole.app.agent.rootworker
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * 薄监督者：worker 进程内唯一的子进程启动点（架构测试白名单成员）。
@@ -38,16 +39,39 @@ internal class RootWorkerSupervisor(
         fun waitFor(timeoutMs: Long): Int?
         fun destroyGroup()
         fun writeInput(bytes: ByteArray)
+        /** 会话输出流（泵读取）；一次性任务可不实现（返回 null）。 */
+        fun openOutput(): java.io.InputStream? = null
     }
 
     private val active = ConcurrentHashMap<String, LaunchedProcess>()
+    private val sessions = ConcurrentHashMap<String, SessionChannel>()
+
+    /** 会话通道：长驻进程 + 泵线程缓冲输出（pull 模型经 [readOutput] 供给）。 */
+    class SessionChannel internal constructor(
+        val taskId: String,
+        val process: RootWorkerSupervisor.LaunchedProcess,
+    ) {
+        internal val buffer = java.io.ByteArrayOutputStream()
+        @Volatile internal var eof = false
+        @Volatile internal var exitCode: Int? = null
+        internal val lock = Object()
+    }
 
     /** 执行任务（独立进程组）；deadlineMs 到点杀组，返回退出码或 null（超时）。 */
-    fun run(taskId: String, entry: Entry, deadlineElapsedRealtimeMs: Long?, nowElapsed: () -> Long): RunOutcome {
+    fun run(
+        taskId: String,
+        entry: Entry,
+        deadlineElapsedRealtimeMs: Long?,
+        nowElapsed: () -> Long,
+        input: ByteArray? = null,
+    ): RunOutcome {
         val process = runCatching { launcher.launch(entry, ptyLibrary()) }
             .getOrElse { return RunOutcome.LaunchFailed(it.message ?: "launch-failed") }
         active[taskId] = process
         try {
+            if (input != null) {
+                runCatching { process.writeInput(input) }
+            }
             val budget = deadlineElapsedRealtimeMs?.let { it - nowElapsed() } ?: Long.MAX_VALUE
             val exit = process.waitFor(budget.coerceAtLeast(0L))
             return if (exit == null) {
@@ -61,9 +85,75 @@ internal class RootWorkerSupervisor(
         }
     }
 
+    /**
+     * 打开会话（长驻进程组）：泵线程持续把 stdout 收入缓冲；输入经 [writeSessionInput]；
+     * 读取经 [readSessionOutput]（pull 模型）；关闭经 [cancel]（杀进程组）。
+     */
+    fun openSession(taskId: String, entry: Entry): SessionChannel? {
+        if (sessions.containsKey(taskId)) return sessions[taskId]
+        val process = runCatching { launcher.launch(entry, ptyLibrary()) }.getOrNull() ?: return null
+        val channel = SessionChannel(taskId, process)
+        sessions[taskId] = channel
+        thread(name = "xiaole-worker-session-$taskId", isDaemon = true) {
+            try {
+                val input = process.openOutput() ?: return@thread
+                val chunk = ByteArray(4096)
+                while (true) {
+                    val read = input.read(chunk)
+                    if (read < 0) break
+                    synchronized(channel.lock) {
+                        channel.buffer.write(chunk, 0, read)
+                        channel.lock.notifyAll()
+                    }
+                }
+            } catch (_: Throwable) {
+            } finally {
+                synchronized(channel.lock) {
+                    channel.eof = true
+                    channel.lock.notifyAll()
+                }
+            }
+        }
+        thread(name = "xiaole-worker-session-wait-$taskId", isDaemon = true) {
+            val exit = runCatching { process.waitFor(Long.MAX_VALUE) }.getOrNull()
+            synchronized(channel.lock) {
+                channel.exitCode = exit
+                channel.eof = true
+                channel.lock.notifyAll()
+            }
+        }
+        return channel
+    }
+
+    fun writeSessionInput(taskId: String, bytes: ByteArray): Boolean {
+        val channel = sessions[taskId] ?: return false
+        return runCatching { channel.process.writeInput(bytes) }.isSuccess
+    }
+
+    /** pull 读取：最多 maxBytes；阻塞至有数据或 EOF（等待上限 waitMs）。 */
+    fun readSessionOutput(taskId: String, maxBytes: Int, waitMs: Long = 100L): ByteArray? {
+        val channel = sessions[taskId] ?: return null
+        synchronized(channel.lock) {
+            if (channel.buffer.size() == 0 && !channel.eof) {
+                runCatching { channel.lock.wait(waitMs) }
+            }
+            if (channel.buffer.size() == 0) return if (channel.eof) ByteArray(0) else null
+            val count = minOf(maxBytes, channel.buffer.size())
+            val out = ByteArray(count)
+            val written = channel.buffer.toByteArray()
+            System.arraycopy(written, 0, out, 0, count)
+            channel.buffer.reset()
+            channel.buffer.write(written, count, written.size - count)
+            return out
+        }
+    }
+
+    fun sessionExitCode(taskId: String): Int? = sessions[taskId]?.exitCode
+
     /** 取消：杀整组（幂等；已在终态的任务由注册表保护不被覆盖）。 */
     fun cancel(taskId: String): Boolean {
-        val process = active.remove(taskId) ?: return false
+        val session = sessions.remove(taskId)
+        val process = active.remove(taskId) ?: session?.process ?: return false
         process.destroyGroup()
         return true
     }
@@ -84,7 +174,10 @@ internal class RootWorkerSupervisor(
 }
 
 /** 默认进程组发射器：`setsid` 包裹确保独立进程组，杀组用 `kill(-pgid)` 语义（destroyGroup）。 */
-internal class SystemProcessLauncher : RootWorkerSupervisor.ProcessLauncher {
+internal class SystemProcessLauncher(
+    /** 子进程入口的 CLASSPATH（app sourceDir，由 worker 侧包上下文提供）。 */
+    private val classPath: String? = null,
+) : RootWorkerSupervisor.ProcessLauncher {
     override fun launch(entry: RootWorkerSupervisor.Entry, ptyLibrary: File?): RootWorkerSupervisor.LaunchedProcess {
         val command = when (entry) {
             is RootWorkerSupervisor.Entry.FixedCommand -> listOf("sh", "-c", entry.script)
@@ -95,9 +188,12 @@ internal class SystemProcessLauncher : RootWorkerSupervisor.ProcessLauncher {
             ) + entry.args
             is RootWorkerSupervisor.Entry.SessionShell -> listOf("sh", "-i")
         }
-        val process = ProcessBuilder(listOf("setsid") + command)
+        val builder = ProcessBuilder(listOf("setsid") + command)
             .redirectErrorStream(false)
-            .start()
+        if (entry is RootWorkerSupervisor.Entry.SubprocessMain && classPath != null) {
+            runCatching { builder.environment()["CLASSPATH"] = classPath }
+        }
+        val process = builder.start()
         return object : RootWorkerSupervisor.LaunchedProcess {
             override val processId: Long = runCatching { process.pid() }.getOrDefault(-1L)
 
@@ -122,6 +218,8 @@ internal class SystemProcessLauncher : RootWorkerSupervisor.ProcessLauncher {
             override fun writeInput(bytes: ByteArray) {
                 process.outputStream.use { it.write(bytes) }
             }
+
+            override fun openOutput(): java.io.InputStream? = process.inputStream
         }
     }
 }
