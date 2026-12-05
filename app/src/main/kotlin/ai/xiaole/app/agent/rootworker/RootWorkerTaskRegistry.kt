@@ -175,6 +175,9 @@ internal class RootWorkerTaskRegistry(
         }
     }
 
+    @Synchronized
+    fun activeCount(): Int = records.count { !RootWorkerTaskTransitions.isTerminal(it.value.result.state) }
+
     private fun transition(
         key: Key,
         workerTaskId: String,

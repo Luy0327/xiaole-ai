@@ -101,4 +101,93 @@ internal object RootWorkerTransport {
             validation = RootWorkerContract.validate(decoded, nowElapsedRealtimeMs),
         )
     }
+
+    // ===== 结果侧编码（worker → app）=====
+
+    fun encodeResult(result: RootWorkerResult): Bundle = Bundle().apply {
+        putInt("ownerUid", result.ownerUid)
+        putInt("androidUserId", result.androidUserId)
+        putString("source_type", result.sourceType)
+        putString("source_task_id", result.sourceTaskId)
+        putString("worker_instance_id", result.workerInstanceId)
+        putString("worker_task_id", result.workerTaskId)
+        putLong("generation", result.generation)
+        putString("state", result.state.name)
+        putInt("exit_code", result.exitCode)
+        putByteArray("inline_tail", result.inlineTail)
+        putString("output_spool_id", result.outputSpoolId)
+        putBoolean("output_truncated", result.outputTruncated)
+        putString("reason_code", result.reasonCode)
+    }
+
+    fun decodeResult(bundle: Bundle?): RootWorkerResult? = runCatching {
+        requireNotNull(bundle)
+        RootWorkerResult(
+            ownerUid = bundle.getInt("ownerUid", -1),
+            androidUserId = bundle.getInt("androidUserId", -1),
+            sourceType = requireNotNull(bundle.getString("source_type")),
+            sourceTaskId = requireNotNull(bundle.getString("source_task_id")),
+            workerInstanceId = bundle.getString("worker_instance_id").orEmpty(),
+            workerTaskId = bundle.getString("worker_task_id").orEmpty(),
+            generation = bundle.getLong("generation"),
+            state = RootWorkerTaskState.valueOf(requireNotNull(bundle.getString("state"))),
+            exitCode = bundle.getInt("exit_code", -1),
+            inlineTail = bundle.getByteArray("inline_tail") ?: ByteArray(0),
+            outputSpoolId = bundle.getString("output_spool_id"),
+            outputTruncated = bundle.getBoolean("output_truncated", false),
+            reasonCode = bundle.getString("reason_code").orEmpty(),
+        )
+    }.getOrNull()
+
+    fun encodeQueryResult(result: RootWorkerQueryResult): Bundle = Bundle().apply {
+        when (result) {
+            is RootWorkerQueryResult.Found -> {
+                putString("query_kind", "FOUND")
+                putBundle("result", encodeResult(result.result))
+            }
+            is RootWorkerQueryResult.Tombstone -> {
+                putString("query_kind", "TOMBSTONE")
+                putString("reason_code", result.reasonCode)
+            }
+            RootWorkerQueryResult.NotFound -> putString("query_kind", "NOT_FOUND")
+            is RootWorkerQueryResult.Unreachable -> {
+                putString("query_kind", "UNREACHABLE")
+                putString("reason_code", result.reasonCode)
+            }
+        }
+    }
+
+    fun decodeQueryResult(bundle: Bundle?): RootWorkerQueryResult = when (bundle?.getString("query_kind")) {
+        "FOUND" -> decodeResult(bundle.getBundle("result"))
+            ?.let { RootWorkerQueryResult.Found(it) }
+            ?: RootWorkerQueryResult.Unreachable(RootWorkerReasonCodes.REQUEST_MALFORMED)
+        "TOMBSTONE" -> RootWorkerQueryResult.Tombstone(bundle.getString("reason_code").orEmpty())
+        "NOT_FOUND" -> RootWorkerQueryResult.NotFound
+        else -> RootWorkerQueryResult.Unreachable(RootWorkerReasonCodes.WORKER_UNAVAILABLE)
+    }
+
+    fun encodeRejection(reasonCode: String): Bundle = Bundle().apply {
+        putString("query_kind", "REJECTED")
+        putString("reason_code", reasonCode)
+    }
+
+    fun encodeHealth(activeTasks: Int, supervisorActive: Int): Bundle = Bundle().apply {
+        putInt("active_tasks", activeTasks)
+        putInt("supervisor_active", supervisorActive)
+        putInt("protocol_version", RootWorkerContract.CURRENT_PROTOCOL_VERSION)
+    }
+
+    fun encodeAuditEvents(events: List<RootWorkerAudit.Event>): Bundle = Bundle().apply {
+        putInt("event_count", events.size)
+        putStringArrayList(
+            "events",
+            ArrayList(events.map { event ->
+                listOf(
+                    event.sourceType, event.sourceTaskId, event.workerTaskId,
+                    event.generation.toString(), event.operationName,
+                    event.timestampMs.toString(), event.state?.name.orEmpty(), event.reasonCode,
+                ).joinToString("\t")
+            }),
+        )
+    }
 }

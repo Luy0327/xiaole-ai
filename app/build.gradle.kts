@@ -91,6 +91,8 @@ android {
     buildFeatures {
         buildConfig = true
         compose = true
+        // IRootWorker 现为手写 Binder 接口（AGP 9 AIDL 管线不收集 src/main/aidl、生成器空转）；
+        // 开关保留备将来切回 typed AIDL（协议语义两版一致）。
         aidl = true
     }
 
