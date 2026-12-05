@@ -71,4 +71,6 @@ internal data class ScheduledTaskRunEntity(
     val notified: Boolean,
     @ColumnInfo(name = "archive_conversation_key") val archiveConversationKey: String?,
     @ColumnInfo(name = "model_label") val modelLabel: String,
+    /** R30：待决 Decision 引用；旧记录迁移后为 NULL。 */
+    @ColumnInfo(name = "pending_decision_id") val pendingDecisionId: String? = null,
 )

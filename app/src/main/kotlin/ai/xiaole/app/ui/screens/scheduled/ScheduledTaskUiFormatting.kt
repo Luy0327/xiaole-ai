@@ -47,6 +47,10 @@ internal object ScheduledTaskUiFormatting {
                 AppStrings.get(R.string.scheduled_status_delivered, "已送达")
             ScheduledTaskRunStatus.NO_CHANGE ->
                 AppStrings.get(R.string.scheduled_status_no_change, "无变化")
+            ScheduledTaskRunStatus.WAITING_FOR_DECISION ->
+                AppStrings.get(R.string.run_status_awaiting_decision, "待你决定")
+            ScheduledTaskRunStatus.UNKNOWN_RESULT ->
+                AppStrings.get(R.string.run_status_unknown_result, "需先核对")
             ScheduledTaskRunStatus.SKIPPED ->
                 AppStrings.get(R.string.scheduled_status_skipped, "已跳过")
             ScheduledTaskRunStatus.FAILED ->

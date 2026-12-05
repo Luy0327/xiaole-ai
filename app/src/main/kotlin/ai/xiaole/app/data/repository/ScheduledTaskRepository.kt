@@ -2,6 +2,7 @@ package ai.xiaole.app.data.repository
 
 import android.content.Context
 import ai.xiaole.app.R
+import ai.xiaole.app.agent.scheduler.ScheduledDecisionFlow
 import ai.xiaole.app.agent.scheduler.ScheduledTaskAlarmScheduler
 import ai.xiaole.app.agent.scheduler.ScheduledTaskScheduleCalculator
 import ai.xiaole.app.core.AppStrings
@@ -271,6 +272,78 @@ internal object ScheduledTaskRepository {
         return FinishedRunCommit(task = updatedTask, autoDisabledNow = autoDisabled)
     }
 
+    /**
+     * R30：决策出现——按无人值守策略分流该 occurrence，并推进排期防止同一触发被重派。
+     * 待决 Decision 正文与续行 cursor 在 Runtime checkpoint（T2.3），此处只存引用。
+     * 待决/未知期间重复调用幂等返回现有记录。
+     */
+    suspend fun onDecisionRequested(
+        runId: String,
+        decisionId: String,
+        nowMs: Long = System.currentTimeMillis(),
+        context: Context? = null,
+    ): ScheduledTaskRun? {
+        val existing = getRun(runId, context) ?: return null
+        if (ScheduledDecisionFlow.blocksDuplicateDispatch(existing.status)) return existing
+        val task = getTask(existing.taskId, context) ?: return null
+        return when (ScheduledDecisionFlow.onDecisionRequested(task.unattendedPolicy)) {
+            ScheduledDecisionFlow.RequestedDecisionAction.AwaitDecision -> {
+                val waiting = ScheduledDecisionFlow.markWaiting(existing, decisionId)
+                // 推进排期：后续 occurrence 独立开跑，同一 occurrence 不再被闹钟/对账重派
+                recordRunFinished(waiting, advanceSchedule = true, nowMs = nowMs, context = context)
+                waiting
+            }
+            ScheduledDecisionFlow.RequestedDecisionAction.SkipOccurrence -> {
+                val skipped = existing.copy(
+                    status = ScheduledDecisionFlow.skipStatus(),
+                    summary = ScheduledDecisionFlow.skipSummary(),
+                    finishedAt = nowMs,
+                )
+                recordRunFinished(skipped, advanceSchedule = true, nowMs = nowMs, context = context)
+                skipped
+            }
+        }
+    }
+
+    /**
+     * R30：用户裁决——同一 runId 续行（续行由 Runtime 从 checkpoint 承担）或终止。
+     * 幂等：仅 WAITING_FOR_DECISION 可裁决；重复/迟到裁决返回现有记录不改状态。
+     * 续行后终态提交必须 `advanceSchedule = false`（排期已在进入待决时推进，防止双跳）。
+     */
+    suspend fun applyDecisionResolution(
+        runId: String,
+        action: ScheduledDecisionFlow.ResolvedDecisionAction,
+        nowMs: Long = System.currentTimeMillis(),
+        context: Context? = null,
+    ): ScheduledTaskRun? {
+        val existing = getRun(runId, context) ?: return null
+        if (existing.status != ScheduledTaskRunStatus.WAITING_FOR_DECISION) return existing
+        val resolved = ScheduledDecisionFlow.applyResolution(existing, action, nowMs)
+        when (action) {
+            ScheduledDecisionFlow.ResolvedDecisionAction.ContinueSameRun ->
+                dao(context).upsertRun(resolved.toEntity())
+            ScheduledDecisionFlow.ResolvedDecisionAction.EndRun ->
+                recordRunFinished(resolved, advanceSchedule = false, nowMs = nowMs, context = context)
+        }
+        return resolved
+    }
+
+    /**
+     * R30：checkpoint 丢失/损坏——转结果未知、保留 Decision 引用供人工处理；
+     * 该 occurrence 禁止重复派发，后续 occurrence 独立。
+     */
+    suspend fun markRunUnknownResult(
+        runId: String,
+        nowMs: Long = System.currentTimeMillis(),
+        context: Context? = null,
+    ): ScheduledTaskRun? {
+        val existing = getRun(runId, context) ?: return null
+        if (existing.status == ScheduledTaskRunStatus.UNKNOWN_RESULT) return existing
+        val unknown = ScheduledDecisionFlow.markUnknown(existing, nowMs)
+        recordRunFinished(unknown, advanceSchedule = true, nowMs = nowMs, context = context)
+        return unknown
+    }
+
     /** 进程重启或系统时间/时区变化时，清理上次进程残留的 running 状态并重算所有已启用任务的下次触发点。 */
     suspend fun reconcileAfterRestartOrClockChange(
         nowMs: Long = System.currentTimeMillis(),
@@ -286,13 +359,20 @@ internal object ScheduledTaskRepository {
         )
         val dangling = d.runningRuns()
         dangling.forEach { entity ->
-            d.upsertRun(
-                entity.copy(
-                    status = ScheduledTaskRunStatus.FAILED.wireValue,
-                    finishedAt = nowMs,
-                    summary = entity.summary.ifBlank { interruptedSummary },
-                )
-            )
+            when (ScheduledDecisionFlow.reconcileDisposition(ScheduledTaskRunStatus.fromWireValue(entity.status))) {
+                // 决策态（待确认/结果未知）由用户处理，不误杀；终态不动
+                ScheduledDecisionFlow.ReconcileDisposition.Keep,
+                ScheduledDecisionFlow.ReconcileDisposition.LeaveTerminal,
+                -> Unit
+                ScheduledDecisionFlow.ReconcileDisposition.MarkDanglingFailed ->
+                    d.upsertRun(
+                        entity.copy(
+                            status = ScheduledTaskRunStatus.FAILED.wireValue,
+                            finishedAt = nowMs,
+                            summary = entity.summary.ifBlank { interruptedSummary },
+                        ),
+                    )
+            }
         }
         val tasks = d.allTasks().map { it.toDomain() }
         tasks.forEach { task ->
@@ -413,7 +493,7 @@ internal object ScheduledTaskRepository {
             updatedAt = updatedAt,
         )
 
-    private fun ScheduledTaskRunEntity.toDomain(): ScheduledTaskRun =
+    internal fun ScheduledTaskRunEntity.toDomain(): ScheduledTaskRun =
         ScheduledTaskRun(
             id = id,
             taskId = taskId,
@@ -426,9 +506,10 @@ internal object ScheduledTaskRepository {
             notified = notified,
             archiveConversationKey = archiveConversationKey,
             modelLabel = modelLabel,
+            pendingDecisionId = pendingDecisionId,
         )
 
-    private fun ScheduledTaskRun.toEntity(): ScheduledTaskRunEntity =
+    internal fun ScheduledTaskRun.toEntity(): ScheduledTaskRunEntity =
         ScheduledTaskRunEntity(
             id = id,
             taskId = taskId,
@@ -441,5 +522,6 @@ internal object ScheduledTaskRepository {
             notified = notified,
             archiveConversationKey = archiveConversationKey,
             modelLabel = modelLabel,
+            pendingDecisionId = pendingDecisionId,
         )
 }

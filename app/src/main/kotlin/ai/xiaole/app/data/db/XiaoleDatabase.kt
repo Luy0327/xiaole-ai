@@ -28,7 +28,7 @@ import androidx.room.migration.Migration
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
     ],
-    version = 32,
+    version = 33,
     exportSchema = false,
 )
 internal abstract class XiaoleDatabase : RoomDatabase() {
@@ -78,6 +78,7 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
                         MIGRATION_29_30,
                         MIGRATION_30_31,
                         MIGRATION_31_32,
+                        MIGRATION_32_33,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -232,6 +233,13 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
         internal val MIGRATION_31_32 = Migration(31, 32) { database ->
             database.execSQL(
                 "ALTER TABLE scheduled_tasks ADD COLUMN unattended_policy TEXT NOT NULL DEFAULT 'wait_and_remind'"
+            )
+        }
+
+        internal val MIGRATION_32_33 = Migration(32, 33) { database ->
+            // R30：待决 Decision 引用列，旧记录为 NULL（不猜测关联）
+            database.execSQL(
+                "ALTER TABLE scheduled_task_runs ADD COLUMN pending_decision_id TEXT"
             )
         }
 

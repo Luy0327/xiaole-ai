@@ -66,6 +66,7 @@ class XiaoleDatabaseMigrationTest {
                 XiaoleDatabase.MIGRATION_29_30,
                 XiaoleDatabase.MIGRATION_30_31,
                 XiaoleDatabase.MIGRATION_31_32,
+                XiaoleDatabase.MIGRATION_32_33,
             )
             .build()
         try {

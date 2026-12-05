@@ -142,6 +142,10 @@ data class ScheduledTaskCapabilities(
 @Serializable
 enum class ScheduledTaskRunStatus(val wireValue: String) {
     RUNNING("running"),
+    /** R30：已生成待决 Decision 且已原子持久化，等待用户处理；不重复派发本次触发。 */
+    WAITING_FOR_DECISION("waiting_for_decision"),
+    /** R30：checkpoint 丢失/损坏，不猜测续行；转人工处理，禁止再次派发该 occurrence。 */
+    UNKNOWN_RESULT("unknown_result"),
     DELIVERED("delivered"),
     NO_CHANGE("no_change"),
     SKIPPED("skipped"),
@@ -149,7 +153,7 @@ enum class ScheduledTaskRunStatus(val wireValue: String) {
     TIMEOUT("timeout"),
     CANCELLED("cancelled");
 
-    val isTerminal: Boolean get() = this != RUNNING
+    val isTerminal: Boolean get() = this != RUNNING && this != WAITING_FOR_DECISION && this != UNKNOWN_RESULT
     val isSuccess: Boolean get() = this == DELIVERED || this == NO_CHANGE
     val countsAsFailure: Boolean get() = this == FAILED || this == TIMEOUT
 
@@ -237,6 +241,8 @@ data class ScheduledTaskRun(
     val notified: Boolean = false,
     val archiveConversationKey: String? = null,
     val modelLabel: String = "",
+    /** R30：待决 Decision 的**引用**（正文与续行 cursor 在 Runtime checkpoint）；旧记录为 null。 */
+    val pendingDecisionId: String? = null,
 ) {
     val durationMs: Long?
         get() = finishedAt?.let { (it - startedAt).coerceAtLeast(0L) }
