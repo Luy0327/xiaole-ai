@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * 输出在读取时即截断，但仍持续排空管道，避免子进程因缓冲区写满而挂起。
  */
-internal class BoundedRootCommandExecutor(
+internal open class BoundedRootCommandExecutor(
     private val logger: AgentLogger,
     /** su 二进制；默认走 PATH，RootAccess 探测会传入管理器路径候选（如 `/data/adb/ksu/bin/su`）。 */
     private val suCommand: String = "su",
@@ -23,7 +23,7 @@ internal class BoundedRootCommandExecutor(
     private val activeProcesses = ConcurrentHashMap.newKeySet<Process>()
     private val closed = AtomicBoolean(false)
 
-    fun execute(
+    open fun execute(
         command: String,
         timeoutMillis: Long = DEFAULT_TIMEOUT_MS,
         maxOutputBytes: Int = DEFAULT_MAX_OUTPUT_BYTES,

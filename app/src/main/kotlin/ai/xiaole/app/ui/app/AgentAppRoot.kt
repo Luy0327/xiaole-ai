@@ -1,5 +1,6 @@
 package ai.xiaole.app.ui.app
 
+import ai.xiaole.app.agent.rootworker.RootCommandGatewayAdapter
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -741,7 +742,7 @@ fun AgentAppRoot(
                                             "background" -> {
                                                 if (RootAccess.isGranted && Build.MANUFACTURER.lowercase() in setOf("oppo", "realme", "oneplus")) {
                                                     uiScope.launch(Dispatchers.IO) {
-                                                        BoundedRootCommandExecutor(AndroidAgentLogger).use {
+                                                        RootCommandGatewayAdapter().use {
                                                             it.execute(
                                                                 "am start --user current -n " +
                                                                     "com.oplus.battery/com.oplus.powermanager.fuelgaue.PowerControlActivity " +

@@ -2,6 +2,10 @@ package ai.xiaole.app
 
 import android.content.Context
 import ai.xiaole.app.agent.device.RootAccess
+import ai.xiaole.app.agent.rootworker.AndroidSignerResolver
+import ai.xiaole.app.agent.rootworker.RootTaskSubmissionLedger
+import ai.xiaole.app.agent.rootworker.RootWorkerRuntime
+import ai.xiaole.app.data.datastore.RootTaskLedgerDataStore
 import ai.xiaole.app.agent.skill.SkillRuntime
 import ai.xiaole.app.agent.terminal.TerminalRuntime
 import ai.xiaole.app.agent.voice.asr.SpeechOssUpload
@@ -47,6 +51,16 @@ internal class AppContainer(
     fun initialize() {
         TerminalRuntime.initialize(appContext)
         RootAccess.initialize(appContext)
+        // Root worker 运行时（唯一特权执行入口的持有者；见 WP3 RootWorkerRuntime）
+        RootWorkerRuntime.install(
+            RootWorkerRuntime(
+                context = appContext,
+                signerResolver = AndroidSignerResolver(appContext.packageManager),
+                ledger = RootTaskSubmissionLedger(
+                    RootTaskLedgerDataStore(java.io.File(appContext.filesDir, "root_task_ledger.tsv")),
+                ),
+            ),
+        )
         SettingsDataStore.init(appContext)
 
         val predictiveBackEnabled = runBlocking(Dispatchers.IO) {

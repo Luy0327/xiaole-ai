@@ -1,5 +1,6 @@
 package ai.xiaole.app.agent.tool
 
+import ai.xiaole.app.agent.rootworker.RootCommandGatewayAdapter
 import android.content.Context
 import android.view.Display
 import ai.xiaole.app.XiaoleApp
@@ -114,7 +115,7 @@ internal class AgentLocalTools(
 
     private val browserSessionRef = lazy { browserSession ?: AgentBrowserSession() }
     private val deviceController = RootShellDeviceController(logger, screenshotExcludedPackages, rootAvailable)
-    private val rootCommandExecutor = BoundedRootCommandExecutor(logger, rootAvailable = rootAvailable)
+    private val rootCommandExecutor = RootCommandGatewayAdapter()
     private val structuredDeviceTools = AgentStructuredDeviceTools(
         context = context,
         logger = logger,

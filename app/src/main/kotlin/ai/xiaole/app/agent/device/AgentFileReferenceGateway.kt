@@ -1,5 +1,7 @@
 package ai.xiaole.app.agent.device
 
+import ai.xiaole.app.agent.rootworker.executeFixedCommand
+
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -26,13 +28,13 @@ internal class AgentFileReferenceGateway(
 ) {
     constructor(logger: AgentLogger) : this(
         executeRootCommand = { command ->
-            BoundedRootCommandExecutor(logger).use { executor ->
-                executor.execute(
-                    command = command,
-                    timeoutMillis = VALIDATION_TIMEOUT_MS,
-                    maxOutputBytes = MAX_VALIDATION_OUTPUT_BYTES,
-                )
-            }
+            val runtime = ai.xiaole.app.agent.rootworker.RootWorkerRuntime.get()
+                ?: error("RootWorkerRuntime 未初始化")
+            runtime.gateway.executeFixedCommand(
+                command = command,
+                timeoutMillis = VALIDATION_TIMEOUT_MS,
+                maxOutputBytes = MAX_VALIDATION_OUTPUT_BYTES,
+            )
         }
     )
 
@@ -45,13 +47,13 @@ internal class AgentFileReferenceGateway(
         importDocument = { uri -> importDocumentUri(context.applicationContext, uri) },
         rootAvailable = rootAvailable,
         executeRootCommand = { command ->
-            BoundedRootCommandExecutor(logger, rootAvailable = rootAvailable).use { executor ->
-                executor.execute(
-                    command = command,
-                    timeoutMillis = VALIDATION_TIMEOUT_MS,
-                    maxOutputBytes = MAX_VALIDATION_OUTPUT_BYTES,
-                )
-            }
+            val runtime = ai.xiaole.app.agent.rootworker.RootWorkerRuntime.get()
+                ?: error("RootWorkerRuntime 未初始化")
+            runtime.gateway.executeFixedCommand(
+                command = command,
+                timeoutMillis = VALIDATION_TIMEOUT_MS,
+                maxOutputBytes = MAX_VALIDATION_OUTPUT_BYTES,
+            )
         },
     )
 
