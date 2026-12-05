@@ -203,6 +203,13 @@
   <string name="appearance_theme_system">跟随系统</string>
   <string name="appearance_theme_light">浅色</string>
   <string name="appearance_theme_dark">深色</string>
+  <string name="appearance_theme_family">主题族</string>
+  <string name="appearance_theme_family_warm">温暖</string>
+  <string name="appearance_theme_family_professional">专业</string>
+  <string name="appearance_night_comfort">夜间舒适</string>
+  <string name="appearance_night_comfort_off">关闭</string>
+  <string name="appearance_night_comfort_on">手动开启</string>
+  <string name="appearance_night_comfort_auto">随暗光时段自动</string>
   <string name="appearance_monet">Monet 取色</string>
   <string name="appearance_monet_summary">可用时使用系统动态取色</string>
   <string name="appearance_palette_style">色彩风格</string>

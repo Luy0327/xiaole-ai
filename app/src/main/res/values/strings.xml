@@ -202,6 +202,13 @@
   <string name="appearance_theme_system">Follow system</string>
   <string name="appearance_theme_light">Light</string>
   <string name="appearance_theme_dark">Dark</string>
+  <string name="appearance_theme_family">Theme family</string>
+  <string name="appearance_theme_family_warm">Warm</string>
+  <string name="appearance_theme_family_professional">Professional</string>
+  <string name="appearance_night_comfort">Night comfort</string>
+  <string name="appearance_night_comfort_off">Off</string>
+  <string name="appearance_night_comfort_on">On</string>
+  <string name="appearance_night_comfort_auto">Auto (night hours)</string>
   <string name="appearance_monet">Monet colors</string>
   <string name="appearance_monet_summary">Use system dynamic colors when available</string>
   <string name="appearance_palette_style">Color style</string>

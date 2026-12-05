@@ -202,6 +202,13 @@
   <string name="appearance_theme_system">跟隨系統</string>
   <string name="appearance_theme_light">淺色</string>
   <string name="appearance_theme_dark">深色</string>
+  <string name="appearance_theme_family">主題族</string>
+  <string name="appearance_theme_family_warm">溫暖</string>
+  <string name="appearance_theme_family_professional">專業</string>
+  <string name="appearance_night_comfort">夜間舒適</string>
+  <string name="appearance_night_comfort_off">關閉</string>
+  <string name="appearance_night_comfort_on">手動開啟</string>
+  <string name="appearance_night_comfort_auto">隨暗光時段自動</string>
   <string name="appearance_monet">Monet 取色</string>
   <string name="appearance_monet_summary">可用時使用系統動態取色</string>
   <string name="appearance_palette_style">色彩風格</string>

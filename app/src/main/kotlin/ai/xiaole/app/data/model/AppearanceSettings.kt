@@ -5,6 +5,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class AppearanceSettings(
     val themeMode: AppearanceThemeMode = AppearanceThemeMode.SYSTEM,
+    val themeFamily: AppearanceThemeFamily = AppearanceThemeFamily.WARM,
+    val nightComfort: AppearanceNightComfort = AppearanceNightComfort.OFF,
     val monetEnabled: Boolean = false,
     val paletteStyle: AppearancePaletteStyle = AppearancePaletteStyle.TONAL_SPOT,
     val accentColor: AppearanceAccentColor = AppearanceAccentColor.SYSTEM,
@@ -13,6 +15,30 @@ data class AppearanceSettings(
     val swipeDismissEnabled: Boolean = true,
     val predictiveBackEnabled: Boolean = true,
 )
+
+@Serializable
+enum class AppearanceThemeFamily(val persistedValue: String) {
+    WARM("warm"),
+    PROFESSIONAL("professional");
+
+    companion object {
+        fun fromPersistedValue(value: String?): AppearanceThemeFamily =
+            entries.firstOrNull { it.persistedValue == value } ?: WARM
+    }
+}
+
+/** 夜间舒适档（design_draft §7 P52）：仅深色下生效，只降背景与面亮度。 */
+@Serializable
+enum class AppearanceNightComfort(val persistedValue: String) {
+    OFF("off"),
+    ON("on"),
+    AUTO("auto");
+
+    companion object {
+        fun fromPersistedValue(value: String?): AppearanceNightComfort =
+            entries.firstOrNull { it.persistedValue == value } ?: OFF
+    }
+}
 
 @Serializable
 enum class AppearanceThemeMode(val persistedValue: String) {

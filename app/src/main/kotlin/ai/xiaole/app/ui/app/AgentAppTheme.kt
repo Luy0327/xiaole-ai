@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import ai.xiaole.app.data.model.AppearanceAccentColor
 import ai.xiaole.app.data.model.AppearancePaletteStyle
 import ai.xiaole.app.data.model.AppearanceSettings
+import ai.xiaole.app.data.model.AppearanceThemeFamily
 import ai.xiaole.app.data.model.AppearanceThemeMode
 import ai.xiaole.app.ui.components.DemandSceneBackdrop
 import ai.xiaole.app.ui.components.TopLayerHost
@@ -34,6 +35,7 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.platformDynamicColors
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
+import java.util.Calendar
 
 @Composable
 fun AgentAppTheme(
@@ -85,20 +87,42 @@ fun AgentAppTheme(
     MiuixTheme(controller = controller) {
         val baseColors = MiuixTheme.colorScheme
         val pureBlack = appearance.monetEnabled && appearance.pureBlackEnabled && isDark
-        val themedColors = remember(baseColors, pureBlack, isDark) {
+        // UI 2.0 六变体令牌（design_draft §9.1）：非动态取色时整套色彩语义来自 Ui2Tokens。
+        // 动态取色（Monet）保留既有行为，其 R23 确定性回退在后续批次接入。
+        val nightHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val tokens = remember(appearance.themeFamily, appearance.nightComfort, isDark, nightHour) {
+            Ui2Tokens.of(
+                family = when (appearance.themeFamily) {
+                    AppearanceThemeFamily.WARM -> Ui2ThemeFamily.WARM
+                    AppearanceThemeFamily.PROFESSIONAL -> Ui2ThemeFamily.PROFESSIONAL
+                },
+                isDark = isDark,
+                nightComfort = resolveNightComfortActive(appearance.nightComfort, isDark, nightHour),
+            )
+        }
+        val themedColors = remember(baseColors, pureBlack, isDark, tokens, appearance.monetEnabled) {
             when {
                 pureBlack -> baseColors.copy(
                     background = Color.Black,
                     surface = Color.Black,
                 )
-                isDark -> baseColors.copy(
+                appearance.monetEnabled && isDark -> baseColors.copy(
                     background = Color(0xFF06111F),
                     surface = Color(0xFF081A2D),
                     onBackground = Color(0xFFEAF7FF),
                     onSurface = Color(0xFFEAF7FF),
                     primary = Color(0xFF52D6FF),
                 )
-                else -> baseColors
+                appearance.monetEnabled -> baseColors
+                else -> baseColors.copy(
+                    background = tokens.bgPage,
+                    surface = tokens.surface1,
+                    onBackground = tokens.textPrimary,
+                    onSurface = tokens.textPrimary,
+                    primary = tokens.primaryFill,
+                    error = tokens.danger,
+                    onSurfaceVariantSummary = tokens.textSecondary,
+                )
             }
         }
 
@@ -106,6 +130,7 @@ fun AgentAppTheme(
             CompositionLocalProvider(
                 LocalContentColor provides themedColors.onBackground,
                 LocalAppearanceSettings provides appearance,
+                LocalUi2ColorTokens provides tokens,
             ) {
                 if (provideGlassHost) {
                     val surfaceColor = themedColors.surface

@@ -15,8 +15,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.AppearanceAccentColor
+import ai.xiaole.app.data.model.AppearanceNightComfort
 import ai.xiaole.app.data.model.AppearancePaletteStyle
 import ai.xiaole.app.data.model.AppearanceSettings
+import ai.xiaole.app.data.model.AppearanceThemeFamily
 import ai.xiaole.app.data.model.AppearanceThemeMode
 import ai.xiaole.app.data.repository.AppearanceSettingsRepository
 import ai.xiaole.app.ui.app.LocalAppearanceSettings
@@ -45,6 +47,17 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         stringResource(R.string.appearance_theme_system),
         stringResource(R.string.appearance_theme_light),
         stringResource(R.string.appearance_theme_dark),
+    )
+    val themeFamilies = AppearanceThemeFamily.entries
+    val themeFamilyLabels = listOf(
+        stringResource(R.string.appearance_theme_family_warm),
+        stringResource(R.string.appearance_theme_family_professional),
+    )
+    val nightComfortModes = AppearanceNightComfort.entries
+    val nightComfortLabels = listOf(
+        stringResource(R.string.appearance_night_comfort_off),
+        stringResource(R.string.appearance_night_comfort_on),
+        stringResource(R.string.appearance_night_comfort_auto),
     )
     val paletteStyles = AppearancePaletteStyle.entries
     val paletteLabels = listOf(
@@ -85,6 +98,17 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     .padding(bottom = 12.dp),
             ) {
                 GlassDropdownPreference(
+                    title = stringResource(R.string.appearance_theme_family),
+                    items = themeFamilyLabels,
+                    selectedIndex = appearance.themeFamily.ordinal,
+                    backdrop = backdrop,
+                    onSelectedIndexChange = { index ->
+                        themeFamilies.getOrNull(index)?.let { family ->
+                            update { current -> current.copy(themeFamily = family) }
+                        }
+                    },
+                )
+                GlassDropdownPreference(
                     title = stringResource(R.string.appearance_theme_mode),
                     items = themeModeLabels,
                     selectedIndex = appearance.themeMode.ordinal,
@@ -92,6 +116,17 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     onSelectedIndexChange = { index ->
                         themeModes.getOrNull(index)?.let { mode ->
                             update { current -> current.copy(themeMode = mode) }
+                        }
+                    },
+                )
+                GlassDropdownPreference(
+                    title = stringResource(R.string.appearance_night_comfort),
+                    items = nightComfortLabels,
+                    selectedIndex = appearance.nightComfort.ordinal,
+                    backdrop = backdrop,
+                    onSelectedIndexChange = { index ->
+                        nightComfortModes.getOrNull(index)?.let { mode ->
+                            update { current -> current.copy(nightComfort = mode) }
                         }
                     },
                 )
