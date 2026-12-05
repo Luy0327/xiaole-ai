@@ -19,10 +19,10 @@
 
 - [x] T2.1 Chat Task ID 传播：`chat:<conversationId>:<originUserMessageId>` 随 handoff payload JSON 传播（checkpoint/result/archive 已有 payload 列，**无需 Room 迁移**）；派发=新消息新 Task、重生成=同消息同 Task、补充回合=新消息新 Task、旧记录回退 `(conversationId, runId)` → `ChatTaskId.kt`、`AgentUiHandoffPayload.kt`、`AgentContinuationBuilder.kt`、`AgentAppState.kt`（2026-12-05 完成；Robolectric 派发集成测试归 proot 批次）
 - [x] T2.2 Decision 事件 + 幂等裁决：`PendingDecision`（六字段最小元数据 + OnReject 二选一）、`DecisionResolutionLedger`（decisionId 幂等）、`PendingDecisionGate`（先持久化成功才发布）；`AgentEvent.DecisionRequired/DecisionResolved` 进既有事件通道（wire 编解码 + checkpoint/恢复投影 + 消息/浮层投影分支）；顺带修复 codec 的 Int/Long 往返缺陷（`resolvedAt` 等时间戳丢失）→ `decision/` 包、`AgentEvent.kt`、`AgentRuntimeWire.kt`（2026-12-05 完成。宿主定向运行下 Robolectric 类首方法必吃 setup 阶段 native 加载失败，属 glibc 环境墙，断言验证以 proot 门为准）
-- [ ] T2.3 scheduled checkpoint 扩展：接受 `SCHEDULED_TASK_HANDOFF_SOURCE`，保存 Decision + cursor → 改 `AgentRunCheckpointStore.kt`
-- [ ] T2.4 无人值守决策策略字段（等待并提醒/跳过本次）+ 旧记录迁移默认"等待"；misfire 策略保持独立 → 改 `ScheduledTaskModels.kt`、`ScheduledTaskEntities.kt`、`XiaoleDatabase.kt`（migration）、`ScheduledTaskEditorScreen.kt`
-- [ ] T2.5 `ScheduledTaskRun` 增 `WAITING_FOR_DECISION` + `pending_decision_id`；Scheduler 等待/恢复/防重复派发 → 改 `ScheduledTaskEntities.kt`、`ScheduledTaskRunner.kt`
-- [ ] T2.6 任务投影接入：`DeviceTaskProjection` 从 Runtime/Scheduler/归档取键，inbox 数据源统一 → 改 `ui/state/DeviceTaskProjection.kt` 及调用点
+- [x] T2.3 scheduled checkpoint 扩展：接受 scheduled handoff（仅承载待决 Decision 时）、Decision+续行 cursor 单事务原子持久化后才发布、按 runId 恢复 API、裁决按 decisionId 幂等写事件流 → `AgentRunCheckpointStore.kt` + 2 测试（14 纯 JVM 红→绿；7 DB 级 proot 门）（2026-12-05 子代理完成、集成审查通过）
+- [x] T2.4 无人值守决策策略字段：`ScheduledTaskUnattendedPolicy{WAIT_AND_REMIND,SKIP_OCCURRENCE}` 默认等待、Room v31→32 迁移（旧记录=等待）、P36 二选一控件、三语字符串；misfire 策略保持独立 → 5 测试红→绿 + 迁移测试（proot 门）（2026-12-05 子代理完成、越界 2 文件审查接受）
+- [ ] T2.5 `ScheduledTaskRun` 增 `WAITING_FOR_DECISION` + `pending_decision_id`；Scheduler 等待/恢复/防重复派发（消费 T2.3 恢复 API + T2.4 策略）→ 改 `ScheduledTaskEntities.kt`、`ScheduledTaskRunner.kt`
+- [x] T2.6 任务投影接入：三源取键装配（活跃 chat / scheduled / 归档结果）、Task ID 回退链、去重与稳定顺序、纯 JVM 注入式设计 → `DeviceTaskProjectionSources.kt` + 15 测试（2026-12-05 子代理完成；集成修复：回退键禁止携带 payload 原文，3 用例红→绿）
 - [ ] 包 2 验收：Task ID 稳定/新消息区分/旧记录回退、Decision 跨进程恢复同 runId 续行、无重复派发、后续 occurrence 独立（对应 §13.1 脚本的自动化测试）
 
 ## 包 3 核心界面与五条主流程（依赖包 1、2）
@@ -38,4 +38,7 @@
 ## 已知风险
 
 * R30（scheduled Decision 续行契约）未独立复审：由 T2.2/T2.3/T2.5 的测试钉死行为。
+* T2.3 遗留：①`resolvePendingDecision` 与 recorder 的 sortIndex 并发写竞争（当前 scheduled 不经 recorder，chat 半边接线时须明确事件写入归属）；②严格解码对未知事件类型判"损坏"→ 结果未知（版本偏斜会增加人工处理量，符合"不猜测续行"）；③7 个 DB 级用例待 proot 门验证。
+* T2.4 遗留：运行时行为（等待→P35 队列/S02、跳过→已跳过）在 T2.5 落地；迁移链 6→32 待 proot 门确认。
+* T2.6 遗留：外部助手任务的 sourceType 命名（对话/定时/系统 三来源）待 T3.4 P35 定名后收口；生产接线（Store→RunRecord）随 P35。
 * Robolectric 环境性失败需 stash 基线判别；全量构建走 `scripts/proot-gradle.sh -PfullSuite=true`。
