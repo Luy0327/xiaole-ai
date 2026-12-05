@@ -153,13 +153,15 @@ android {
                 // proot 下 JVM 原生层偶发 SIGABRT，按类 fork 隔离：崩溃只死单类、可定位。
                 it.forkEvery = 1
             } else {
-                it.exclude(
-                    "**/BrowserScreenshotTest",
-                    "**/AgentImageCodecTest",
-                    "**/XiaoleWaveShaderTest",
-                    "**/XiaoleVoicePanelTouchTest",
-                    "**/CharacterRepositoryTest",
-                )
+                // exclude(PatternFilterable) 在当前 Gradle 下按类文件路径匹配、形如
+                // "**/Name" 的模式不生效，导致上述崩溃类照跑；改用 test filter 按全限定类名排除。
+                it.filter {
+                    excludeTestsMatching("ai.xiaole.app.agent.browser.BrowserScreenshotTest")
+                    excludeTestsMatching("ai.xiaole.app.agent.media.AgentImageCodecTest")
+                    excludeTestsMatching("ai.xiaole.app.agent.voice.ui.XiaoleWaveShaderTest")
+                    excludeTestsMatching("ai.xiaole.app.agent.voice.ui.XiaoleVoicePanelTouchTest")
+                    excludeTestsMatching("ai.xiaole.app.data.repository.CharacterRepositoryTest")
+                }
             }
         }
     }
