@@ -1,5 +1,6 @@
 package ai.xiaole.app.agent.terminal
 
+import ai.xiaole.app.agent.rootworker.executeFixedCommand
 import ai.xiaole.app.core.AgentLogger
 
 import android.content.Context
@@ -485,13 +486,23 @@ internal class DetachedTaskSupervisor(
                 oneShotSupervisor.buildLinuxPayload(rootfs, script, linuxSharedMountsProvider())
             }
         }
+        // root：走 Root worker 一次性命令（WP4 条目 42——不再直启 su；单流语义与
+        // 既有 redirectErrorStream(true) 对齐）；user：本地 sh（无特权）。
+        if (identity == "root") {
+            val runtime = ai.xiaole.app.agent.rootworker.RootWorkerRuntime.get()
+                ?: return OneShotShellResult(-1, ByteArray(0), "Root worker 不可用".toByteArray())
+            val result = runtime.gateway.executeFixedCommand(
+                command = payload,
+                timeoutMillis = timeoutSeconds * 1000,
+            )
+            return OneShotShellResult(
+                if (result.timedOut) -2 else result.exitCode,
+                result.stdout.toByteArray(Charsets.UTF_8),
+                if (result.timedOut) "命令执行超时".toByteArray() else ByteArray(0),
+            )
+        }
         val process = runCatching {
-            val builder = if (identity == "root") {
-                ProcessBuilder("su", "-c", payload)
-            } else {
-                ProcessBuilder("sh", "-c", payload)
-            }
-            builder.redirectErrorStream(true).start()
+            ProcessBuilder("sh", "-c", payload).redirectErrorStream(true).start()
         }.getOrElse {
             return OneShotShellResult(-1, ByteArray(0), (it.message ?: "无法启动进程").toByteArray())
         }
