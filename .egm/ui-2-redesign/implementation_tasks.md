@@ -8,8 +8,8 @@
 
 - [x] T1.1 六变体语义令牌常量（§9.1 全表：面/边框/遮罩/态层/阴影/分割线，温暖/专业 × 浅/深/夜间）→ `ui/app/Ui2Tokens.kt`（2026-12-05 完成）
 - [x] T1.2 `AgentAppTheme` 接入主题族（温暖/专业）× 深浅 × 夜间舒适档；夜间只降背景与大面积面亮度（R10）→ `AgentAppTheme.kt`、`AppearanceThemeLocals.kt`、`Ui2ThemeVariant.kt`、`AppearanceSettings.kt`（新增 `themeFamily`/`nightComfort`，旧数据默认值兼容）、P52 选择器 + 三语字符串（2026-12-05 完成）
-- [ ] T1.3 `StatusColors` 统一 schema：运行态 13+1 / 证据 4 / 风险 3 / 健康 3，形状（三重标识之一）+ 常驻文字 → 改 `ui/components/StatusColors.kt`
-- [ ] T1.4 字体 T1–T5 + 等宽映射、密度令牌（一槽一值，8dp 网格）→ 改 `ui/components/XiaoleFonts.kt`、新增间距令牌
+- [x] T1.3 `StatusColors` 统一 schema：运行态 13+1 / 证据 4 / 风险 3 / 健康 3，形状（三重标识之一）+ 常驻文字 → `ui/components/StatusColors.kt`（StatusMatrix/StatusShape/StatusTokenRole + 三语常驻文字，2026-12-05 完成；形状绘制组件随 T3 落地）
+- [x] T1.4 字体 T1–T5 + 等宽映射、密度令牌（一槽一值，8dp 网格）→ `XiaoleFonts.kt`（Ui2TypeScale）+ `ui/app/Ui2Metrics.kt`（圆角/间距/密度表，2026-12-05 完成；P52 密度切换控件随 T3 接线）
 - [x] T1.5 对比度测试：六变体逐令牌 ≥4.5:1（文字）/ ≥3:1（非文本），bg-page 与 surface-1 两层实测 + §9.1 锚点值 → `Ui2TokensContrastTest`（2026-12-05 完成）
 - [ ] 包 1 验收：主题切换六变体可用、对比度测试全过、既有界面不破版（快速子集构建通过）
 
