@@ -12,6 +12,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * 只执行 Xiaole 内部构造的固定 Root 命令。调用方不得把模型参数直接拼成脚本。
  *
+ * **过渡终态（WP4 条目 37 收尾）**：本类的 su 执行能力仅剩 [RootAccess] 白名单探测
+ * （`id -u` 探活——探测必须在 App 进程直试 su，早于 worker 引导）；一般 Root 执行一律
+ * 走 `RootExecutionGateway`（唯一特权入口），[ai.xiaole.app.agent.rootworker.RootCommandGatewayAdapter]
+ * 覆写 `execute` 转投 gateway、自身不启 su。[Result] 形状保留为调用面契约。
+ * 架构门槛见 `RootWorkerArchitectureTest`（su 直启白名单扫描）。
+ *
  * 输出在读取时即截断，但仍持续排空管道，避免子进程因缓冲区写满而挂起。
  */
 internal open class BoundedRootCommandExecutor(
