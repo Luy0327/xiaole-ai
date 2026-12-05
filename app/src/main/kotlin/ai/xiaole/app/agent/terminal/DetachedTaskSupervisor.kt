@@ -472,7 +472,7 @@ internal class DetachedTaskSupervisor(
      * 裸启动器：不经过 [ShellProcessSupervisor] 的托管壳（壳的 wait 与退出清理正是守护任务要逃离的回收语义），
      * 只做启动、输出收集与超时防御。Linux 环境仍复用同一套 unshare + chroot 包装。
      */
-    private fun launchRaw(
+    internal fun launchRaw(
         identity: String,
         environment: TerminalEnvironment,
         script: String,

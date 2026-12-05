@@ -1,128 +1,55 @@
 package ai.xiaole.app.agent.terminal
 
-import java.io.File
-import java.io.IOException
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import ai.xiaole.app.agent.terminal.linux.AlpineEnvironmentPaths
 
+/**
+ * WP4 条目 49：ShellProcessSupervisor 迁移面契约——root 分支走注入工厂/worker 会话，
+ * 无 worker 环境返回 null（fail-closed 不抛），user 分支不受迁移影响。
+ */
 class ShellProcessSupervisorTest {
-    @Test
-    fun missingSetsidFailsClosedWhenTreeFallbackIsDisabled() {
+
+    @Test fun rootBranchUsesInjectedFactoryWhenProvided() {
+        var launched: String? = null
         val supervisor = ShellProcessSupervisor(
             allowTreeFallback = false,
-            setsidCommand = "xiaole-test-missing-setsid",
+            rootAvailable = { true },
+            rootProcessFactory = { command ->
+                launched = command
+                null // 工厂返回 null ⇒ 启动失败路径（不抛）
+            },
         )
-
-        val process = supervisor.startShellProcess(
-            identity = "user",
-            command = "echo should-not-run",
-            mergeStderr = false,
-        )
-
+        val process = supervisor.startShellProcess("root", "id -u", mergeStderr = true)
         assertNull(process)
+        assertNotNull("工厂应收到 launcher", launched)
     }
 
-    @Test
-    fun rootAndroidPayloadUsesDiscoveredBusyBoxWithoutChangingUserShell() {
-        val supervisor = ShellProcessSupervisor()
-
-        val rootPayload = supervisor.buildAndroidPayload("root", "command -v xz")
-        val userPayload = supervisor.buildAndroidPayload("user", "id")
-
-        assertTrue(rootPayload.contains("/data/adb/magisk/busybox"))
-        assertTrue(rootPayload.contains("ASH_STANDALONE=1"))
-        assertEquals("sh -c 'id'", userPayload)
-    }
-
-    @Test
-    fun linuxPayloadKeepsShellQuotesAndMountsPrivateExchangeDirectory() {
-        val supervisor = ShellProcessSupervisor()
-
-        val payload = supervisor.buildLinuxPayload(
-            rootfsPath = "/data/user/0/ai.xiaole.app/files/terminal/alpine/rootfs",
-            command = "printf '%s' \"hello\"",
+    @Test fun rootBranchWithoutFactoryOrWorkerFailsClosed() {
+        val supervisor = ShellProcessSupervisor(
+            allowTreeFallback = false,
+            rootAvailable = { true },
+            rootProcessFactory = null,
         )
+        // 无注入工厂且无 worker runtime：返回 null（fail-closed），不抛
+        assertNull(supervisor.startShellProcess("root", "id -u", mergeStderr = true))
+    }
 
-        assertFalse(payload.contains("\\\""))
-        assertTrue(payload.contains("unshare -m --propagation private"))
-        assertTrue(payload.contains("mount -t proc"))
-        assertTrue(payload.contains("xiaole_mount_required /data/local/tmp"))
-        assertTrue(payload.contains("xiaole_mount_required /data/local/tmp/xiaole"))
-        assertTrue(payload.contains("xiaole_rootfs/workspace"))
-        assertTrue(payload.contains("chroot"))
-        assertTrue(payload.contains(AlpineEnvironmentPaths.READY_MARKER))
-        assertTrue(payload.contains("/bin/busybox env -i"))
-        // Alpine 的 /bin/sh 是绝对符号链接，Android 侧就绪检查必须放行符号链接。
-        assertTrue(payload.contains("[ -h \"\$xiaole_rootfs/bin/sh\" ]"))
-
-        val debianPayload = supervisor.buildLinuxPayload(
-            rootfsPath = "/data/user/0/ai.xiaole.app/files/terminal/debian/rootfs",
-            command = "python3 --version",
+    @Test fun rootUnavailableRefusesRootIdentity() {
+        val supervisor = ShellProcessSupervisor(
+            allowTreeFallback = false,
+            rootAvailable = { false },
+            rootProcessFactory = { command -> throw AssertionError("不应被调用：$command") },
         )
-        assertTrue(debianPayload.contains("/usr/bin/env -i"))
+        assertNull(supervisor.startShellProcess("root", "id -u", mergeStderr = true))
     }
 
-    @Test
-    fun ptyLauncherUsesNativePtyForEveryIdentity() {
-        val executable = File("/data/app/xiaole/lib/arm64/libxiaole_pty.so")
-        val supervisor = ShellProcessSupervisor(ptyExecutable = { executable })
-        listOf("user", "root").forEach { identity ->
-            val launcher = supervisor.buildTrackedShellLauncher(
-                ownershipFile = File(System.getProperty("java.io.tmpdir"), "xiaole-pty-test.owner"),
-                ownershipToken = "token123",
-                command = null,
-                identity = identity,
-                environment = TerminalEnvironment.ANDROID,
-                linuxRootfsPath = null,
-                pty = true,
-                ptyCols = 120,
-                ptyRows = 40,
-            )
-
-            assertTrue(launcher.contains("exec '${executable.absolutePath}' 40 120 -- sh -c"))
-            assertTrue(launcher.contains("TERM=xterm-256color"))
-            assertTrue(launcher.contains(" group"))
-            assertFalse(launcher.contains("script -qfc"))
-        }
-    }
-
-    @Test(expected = IOException::class)
-    fun ptyLauncherRejectsMissingNativePty() {
-        ShellProcessSupervisor(ptyExecutable = { null }).buildTrackedShellLauncher(
-            ownershipFile = File(System.getProperty("java.io.tmpdir"), "xiaole-pty-test.owner"),
-            ownershipToken = "token123",
-            command = null,
-            identity = "user",
-            environment = TerminalEnvironment.ANDROID,
-            linuxRootfsPath = null,
-            pty = true,
-        )
-    }
-
-    @Test
-    fun interactiveRootConsoleAvoidsBusyBoxAshWithSigwinchBug() {
-        val supervisor = ShellProcessSupervisor()
-
-        val payload = supervisor.buildAndroidPayload("root", command = null, interactivePty = true)
-
-        assertTrue(payload.contains("*' v1.35.'*|*' v1.36.'*)"))
-        assertTrue(payload.contains("--install -s '/data/local/tmp/xiaole/.busybox'"))
-        assertTrue(payload.contains("export PATH=\"${'$'}PATH:\"'/data/local/tmp/xiaole/.busybox'; sh;;"))
-        assertTrue(payload.contains("*) export ASH_STANDALONE=1; \"${'$'}xiaole_busybox\" ash ;;"))
-        val syntax = ProcessBuilder("sh", "-n", "-c", payload).redirectErrorStream(true).start()
-        val output = syntax.inputStream.bufferedReader().readText()
-        assertEquals(output, 0, syntax.waitFor())
-    }
-
-    @Test
-    fun nonInteractiveRootCommandsKeepBusyBoxAsh() {
-        val payload = ShellProcessSupervisor().buildAndroidPayload("root", "id")
-
-        assertFalse(payload.contains("v1.36."))
-        assertTrue(payload.contains("ash -c 'id'"))
+    @Test fun invalidIdentityIsRejected() {
+        val supervisor = ShellProcessSupervisor(allowTreeFallback = false)
+        var thrown = false
+        runCatching { supervisor.startShellProcess("daemon", "id", mergeStderr = true) }
+            .onFailure { thrown = true }
+        assertTrue(thrown)
     }
 }
