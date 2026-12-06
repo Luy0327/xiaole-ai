@@ -5,6 +5,8 @@ import ai.xiaole.app.agent.runtime.archive.AgentRunArchiveStore
 import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
 import ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload
 import ai.xiaole.app.agent.runtime.archive.AgentRuntimeResultStore
+import ai.xiaole.app.agent.runtime.receipt.AgentActionReceipt
+import ai.xiaole.app.agent.runtime.receipt.AgentActionReceiptStore
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeClient
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
 import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
@@ -883,10 +885,29 @@ fun AgentAppRoot(
                                         }
                                         is AgentHomeAction.RegenerateMessage -> {
                                             val impact = agentState.messageRevisionImpact(action.id)
-                                            if (agentState.homeState.roleplay != null || impact?.laterTurnCount == 0) {
-                                                agentState.regenerateMessage(action.id)
-                                            } else if (impact != null) {
-                                                messageRegenerateTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
+                                            uiScope.launch {
+                                                val taskId = agentState.receiptTaskIdForMessage(action.id)
+                                                val receipts = withContext(Dispatchers.IO) {
+                                                    taskId?.let { id ->
+                                                        AgentActionReceiptStore.list(context, taskId = id, limit = 5)
+                                                            .filter {
+                                                                it.domain == ai.xiaole.app.autonomy.AutonomyDomain.EXTERNAL_ACTIONS ||
+                                                                    it.domain == ai.xiaole.app.autonomy.AutonomyDomain.PAYMENTS ||
+                                                                    !it.reversible
+                                                            }
+                                                    }.orEmpty()
+                                                }
+                                                if (receipts.isNotEmpty()) {
+                                                    messageRegenerateTarget = MessageMutationTarget(
+                                                        messageId = action.id,
+                                                        laterTurnCount = impact?.laterTurnCount ?: 0,
+                                                        receipts = receipts,
+                                                    )
+                                                } else if (agentState.homeState.roleplay != null || impact?.laterTurnCount == 0) {
+                                                    agentState.regenerateMessage(action.id)
+                                                } else if (impact != null) {
+                                                    messageRegenerateTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
+                                                }
                                             }
                                         }
                                         is AgentHomeAction.BranchConversation ->
@@ -1613,14 +1634,29 @@ fun AgentAppRoot(
     var retainedRegenerate by remember { mutableStateOf<MessageMutationTarget?>(null) }
     messageRegenerateTarget?.let { retainedRegenerate = it }
     val regenerateSummary = retainedRegenerate?.let { target ->
-        if (target.laterTurnCount == 0) {
-            stringResource(R.string.conversation_regenerate_current_turn)
-        } else {
-            pluralStringResource(
-                R.plurals.conversation_regenerate_later_turns,
-                target.laterTurnCount,
-                target.laterTurnCount,
+        buildString {
+            append(
+                if (target.laterTurnCount == 0) {
+                    stringResource(R.string.conversation_regenerate_current_turn)
+                } else {
+                    pluralStringResource(
+                        R.plurals.conversation_regenerate_later_turns,
+                        target.laterTurnCount,
+                        target.laterTurnCount,
+                    )
+                },
             )
+            if (target.receipts.isNotEmpty()) {
+                append("\n\n")
+                append(stringResource(R.string.ui2_rerun_receipts_message, target.receipts.size))
+                target.receipts.forEach { receipt ->
+                    append('\n')
+                    append("• ")
+                    append(receipt.summary.take(140))
+                }
+                append("\n\n")
+                append(stringResource(R.string.ui2_rerun_receipts_note))
+            }
         }
     }
     GlassDialog(
@@ -1655,6 +1691,7 @@ private val CorePermissionAttentionIds = setOf(
 private data class MessageMutationTarget(
     val messageId: String,
     val laterTurnCount: Int,
+    val receipts: List<AgentActionReceipt> = emptyList(),
 )
 
 private data class DecisionQueueItem(

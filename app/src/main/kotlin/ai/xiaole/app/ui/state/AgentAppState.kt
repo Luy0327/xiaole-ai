@@ -33,6 +33,7 @@ import ai.xiaole.app.ui.components.chat.applyDecisionEvent
 import ai.xiaole.app.ui.components.chat.DecisionActionGate
 import ai.xiaole.app.ui.components.decision.DecisionUiState
 import ai.xiaole.app.agent.runtime.AgentConversationIdentity
+import ai.xiaole.app.agent.runtime.ChatTaskId
 import ai.xiaole.app.agent.runtime.AgentConversationIdentity.archiveConversationId
 import ai.xiaole.app.agent.browser.BrowserSessionRegistry
 import ai.xiaole.app.agent.runtime.AgentExecutionService
@@ -2029,6 +2030,17 @@ internal class AgentAppState(
         updateConversation(conversationId, revised)
         refreshConversationSummaries()
         persistConversations()
+    }
+
+    /** 供宿主在“重新生成”前定位同一 Chat Task 的成功动作回执。 */
+    fun receiptTaskIdForMessage(messageId: String): String? {
+        val conversationId = selectedConversationId ?: return null
+        val userMessageId = if (homeState.roleplay != null) {
+            return null
+        } else {
+            revisionBoundary(messageId)?.userMessage?.id ?: return null
+        }
+        return ChatTaskId.of(conversationId, userMessageId)
     }
 
     fun regenerateMessage(messageId: String) {
