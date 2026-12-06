@@ -32,4 +32,5 @@
     <string name="ui2_decision_reject_skip_message">不會執行此動作，本次執行會跳過它並繼續後面的步驟。</string>
     <string name="ui2_decision_write_failed">未能寫入決策結果；本次仍在等待，可重試。</string>
     <string name="ui2_decision_queue_position">第 %1$d/%2$d 件待確認</string>
+    <string name="ui2_decision_resume_unavailable">執行端已不在了。這次動作是否已經發生無法確認，已轉為結果未知；請先核對，不能直接重跑。</string>
 </resources>

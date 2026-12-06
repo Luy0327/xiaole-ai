@@ -1395,6 +1395,28 @@ fun AgentAppRoot(
                                                 action = flowAction,
                                                 context = context,
                                             )
+                                            val active = AgentRuntimeClient(context, AndroidAgentLogger)
+                                                .queryActiveRuns()
+                                            val stillExecuting = active is AgentRuntimeClient.ActiveRunsQuery.Known &&
+                                                current.runId in active.runIds
+                                            if (!stillExecuting) {
+                                                // 裁决已落盘但执行端不在：不能显示“运行中”，按副作用未知处理。
+                                                ScheduledTaskRepository.markRunUnknownResult(
+                                                    runId = current.runId,
+                                                    context = context,
+                                                )
+                                            }
+                                            stillExecuting
+                                        } else {
+                                            true
+                                        }
+                                    }.let { stillExecuting ->
+                                        if (!stillExecuting) {
+                                            Toast.makeText(
+                                                context,
+                                                resources.getString(R.string.ui2_decision_resume_unavailable),
+                                                Toast.LENGTH_LONG,
+                                            ).show()
                                         }
                                     }
                                     PendingDecisionNotificationCenter.resolve(context, current.decisionId)
