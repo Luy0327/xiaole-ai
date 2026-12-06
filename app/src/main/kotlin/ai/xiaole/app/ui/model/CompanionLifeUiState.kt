@@ -21,6 +21,7 @@ data class CompanionLifeUiState(
     val plans: List<CompanionLifePlanUi> = emptyList(),
     val diary: String = "",
     val dream: String = "",
+    val growth: List<String> = emptyList(),
     val notice: String? = null,
 )
 

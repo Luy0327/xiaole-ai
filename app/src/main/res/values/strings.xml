@@ -1776,4 +1776,6 @@
   <string name="person_memory_recall_run">Test</string>
   <string name="person_memory_recall_empty">No memories matched.</string>
   <string name="person_memory_recall_placeholder">e.g. Shanghai, birthday, work</string>
+  <string name="companion_life_growth">Growth</string>
+  <string name="companion_life_empty_growth">No growth events yet.</string>
 </resources>

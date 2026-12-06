@@ -18,6 +18,7 @@ import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.core.safeLogType
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.repository.CharacterRepository
+import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import ai.xiaole.app.data.repository.companion.CompanionLifeRepository
 import ai.xiaole.app.ui.model.CompanionLifePlanUi
 import ai.xiaole.app.ui.model.CompanionLifeUiState
@@ -44,7 +45,8 @@ internal class CompanionLifeStore(
                 val owner = resolveOwner()
                 val snapshot = CompanionLifeService(CompanionLifeRepository.get(appContext))
                     .ensureToday(owner.key)
-                Loaded(owner.label, snapshot)
+                val growth = CompanionGrowthRepository.get(appContext).recent(owner.key, 10)
+                Loaded(owner.label, snapshot, growth)
             }.fold(
                 onSuccess = { loaded ->
                     val snapshot = loaded.snapshot
@@ -61,6 +63,9 @@ internal class CompanionLifeStore(
                             },
                             diary = snapshot.diary?.content.orEmpty(),
                             dream = snapshot.dream?.content.orEmpty(),
+                            growth = loaded.growth.map {
+                                "${java.text.SimpleDateFormat("MM-dd", java.util.Locale.getDefault()).format(java.util.Date(it.occurredAt))} · ${it.summary}"
+                            },
                             notice = null,
                         )
                     }
@@ -156,5 +161,9 @@ internal class CompanionLifeStore(
     }
 
     private data class OwnerLabel(val key: MemoryOwnerKey, val label: String)
-    private data class Loaded(val label: String, val snapshot: CompanionLifeService.Snapshot)
+    private data class Loaded(
+        val label: String,
+        val snapshot: CompanionLifeService.Snapshot,
+        val growth: List<ai.xiaole.app.data.repository.companion.CompanionLifeEvent>,
+    )
 }

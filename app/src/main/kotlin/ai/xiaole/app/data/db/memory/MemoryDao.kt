@@ -80,6 +80,12 @@ internal interface MemoryDao {
     suspend fun activeAtoms(ownerKey: String): List<MemoryAtomEntity>
 
     @Query(
+        "SELECT * FROM memory_atoms WHERE owner_key = :ownerKey AND canonical_key = :canonicalKey " +
+            "AND state = 'active' ORDER BY confidence DESC, updated_at DESC LIMIT 1"
+    )
+    suspend fun activeByCanonicalKey(ownerKey: String, canonicalKey: String): MemoryAtomEntity?
+
+    @Query(
         "SELECT * FROM memory_atoms WHERE owner_key = :ownerKey AND fact_key = :factKey " +
             "AND state = 'active' LIMIT 1"
     )

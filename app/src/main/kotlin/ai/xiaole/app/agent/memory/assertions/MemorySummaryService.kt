@@ -25,9 +25,10 @@ internal class MemorySummaryService(
         model: String,
     ): MemorySummarySaveResult? {
         sources.captureConversation(conversationId)
+        // 失败窗口不能算作已处理，否则这次总结会永久跳过；ready/partial/pending 视为已完成。
         val last = database.memoryDao()
             .summaries(owner.value, conversationId)
-            .firstOrNull()
+            .firstOrNull { it.state != "failed" }
             ?.windowEnd
         val eligible = database.memoryDao().sourcesForConversation(conversationId)
             .filter { it.ownerKey == owner.value && it.occurredAt > (last ?: 0L) }

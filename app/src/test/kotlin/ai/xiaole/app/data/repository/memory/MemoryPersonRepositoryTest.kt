@@ -10,6 +10,9 @@ import androidx.room.Room
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.agent.memory.people.MemoryPerson
 import ai.xiaole.app.data.db.XiaoleDatabase
+import ai.xiaole.app.data.db.memory.MemoryAtomEntity
+import ai.xiaole.app.data.db.memory.MemoryAtomEvidenceEntity
+import ai.xiaole.app.agent.memory.core.MemoryAtomState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -57,6 +60,58 @@ class MemoryPersonRepositoryTest {
         assertEquals(70, repository.get(MemoryOwnerKey.Assistant)?.weight)
         assertEquals(created.personId, updated.personId)
         assertEquals(createdAt, database.memoryDao().person("assistant")!!.createdAt)
+    }
+
+    @Test
+    fun refreshWeightIsAutomaticUnlessManuallyCorrected(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = MemoryOwnerKey.Assistant
+        repository.ensureDefault(owner)
+        val dao = database.memoryDao()
+        dao.insertAtom(
+            MemoryAtomEntity(
+                atomId = "atom-1",
+                ownerKey = owner.value,
+                subject = "user",
+                predicate = "preference",
+                objectText = "喜欢上海",
+                representation = "用户喜欢上海",
+                confidence = 0.9,
+                importance = 50,
+                state = MemoryAtomState.ACTIVE.name.lowercase(),
+                revision = 1,
+                singleValue = false,
+                factKey = null,
+                activeSingleKey = null,
+                validFrom = null,
+                validTo = null,
+                pinned = false,
+                searchText = "用户 喜欢 上海",
+                createdAt = 0L,
+                updatedAt = 0L,
+            ),
+        )
+        dao.insertEvidence(
+            listOf(
+                MemoryAtomEvidenceEntity(
+                    atomId = "atom-1",
+                    revision = 1,
+                    sourceId = "source-1",
+                    spanStart = 0,
+                    spanEnd = 4,
+                    spanHash = "hash",
+                    speaker = "user",
+                ),
+            ),
+        )
+
+        val automatic = repository.refreshWeight(owner, now = 1_000L * 86_400_000L)
+        assertTrue((automatic?.weight ?: 0) > 0)
+        assertEquals("auto", automatic?.weightSource)
+
+        repository.upsert(automatic!!.copy(weight = 90, weightSource = "manual"))
+        val preserved = repository.refreshWeight(owner, now = 2_000L * 86_400_000L)
+        assertEquals(90, preserved?.weight)
+        assertEquals("manual", preserved?.weightSource)
     }
 
     @Test

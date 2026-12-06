@@ -89,6 +89,7 @@ internal data class RecalledMemory(
     val text: String,
     val occurredAt: Long?,
     val score: Double,
+    val confidence: Double = 1.0,
 )
 
 internal data class MemoryKeywordCandidate(

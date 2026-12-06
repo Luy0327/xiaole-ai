@@ -154,4 +154,9 @@ ui/screens/companion/ 总览、生活、关系、主动、记忆
 - 再补充：审计支持 JSON 导出与清空注入日志；「她记得的人」包含纪念日时间线、带日期的阶段总结、多人物列表与合并到本机。
 - 再补充：新增 `memory_note` 软笔记工具（有用户来源、transient、可召回但不冒充稳定事实）；人物详情页新增召回测试，按当前角色显示 token 命中与分数。
 - 再补充：向量检索落地为可插拔 `MemoryVectorEncoder`；默认 `MemoryHashingVectorEncoder`（256 维带符号 feature hashing、L2 归一化、离线确定性）。召回先把 FTS 候选与余弦向量候选取并集，再统一打分与 MMR；以后可把编码器替换成 Provider embedding 或端上小模型而不改调用方。
-- 验证：`ai.xiaole.app.data.db.*`、`data.repository.memory.*`、`data.repository.companion.*`、`agent.memory.*`、`agent.companion.*`、工具目录/记忆工具/格式化/敏感对话/UI/会话持久化聚焦套件 218 tests，0 failures（BUILD SUCCESSFUL）。
+- 再补充：Room 38→39 `companion_life_events` 成长账本；完成日程、写日记、纪念日会自动记入成长；生活提示与生活页展示成长。
+- 再补充：人物分量支持按事实、证据、时间跨度、纪念日自动计算，用户手动修正后不再自动覆盖；阶段总结重复断言按 canonical key 去重。
+- 再补充：低置信记忆改道 `<xiaole_uncertain_impressions>` 模糊印象槽，并输出 `uncertain` 标记；生活状态会给出语气提示。
+- 修复：`companion_life` / `companion_plan` / `companion_journal` 补登工具能力合同，避免角色会话工具投影缺项。
+- 验证：聚焦套件 232 tests，0 failures（BUILD SUCCESSFUL）。全量未过滤套件存在 Linux/proot、Canvas 路由与 Speech 初始化的环境相关失败；其中唯一的工具能力合同失败已修复。
+- 仍缺：主动联系的未完话头/起床宽限/发送前自检、语音或 App 内投递；关系边界与变化账本；经历类型；表达层分段/TTS 意图；Together/Game 与设备能力的显式陪伴接线。

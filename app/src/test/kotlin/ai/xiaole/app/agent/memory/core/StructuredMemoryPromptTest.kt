@@ -31,6 +31,29 @@ class StructuredMemoryPromptTest {
     }
 
     @Test
+    fun lowConfidenceFactsGoToUncertainImpressions() {
+        val context = StructuredMemoryPrompt.build(
+            owner = MemoryOwnerKey.Assistant,
+            writable = true,
+            recall = MemoryRecallResult(
+                core = listOf(
+                    RecalledMemory("a1", 1, "用户住在上海", 100L, 1.0, 0.95),
+                    RecalledMemory("a2", 1, "用户可能喜欢猫", 90L, 0.7, 0.55),
+                ),
+                relevant = listOf(
+                    RecalledMemory("a3", 1, "也许在准备搬家", 80L, 0.6, 0.4),
+                ),
+            ),
+        )
+
+        assertTrue(context.systemBlock.contains("用户住在上海"))
+        assertTrue(context.systemBlock.contains("<xiaole_uncertain_impressions>"))
+        assertTrue(context.systemBlock.contains("用户可能喜欢猫"))
+        assertTrue(context.userMessageBlock.contains("<xiaole_uncertain_impressions>"))
+        assertTrue(context.userMessageBlock.contains("也许在准备搬家"))
+    }
+
+    @Test
     fun emptyRecallLeavesPromptUnchanged() {
         val context = StructuredMemoryPrompt.build(
             owner = MemoryOwnerKey.Assistant,

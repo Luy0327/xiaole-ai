@@ -266,6 +266,13 @@ internal class MemoryRepository(
         }
     }
 
+    suspend fun activeAtomByCanonicalKey(owner: MemoryOwnerKey, canonicalKey: String): MemoryAtom? {
+        if (canonicalKey.isBlank()) return null
+        return database.memoryDao()
+            .activeByCanonicalKey(MemoryOwners.storageKey(owner), canonicalKey)
+            ?.toDomain()
+    }
+
     suspend fun recordInjections(
         owner: MemoryOwnerKey,
         conversationId: String,

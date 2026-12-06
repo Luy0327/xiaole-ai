@@ -96,6 +96,41 @@ class MemorySummaryRepositoryTest {
     }
 
     @Test
+    fun repeatedAssertionDoesNotCreateDuplicateActiveFact(): Unit = runBlocking(Dispatchers.IO) {
+        database.conversationDao().insertConversationRow(
+            ConversationEntity(id = "c1", title = "t", thinkingEnabled = false, createdAt = 1L, updatedAt = 1L),
+        )
+        database.conversationDao().insertMessages(
+            listOf(
+                ConversationMessageEntity(
+                    id = "m1",
+                    conversationId = "c1",
+                    sortIndex = 0,
+                    type = "user",
+                    content = "我喜欢上海的生煎",
+                ),
+            ),
+        )
+        sources.captureConversation("c1")
+        val sourceId = sources.sourceIds(MemoryOwnerKey.Assistant, listOf("m1")).single()
+        val assertion = MemoryAssertion(
+            subject = "user",
+            dimension = "preference",
+            value = "喜欢上海的生煎",
+            confidence = 0.9,
+            evidenceSourceIds = listOf(sourceId),
+            canonicalKey = "user|preference|positive|喜欢上海的生煎",
+        )
+        val first = MemorySummaryDraft("第一次", listOf(assertion))
+        val second = MemorySummaryDraft("第二次", listOf(assertion))
+
+        summaries.saveDraft(MemoryOwnerKey.Assistant, "c1", 1L, 2L, first, "m")
+        summaries.saveDraft(MemoryOwnerKey.Assistant, "c1", 3L, 4L, second, "m")
+
+        assertEquals(1, database.memoryDao().activeAtoms("assistant").size)
+    }
+
+    @Test
     fun recentSummariesSpansConversationsForOwner(): Unit = runBlocking(Dispatchers.IO) {
         summaries.saveDraft(
             MemoryOwnerKey.Assistant, "c1", 1L, 2L,

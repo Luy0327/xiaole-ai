@@ -64,6 +64,7 @@ internal fun CompanionLifeScreen(
                     empty = "",
                 )
             }
+            GrowthCard(state)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -178,6 +179,38 @@ private fun PlansCard(state: CompanionLifeUiState, onToggle: (String) -> Unit) {
                             ),
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GrowthCard(state: CompanionLifeUiState) {
+    val colors = MiuixTheme.colorScheme
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.companion_life_growth),
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurface,
+            )
+            if (state.growth.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.companion_life_empty_growth),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            } else {
+                state.growth.forEach { event ->
+                    Text(
+                        text = "• $event",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = colors.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             }
         }

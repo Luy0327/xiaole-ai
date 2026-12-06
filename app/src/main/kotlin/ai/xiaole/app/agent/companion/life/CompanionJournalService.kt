@@ -6,6 +6,7 @@
 package ai.xiaole.app.agent.companion.life
 
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
+import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import ai.xiaole.app.data.repository.companion.CompanionLifeRepository
 import java.time.Instant
 import java.time.LocalDate
@@ -17,6 +18,7 @@ internal class CompanionJournalService(
     private val modelCall: suspend (String) -> String?,
     private val zone: ZoneId = ZoneId.systemDefault(),
     private val clock: () -> Long = System::currentTimeMillis,
+    private val growth: CompanionGrowthRepository? = null,
 ) {
     suspend fun writeJournal(
         owner: MemoryOwnerKey,
@@ -31,6 +33,7 @@ internal class CompanionJournalService(
         val parsed = CompanionJournalCodec.parse(raw) ?: return false
         val now = clock()
         repository.addJournal(owner, CompanionLifeService.KIND_DIARY, parsed.diary, occurredAt = now)
+        growth?.recordJournal(owner)
         if (parsed.dream.isNotBlank()) {
             repository.addJournal(owner, CompanionLifeService.KIND_DREAM, parsed.dream, occurredAt = now)
         }
@@ -45,6 +48,7 @@ internal class CompanionJournalService(
             CompanionJournalService(
                 repository = CompanionLifeRepository.get(context),
                 modelCall = CompanionJournalModel()::complete,
+                growth = CompanionGrowthRepository.get(context),
             )
     }
 }

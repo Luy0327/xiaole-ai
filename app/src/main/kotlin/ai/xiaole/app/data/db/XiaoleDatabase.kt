@@ -19,6 +19,8 @@ import ai.xiaole.app.data.db.memory.MemoryInjectionLogEntity
 import ai.xiaole.app.data.db.companion.CompanionDayPlanEntity
 import ai.xiaole.app.data.db.companion.CompanionJournalEntity
 import ai.xiaole.app.data.db.companion.CompanionLifeDao
+import ai.xiaole.app.data.db.companion.CompanionGrowthDao
+import ai.xiaole.app.data.db.companion.CompanionLifeEventEntity
 import ai.xiaole.app.data.db.companion.CompanionLifeStateEntity
 import ai.xiaole.app.data.db.companion.CompanionRelationshipDao
 import ai.xiaole.app.data.db.companion.CompanionRelationshipEntity
@@ -61,9 +63,10 @@ import ai.xiaole.app.data.db.memory.MemorySourceEntity
         CompanionRelationshipEntity::class,
         CompanionAnniversaryEntity::class,
         CompanionProactiveLogEntity::class,
+        CompanionLifeEventEntity::class,
         MemoryInjectionLogEntity::class,
     ],
-    version = 38,
+    version = 39,
     exportSchema = false,
 )
 internal abstract class XiaoleDatabase : RoomDatabase() {
@@ -77,6 +80,7 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
     abstract fun memoryDao(): MemoryDao
     abstract fun companionLifeDao(): CompanionLifeDao
     abstract fun companionRelationshipDao(): CompanionRelationshipDao
+    abstract fun companionGrowthDao(): CompanionGrowthDao
 
     companion object {
         @Volatile
@@ -122,6 +126,7 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
                         MIGRATION_35_36,
                         MIGRATION_36_37,
                         MIGRATION_37_38,
+                        MIGRATION_38_39,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
@@ -560,6 +565,20 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
             database.execSQL(
                 "CREATE INDEX IF NOT EXISTS index_memory_injection_log_atom_id " +
                     "ON memory_injection_log(atom_id)"
+            )
+        }
+
+        internal val MIGRATION_38_39 = Migration(38, 39) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS companion_life_events (" +
+                    "event_id TEXT NOT NULL, owner_key TEXT NOT NULL, kind TEXT NOT NULL, " +
+                    "summary TEXT NOT NULL, importance INTEGER NOT NULL DEFAULT 20, " +
+                    "occurred_at INTEGER NOT NULL, metadata_json TEXT NOT NULL DEFAULT '{}', " +
+                    "PRIMARY KEY(event_id))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_companion_life_events_owner_key_occurred_at " +
+                    "ON companion_life_events(owner_key, occurred_at)"
             )
         }
 

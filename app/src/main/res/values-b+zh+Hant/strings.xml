@@ -1654,4 +1654,6 @@
   <string name="person_memory_recall_run">測試</string>
   <string name="person_memory_recall_empty">沒有命中任何記憶。</string>
   <string name="person_memory_recall_placeholder">例如：上海、生日、工作</string>
+  <string name="companion_life_growth">成長</string>
+  <string name="companion_life_empty_growth">還沒有成長記錄。</string>
 </resources>

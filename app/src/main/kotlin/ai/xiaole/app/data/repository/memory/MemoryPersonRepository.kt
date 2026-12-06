@@ -7,6 +7,7 @@ package ai.xiaole.app.data.repository.memory
 
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.agent.memory.people.MemoryPerson
+import ai.xiaole.app.agent.memory.people.MemoryWeightCalculator
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.db.memory.MemoryPersonEntity
 
@@ -57,6 +58,37 @@ internal class MemoryPersonRepository(
         val stored = upsert(merged)
         database.memoryDao().deletePerson(owner.value, sourceUserId)
         return stored
+    }
+
+    /** 按活跃事实、证据量、时间跨度与纪念日自动刷新分量；手动改过的保持不动。 */
+    suspend fun refreshWeight(owner: MemoryOwnerKey, now: Long = clock()): MemoryPerson? {
+        val person = get(owner) ?: ensureDefault(owner)
+        if (person.weightSource == "manual") return person
+        val dao = database.memoryDao()
+        val atoms = dao.activeAtoms(owner.value)
+        if (atoms.isEmpty()) return person
+        var evidenceCount = 0
+        atoms.forEach { evidenceCount += dao.evidenceCount(it.atomId) }
+        val firstSeen = atoms.minOf { it.createdAt }
+        val lastMemory = atoms.maxOf { it.updatedAt }
+        val anniversaries = database.companionRelationshipDao()
+            .anniversaryCount(owner.value)
+        val weight = MemoryWeightCalculator.score(
+            atomCount = atoms.size,
+            evidenceCount = evidenceCount,
+            firstSeenAt = firstSeen,
+            lastMemoryAt = lastMemory,
+            anniversaryCount = anniversaries,
+            now = now,
+        )
+        if (weight == person.weight) return person
+        return upsert(
+            person.copy(
+                weight = weight,
+                weightBand = MemoryWeightCalculator.band(weight),
+                weightSource = "auto",
+            ),
+        )
     }
 
     suspend fun upsert(person: MemoryPerson): MemoryPerson {

@@ -73,6 +73,7 @@ class XiaoleDatabaseMigrationTest {
                 XiaoleDatabase.MIGRATION_35_36,
                 XiaoleDatabase.MIGRATION_36_37,
                 XiaoleDatabase.MIGRATION_37_38,
+                XiaoleDatabase.MIGRATION_38_39,
             )
             .build()
         try {
@@ -148,7 +149,7 @@ class XiaoleDatabaseMigrationTest {
             val memoryTables = database.openHelper.readableDatabase.query(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN " +
                     "('memory_sources','memory_atoms','memory_atom_revisions','memory_atom_evidence'," +
-                    "'memory_proposals','memory_operations','memory_changes','memory_atoms_fts','memory_people','memory_summaries','companion_life_state','companion_day_plan','companion_journal','companion_relationships','companion_anniversaries','companion_proactive_log','memory_injection_log')"
+                    "'memory_proposals','memory_operations','memory_changes','memory_atoms_fts','memory_people','memory_summaries','companion_life_state','companion_day_plan','companion_journal','companion_relationships','companion_anniversaries','companion_proactive_log','companion_life_events','memory_injection_log')"
             ).use { cursor ->
                 buildSet {
                     while (cursor.moveToNext()) add(cursor.getString(0))
@@ -172,6 +173,7 @@ class XiaoleDatabaseMigrationTest {
                     "companion_relationships",
                     "companion_anniversaries",
                     "companion_proactive_log",
+                    "companion_life_events",
                     "memory_injection_log",
                 ),
                 memoryTables,

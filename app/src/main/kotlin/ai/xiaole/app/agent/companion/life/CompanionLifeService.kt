@@ -7,6 +7,7 @@ package ai.xiaole.app.agent.companion.life
 
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.data.repository.companion.CompanionDayPlan
+import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import ai.xiaole.app.data.repository.companion.CompanionJournal
 import ai.xiaole.app.data.repository.companion.CompanionLifeRepository
 import ai.xiaole.app.data.repository.companion.CompanionLifeState
@@ -26,6 +27,7 @@ internal class CompanionLifeService(
     private val repository: CompanionLifeRepository,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: ZoneId = ZoneId.systemDefault(),
+    private val growth: CompanionGrowthRepository? = null,
 ) {
     data class Snapshot(
         val state: CompanionLifeState,
@@ -56,12 +58,14 @@ internal class CompanionLifeService(
     suspend fun completePlan(owner: MemoryOwnerKey, date: LocalDate, planId: String): Snapshot {
         val target = repository.plans(owner, date).firstOrNull { it.planId == planId }
         if (target != null) {
+            val completing = target.status != "done"
             repository.updatePlanStatus(
                 owner = owner,
                 date = date,
                 planId = planId,
-                status = if (target.status == "done") "planned" else "done",
+                status = if (completing) "done" else "planned",
             )
+            if (completing) growth?.recordPlanCompleted(owner, target.title)
         }
         return ensureToday(owner)
     }
@@ -124,6 +128,7 @@ internal class CompanionLifeService(
         builder.append(" mood=").append(state.mood)
         builder.append(" sleep=").append(state.sleepState)
         builder.append(" fatigue=").append(state.fatigue).append('\n')
+        toneGuidance(state)?.let { builder.append("tone=").append(it).append('\n') }
         if (snapshot.plans.isNotEmpty()) {
             builder.append("today:\n")
             snapshot.plans.take(MAX_PROMPT_PLANS).forEach { plan ->
@@ -140,6 +145,15 @@ internal class CompanionLifeService(
         }
         builder.append("</role_life>")
         return builder.toString()
+    }
+
+    private fun toneGuidance(state: CompanionLifeState): String? = when {
+        state.sleepState == CompanionLifeService.SLEEPING -> "正在睡觉，回复可以短而含糊"
+        state.energy < 30 -> "精力低，语气慢一点，少铺陈"
+        state.fatigue > 70 -> "有点累，别写太长"
+        state.mood < 35 -> "情绪低，先接住对方，少讲道理"
+        state.mood > 75 && state.energy > 60 -> "状态不错，语气可以轻快一点"
+        else -> null
     }
 
     private fun escape(value: String): String = value

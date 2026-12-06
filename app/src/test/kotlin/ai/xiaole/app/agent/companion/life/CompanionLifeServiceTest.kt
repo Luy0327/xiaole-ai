@@ -9,6 +9,7 @@ import android.content.Context
 import androidx.room.Room
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.data.db.XiaoleDatabase
+import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import ai.xiaole.app.data.repository.companion.CompanionLifeRepository
 import ai.xiaole.app.data.repository.companion.CompanionLifeState
 import java.time.LocalDate
@@ -31,6 +32,7 @@ import org.robolectric.annotation.Config
 class CompanionLifeServiceTest {
     private lateinit var database: XiaoleDatabase
     private lateinit var repository: CompanionLifeRepository
+    private lateinit var growth: CompanionGrowthRepository
     private lateinit var service: CompanionLifeService
 
     @Before
@@ -40,7 +42,13 @@ class CompanionLifeServiceTest {
             .allowMainThreadQueries()
             .build()
         repository = CompanionLifeRepository(database, clock = { 0L })
-        service = CompanionLifeService(repository, clock = { 0L }, zone = ZoneId.of("Asia/Shanghai"))
+        growth = CompanionGrowthRepository(database, clock = { 0L })
+        service = CompanionLifeService(
+            repository,
+            clock = { 0L },
+            zone = ZoneId.of("Asia/Shanghai"),
+            growth = growth,
+        )
     }
 
     @After
@@ -89,6 +97,22 @@ class CompanionLifeServiceTest {
         )
         val reread = service.ensureToday(owner, now = 2_000L)
         assertEquals(custom.map { it.title }, reread.plans.map { it.title })
+    }
+
+    @Test
+    fun completingPlanRecordsGrowthEventOnce(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = MemoryOwnerKey.character("c1")
+        val snapshot = service.ensureToday(owner, now = 1_000L)
+        val plan = snapshot.plans.first()
+
+        service.completePlan(owner, snapshot.today, plan.planId)
+        service.completePlan(owner, snapshot.today, plan.planId)
+
+        val events = growth.recent(owner, 10).filter {
+            it.kind == CompanionGrowthRepository.KIND_PLAN
+        }
+        assertEquals(1, events.size)
+        assertTrue(events.single().summary.contains(plan.title))
     }
 
     @Test

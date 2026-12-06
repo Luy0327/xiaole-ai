@@ -43,7 +43,16 @@ internal class MemoryRecallService(
                         .thenByDescending { it.confidence }
                         .thenByDescending { it.updatedAt },
                 )
-                .map { atom -> RecalledMemory(atom.atomId, atom.revision, atom.representation, atom.updatedAt, 1.0) },
+                .map { atom ->
+                    RecalledMemory(
+                        atomId = atom.atomId,
+                        revision = atom.revision,
+                        text = atom.representation,
+                        occurredAt = atom.updatedAt,
+                        score = 1.0,
+                        confidence = atom.confidence,
+                    )
+                },
             maxItems = coreItems.coerceIn(0, MAX_CONTEXT_ITEMS),
             maxChars = coreChars.coerceAtLeast(0),
         )
@@ -73,6 +82,7 @@ internal class MemoryRecallService(
                         importance = candidate.atom.importance,
                         confidence = candidate.atom.confidence,
                     ),
+                    confidence = candidate.atom.confidence,
                 )
             }
             .sortedByDescending { it.score }
@@ -97,6 +107,7 @@ internal class MemoryRecallService(
                         importance = atom.importance,
                         confidence = atom.confidence,
                     ),
+                    confidence = atom.confidence,
                 )
             }
             .toList()

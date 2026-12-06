@@ -13,6 +13,7 @@ import ai.xiaole.app.agent.memory.core.MemoryWriteRequest
 import ai.xiaole.app.agent.memory.core.MemoryWriteResult
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.db.memory.MemorySummaryEntity
+import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import ai.xiaole.app.data.repository.companion.CompanionRelationshipRepository
 import java.time.Instant
 import java.time.LocalDate
@@ -34,6 +35,8 @@ internal class MemorySummaryRepository(
     private val relationship: CompanionRelationshipRepository? = null,
     private val zone: ZoneId = ZoneId.systemDefault(),
     private val clock: () -> Long = System::currentTimeMillis,
+    private val growth: CompanionGrowthRepository? = null,
+    private val people: MemoryPersonRepository? = null,
 ) {
     suspend fun saveDraft(
         owner: MemoryOwnerKey,
@@ -63,6 +66,13 @@ internal class MemorySummaryRepository(
         var pending = 0
         var rejected = 0
         for ((index, assertion) in draft.assertions.withIndex()) {
+            if (assertion.canonicalKey.isNotBlank() &&
+                memory.activeAtomByCanonicalKey(owner, assertion.canonicalKey) != null
+            ) {
+                // 同一断言已作为活跃事实存在，阶段总结重复产出时不重复写入。
+                committed++
+                continue
+            }
             val result = runCatching {
                 memory.write(
                     MemoryWriteRequest(
@@ -96,6 +106,7 @@ internal class MemorySummaryRepository(
             }
         }
         persistAnniversary(owner, draft)
+        runCatching { people?.refreshWeight(owner) }
         summary = summary.copy(state = if (rejected == 0) "ready" else "partial", updatedAt = clock())
         database.memoryDao().upsertSummary(summary)
         return MemorySummarySaveResult(summary, committed, pending, rejected)
@@ -113,7 +124,7 @@ internal class MemorySummaryRepository(
             ?: return
         val occurred = LocalDate.ofInstant(Instant.ofEpochMilli(source.occurredAt), zone)
         runCatching {
-            repository.addAnniversary(
+            val result = repository.addAnniversary(
                 owner = owner,
                 label = candidate.label,
                 month = occurred.monthValue,
@@ -121,6 +132,9 @@ internal class MemorySummaryRepository(
                 confidence = candidate.confidence,
                 evidence = source.content.take(320),
             )
+            if (result == ai.xiaole.app.data.repository.companion.AnniversaryAddResult.ADDED) {
+                growth?.recordAnniversary(owner, candidate.label)
+            }
         }
     }
 
@@ -130,6 +144,8 @@ internal class MemorySummaryRepository(
                 XiaoleDatabase.get(context.applicationContext),
                 MemoryRepository.get(context.applicationContext),
                 CompanionRelationshipRepository.get(context.applicationContext),
+                growth = CompanionGrowthRepository.get(context.applicationContext),
+                people = MemoryPersonRepository.get(context.applicationContext),
             )
     }
 }
