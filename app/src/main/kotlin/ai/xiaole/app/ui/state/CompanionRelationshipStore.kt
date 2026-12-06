@@ -20,6 +20,7 @@ import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.repository.CharacterRepository
 import ai.xiaole.app.data.repository.companion.AnniversaryAddResult
 import ai.xiaole.app.data.repository.companion.CompanionRelationship
+import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import ai.xiaole.app.data.repository.companion.CompanionProactiveSettings
 import ai.xiaole.app.data.repository.companion.CompanionProactiveSettingsRepository
 import ai.xiaole.app.data.repository.companion.CompanionRelationshipRepository
@@ -50,7 +51,9 @@ internal class CompanionRelationshipStore(
                 val anniversaries = repository.anniversaries(owner.key)
                 val logs = repository.recentLogs(owner.key, 8)
                 val settings = CompanionProactiveSettingsRepository.get(appContext).get()
-                Loaded(owner.label, owner.key, profile, anniversaries, logs, settings)
+                val changes = CompanionGrowthRepository.get(appContext)
+                    .recentByKind(owner.key, CompanionGrowthRepository.KIND_RELATIONSHIP, 8)
+                Loaded(owner.label, owner.key, profile, anniversaries, logs, settings, changes)
             }.fold(
                 onSuccess = { loaded ->
                     withContext(Dispatchers.Main) {
@@ -60,6 +63,7 @@ internal class CompanionRelationshipStore(
                             nickname = loaded.profile?.nickname.orEmpty(),
                             relationLabel = loaded.profile?.relationLabel.orEmpty(),
                             interaction = loaded.profile?.interaction.orEmpty(),
+                            boundary = loaded.profile?.boundary.orEmpty(),
                             birthday = loaded.profile?.userBirthday.orEmpty(),
                             anniversaries = loaded.anniversaries.map {
                                 CompanionAnniversaryUi(it.label, it.month, it.day)
@@ -69,6 +73,9 @@ internal class CompanionRelationshipStore(
                             },
                             proactiveEnabled = loaded.settings.enabled,
                             proactiveIntensity = loaded.settings.intensity,
+                            inAppDelivery = loaded.settings.inAppDelivery,
+                            voiceDelivery = loaded.settings.voiceDelivery,
+                            relationshipChanges = loaded.changes.map { it.summary },
                         )
                     }
                 },
@@ -99,6 +106,10 @@ internal class CompanionRelationshipStore(
         relationshipState = relationshipState.copy(interaction = value.take(900), notice = null)
     }
 
+    fun updateBoundary(value: String) {
+        relationshipState = relationshipState.copy(boundary = value.take(400), notice = null)
+    }
+
     fun updateBirthday(value: String) {
         relationshipState = relationshipState.copy(birthday = value.take(100), notice = null)
     }
@@ -126,10 +137,12 @@ internal class CompanionRelationshipStore(
                         userBirthday = relationshipState.birthday,
                         relationLabel = relationshipState.relationLabel,
                         interaction = relationshipState.interaction,
+                        boundary = relationshipState.boundary,
                         extra = existing?.extra.orEmpty(),
                         weight = existing?.weight ?: 0,
                         revision = existing?.revision ?: 0,
                     ),
+                    growth = CompanionGrowthRepository.get(appContext),
                 )
             }
             withContext(Dispatchers.Main) {
@@ -199,7 +212,9 @@ internal class CompanionRelationshipStore(
                         when (decision) {
                             is ProactiveDecision.Send -> R.string.companion_proactive_sent
                             is ProactiveDecision.Skip ->
-                                if (decision.reason == "notifications_unavailable") {
+                                if (decision.reason == "notifications_unavailable" ||
+                                    decision.reason == "delivery_unavailable"
+                                ) {
                                     R.string.companion_proactive_permission
                                 } else {
                                     R.string.companion_proactive_skipped
@@ -227,6 +242,18 @@ internal class CompanionRelationshipStore(
             proactiveIntensity = next.intensity,
             notice = null,
         )
+    }
+
+    fun setInAppDelivery(enabled: Boolean) {
+        val repository = CompanionProactiveSettingsRepository.get(appContext)
+        repository.save(repository.get().copy(inAppDelivery = enabled))
+        relationshipState = relationshipState.copy(inAppDelivery = enabled, notice = null)
+    }
+
+    fun setVoiceDelivery(enabled: Boolean) {
+        val repository = CompanionProactiveSettingsRepository.get(appContext)
+        repository.save(repository.get().copy(voiceDelivery = enabled))
+        relationshipState = relationshipState.copy(voiceDelivery = enabled, notice = null)
     }
 
     fun dismissNotice() {
@@ -268,5 +295,6 @@ internal class CompanionRelationshipStore(
         val anniversaries: List<ai.xiaole.app.data.repository.companion.CompanionAnniversary>,
         val logs: List<ai.xiaole.app.data.db.companion.CompanionProactiveLogEntity>,
         val settings: CompanionProactiveSettings,
+        val changes: List<ai.xiaole.app.data.repository.companion.CompanionLifeEvent>,
     )
 }

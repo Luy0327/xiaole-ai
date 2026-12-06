@@ -66,7 +66,7 @@ import ai.xiaole.app.data.db.memory.MemorySourceEntity
         CompanionLifeEventEntity::class,
         MemoryInjectionLogEntity::class,
     ],
-    version = 39,
+    version = 40,
     exportSchema = false,
 )
 internal abstract class XiaoleDatabase : RoomDatabase() {
@@ -127,6 +127,7 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
                         MIGRATION_36_37,
                         MIGRATION_37_38,
                         MIGRATION_38_39,
+                        MIGRATION_39_40,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
@@ -580,6 +581,12 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
             database.execSQL(
                 "CREATE INDEX IF NOT EXISTS index_companion_life_events_owner_key_occurred_at " +
                     "ON companion_life_events(owner_key, occurred_at)"
+            )
+        }
+
+        internal val MIGRATION_39_40 = Migration(39, 40) { database ->
+            database.execSQL(
+                "ALTER TABLE companion_relationships ADD COLUMN boundary TEXT NOT NULL DEFAULT ''"
             )
         }
 

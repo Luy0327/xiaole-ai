@@ -20,7 +20,8 @@ internal object StructuredMemoryToolCatalog {
                     .put("type", "object")
                     .put("properties", JSONObject()
                         .put("query", JSONObject().put("type", "string").put("maxLength", 500))
-                        .put("limit", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 20)))
+                        .put("limit", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 20))
+                        .put("kind", JSONObject().put("type", "string").put("enum", JSONArray().put("any").put("fact").put("assertion").put("note").put("experience"))))
                     .put("required", JSONArray().put("query"))
                     .put("additionalProperties", false),
             ),
@@ -55,6 +56,7 @@ internal object StructuredMemoryToolCatalog {
                         .put("importance", JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 100))
                         .put("pinned", JSONObject().put("type", "boolean"))
                          .put("single_value", JSONObject().put("type", "boolean"))
+                        .put("memory_kind", JSONObject().put("type", "string").put("enum", JSONArray().put("fact").put("experience")))
                         .put("fact_key", JSONObject().put("type", "string"))
                         .put("source_message_id", JSONObject().put("type", "string"))
                         .put("operation", JSONObject().put("type", "string").put("enum", JSONArray().put("add").put("correct")))

@@ -57,6 +57,7 @@ internal fun CompanionRelationshipScreen(
             ProfileCard(state, onAction)
             ProactiveSettingsCard(state, onAction)
             AnniversaryCard(state, onAction)
+            RelationshipChangesCard(state)
             ContactsCard(state, onAction)
             state.notice?.let { notice ->
                 Text(
@@ -105,6 +106,11 @@ private fun ProfileCard(
                 label = stringResource(R.string.companion_relationship_interaction),
                 value = state.interaction,
                 onChange = { onAction(CompanionRelationshipAction.InteractionChanged(it)) },
+            )
+            EditableRow(
+                label = stringResource(R.string.companion_relationship_boundary),
+                value = state.boundary,
+                onChange = { onAction(CompanionRelationshipAction.BoundaryChanged(it)) },
             )
             EditableRow(
                 label = stringResource(R.string.companion_relationship_birthday),
@@ -188,6 +194,40 @@ private fun ProactiveSettingsCard(
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.companion_proactive_in_app),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = state.inAppDelivery,
+                        onCheckedChange = {
+                            onAction(CompanionRelationshipAction.ToggleInAppDelivery(it))
+                        },
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.companion_proactive_voice),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = state.voiceDelivery,
+                        onCheckedChange = {
+                            onAction(CompanionRelationshipAction.ToggleVoiceDelivery(it))
+                        },
+                    )
+                }
             }
         }
     }
@@ -249,6 +289,30 @@ private fun AnniversaryCard(
                 color = colors.onSurfaceVariantSummary,
                 modifier = Modifier.padding(top = 2.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun RelationshipChangesCard(state: CompanionRelationshipUiState) {
+    if (state.relationshipChanges.isEmpty()) return
+    val colors = MiuixTheme.colorScheme
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.companion_relationship_changes),
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurface,
+            )
+            state.relationshipChanges.forEach { change ->
+                Text(
+                    text = "• $change",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
     }
 }

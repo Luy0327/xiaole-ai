@@ -51,6 +51,7 @@ internal class MemoryRecallService(
                         occurredAt = atom.updatedAt,
                         score = 1.0,
                         confidence = atom.confidence,
+                        kind = atom.memoryKind,
                     )
                 },
             maxItems = coreItems.coerceIn(0, MAX_CONTEXT_ITEMS),
@@ -83,6 +84,7 @@ internal class MemoryRecallService(
                         confidence = candidate.atom.confidence,
                     ),
                     confidence = candidate.atom.confidence,
+                    kind = candidate.atom.memoryKind,
                 )
             }
             .sortedByDescending { it.score }
@@ -108,6 +110,7 @@ internal class MemoryRecallService(
                         confidence = atom.confidence,
                     ),
                     confidence = atom.confidence,
+                    kind = atom.memoryKind,
                 )
             }
             .toList()

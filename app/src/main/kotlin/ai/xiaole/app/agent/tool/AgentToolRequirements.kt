@@ -42,6 +42,7 @@ internal object AgentToolRequirements {
             "get_current_location", "get_device_environment", "memory_get", "memory_write",
             "memory_search", "memory_source", "memory_remember", "memory_note", "memory_forget",
             "companion_life", "companion_plan", "companion_journal",
+            "companion_together", "companion_game",
             "character_memory_get", "character_memory_write",
             "skills_list", "skills_read", "skills_read_resource", "skills_list_curated",
             "skills_inspect_github", "skills_install_from_github",

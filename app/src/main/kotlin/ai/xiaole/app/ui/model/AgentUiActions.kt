@@ -104,6 +104,7 @@ sealed interface CompanionRelationshipAction {
     data class NicknameChanged(val value: String) : CompanionRelationshipAction
     data class RelationChanged(val value: String) : CompanionRelationshipAction
     data class InteractionChanged(val value: String) : CompanionRelationshipAction
+    data class BoundaryChanged(val value: String) : CompanionRelationshipAction
     data class BirthdayChanged(val value: String) : CompanionRelationshipAction
     data object SaveProfile : CompanionRelationshipAction
     data class AnniversaryLabelChanged(val value: String) : CompanionRelationshipAction
@@ -112,6 +113,8 @@ sealed interface CompanionRelationshipAction {
     data object SendProactive : CompanionRelationshipAction
     data class ToggleProactive(val enabled: Boolean) : CompanionRelationshipAction
     data class ProactiveIntensityChanged(val intensity: Int) : CompanionRelationshipAction
+    data class ToggleInAppDelivery(val enabled: Boolean) : CompanionRelationshipAction
+    data class ToggleVoiceDelivery(val enabled: Boolean) : CompanionRelationshipAction
     data object DismissNotice : CompanionRelationshipAction
 }
 

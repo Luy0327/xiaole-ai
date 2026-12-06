@@ -9,6 +9,7 @@ import android.content.Context
 import androidx.room.Room
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.data.db.XiaoleDatabase
+import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -57,6 +58,29 @@ class CompanionRelationshipRepositoryTest {
         assertEquals(1, saved.revision)
         assertEquals("阿岚", repository.get(owner)?.nickname)
         assertEquals(null, repository.get(MemoryOwnerKey.character("c2")))
+    }
+
+    @Test
+    fun boundaryRoundTripsAndChangesAreLedgered(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = MemoryOwnerKey.character("c1")
+        val growth = CompanionGrowthRepository(database)
+        repository.save(
+            CompanionRelationship(owner = owner, relationLabel = "恋人", boundary = "不聊工作细节"),
+            growth,
+        )
+        repository.save(
+            CompanionRelationship(owner = owner, relationLabel = "恋人", boundary = "不聊工作细节"),
+            growth,
+        )
+        repository.save(
+            CompanionRelationship(owner = owner, relationLabel = "恋人", boundary = "不聊工作细节", weight = 60),
+            growth,
+        )
+
+        assertEquals("不聊工作细节", repository.get(owner)?.boundary)
+        val events = growth.recentByKind(owner, CompanionGrowthRepository.KIND_RELATIONSHIP, 10)
+        assertEquals(2, events.size)
+        assertTrue(events.any { it.summary.contains("分量") })
     }
 
     @Test

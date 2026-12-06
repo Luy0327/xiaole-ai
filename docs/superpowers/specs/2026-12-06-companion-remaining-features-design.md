@@ -158,5 +158,5 @@ ui/screens/companion/ 总览、生活、关系、主动、记忆
 - 再补充：人物分量支持按事实、证据、时间跨度、纪念日自动计算，用户手动修正后不再自动覆盖；阶段总结重复断言按 canonical key 去重。
 - 再补充：低置信记忆改道 `<xiaole_uncertain_impressions>` 模糊印象槽，并输出 `uncertain` 标记；生活状态会给出语气提示。
 - 修复：`companion_life` / `companion_plan` / `companion_journal` 补登工具能力合同，避免角色会话工具投影缺项。
-- 验证：聚焦套件 234 tests，0 failures（BUILD SUCCESSFUL）。全量未过滤套件存在 Linux/proot、Canvas 路由与 Speech 初始化的环境相关失败；其中唯一的工具能力合同失败已修复。
+- 验证：聚焦套件 242 tests，0 failures（BUILD SUCCESSFUL）。全量未过滤套件存在 Linux/proot、Canvas 路由与 Speech 初始化的环境相关失败；其中唯一的工具能力合同失败已修复。
 - 仍缺：主动联系的未完话头/起床宽限/发送前自检、语音或 App 内投递；关系边界与变化账本；经历类型；表达层分段/TTS 意图；Together/Game 与设备能力的显式陪伴接线。

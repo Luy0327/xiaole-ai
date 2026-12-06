@@ -1656,4 +1656,8 @@
   <string name="person_memory_recall_placeholder">例如：上海、生日、工作</string>
   <string name="companion_life_growth">成長</string>
   <string name="companion_life_empty_growth">還沒有成長記錄。</string>
+  <string name="companion_relationship_boundary">關係邊界</string>
+  <string name="companion_relationship_changes">關係變化</string>
+  <string name="companion_proactive_in_app">同時寫入會話</string>
+  <string name="companion_proactive_voice">同時語音播報</string>
 </resources>

@@ -11,7 +11,13 @@ import org.json.JSONObject
 
 /** 批次 4 的内容能力：把日记、日程写回角色生活，而不是只停留在提示词里。 */
 internal object CompanionToolCatalog {
-    val TOOL_NAMES = setOf("companion_life", "companion_plan", "companion_journal")
+    val TOOL_NAMES = setOf(
+        "companion_life",
+        "companion_plan",
+        "companion_journal",
+        "companion_together",
+        "companion_game",
+    )
 
     fun appendTo(tools: JSONArray) {
         tools.put(
@@ -35,6 +41,33 @@ internal object CompanionToolCatalog {
                         .put("title", JSONObject().put("type", "string").put("maxLength", 80))
                         .put("plan_id", JSONObject().put("type", "string")))
                     .put("required", JSONArray().put("action"))
+                    .put("additionalProperties", false),
+            ),
+        )
+        tools.put(
+            AgentToolSchema.function(
+                name = "companion_together",
+                description = "记下一次和用户一起做的活动，只做记录和陪伴感，不替用户执行设备操作。",
+                parameters = JSONObject()
+                    .put("type", "object")
+                    .put("properties", JSONObject()
+                        .put("activity", JSONObject().put("type", "string").put("enum", JSONArray()
+                            .put("listen_music").put("walk").put("read").put("watch").put("cook").put("chat")))
+                        .put("note", JSONObject().put("type", "string").put("maxLength", 200)))
+                    .put("required", JSONArray().put("activity"))
+                    .put("additionalProperties", false),
+            ),
+        )
+        tools.put(
+            AgentToolSchema.function(
+                name = "companion_game",
+                description = "和用户玩一局本地小游戏（猜拳），只做本地娱乐，不产生任何外部请求。",
+                parameters = JSONObject()
+                    .put("type", "object")
+                    .put("properties", JSONObject()
+                        .put("move", JSONObject().put("type", "string").put("enum", JSONArray()
+                            .put("rock").put("paper").put("scissors"))))
+                    .put("required", JSONArray().put("move"))
                     .put("additionalProperties", false),
             ),
         )

@@ -20,6 +20,7 @@ internal data class CompanionRelationshipEntity(
     @ColumnInfo(name = "relation_label", defaultValue = "''") val relationLabel: String = "",
     @ColumnInfo(name = "interaction", defaultValue = "''") val interaction: String = "",
     @ColumnInfo(name = "extra", defaultValue = "''") val extra: String = "",
+    @ColumnInfo(name = "boundary", defaultValue = "''") val boundary: String = "",
     @ColumnInfo(name = "weight", defaultValue = "0") val weight: Int = 0,
     @ColumnInfo(name = "revision", defaultValue = "0") val revision: Int = 0,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,

@@ -82,6 +82,31 @@ class StructuredMemoryToolExecutorTest {
     }
 
     @Test
+    fun experienceKindIsStoredAndSearchableByKind(): Unit = runBlocking(Dispatchers.IO) {
+        addConversation(withUserMessage = true)
+        val executor = executor(currentUserMessageId = "m1")
+
+        val remembered = JSONObject(executor.execute("memory_remember", JSONObject()
+            .put("subject", "user")
+            .put("predicate", "experienced")
+            .put("object", "第一次一起去海边")
+            .put("representation", "用户第一次一起去海边")
+            .put("memory_kind", "experience")))
+        assertEquals("committed", remembered.getString("state"))
+
+        val experiences = JSONObject(executor.execute("memory_search", JSONObject()
+            .put("query", "海边")
+            .put("kind", "experience")))
+        assertEquals(1, experiences.getJSONArray("items").length())
+        assertEquals("experience", experiences.getJSONArray("items").getJSONObject(0).getString("kind"))
+
+        val facts = JSONObject(executor.execute("memory_search", JSONObject()
+            .put("query", "海边")
+            .put("kind", "fact")))
+        assertEquals(0, facts.getJSONArray("items").length())
+    }
+
+    @Test
     fun rememberWithoutCurrentSourceIsRejected(): Unit = runBlocking(Dispatchers.IO) {
         addConversation(withUserMessage = false)
         val executor = executor(currentUserMessageId = null)

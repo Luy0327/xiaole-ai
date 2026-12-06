@@ -71,6 +71,8 @@ internal class CompanionProactiveService(
     private val engine: CompanionProactiveEngine,
     private val enabled: Boolean = true,
     private val policy: ProactivePolicy = ProactivePolicy(),
+    private val inAppDelivery: Boolean = true,
+    private val voiceDelivery: Boolean = false,
 ) {
     suspend fun plan(owner: MemoryOwnerKey, now: Long = System.currentTimeMillis()): ProactiveDecision {
         if (!enabled) return ProactiveDecision.Skip("disabled")
@@ -80,11 +82,23 @@ internal class CompanionProactiveService(
     suspend fun deliver(context: Context, owner: MemoryOwnerKey, now: Long = System.currentTimeMillis()): ProactiveDecision {
         val decision = plan(owner, now)
         if (decision is ProactiveDecision.Send) {
-            val delivered = CompanionProactiveNotifier.notify(context, owner, decision.candidate)
-            if (delivered) {
-                engine.recordDelivered(owner, decision.candidate, now)
+            val candidate = decision.candidate
+            val notified = CompanionProactiveNotifier.notify(context, owner, candidate)
+            val inApp = if (inAppDelivery) {
+                runCatching { CompanionInAppDelivery.deliver(context, owner, candidate, now) }
+                    .getOrDefault(false)
             } else {
-                return ProactiveDecision.Skip("notifications_unavailable")
+                false
+            }
+            val voiced = if (voiceDelivery) {
+                CompanionVoiceDelivery.speak(context, candidate.text)
+            } else {
+                false
+            }
+            if (notified || inApp || voiced) {
+                engine.recordDelivered(owner, candidate, now)
+            } else {
+                return ProactiveDecision.Skip("delivery_unavailable")
             }
         }
         return decision
@@ -129,6 +143,8 @@ internal class CompanionProactiveService(
                     },
                 ),
                 enabled = settings.enabled,
+                inAppDelivery = settings.inAppDelivery,
+                voiceDelivery = settings.voiceDelivery,
                 policy = ProactivePolicy(
                     quietStartHour = settings.quietStartHour,
                     quietEndHour = settings.quietEndHour,

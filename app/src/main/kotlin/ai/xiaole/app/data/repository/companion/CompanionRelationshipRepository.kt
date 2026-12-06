@@ -21,13 +21,14 @@ internal data class CompanionRelationship(
     val relationLabel: String = "",
     val interaction: String = "",
     val extra: String = "",
+    val boundary: String = "",
     val weight: Int = 0,
     val revision: Int = 0,
     val updatedAt: Long = 0L,
 ) {
     val isBlank: Boolean get() =
         nickname.isBlank() && userBirthday.isBlank() && relationLabel.isBlank() &&
-            interaction.isBlank() && extra.isBlank() && weight == 0
+            interaction.isBlank() && extra.isBlank() && boundary.isBlank() && weight == 0
 }
 
 internal data class CompanionAnniversary(
@@ -52,22 +53,56 @@ internal class CompanionRelationshipRepository(
     suspend fun get(owner: MemoryOwnerKey): CompanionRelationship? =
         dao.relationship(owner.value)?.toDomain()
 
-    suspend fun save(relationship: CompanionRelationship): CompanionRelationship {
+    suspend fun save(
+        relationship: CompanionRelationship,
+        growth: CompanionGrowthRepository? = null,
+    ): CompanionRelationship {
+        val previous = get(relationship.owner)
         val clean = relationship.copy(
             nickname = relationship.nickname.trim().take(FIELD_LIMITS.getValue("nickname")),
             userBirthday = relationship.userBirthday.trim().take(FIELD_LIMITS.getValue("user_birthday")),
             relationLabel = relationship.relationLabel.trim().take(FIELD_LIMITS.getValue("relation_label")),
             interaction = relationship.interaction.trim().take(FIELD_LIMITS.getValue("interaction")),
             extra = relationship.extra.trim().take(FIELD_LIMITS.getValue("extra")),
+            boundary = relationship.boundary.trim().take(FIELD_LIMITS.getValue("boundary")),
             weight = relationship.weight.coerceIn(0, 100),
             revision = relationship.revision + 1,
             updatedAt = clock(),
         )
         val total = clean.nickname.length + clean.userBirthday.length + clean.relationLabel.length +
-            clean.interaction.length + clean.extra.length
+            clean.interaction.length + clean.extra.length + clean.boundary.length
         require(total <= TOTAL_CHAR_LIMIT) { "relationship_profile_too_long" }
         dao.upsertRelationship(clean.toEntity())
+        recordChange(previous, clean, growth)
         return clean
+    }
+
+    private suspend fun recordChange(
+        previous: CompanionRelationship?,
+        current: CompanionRelationship,
+        growth: CompanionGrowthRepository?,
+    ) {
+        val repository = growth ?: return
+        val changes = buildList {
+            if (previous == null || previous.relationLabel != current.relationLabel) {
+                val label = current.relationLabel.ifBlank { "未命名" }
+                add("关系：$label")
+            }
+            if (previous == null || previous.boundary != current.boundary) {
+                val boundary = current.boundary.ifBlank { "未设置" }
+                add("边界：${boundary.take(60)}")
+            }
+            if (previous == null || previous.weight != current.weight) {
+                add("分量：${current.weight}")
+            }
+        }
+        if (changes.isEmpty()) return
+        repository.add(
+            owner = current.owner,
+            kind = CompanionGrowthRepository.KIND_RELATIONSHIP,
+            summary = changes.joinToString("；").take(400),
+            importance = 40,
+        )
     }
 
     suspend fun anniversaries(owner: MemoryOwnerKey): List<CompanionAnniversary> =
@@ -157,6 +192,7 @@ internal class CompanionRelationshipRepository(
         relationLabel = relationLabel,
         interaction = interaction,
         extra = extra,
+        boundary = boundary,
         weight = weight,
         revision = revision,
         updatedAt = updatedAt,
@@ -169,6 +205,7 @@ internal class CompanionRelationshipRepository(
         relationLabel = relationLabel,
         interaction = interaction,
         extra = extra,
+        boundary = boundary,
         weight = weight,
         revision = revision,
         updatedAt = updatedAt,
@@ -199,6 +236,7 @@ internal class CompanionRelationshipRepository(
             "relation_label" to 240,
             "interaction" to 900,
             "extra" to 900,
+            "boundary" to 400,
         )
 
         fun get(context: android.content.Context): CompanionRelationshipRepository =

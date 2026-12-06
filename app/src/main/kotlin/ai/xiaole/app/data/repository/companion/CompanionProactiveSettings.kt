@@ -13,6 +13,8 @@ internal data class CompanionProactiveSettings(
     val quietStartHour: Int = 23,
     val quietEndHour: Int = 7,
     val minIntervalHours: Int = 4,
+    val inAppDelivery: Boolean = true,
+    val voiceDelivery: Boolean = false,
 ) {
     val intensity: Int get() = when {
         dailyBudget <= 1 -> 0
@@ -38,6 +40,8 @@ internal class CompanionProactiveSettingsRepository(
         quietStartHour = prefs.getInt(KEY_QUIET_START, 23).coerceIn(0, 23),
         quietEndHour = prefs.getInt(KEY_QUIET_END, 7).coerceIn(0, 23),
         minIntervalHours = prefs.getInt(KEY_MIN_INTERVAL_HOURS, 4).coerceIn(1, 24),
+        inAppDelivery = prefs.getBoolean(KEY_IN_APP, true),
+        voiceDelivery = prefs.getBoolean(KEY_VOICE, false),
     )
 
     fun save(settings: CompanionProactiveSettings) {
@@ -47,6 +51,8 @@ internal class CompanionProactiveSettingsRepository(
             .putInt(KEY_QUIET_START, settings.quietStartHour.coerceIn(0, 23))
             .putInt(KEY_QUIET_END, settings.quietEndHour.coerceIn(0, 23))
             .putInt(KEY_MIN_INTERVAL_HOURS, settings.minIntervalHours.coerceIn(1, 24))
+            .putBoolean(KEY_IN_APP, settings.inAppDelivery)
+            .putBoolean(KEY_VOICE, settings.voiceDelivery)
             .apply()
     }
 
@@ -57,6 +63,8 @@ internal class CompanionProactiveSettingsRepository(
         private const val KEY_QUIET_START = "quiet_start_hour"
         private const val KEY_QUIET_END = "quiet_end_hour"
         private const val KEY_MIN_INTERVAL_HOURS = "min_interval_hours"
+        private const val KEY_IN_APP = "in_app_delivery"
+        private const val KEY_VOICE = "voice_delivery"
 
         fun get(context: Context): CompanionProactiveSettingsRepository =
             CompanionProactiveSettingsRepository(

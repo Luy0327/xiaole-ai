@@ -21,6 +21,7 @@ import ai.xiaole.app.agent.memory.ConversationMemoryPins
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.agent.memory.core.StructuredMemoryPins
 import ai.xiaole.app.agent.companion.content.CompanionToolContext
+import ai.xiaole.app.agent.companion.device.CompanionDeviceGuidance
 import ai.xiaole.app.agent.companion.life.CompanionLifeRuntime
 import ai.xiaole.app.agent.companion.relationships.CompanionRelationshipRuntime
 import ai.xiaole.app.agent.memory.core.StructuredMemoryRuntime
@@ -551,6 +552,11 @@ internal class AgentRuntimeRunExecutor(
                     ""
                 }
             }.orEmpty()
+            val companionDeviceGuidanceBlock = if (roleplayContext != null) {
+                CompanionDeviceGuidance.systemBlock()
+            } else {
+                ""
+            }
             val companionRelationshipBlock = try {
                 runBlocking(Dispatchers.IO) {
                     CompanionRelationshipRuntime.systemBlock(appContext, companionOwner)
@@ -568,6 +574,7 @@ internal class AgentRuntimeRunExecutor(
                 structuredMemoryContext.stable.systemBlock,
                 companionLifeBlock,
                 companionRelationshipBlock,
+                companionDeviceGuidanceBlock,
             ).filter(String::isNotBlank).joinToString("\n\n")
             val completedResponse = AgentModelClient.complete(
                 config = request.config,

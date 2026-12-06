@@ -1300,6 +1300,8 @@ fun AgentAppRoot(
                                         companionRelationships.updateRelation(action.value)
                                     is CompanionRelationshipAction.InteractionChanged ->
                                         companionRelationships.updateInteraction(action.value)
+                                    is CompanionRelationshipAction.BoundaryChanged ->
+                                        companionRelationships.updateBoundary(action.value)
                                     is CompanionRelationshipAction.BirthdayChanged ->
                                         companionRelationships.updateBirthday(action.value)
                                     CompanionRelationshipAction.SaveProfile -> companionRelationships.saveProfile()
@@ -1315,6 +1317,10 @@ fun AgentAppRoot(
                                         companionRelationships.setProactiveEnabled(action.enabled)
                                     is CompanionRelationshipAction.ProactiveIntensityChanged ->
                                         companionRelationships.setProactiveIntensity(action.intensity)
+                                    is CompanionRelationshipAction.ToggleInAppDelivery ->
+                                        companionRelationships.setInAppDelivery(action.enabled)
+                                    is CompanionRelationshipAction.ToggleVoiceDelivery ->
+                                        companionRelationships.setVoiceDelivery(action.enabled)
                                     CompanionRelationshipAction.DismissNotice ->
                                         companionRelationships.dismissNotice()
                                 }

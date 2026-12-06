@@ -40,8 +40,10 @@ internal class StructuredMemoryToolExecutor(
         if (query.isEmpty() || query.length > 500) return error("MEMORY_QUERY_INVALID", "查询线索为空或过长")
         val limit = args.optInt("limit", 8).coerceIn(1, 20)
         val result = recall.recall(contextInfo.conversationId, contextInfo.owner, query, contextItems = limit)
+        val kindFilter = args.optString("kind").trim().lowercase().takeIf { it.isNotEmpty() && it != "any" }
         val items = (result.core + result.relevant)
             .distinctBy { it.atomId }
+            .filter { kindFilter == null || it.kind == kindFilter }
             .take(limit)
         return JSONObject()
             .put("ok", true)
@@ -52,6 +54,7 @@ internal class StructuredMemoryToolExecutor(
                         .put("revision", item.revision)
                         .put("text", item.text)
                         .put("occurred_at", item.occurredAt ?: JSONObject.NULL)
+                        .put("kind", item.kind)
                         .put("score", item.score))
                 }
             })
@@ -119,6 +122,8 @@ internal class StructuredMemoryToolExecutor(
             expectedRevision = args.optInt("expected_revision").takeIf { it > 0 },
             operationKey = operationKey,
             sourceIds = listOf(sourceId),
+            memoryKind = args.optString("memory_kind").trim().lowercase()
+                .takeIf { it == "fact" || it == "experience" } ?: "fact",
         )
         return writeResult(repository.write(request))
     }

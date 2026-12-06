@@ -155,6 +155,9 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query("SELECT COALESCE(MAX(sort_index) + 1, 0) FROM conversation_messages WHERE conversation_id = :conversationId")
     suspend fun nextMessageIndex(conversationId: String): Int
 
+    @Query("UPDATE conversations SET updated_at = :at WHERE id = :conversationId")
+    suspend fun touchConversation(conversationId: String, at: Long)
+
     @Query("SELECT DISTINCT conversation_id FROM conversation_messages WHERE type = 'system_notice' AND content IN (:codes)")
     suspend fun searchSystemNotices(codes: List<String>): List<String>
 

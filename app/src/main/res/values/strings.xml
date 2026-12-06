@@ -1778,4 +1778,8 @@
   <string name="person_memory_recall_placeholder">e.g. Shanghai, birthday, work</string>
   <string name="companion_life_growth">Growth</string>
   <string name="companion_life_empty_growth">No growth events yet.</string>
+  <string name="companion_relationship_boundary">Boundaries</string>
+  <string name="companion_relationship_changes">Relationship changes</string>
+  <string name="companion_proactive_in_app">Also write the message into the conversation</string>
+  <string name="companion_proactive_voice">Also speak the message</string>
 </resources>

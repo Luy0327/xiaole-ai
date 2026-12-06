@@ -53,6 +53,23 @@ internal class CompanionGrowthRepository(
         return event
     }
 
+    suspend fun recentByKind(
+        owner: MemoryOwnerKey,
+        kind: String,
+        limit: Int = 20,
+    ): List<CompanionLifeEvent> = database.companionGrowthDao()
+        .recentEventsByKind(owner.value, kind, limit.coerceIn(1, 100))
+        .map { row ->
+            CompanionLifeEvent(
+                eventId = row.eventId,
+                owner = MemoryOwnerKey(row.ownerKey),
+                kind = row.kind,
+                summary = row.summary,
+                importance = row.importance,
+                occurredAt = row.occurredAt,
+            )
+        }
+
     suspend fun recent(owner: MemoryOwnerKey, limit: Int = 20): List<CompanionLifeEvent> =
         database.companionGrowthDao().recentEvents(owner.value, limit.coerceIn(1, 100)).map {
             CompanionLifeEvent(
@@ -79,6 +96,9 @@ internal class CompanionGrowthRepository(
         const val KIND_JOURNAL = "journal"
         const val KIND_ANNIVERSARY = "anniversary"
         const val KIND_MILESTONE = "milestone"
+        const val KIND_RELATIONSHIP = "relationship_change"
+        const val KIND_TOGETHER = "together"
+        const val KIND_GAME = "game"
 
         fun get(context: android.content.Context): CompanionGrowthRepository =
             CompanionGrowthRepository(XiaoleDatabase.get(context.applicationContext))

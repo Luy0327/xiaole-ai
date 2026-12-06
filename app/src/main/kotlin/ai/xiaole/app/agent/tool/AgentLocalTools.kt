@@ -383,6 +383,7 @@ internal class AgentLocalTools(
                             CompanionToolExecutor(
                                 ai.xiaole.app.data.repository.companion.CompanionLifeRepository.get(context),
                                 companion,
+                                growth = ai.xiaole.app.data.repository.companion.CompanionGrowthRepository.get(context),
                             ).execute(toolCall.name, args)
                         }
                         textResult(result)

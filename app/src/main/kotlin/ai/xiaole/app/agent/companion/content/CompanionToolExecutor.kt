@@ -6,6 +6,7 @@
 package ai.xiaole.app.agent.companion.content
 
 import ai.xiaole.app.agent.companion.life.CompanionLifeService
+import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.data.repository.companion.CompanionLifeRepository
 import org.json.JSONArray
@@ -20,11 +21,15 @@ internal class CompanionToolExecutor(
     private val repository: CompanionLifeRepository,
     private val contextInfo: CompanionToolContext,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val growth: CompanionGrowthRepository? = null,
+    private val random: () -> Int = { (0 until 3).random() },
 ) {
     suspend fun execute(toolName: String, args: JSONObject): String = when (toolName) {
         "companion_life" -> readLife()
         "companion_plan" -> updatePlan(args)
         "companion_journal" -> writeJournal(args)
+        "companion_together" -> together(args)
+        "companion_game" -> game(args)
         else -> error("UNKNOWN_TOOL", "未知陪伴工具")
     }
 
@@ -94,6 +99,50 @@ internal class CompanionToolExecutor(
         return JSONObject().put("ok", true).toString()
     }
 
+    private suspend fun together(args: JSONObject): String {
+        val activity = args.optString("activity").trim()
+        if (activity !in TOGETHER_ACTIVITIES) return error("TOGETHER_ACTIVITY_INVALID", "未知的活动类型")
+        val note = args.optString("note").trim().take(200)
+        val label = TOGETHER_LABELS.getValue(activity)
+        val summary = if (note.isEmpty()) "一起$label" else "一起$label：$note"
+        growth?.add(contextInfo.owner, CompanionGrowthRepository.KIND_TOGETHER, summary, importance = 30)
+        return JSONObject().put("ok", true).put("activity", activity).put("summary", summary).toString()
+    }
+
+    private suspend fun game(args: JSONObject): String {
+        val move = args.optString("move").trim()
+        if (move !in GAME_MOVES) return error("GAME_MOVE_INVALID", "只能出 rock、paper 或 scissors")
+        val roleMove = GAME_MOVES[random().coerceIn(0, GAME_MOVES.lastIndex)]
+        val outcome = when {
+            move == roleMove -> "draw"
+            beats(move, roleMove) -> "win"
+            else -> "lose"
+        }
+        growth?.add(
+            contextInfo.owner,
+            CompanionGrowthRepository.KIND_GAME,
+            "和用户玩了一局猜拳：${moveLabel(move)} 对 ${moveLabel(roleMove)}，$outcome",
+            importance = 15,
+        )
+        return JSONObject()
+            .put("ok", true)
+            .put("user_move", move)
+            .put("role_move", roleMove)
+            .put("outcome", outcome)
+            .toString()
+    }
+
+    private fun beats(left: String, right: String): Boolean =
+        (left == "rock" && right == "scissors") ||
+            (left == "scissors" && right == "paper") ||
+            (left == "paper" && right == "rock")
+
+    private fun moveLabel(move: String): String = when (move) {
+        "rock" -> "石头"
+        "paper" -> "布"
+        else -> "剪刀"
+    }
+
     private fun plansJson(plans: List<ai.xiaole.app.data.repository.companion.CompanionDayPlan>) =
         JSONArray().apply {
             plans.forEach { plan ->
@@ -108,6 +157,16 @@ internal class CompanionToolExecutor(
         JSONObject().put("ok", false).put("code", code).put("message", message).toString()
 
     companion object {
+        private val TOGETHER_ACTIVITIES = setOf("listen_music", "walk", "read", "watch", "cook", "chat")
+        private val TOGETHER_LABELS = mapOf(
+            "listen_music" to "听歌",
+            "walk" to "散步",
+            "read" to "看书",
+            "watch" to "看片",
+            "cook" to "做饭",
+            "chat" to "聊天",
+        )
+        private val GAME_MOVES = listOf("rock", "paper", "scissors")
         private const val MAX_PLANS = 12
         private const val MAX_DIARY = 2_000
         private const val MAX_DREAM = 800

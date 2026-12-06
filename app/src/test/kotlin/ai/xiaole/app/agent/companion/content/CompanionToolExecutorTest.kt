@@ -9,6 +9,7 @@ import android.content.Context
 import androidx.room.Room
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.data.db.XiaoleDatabase
+import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import ai.xiaole.app.data.repository.companion.CompanionLifeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -28,6 +29,7 @@ import org.robolectric.annotation.Config
 class CompanionToolExecutorTest {
     private lateinit var database: XiaoleDatabase
     private lateinit var executor: CompanionToolExecutor
+    private lateinit var growth: CompanionGrowthRepository
 
     @Before
     fun setUp() {
@@ -35,9 +37,12 @@ class CompanionToolExecutorTest {
         database = Room.inMemoryDatabaseBuilder(context, XiaoleDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        growth = CompanionGrowthRepository(database)
         executor = CompanionToolExecutor(
             repository = CompanionLifeRepository(database),
             contextInfo = CompanionToolContext(MemoryOwnerKey.character("c1"), "c1"),
+            growth = growth,
+            random = { 0 },
         )
     }
 
@@ -83,6 +88,35 @@ class CompanionToolExecutorTest {
                 .single { it.getString("plan_id") == planId }
                 .getString("status"),
         )
+    }
+
+    @Test
+    fun togetherAndGameRecordGrowthEvents(): Unit = runBlocking(Dispatchers.IO) {
+        val together = JSONObject(
+            executor.execute(
+                "companion_together",
+                JSONObject().put("activity", "walk").put("note", "绕着小区走了一圈"),
+            ),
+        )
+        assertTrue(together.getBoolean("ok"))
+        assertTrue(together.getString("summary").contains("散步"))
+
+        val game = JSONObject(executor.execute("companion_game", JSONObject().put("move", "rock")))
+        assertTrue(game.getBoolean("ok"))
+        assertEquals("rock", game.getString("role_move"))
+        assertEquals("draw", game.getString("outcome"))
+
+        val kinds = growth.recent(MemoryOwnerKey.character("c1"), 10).map { it.kind }.toSet()
+        assertTrue(kinds.contains(CompanionGrowthRepository.KIND_TOGETHER))
+        assertTrue(kinds.contains(CompanionGrowthRepository.KIND_GAME))
+    }
+
+    @Test
+    fun togetherAndGameRejectInvalidArguments(): Unit = runBlocking(Dispatchers.IO) {
+        val badActivity = JSONObject(executor.execute("companion_together", JSONObject().put("activity", "fly")))
+        assertTrue(!badActivity.getBoolean("ok"))
+        val badMove = JSONObject(executor.execute("companion_game", JSONObject().put("move", "lizard")))
+        assertTrue(!badMove.getBoolean("ok"))
     }
 
     @Test
