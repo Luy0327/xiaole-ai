@@ -23,6 +23,8 @@ Xiaole 不只停在聊天框里。它把 [Codex](https://openai.com/codex/) 这�
 
 模型不绑定厂商——自备 **API Key（BYOK）**，或登录 **Codex（ChatGPT）/ Grok 订阅**。支持 **Android 14+**，不限品牌，基础功能免 Root；Root 与 LSPosed 可进一步解锁后台虚拟屏、深层个人上下文与系统入口增强。
 
+本仓库基于 [蛮吉 (Mangi-11)](https://github.com/Mangi-11) 的 [Eta](https://github.com/Mangi-11/Eta) 二次开发，遵循 **GPL-3.0** 开源。
+
 [下载 APK](https://github.com/Luy0327/xiaole-ai/releases) · [使用场景](#你可以直接对-xiaole-说) · [核心能力](#核心能力) · [权限分层](#权限与设备支持) · [快速开始](#快速开始) · [为什么做 Xiaole](docs/WHY_ETA.md)
 
 ## 你可以直接对 Xiaole 说
@@ -140,8 +142,10 @@ AI 时代下，处理外部 PR 变得比以往更加困难：大量由 AI 生成
 
 ## 许可证
 
+本仓库是基于 [蛮吉 (Mangi-11)](https://github.com/Mangi-11) 的 [Eta](https://github.com/Mangi-11/Eta) 二次开发，遵循 **GPL-3.0** 开源，并保留上游版权与许可证声明。
+
 Copyright © 2026 [蛮吉 (Mangi-11)](https://github.com/Mangi-11)
 
-本项目基于 GPL-3.0 开源，详情请参阅 [LICENSE](LICENSE)。
+详见 [LICENSE](LICENSE)。
 
 <sub>社区：<a href="https://linux.do">LINUX DO</a></sub>
