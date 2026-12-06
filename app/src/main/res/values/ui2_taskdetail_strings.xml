@@ -12,4 +12,6 @@
     <string name="ui2_rerun_receipts_message">这个任务已有 %1$d 条成功回执。再跑一次可能重复发送、发布或删除：</string>
     <string name="ui2_rerun_receipts_note">新运行不会自动撤销这些已完成动作；请先确认重复范围。</string>
     <string name="ui2_rerun_receipts_confirm">仍然再跑一次</string>
+    <string name="ui2_receipts_title">动作回执</string>
+    <string name="ui2_receipts_irreversible">不可撤销</string>
 </resources>

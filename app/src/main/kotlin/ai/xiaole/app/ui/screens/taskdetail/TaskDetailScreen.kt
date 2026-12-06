@@ -80,6 +80,14 @@ internal fun TaskDetailScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val activeTaskIds by ScheduledTaskRunner.activeTaskIds.collectAsStateWithLifecycle()
     val providers by ProviderRepository.providersFlow().collectAsStateWithLifecycle(initialValue = emptyList())
+    val receipts by androidx.compose.runtime.produceState(
+        initialValue = emptyList<AgentActionReceipt>(),
+        taskId,
+    ) {
+        value = withContext(Dispatchers.IO) {
+            AgentActionReceiptStore.list(context, taskId = taskId, limit = 5)
+        }
+    }
     var stopRequested by remember(taskId) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showClearMemoConfirm by remember { mutableStateOf(false) }
@@ -265,6 +273,43 @@ internal fun TaskDetailScreen(
                                 text = stringResource(R.string.ui2_home_decide),
                                 onClick = { onOpenDecision(waitingRun) },
                             )
+                        }
+                    }
+                }
+            }
+            if (receipts.isNotEmpty()) {
+                item(key = "action_receipts") {
+                    SmallTitle(text = stringResource(R.string.ui2_receipts_title))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        receipts.forEach { receipt ->
+                            val irreversibleLabel = stringResource(R.string.ui2_receipts_irreversible)
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = receipt.summary.ifBlank { receipt.toolName },
+                                        fontSize = 14.sp,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append(ScheduledTaskUiFormatting.formatTimestamp(receipt.createdAt, nowMs))
+                                            if (!receipt.reversible) {
+                                                append(" · ")
+                                                append(irreversibleLabel)
+                                            }
+                                        },
+                                        fontSize = 12.sp,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

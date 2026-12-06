@@ -12,4 +12,6 @@
     <string name="ui2_rerun_receipts_message">This task already has %1$d successful receipts. Running again may send, publish, or delete something twice:</string>
     <string name="ui2_rerun_receipts_note">The new run will not undo these completed actions. Confirm the duplicate scope first.</string>
     <string name="ui2_rerun_receipts_confirm">Run again anyway</string>
+    <string name="ui2_receipts_title">Action receipts</string>
+    <string name="ui2_receipts_irreversible">Irreversible</string>
 </resources>
