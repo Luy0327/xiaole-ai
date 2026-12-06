@@ -35,6 +35,8 @@ internal class AgentTraceFormatter {
             "read_file" -> AppStrings.get(R.string.trace_arg_read_file, "读取文件")
             "list_directory" -> AppStrings.get(R.string.trace_arg_list_directory, "列出目录")
             "edit_file" -> AppStrings.get(R.string.trace_arg_edit_file, "精确编辑文件")
+            "apply_patch" -> AppStrings.get(R.string.tool_apply_patch, "应用补丁")
+            "update_plan" -> AppStrings.get(R.string.tool_update_plan, "更新计划")
             "stat_file" -> AppStrings.get(R.string.trace_arg_stat_file, "查看文件信息")
             "glob_files" -> AppStrings.get(R.string.trace_arg_glob_files, "按路径查找文件")
             "grep_files" -> AppStrings.get(R.string.trace_arg_grep_files, "搜索文件内容")
@@ -103,7 +105,8 @@ internal class AgentTraceFormatter {
             AgentSubagentToolCatalog.PROFILE_TOOL_NAME -> summarizeSubagentProfileArguments(toolCall.argumentsJson)
             AgentConversationToolCatalog.READ_HISTORY ->
                 AppStrings.get(R.string.trace_arg_read_history, "读取当前会话历史")
-            "memory_get", "character_memory_get", "memory_write", "character_memory_write" ->
+            "memory_get", "character_memory_get", "memory_write", "character_memory_write",
+            "memory_search", "memory_source", "memory_remember", "memory_forget" ->
                 AgentPersonalResultFormatter.summarizeArguments(toolCall.name, toolCall.argumentsJson)
                     ?: AppStrings.get(R.string.trace_arg_memory_fallback, "记忆")
             "skills_list" -> AppStrings.get(R.string.trace_arg_skills_list, "查看技能列表")

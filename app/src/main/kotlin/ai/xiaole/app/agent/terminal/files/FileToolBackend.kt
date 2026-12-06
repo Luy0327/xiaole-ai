@@ -25,7 +25,11 @@ internal data class FileToolWriteResult(
     val atomic: Boolean,
 )
 
-internal class FileToolException(val code: String, message: String) : Exception(message)
+internal class FileToolException(
+    val code: String,
+    message: String,
+    val details: org.json.JSONObject? = null,
+) : Exception(message)
 
 /** 参数中的路径均属于后端自身的命名空间；实现必须在每次操作时重新检查访问边界。 */
 internal interface FileToolBackend {
@@ -50,4 +54,7 @@ internal interface FileToolBackend {
         expectedRevision: String? = null,
         expectedSha256: String? = null,
     ): FileToolWriteResult
+
+    /** 删除普通文件；expectedRevision 用于确认删除的仍是读取时的那一份。 */
+    fun delete(path: String, expectedRevision: String? = null)
 }

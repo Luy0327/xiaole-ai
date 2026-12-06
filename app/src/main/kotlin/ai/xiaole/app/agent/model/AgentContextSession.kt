@@ -24,10 +24,13 @@ internal class AgentContextSession(
     private val mainSessionId: String = operationId,
     private val messageProjector: ((JSONArray) -> JSONArray)? = null,
     private val enableCacheReuse: Boolean = false,
+    private val planReminder: (() -> String?)? = null,
 ) {
     private val contextWindow = config.knownContextWindow
     private var inputTokens: Int? = null
     private var compacted = false
+    private val pressureNotifier = ContextPressureNotifier()
+    private var pendingNotice: String? = null
     private var consumedSupplementCount = 0
     private var consumedUserTurns = (systemCount until messages.length()).sumOf {
         val message = messages.getJSONObject(it)
@@ -39,7 +42,11 @@ internal class AgentContextSession(
 
     fun observeInputTokens(tokens: Int?) {
         inputTokens = tokens?.takeIf { it >= 0 }
+        pressureNotifier.onTokens(inputTokens, contextWindow)?.let { pendingNotice = it }
     }
+
+    /** 只发一次；由 Loop 在下一回合请求前以瞬态消息插入。 */
+    fun drainNotice(): String? = pendingNotice.also { pendingNotice = null }
 
     fun userAppended() {
         consumedUserTurns++
@@ -74,6 +81,30 @@ internal class AgentContextSession(
             }
             return
         }
+        if (!force && config.autoCompactionEnabled && contextWindow != null && before != null &&
+            before >= contextWindow * MICRO_TRIGGER_RATIO && before < contextWindow * TRIGGER_RATIO
+        ) {
+            val folded = AgentMicroCompactor.prune(messages, systemCount)
+            if (folded > 0) {
+                compacted = true
+                inputTokens = null
+                try {
+                    publishSnapshot()
+                } catch (failure: Exception) {
+                    runController.throwIfCancelled()
+                    if (!final) throw failure
+                }
+                onEvent(
+                    AgentEvent.ContextCompaction(
+                        operationId,
+                        AgentEvent.ContextCompaction.PHASE_COMPLETED,
+                        before,
+                        reasonCode = "MICRO_COMPACTED",
+                    ),
+                )
+            }
+            return
+        }
         if (!force && (!config.autoCompactionEnabled || contextWindow == null || before == null ||
                 before < contextWindow * TRIGGER_RATIO)
         ) {
@@ -100,6 +131,7 @@ internal class AgentContextSession(
                 mainSessionId = mainSessionId,
                 messageProjector = messageProjector,
                 enableCacheReuse = enableCacheReuse,
+                planReminder = planReminder,
             ).compactWithOutcome(
                 messages, systemCount, sensitiveIds(),
             )
@@ -139,12 +171,15 @@ internal class AgentContextSession(
         val durable = JSONArray()
         for (index in systemCount until source.length()) {
             val message = source.getJSONObject(index)
-            if (!message.optBoolean("_xiaole_observation")) durable.put(message)
+            if (!message.optBoolean("_xiaole_observation") && !message.optBoolean("_xiaole_context_notice")) {
+                durable.put(message)
+            }
         }
         return AgentConversationCodec.transcript(durable, 0, sensitiveIds())
     }
 
     private companion object {
         const val TRIGGER_RATIO = 0.85
+        const val MICRO_TRIGGER_RATIO = 0.65
     }
 }

@@ -535,6 +535,16 @@ private fun SettingsPageContent(
                     startAction = { SettingsIcon(Icons.AutoMirrored.Rounded.MenuBook) },
                     onClick = { onNavigate(AppRoute.Memory) },
                 )
+                ArrowPreference(
+                    title = stringResource(R.string.companion_life_title),
+                    startAction = { SettingsIcon(Icons.Rounded.BrightnessHigh) },
+                    onClick = { onNavigate(AppRoute.CompanionLife) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.companion_relationship_title),
+                    startAction = { SettingsIcon(Icons.Rounded.SupportAgent) },
+                    onClick = { onNavigate(AppRoute.CompanionRelationships) },
+                )
             }
         }
 

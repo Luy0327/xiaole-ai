@@ -136,6 +136,15 @@ sealed interface AppRoute : NavKey {
     data object Memory : AppRoute
 
     @Serializable
+    data object CompanionLife : AppRoute
+
+    @Serializable
+    data object CompanionRelationships : AppRoute
+
+    @Serializable
+    data object CompanionPersonMemory : AppRoute
+
+    @Serializable
     data object LinuxEnvironment : AppRoute
 
     @Serializable

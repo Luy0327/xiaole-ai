@@ -265,6 +265,28 @@ class AgentPromptBuilderTest {
         assertEquals("现在改用英文回答", messages.getJSONObject(messages.length() - 1).getString("content"))
     }
 
+    @Test
+    fun engineeringRulesJoinTheSinglePromptOnlyWhenTerminalToolsAreOn() {
+        val withTerminal = AgentPromptBuilder.buildSystemMessages(
+            config = modelConfig("", terminalTools = true, browserTools = false),
+            skillContext = SkillContext.EMPTY,
+            memoryContext = AgentMemoryContext.DISABLED,
+            rootAvailable = false,
+        ).systemContents().joinToString("\n")
+        assertTrue(withTerminal.contains("先读取文件再修改"))
+        assertTrue(withTerminal.contains("update_plan"))
+        assertTrue(withTerminal.contains("observe_screen"))
+        assertTrue(withTerminal.contains("tap_element"))
+
+        val withoutTerminal = AgentPromptBuilder.buildSystemMessages(
+            config = modelConfig("", terminalTools = false, browserTools = false),
+            skillContext = SkillContext.EMPTY,
+            memoryContext = AgentMemoryContext.DISABLED,
+            rootAvailable = false,
+        ).systemContents().joinToString("\n")
+        assertFalse(withoutTerminal.contains("先读取文件再修改"))
+    }
+
     private fun modelConfig(
         systemPrompt: String,
         terminalTools: Boolean,

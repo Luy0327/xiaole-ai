@@ -73,5 +73,53 @@ sealed interface AgentMemoryAction {
     data class DraftChanged(val content: String) : AgentMemoryAction
     data object Save : AgentMemoryAction
     data object Clear : AgentMemoryAction
+    data object Summarize : AgentMemoryAction
+    data object EditPerson : AgentMemoryAction
+    data object CancelPersonEdit : AgentMemoryAction
+    data class PersonNameChanged(val value: String) : AgentMemoryAction
+    data class PersonAddressChanged(val value: String) : AgentMemoryAction
+    data class PersonRelationChanged(val value: String) : AgentMemoryAction
+    data class PersonNoteChanged(val value: String) : AgentMemoryAction
+    data class PersonWeightChanged(val value: Int) : AgentMemoryAction
+    data object SavePerson : AgentMemoryAction
+    data class ExportTo(val uri: String) : AgentMemoryAction
+    data class ImportFrom(val uri: String) : AgentMemoryAction
+    data class ExportAuditTo(val uri: String) : AgentMemoryAction
+    data object ClearAudit : AgentMemoryAction
+    data class AcceptProposal(val proposalId: String) : AgentMemoryAction
+    data class RejectProposal(val proposalId: String) : AgentMemoryAction
+    data class ForgetStructuredFact(val atomId: String, val revision: Int) : AgentMemoryAction
     data object DismissNotice : AgentMemoryAction
+}
+
+sealed interface CompanionLifeAction {
+    data object NavigateBack : CompanionLifeAction
+    data class TogglePlan(val planId: String) : CompanionLifeAction
+    data object WriteJournal : CompanionLifeAction
+    data object DismissNotice : CompanionLifeAction
+}
+
+sealed interface CompanionRelationshipAction {
+    data object NavigateBack : CompanionRelationshipAction
+    data class NicknameChanged(val value: String) : CompanionRelationshipAction
+    data class RelationChanged(val value: String) : CompanionRelationshipAction
+    data class InteractionChanged(val value: String) : CompanionRelationshipAction
+    data class BirthdayChanged(val value: String) : CompanionRelationshipAction
+    data object SaveProfile : CompanionRelationshipAction
+    data class AnniversaryLabelChanged(val value: String) : CompanionRelationshipAction
+    data class AnniversaryDateChanged(val value: String) : CompanionRelationshipAction
+    data object AddAnniversary : CompanionRelationshipAction
+    data object SendProactive : CompanionRelationshipAction
+    data class ToggleProactive(val enabled: Boolean) : CompanionRelationshipAction
+    data class ProactiveIntensityChanged(val intensity: Int) : CompanionRelationshipAction
+    data object DismissNotice : CompanionRelationshipAction
+}
+
+sealed interface CompanionPersonMemoryAction {
+    data object NavigateBack : CompanionPersonMemoryAction
+    data class MergePerson(val userId: String) : CompanionPersonMemoryAction
+    data class RecallQueryChanged(val value: String) : CompanionPersonMemoryAction
+    data object RunRecall : CompanionPersonMemoryAction
+    data class Forget(val atomId: String, val revision: Int) : CompanionPersonMemoryAction
+    data object DismissNotice : CompanionPersonMemoryAction
 }

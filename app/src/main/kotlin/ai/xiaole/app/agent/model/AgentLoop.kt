@@ -21,6 +21,7 @@ import ai.xiaole.app.agent.model.provider.AgentModelClient
 import ai.xiaole.app.agent.model.provider.AgentModelFailure
 import ai.xiaole.app.agent.model.provider.AgentModelRetry
 import ai.xiaole.app.agent.model.provider.AgentProviderClient
+import ai.xiaole.app.agent.memory.core.StructuredMemoryPrompt
 import ai.xiaole.app.agent.model.provider.AssistantBlockKind
 import ai.xiaole.app.agent.model.provider.AssistantStopReason
 import ai.xiaole.app.agent.model.provider.ProviderEvent
@@ -55,6 +56,8 @@ internal class AgentLoop(
     private val purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     private val roleplayContext: RoleplayRunContext? = null,
     initialSupplementIndex: Int = 0,
+    private val planReminder: (() -> String?)? = null,
+    private val structuredMemoryBlock: String = "",
 ) {
     data class Result(
         val content: String,
@@ -86,6 +89,7 @@ internal class AgentLoop(
         mainSessionId = sessionId,
         messageProjector = { source -> roleplayContext?.projectMessages(source) ?: source },
         enableCacheReuse = true,
+        planReminder = planReminder,
     )
     private var supplementIndex = initialSupplementIndex
 
@@ -101,8 +105,15 @@ internal class AgentLoop(
      * 避免下轮摘除尾部截图时改变该消息的前缀位置并击穿提示缓存断点。
      */
     private fun appendMessageBeforePendingObservation(message: JSONObject) {
+        insertBeforePending(message)
+        transcript.put(message)
+    }
+
+    /** 只存在于当前运行内存：不进入持久 transcript，也不影响用户轮次统计。 */
+    private fun appendTransientMessage(message: JSONObject) = insertBeforePending(message)
+
+    private fun insertBeforePending(message: JSONObject) {
         val pending = pendingToolImageMessage
-        var inserted = false
         if (pending != null) {
             for (index in messages.length() - 1 downTo 0) {
                 if (messages.optJSONObject(index) === pending) {
@@ -110,15 +121,11 @@ internal class AgentLoop(
                         messages.put(shift, messages.get(shift - 1))
                     }
                     messages.put(index, message)
-                    inserted = true
-                    break
+                    return
                 }
             }
         }
-        if (!inserted) {
-            messages.put(message)
-        }
-        transcript.put(message)
+        messages.put(message)
     }
 
     private var publishedTranscriptSize = 0
@@ -159,8 +166,18 @@ internal class AgentLoop(
             }
             publishTranscript()
             if (purpose.allowsTools) context.compact()
+            val notice = context.drainNotice()
+            if (notice != null) {
+                appendTransientMessage(
+                    AgentConversationCodec.userTextMessage(notice).put("_xiaole_context_notice", true),
+                )
+            }
             val requestMessages = AssistantScreenContextProjection.project(
                 roleplayContext?.projectMessages(messages) ?: messages,
+            )
+            val providerMessages = StructuredMemoryPrompt.attachToCurrentUserMessage(
+                requestMessages,
+                structuredMemoryBlock,
             )
             var roundInputTokens: Int? = null
             var roundUsage: AgentTokenUsage? = null
@@ -172,7 +189,7 @@ internal class AgentLoop(
             val completedRound = try {
                 modelRetry.complete(
                     initialRound = round,
-                    request = ProviderRequest(config, requestMessages, roundTools, sessionId, purpose, pendingToolResultImages),
+                    request = ProviderRequest(config, providerMessages, roundTools, sessionId, purpose, pendingToolResultImages),
                     provider = provider,
                     controller = runController,
                     onEvent = { event ->

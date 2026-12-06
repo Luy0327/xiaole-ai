@@ -21,6 +21,7 @@ internal object FileToolDispatcher {
             )
             "write_file" -> operations.writeFile(args.requiredText("path"), args.requiredText("content"), args.optBoolean("append", false), revision)
             "edit_file" -> operations.editFile(args.requiredText("path"), args.requiredText("old_text"), args.requiredText("new_text"), args.optBoolean("replace_all", false), revision)
+            "apply_patch" -> AgentPatchApplier(backend).apply(args.requiredText("patch"), revision)
             "list_directory" -> operations.listDirectory(path, args.optBoolean("show_hidden", false), args.optInt("limit", 80), args.optInt("offset", 0), revision)
             "glob_files" -> operations.globFiles(path, args.requiredText("pattern"), args.optInt("limit", 80), args.optString("cursor").takeIf(String::isNotEmpty), args.optBoolean("include_hidden", false))
             "grep_files" -> operations.grepFiles(path, args.requiredText("query"), args.optString("glob", "**/*"), args.optInt("limit", 50), args.optString("cursor").takeIf(String::isNotEmpty), args.optBoolean("include_hidden", false), args.optBoolean("case_sensitive", true))

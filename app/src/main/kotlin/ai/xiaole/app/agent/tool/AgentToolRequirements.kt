@@ -40,16 +40,18 @@ internal object AgentToolRequirements {
             "set_alarm", "set_timer", "device_status", "inspect_app", "media_control", "set_volume",
             "search_notification_history", "recent_app_activity", "app_usage_summary",
             "get_current_location", "get_device_environment", "memory_get", "memory_write",
+            "memory_search", "memory_source", "memory_remember", "memory_note", "memory_forget",
             "character_memory_get", "character_memory_write",
             "skills_list", "skills_read", "skills_read_resource", "skills_list_curated",
             "skills_inspect_github", "skills_install_from_github",
             "generate_image",
+            "update_plan",
         )
         register(
             RootRequirement.PARTIAL,
             "press_key", "network_info", "get_setting", "recent_notifications",
             "search_personal_orders", "terminal", "terminal_job", "terminal_daemon", "read_file",
-            "write_file", "list_directory", "read_image", "edit_file", "stat_file", "glob_files", "grep_files",
+            "write_file", "list_directory", "read_image", "edit_file", "apply_patch", "stat_file", "glob_files", "grep_files",
         )
         register(
             RootRequirement.REQUIRED,

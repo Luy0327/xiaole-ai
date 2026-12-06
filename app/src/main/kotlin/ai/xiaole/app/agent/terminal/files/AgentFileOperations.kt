@@ -156,7 +156,11 @@ internal class AgentFileOperations(
             if (!replaceAll && count > 1) throw FileToolException("AMBIGUOUS_MATCH", "old_text 命中多处，请提供更多上下文或明确 replace_all=true")
             position = found + oldText.length
         }
-        if (count == 0) throw FileToolException("MATCH_NOT_FOUND", "未找到 old_text，文件未修改；请重新读取并使用原文")
+        if (count == 0) throw FileToolException(
+            "MATCH_NOT_FOUND",
+            "未找到 old_text，文件未修改；请重新读取并使用原文",
+            details = recoveryCandidates(original, oldText),
+        )
         val estimatedChars = original.length.toLong() + count.toLong() * (newText.length - oldText.length)
         if (estimatedChars > MAX_EDIT_BYTES) throw FileToolException("CONTENT_TOO_LARGE", "替换后的文本超过编辑大小限制")
         val replacement = encodeBounded(original.replace(oldText, newText))
@@ -180,6 +184,40 @@ internal class AgentFileOperations(
         includeHidden: Boolean = false,
         caseSensitive: Boolean = true,
     ): String = FileToolSearch(backend).grep(path, query, glob, limit, cursor, includeHidden, caseSensitive)
+
+    /**
+     * 匹配失败时给模型最近的候选行，避免整份文件重读。只返回行号和有界文本；
+     * 优先找与 old_text 完全相同的锚点行，其次用最长的标识符/中文词定位。
+     */
+    private fun recoveryCandidates(original: String, oldText: String): JSONObject {
+        val lines = original.replace("\r\n", "\n").split('\n')
+        val anchor = oldText.replace("\r\n", "\n").lineSequence()
+            .firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+        val candidates = JSONArray()
+        fun putCandidate(line: String, index: Int) {
+            if (candidates.length() >= 3) return
+            candidates.put(JSONObject().put("line", index + 1).put("text", line.trim().take(200)))
+        }
+        if (anchor.isNotEmpty()) {
+            lines.forEachIndexed { index, line -> if (line.trim() == anchor) putCandidate(line, index) }
+            if (candidates.length() == 0) {
+                val token = Regex("[A-Za-z_][A-Za-z0-9_]{3,}|[\\u4e00-\\u9fff]{2,}")
+                    .findAll(anchor).map { it.value }.maxByOrNull(String::length)
+                if (!token.isNullOrEmpty()) {
+                    lines.forEachIndexed { index, line ->
+                        if (line.contains(token)) putCandidate(line, index)
+                    }
+                }
+            }
+        }
+        return JSONObject()
+            .put("candidates", candidates)
+            .put(
+                "hint",
+                "old_text 必须与文件逐字匹配，包括缩进与空白。参考 candidates 中的真实行号，" +
+                    "或重新 read_file 后再编辑；不要凭记忆重试。",
+            )
+    }
 
     private fun regularFile(path: String, expectedRevision: String?): FileToolStat {
         val stat = backend.stat(backend.resolve(path))
@@ -216,7 +254,12 @@ internal fun FileToolStat.toJson(): JSONObject = JSONObject().put("path", path).
 internal inline fun fileToolOperation(tool: String, block: () -> JSONObject): String = try {
     block().toString()
 } catch (error: FileToolException) {
-    JSONObject().put("ok", false).put("tool", tool).put("code", error.code).put("message", error.message).toString()
+    JSONObject().put("ok", false).put("tool", tool).put("code", error.code).put("message", error.message)
+        .apply {
+            error.details?.let { details ->
+                details.keys().forEach { key -> put(key, details.get(key)) }
+            }
+        }.toString()
 } catch (_: NoSuchFileException) {
     JSONObject().put("ok", false).put("tool", tool).put("code", "FILE_NOT_FOUND").put("message", "文件或目录不存在").toString()
 } catch (_: AccessDeniedException) {

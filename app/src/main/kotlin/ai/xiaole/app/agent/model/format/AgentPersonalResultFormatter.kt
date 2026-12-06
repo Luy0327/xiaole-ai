@@ -28,6 +28,10 @@ internal object AgentPersonalResultFormatter {
                         AppStrings.get(R.string.trace_personal_arg_read_memory, "读取记忆")
                 }
             }
+            "memory_search" -> "检索结构化记忆"
+            "memory_source" -> "读取记忆来源"
+            "memory_remember" -> "记录结构化记忆"
+            "memory_forget" -> "遗忘结构化记忆"
             "memory_write", "character_memory_write" -> {
                 when (args.optString("mode")) {
                     "append" -> if (isCharacter) {
@@ -57,6 +61,27 @@ internal object AgentPersonalResultFormatter {
         when (toolName) {
             "memory_get", "character_memory_get" -> return summarizeMemoryGet(toolName, json)
             "memory_write", "character_memory_write" -> return summarizeMemoryWrite(toolName, json)
+            "memory_search" -> {
+                val count = json.optJSONArray("items")?.length() ?: 0
+                return if (count == 0) {
+                    AppStrings.get(R.string.trace_memory_search_empty, "No relevant long-term memory")
+                } else {
+                    AppStrings.get(R.string.trace_memory_search_found, "Found %1\$d related long-term memories", count)
+                }
+            }
+            "memory_source" -> {
+                val count = json.optJSONArray("sources")?.length() ?: 0
+                return if (count == 0) {
+                    AppStrings.get(R.string.trace_memory_source_empty, "No readable memory source")
+                } else {
+                    AppStrings.get(R.string.trace_memory_source_found, "Read %1\$d memory sources", count)
+                }
+            }
+            "memory_remember" -> return when (json.optString("state")) {
+                "pending" -> AppStrings.get(R.string.trace_memory_remember_pending, "Memory submitted for confirmation")
+                else -> AppStrings.get(R.string.trace_memory_remember_saved, "Long-term memory saved")
+            }
+            "memory_forget" -> return AppStrings.get(R.string.trace_memory_forget_done, "Long-term memory forgotten")
             "read_sms_code" -> {
                 val count = itemCount(json)
                 return if (count != null && count > 0) {

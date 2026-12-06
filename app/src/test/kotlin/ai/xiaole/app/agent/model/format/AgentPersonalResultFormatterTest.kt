@@ -1,5 +1,7 @@
 package ai.xiaole.app.agent.model.format
 
+import ai.xiaole.app.R
+import ai.xiaole.app.core.AppStrings
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,6 +57,32 @@ class AgentPersonalResultFormatterTest {
 
         assertEquals("追加剧情记忆", AgentPersonalResultFormatter.summarizeArguments("character_memory_write", """{"mode":"append"}"""))
         assertEquals("检索剧情记忆", AgentPersonalResultFormatter.summarizeArguments("character_memory_get", """{"query":"身世"}"""))
+        assertEquals("检索结构化记忆", AgentPersonalResultFormatter.summarizeArguments("memory_search", """{"query":"上海"}"""))
+        assertEquals("记录结构化记忆", AgentPersonalResultFormatter.summarizeArguments("memory_remember", """{"representation":"私密内容"}"""))
+    }
+
+    @Test
+    fun structuredMemoryResultsExposeCountsButNotMemoryText() {
+        assertEquals(
+            AppStrings.get(R.string.trace_memory_search_found, "Found %1\$d related long-term memories", 2),
+            summarize("memory_search", """{"items":[{"text":"secret"},{"text":"secret2"}]}"""),
+        )
+        assertEquals(
+            AppStrings.get(R.string.trace_memory_source_found, "Read %1\$d memory sources", 1),
+            summarize("memory_source", """{"sources":[{"text":"secret"}]}"""),
+        )
+        assertEquals(
+            AppStrings.get(R.string.trace_memory_remember_saved, "Long-term memory saved"),
+            summarize("memory_remember", """{"ok":true,"state":"committed","text":"secret"}"""),
+        )
+        assertEquals(
+            AppStrings.get(R.string.trace_memory_remember_pending, "Memory submitted for confirmation"),
+            summarize("memory_remember", """{"ok":true,"state":"pending","text":"secret"}"""),
+        )
+        assertEquals(
+            AppStrings.get(R.string.trace_memory_forget_done, "Long-term memory forgotten"),
+            summarize("memory_forget", """{"ok":true,"state":"retracted"}"""),
+        )
     }
 
     @Test

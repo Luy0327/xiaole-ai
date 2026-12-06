@@ -1,6 +1,7 @@
 package ai.xiaole.app.agent.model
 
 import ai.xiaole.app.agent.memory.AgentMemoryContext
+import ai.xiaole.app.agent.harness.HarnessRules
 import ai.xiaole.app.agent.skill.SkillContext
 import ai.xiaole.app.agent.roleplay.RoleplayRunContext
 import ai.xiaole.app.agent.terminal.TerminalExecutionContext
@@ -123,7 +124,8 @@ internal object AgentPromptBuilder {
                     "以及任务结束前确实需要确认最终结果时，才重新观察；仅当后续操作依赖特定文本或应用出现时使用 wait_for_text/wait_for_package。" +
                     "屏幕观察与 GUI 操作前会确认 Xiaole 无障碍服务；只有系统保护后端可用时才会请求有限重绑。" +
                     "若工具返回 ACCESSIBILITY_UNAVAILABLE、ACCESSIBILITY_PROTECTION_UNAVAILABLE 或 ACCESSIBILITY_REPAIR_TIMEOUT，说明动作未执行，" +
-                    "不要改用坐标或 Shell 重放 GUI 动作。"
+                    "不要改用坐标或 Shell 重放 GUI 动作。" +
+                    (if (config.terminalTools) "\n\n" + HarnessRules.engineering() else "")
             )
         )
         if (config.terminalTools) {

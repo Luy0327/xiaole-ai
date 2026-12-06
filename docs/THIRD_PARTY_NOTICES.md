@@ -1,5 +1,17 @@
 # 第三方声明
 
+## 陪伴与记忆移植
+
+Xiaole 的长期记忆与陪伴能力参考并移植自 [astrbot_plugin_private_companion](https://github.com/menglimi/astrbot_plugin_private_companion) 7.5.3（引用版本提交 `b98df81f0890bf5fc0aae08537ce586b4229b59b`）。上游采用 **GNU Affero General Public License v3.0（AGPL-3.0）**，版权归 menglimi 及贡献者所有。
+
+Xiaole 对其记忆领域模型、来源/证据/revision 结构、召回与反思流程进行 Kotlin/Room 移植，并按 AGPL-3.0 分发组合作品。上游源代码与许可证全文见上述仓库；本地 AGPL 全文随 APK 保存在 [`assets/licenses/AGPL-3.0.txt`](../app/src/main/assets/licenses/AGPL-3.0.txt)，Xiaole 的修改源码随仓库及发行页提供。
+
+## 长期记忆扩展
+
+Xiaole 的长期记忆增强参考并移植自 [astrbot_plugin_memory_companion](https://github.com/menglimi/astrbot_plugin_memory_companion) 2.6.15（引用版本提交 `65b63ef9c67972ce101aef362a4d5509476a7114`）。该仓库采用 **MIT License**，版权归 Copyright (c) 2026 menglimi。MIT 代码与 AGPL-3.0 组合作品兼容；Xiaole 保留其版权与许可声明。
+
+Xiaole 会将其断言层、人物卡/分量、阶段总结、检索路由、拟人化注入和记忆面板等核心能力适配到本机会话与角色模型，不引入 AstrBot、QQ 或 Web 管理界面。
+
 ## 终端原生组件
 
 Xiaole 的免 Root Linux 后端以独立进程运行 [PRoot](https://github.com/termux/proot)，并静态链接 [talloc](https://talloc.samba.org/) 与 [libandroid-shmem](https://github.com/termux/libandroid-shmem)。PRoot 源码采用 GPL-2.0-or-later；talloc 采用 LGPL-3.0-or-later；libandroid-shmem 采用 BSD-3-Clause。附带的组合 PRoot 可执行程序按 GPL-3.0-or-later 分发，各组件版权与许可证保留。

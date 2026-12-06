@@ -6,6 +6,25 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import ai.xiaole.app.data.db.memory.MemoryAtomEntity
+import ai.xiaole.app.data.db.memory.MemoryAtomEvidenceEntity
+import ai.xiaole.app.data.db.memory.MemoryAtomRevisionEntity
+import ai.xiaole.app.data.db.memory.MemoryChangeEntity
+import ai.xiaole.app.data.db.memory.MemoryDao
+import ai.xiaole.app.data.db.memory.MemoryOperationEntity
+import ai.xiaole.app.data.db.memory.MemoryPersonEntity
+import ai.xiaole.app.data.db.memory.MemoryProposalEntity
+import ai.xiaole.app.data.db.memory.MemorySummaryEntity
+import ai.xiaole.app.data.db.memory.MemoryInjectionLogEntity
+import ai.xiaole.app.data.db.companion.CompanionDayPlanEntity
+import ai.xiaole.app.data.db.companion.CompanionJournalEntity
+import ai.xiaole.app.data.db.companion.CompanionLifeDao
+import ai.xiaole.app.data.db.companion.CompanionLifeStateEntity
+import ai.xiaole.app.data.db.companion.CompanionRelationshipDao
+import ai.xiaole.app.data.db.companion.CompanionRelationshipEntity
+import ai.xiaole.app.data.db.companion.CompanionAnniversaryEntity
+import ai.xiaole.app.data.db.companion.CompanionProactiveLogEntity
+import ai.xiaole.app.data.db.memory.MemorySourceEntity
 
 @Database(
     entities = [
@@ -27,8 +46,24 @@ import androidx.room.migration.Migration
         UserPersonaEntity::class,
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
+        MemorySourceEntity::class,
+        MemoryAtomEntity::class,
+        MemoryAtomRevisionEntity::class,
+        MemoryAtomEvidenceEntity::class,
+        MemoryProposalEntity::class,
+        MemoryOperationEntity::class,
+        MemoryChangeEntity::class,
+        MemoryPersonEntity::class,
+        MemorySummaryEntity::class,
+        CompanionLifeStateEntity::class,
+        CompanionDayPlanEntity::class,
+        CompanionJournalEntity::class,
+        CompanionRelationshipEntity::class,
+        CompanionAnniversaryEntity::class,
+        CompanionProactiveLogEntity::class,
+        MemoryInjectionLogEntity::class,
     ],
-    version = 33,
+    version = 38,
     exportSchema = false,
 )
 internal abstract class XiaoleDatabase : RoomDatabase() {
@@ -39,6 +74,9 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
     abstract fun mcpServerDao(): McpServerDao
     abstract fun characterDao(): CharacterDao
     abstract fun scheduledTaskDao(): ScheduledTaskDao
+    abstract fun memoryDao(): MemoryDao
+    abstract fun companionLifeDao(): CompanionLifeDao
+    abstract fun companionRelationshipDao(): CompanionRelationshipDao
 
     companion object {
         @Volatile
@@ -79,12 +117,23 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
                         MIGRATION_30_31,
                         MIGRATION_31_32,
                         MIGRATION_32_33,
+                        MIGRATION_33_34,
+                        MIGRATION_34_35,
+                        MIGRATION_35_36,
+                        MIGRATION_36_37,
+                        MIGRATION_37_38,
                     )
                     .addCallback(object : Callback() {
-                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
-                        override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
+                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            createTextChunkCleanup(db)
+                            createMemoryFts(db)
+                        }
+
+                        override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            createTextChunkCleanup(db)
+                            createMemoryFts(db)
+                        }
                     })
-                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { instance = it }
             }
@@ -240,6 +289,284 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
             // R30：待决 Decision 引用列，旧记录为 NULL（不猜测关联）
             database.execSQL(
                 "ALTER TABLE scheduled_task_runs ADD COLUMN pending_decision_id TEXT"
+            )
+        }
+
+        internal val MIGRATION_33_34 = Migration(33, 34) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_sources (" +
+                    "source_id TEXT NOT NULL, " +
+                    "owner_key TEXT NOT NULL, " +
+                    "conversation_id TEXT NOT NULL, " +
+                    "message_id TEXT NOT NULL, " +
+                    "speaker TEXT NOT NULL, " +
+                    "content TEXT NOT NULL, " +
+                    "content_hash TEXT NOT NULL, " +
+                    "occurred_at INTEGER NOT NULL, " +
+                    "superseded_at INTEGER, " +
+                    "metadata_json TEXT NOT NULL, " +
+                    "PRIMARY KEY(source_id))"
+            )
+            database.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                    "index_memory_sources_owner_key_conversation_id_message_id_content_hash " +
+                    "ON memory_sources(owner_key, conversation_id, message_id, content_hash)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_sources_conversation_id_message_id " +
+                    "ON memory_sources(conversation_id, message_id)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_sources_owner_key_occurred_at " +
+                    "ON memory_sources(owner_key, occurred_at)"
+            )
+
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_atoms (" +
+                    "atom_id TEXT NOT NULL, " +
+                    "owner_key TEXT NOT NULL, " +
+                    "namespace TEXT NOT NULL, " +
+                    "subject TEXT NOT NULL, " +
+                    "predicate TEXT NOT NULL, " +
+                    "object_text TEXT NOT NULL, " +
+                    "representation TEXT NOT NULL, " +
+                    "qualifiers_json TEXT NOT NULL, " +
+                    "polarity TEXT NOT NULL, " +
+                    "retention TEXT NOT NULL, " +
+                    "confidence REAL NOT NULL, " +
+                    "importance INTEGER NOT NULL, " +
+                    "state TEXT NOT NULL, " +
+                    "revision INTEGER NOT NULL, " +
+                    "single_value INTEGER NOT NULL, " +
+                    "fact_key TEXT, " +
+                    "active_single_key TEXT, " +
+                    "valid_from INTEGER, " +
+                    "valid_to INTEGER, " +
+                    "pinned INTEGER NOT NULL, " +
+                    "search_text TEXT NOT NULL, " +
+                    "last_recalled_at INTEGER, " +
+                    "recall_count INTEGER NOT NULL, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(atom_id))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_atoms_owner_key_state " +
+                    "ON memory_atoms(owner_key, state)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_atoms_owner_key_fact_key " +
+                    "ON memory_atoms(owner_key, fact_key)"
+            )
+            database.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_memory_atoms_owner_key_active_single_key " +
+                    "ON memory_atoms(owner_key, active_single_key)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_atoms_owner_key_pinned_importance " +
+                    "ON memory_atoms(owner_key, pinned, importance)"
+            )
+
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_atom_revisions (" +
+                    "atom_id TEXT NOT NULL, " +
+                    "revision INTEGER NOT NULL, " +
+                    "state TEXT NOT NULL, " +
+                    "record_json TEXT NOT NULL, " +
+                    "source_json TEXT NOT NULL, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(atom_id, revision))"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_atom_evidence (" +
+                    "atom_id TEXT NOT NULL, " +
+                    "revision INTEGER NOT NULL, " +
+                    "source_id TEXT NOT NULL, " +
+                    "span_start INTEGER NOT NULL, " +
+                    "span_end INTEGER NOT NULL, " +
+                    "span_hash TEXT NOT NULL, " +
+                    "speaker TEXT NOT NULL, " +
+                    "PRIMARY KEY(atom_id, revision, source_id, span_start, span_end))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_atom_evidence_source_id " +
+                    "ON memory_atom_evidence(source_id)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_proposals (" +
+                    "proposal_id TEXT NOT NULL, " +
+                    "owner_key TEXT NOT NULL, " +
+                    "source_id TEXT, " +
+                    "payload_json TEXT NOT NULL, " +
+                    "confidence REAL NOT NULL, " +
+                    "state TEXT NOT NULL, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(proposal_id))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_proposals_owner_key_state " +
+                    "ON memory_proposals(owner_key, state)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_operations (" +
+                    "operation_id TEXT NOT NULL, " +
+                    "owner_key TEXT NOT NULL, " +
+                    "payload_hash TEXT NOT NULL, " +
+                    "state TEXT NOT NULL, " +
+                    "result_json TEXT NOT NULL, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(operation_id))"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_changes (" +
+                    "sequence INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "owner_key TEXT NOT NULL, " +
+                    "atom_id TEXT NOT NULL, " +
+                    "revision INTEGER NOT NULL, " +
+                    "kind TEXT NOT NULL, " +
+                    "occurred_at INTEGER NOT NULL)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_changes_owner_key_sequence " +
+                    "ON memory_changes(owner_key, sequence)"
+            )
+            createMemoryFts(database)
+        }
+
+        internal val MIGRATION_34_35 = Migration(34, 35) { database ->
+            listOf(
+                "memory_kind TEXT NOT NULL DEFAULT 'fact'",
+                "dimension TEXT NOT NULL DEFAULT ''",
+                "canonical_key TEXT NOT NULL DEFAULT ''",
+                "salience REAL NOT NULL DEFAULT 0.5",
+                "sensitivity TEXT NOT NULL DEFAULT 'private'",
+                "durability TEXT NOT NULL DEFAULT 'normal'",
+                "reinforcement_score REAL NOT NULL DEFAULT 0",
+                "injection_count INTEGER NOT NULL DEFAULT 0",
+                "last_injected_at INTEGER",
+            ).forEach { column ->
+                database.execSQL("ALTER TABLE memory_atoms ADD COLUMN $column")
+            }
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_people (" +
+                    "person_id TEXT NOT NULL, owner_key TEXT NOT NULL, user_id TEXT NOT NULL, " +
+                    "display_name TEXT NOT NULL, address_name TEXT NOT NULL, relation_label TEXT NOT NULL, " +
+                    "note TEXT NOT NULL, weight INTEGER NOT NULL DEFAULT 0, " +
+                    "weight_band TEXT NOT NULL DEFAULT 'stranger', " +
+                    "weight_source TEXT NOT NULL DEFAULT 'auto', weight_base REAL NOT NULL DEFAULT 0, " +
+                    "weight_correction INTEGER NOT NULL DEFAULT 0, " +
+                    "weight_components_json TEXT NOT NULL DEFAULT '{}', metadata_json TEXT NOT NULL DEFAULT '{}', " +
+                    "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(person_id))"
+            )
+            database.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS index_memory_people_owner_key_user_id " +
+                    "ON memory_people(owner_key, user_id)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_people_owner_key_weight " +
+                    "ON memory_people(owner_key, weight)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_summaries (" +
+                    "summary_id TEXT NOT NULL, owner_key TEXT NOT NULL, conversation_id TEXT NOT NULL, " +
+                    "window_start INTEGER NOT NULL, window_end INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending', " +
+                    "content TEXT NOT NULL DEFAULT '', assertions_json TEXT NOT NULL DEFAULT '[]', " +
+                    "model TEXT NOT NULL DEFAULT '', error_code TEXT NOT NULL DEFAULT '', " +
+                    "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(summary_id))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_summaries_owner_key_conversation_id_window_end " +
+                    "ON memory_summaries(owner_key, conversation_id, window_end)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_summaries_owner_key_state " +
+                    "ON memory_summaries(owner_key, state)"
+            )
+        }
+
+        internal val MIGRATION_35_36 = Migration(35, 36) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS companion_life_state (" +
+                    "owner_key TEXT NOT NULL, energy INTEGER NOT NULL DEFAULT 60, " +
+                    "mood INTEGER NOT NULL DEFAULT 60, sleep_state TEXT NOT NULL DEFAULT 'awake', " +
+                    "fatigue INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY(owner_key))"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS companion_day_plan (" +
+                    "plan_id TEXT NOT NULL, owner_key TEXT NOT NULL, plan_date TEXT NOT NULL, " +
+                    "title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'planned', " +
+                    "sort_order INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(plan_id))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_companion_day_plan_owner_key_plan_date_sort_order " +
+                    "ON companion_day_plan(owner_key, plan_date, sort_order)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS companion_journal (" +
+                    "journal_id TEXT NOT NULL, owner_key TEXT NOT NULL, kind TEXT NOT NULL, " +
+                    "content TEXT NOT NULL, occurred_at INTEGER NOT NULL, created_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(journal_id))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_companion_journal_owner_key_occurred_at " +
+                    "ON companion_journal(owner_key, occurred_at)"
+            )
+        }
+
+        internal val MIGRATION_36_37 = Migration(36, 37) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS companion_relationships (" +
+                    "owner_key TEXT NOT NULL, nickname TEXT NOT NULL DEFAULT '', " +
+                    "user_birthday TEXT NOT NULL DEFAULT '', relation_label TEXT NOT NULL DEFAULT '', " +
+                    "interaction TEXT NOT NULL DEFAULT '', extra TEXT NOT NULL DEFAULT '', " +
+                    "weight INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 0, " +
+                    "updated_at INTEGER NOT NULL, PRIMARY KEY(owner_key))"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS companion_anniversaries (" +
+                    "anniversary_id TEXT NOT NULL, owner_key TEXT NOT NULL, label TEXT NOT NULL, " +
+                    "month INTEGER NOT NULL, day INTEGER NOT NULL, confidence REAL NOT NULL, " +
+                    "evidence TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(anniversary_id))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_companion_anniversaries_owner_key_month_day " +
+                    "ON companion_anniversaries(owner_key, month, day)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS companion_proactive_log (" +
+                    "log_id TEXT NOT NULL, owner_key TEXT NOT NULL, kind TEXT NOT NULL, " +
+                    "text TEXT NOT NULL, source TEXT NOT NULL, delivered_at INTEGER NOT NULL, " +
+                    "status TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(log_id))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_companion_proactive_log_owner_key_delivered_at " +
+                    "ON companion_proactive_log(owner_key, delivered_at)"
+            )
+        }
+
+        internal val MIGRATION_37_38 = Migration(37, 38) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_injection_log (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, owner_key TEXT NOT NULL, " +
+                    "conversation_id TEXT NOT NULL, atom_id TEXT NOT NULL, revision INTEGER NOT NULL, " +
+                    "kind TEXT NOT NULL, query TEXT NOT NULL, score REAL NOT NULL, " +
+                    "injected_at INTEGER NOT NULL)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_injection_log_owner_key_injected_at " +
+                    "ON memory_injection_log(owner_key, injected_at)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_injection_log_atom_id " +
+                    "ON memory_injection_log(atom_id)"
+            )
+        }
+
+        private fun createMemoryFts(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+            database.execSQL(
+                "CREATE VIRTUAL TABLE IF NOT EXISTS memory_atoms_fts " +
+                    "USING fts4(atom_id, search_text, notindexed=atom_id, tokenize=simple)"
             )
         }
 

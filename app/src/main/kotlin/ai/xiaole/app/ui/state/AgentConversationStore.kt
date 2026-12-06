@@ -18,6 +18,7 @@ import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.db.openTextStream
 import ai.xiaole.app.data.model.ReasoningEffort
 import ai.xiaole.app.data.repository.ConversationSearchRepository
+import ai.xiaole.app.data.repository.memory.MemoryRepository
 import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.core.safeLogType
 import ai.xiaole.app.core.safeStackTrace
@@ -90,13 +91,16 @@ internal object AgentConversationStore {
         saveMutex.withLock {
             withContext(Dispatchers.IO) {
                 var phase = "read_metadata"
+                var deletedConversationIds: Set<String> = emptySet()
+                var messagesChanged = false
                 try {
                     val database = XiaoleDatabase.get(appContext)
                     val dao = database.conversationDao()
                     database.withTransaction {
                         val stored = dao.conversationIdentities().associateBy { it.id }
                         phase = "delete_conversations"
-                        (stored.keys - current.keys).forEach { dao.deleteConversation(it) }
+                        deletedConversationIds = stored.keys - current.keys
+                        deletedConversationIds.forEach { dao.deleteConversation(it) }
                         for ((id, state) in current) {
                             if (!state.isConversationLoaded) {
                                 val row = stored[id] ?: continue
@@ -148,6 +152,12 @@ internal object AgentConversationStore {
                                 prefix++
                             }
                             if (old == null || old.messages != state.messages || old.messageStartIndex != state.messageStartIndex) {
+                                if (old == null ||
+                                    old.messageStartIndex != state.messageStartIndex ||
+                                    old.messages.size != state.messages.size
+                                ) {
+                                    messagesChanged = true
+                                }
                                 phase = "delete_message_suffix"
                                 dao.deleteMessagesFrom(id, state.messageStartIndex + prefix)
                                 for (index in prefix until state.messages.size) {
@@ -173,6 +183,14 @@ internal object AgentConversationStore {
                             ?: current.maxByOrNull { it.value.updatedAt }?.key
                         if (selected == null) dao.deleteState()
                         else dao.insertState(ConversationStateEntity(selectedConversationId = selected))
+                    }
+                    if (deletedConversationIds.isNotEmpty() || messagesChanged) {
+                        runCatching { MemoryRepository.get(appContext).cleanupDeletedConversations() }
+                            .onFailure { failure ->
+                                AndroidAgentLogger.warnThrottled("memory_conversation_cleanup_failed") {
+                                    "Memory cleanup after conversation delete failed: ${failure.safeLogType()}"
+                                }
+                            }
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled

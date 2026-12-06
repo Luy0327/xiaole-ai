@@ -96,9 +96,15 @@ internal fun toolDisplayNameResource(name: String): Int? = when (name) {
     "grep_files" -> R.string.tool_grep_files
     "read_file" -> R.string.tool_read_file
     "write_file" -> R.string.tool_write_file
+    "apply_patch" -> R.string.tool_apply_patch
+    "update_plan" -> R.string.tool_update_plan
     "list_directory" -> R.string.tool_list_directory
     "memory_get" -> R.string.tool_memory_get
     "memory_write" -> R.string.tool_memory_write
+    "memory_search" -> R.string.tool_memory_search
+    "memory_source" -> R.string.tool_memory_source
+    "memory_remember" -> R.string.tool_memory_remember
+    "memory_forget" -> R.string.tool_memory_forget
     "subagent" -> R.string.tool_subagent
     "subagent_profile" -> R.string.tool_subagent_profile
     "set_alarm" -> R.string.tool_set_alarm

@@ -114,6 +114,7 @@ internal object AgentModelClient {
         memoryContext: AgentMemoryContext = AgentMemoryContext.DISABLED,
         additionalTools: JSONArray = JSONArray(),
         executionContext: TerminalExecutionContext? = null,
+        planStore: ai.xiaole.app.agent.plan.AgentPlanStore? = null,
         capabilitiesProvider: () -> AgentToolCapabilities = { AgentToolCapabilities(rootAvailable = false) },
         sessionId: String = java.util.UUID.randomUUID().toString(),
         compactOnly: Boolean = false,
@@ -122,6 +123,9 @@ internal object AgentModelClient {
         initialSupplementIndex: Int = 0,
         roleplayContext: RoleplayRunContext? = null,
         rewriteReply: Boolean = false,
+        structuredMemoryTools: Boolean = false,
+        companionTools: Boolean = false,
+        structuredMemoryBlock: String = "",
         assistantScreenContext: String = "",
         extraSystemContext: String = "",
         toolFilter: ((JSONArray) -> JSONArray)? = null,
@@ -179,6 +183,8 @@ internal object AgentModelClient {
                 skillGitHubDiscovery = true,
                 skillGitHubInstall = true,
                 memoryTools = memoryContext.enabled,
+                structuredMemoryTools = structuredMemoryTools,
+                companionTools = companionTools,
                 memoryWritable = roleplayContext == null,
                 capabilities = capabilities,
                 localWebSearch = !config.usesHostedWebSearch,
@@ -262,6 +268,8 @@ internal object AgentModelClient {
             roleplayContext = roleplayContext,
             initialSupplementIndex = initialSupplementIndex,
             toolsForRound = ::toolsForRound,
+            planReminder = { planStore?.reminderBlock() },
+            structuredMemoryBlock = structuredMemoryBlock,
         )
         val result = try {
             if (compactOnly) loop.compactOnly() else loop.run()

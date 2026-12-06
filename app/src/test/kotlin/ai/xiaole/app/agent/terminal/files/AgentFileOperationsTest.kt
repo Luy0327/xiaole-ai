@@ -201,6 +201,30 @@ class AgentFileOperationsTest {
         assertEquals("a".repeat(15_999) + "已替换", file.readText())
     }
 
+    @Test
+    fun failedEditReturnsCandidateLinesInsteadOfASilentMiss() {
+        val file = temporary.newFile("edit.txt").apply {
+            writeText("alpha\n    val changedValue = 1\nomega\n")
+        }
+        val result = JSONObject(
+            operations().editFile(file.name, "val changedValue = 2", "val changedValue = 3"),
+        )
+        assertEquals("MATCH_NOT_FOUND", result.getString("code"))
+        val candidates = result.getJSONArray("candidates")
+        assertEquals(1, candidates.length())
+        assertEquals(2, candidates.getJSONObject(0).getInt("line"))
+        assertTrue(result.getString("hint").contains("read_file"))
+        assertEquals("alpha\n    val changedValue = 1\nomega\n", file.readText())
+    }
+
+    @Test
+    fun failedEditWithoutAnyNearbyLineStillReportsTheCode() {
+        val file = temporary.newFile("edit.txt").apply { writeText("alpha\nomega\n") }
+        val result = JSONObject(operations().editFile(file.name, "zzz totally absent", "x"))
+        assertEquals("MATCH_NOT_FOUND", result.getString("code"))
+        assertEquals(0, result.getJSONArray("candidates").length())
+    }
+
     /** 模拟 Android ICU 解码器在非 EOF 块尾把半个 UTF-8 字符吞入内部缓冲的行为。 */
     private class IcuBufferingUtf8Decoder : CharsetDecoder(Charsets.UTF_8, 1f, 1f) {
         private val delegate = Charsets.UTF_8.newDecoder()

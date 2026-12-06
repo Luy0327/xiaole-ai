@@ -12,6 +12,7 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -67,6 +68,11 @@ class XiaoleDatabaseMigrationTest {
                 XiaoleDatabase.MIGRATION_30_31,
                 XiaoleDatabase.MIGRATION_31_32,
                 XiaoleDatabase.MIGRATION_32_33,
+                XiaoleDatabase.MIGRATION_33_34,
+                XiaoleDatabase.MIGRATION_34_35,
+                XiaoleDatabase.MIGRATION_35_36,
+                XiaoleDatabase.MIGRATION_36_37,
+                XiaoleDatabase.MIGRATION_37_38,
             )
             .build()
         try {
@@ -138,6 +144,48 @@ class XiaoleDatabaseMigrationTest {
             assertEquals(false, migratedMessage.isEdited)
             assertEquals(emptyList<RuntimeInFlightRunWithEvents>(), inFlightRuns)
             assertEquals(listOf("mcp-1"), mcpServers.map { it.id })
+
+            val memoryTables = database.openHelper.readableDatabase.query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN " +
+                    "('memory_sources','memory_atoms','memory_atom_revisions','memory_atom_evidence'," +
+                    "'memory_proposals','memory_operations','memory_changes','memory_atoms_fts','memory_people','memory_summaries','companion_life_state','companion_day_plan','companion_journal','companion_relationships','companion_anniversaries','companion_proactive_log','memory_injection_log')"
+            ).use { cursor ->
+                buildSet {
+                    while (cursor.moveToNext()) add(cursor.getString(0))
+                }
+            }
+            assertEquals(
+                setOf(
+                    "memory_sources",
+                    "memory_atoms",
+                    "memory_atom_revisions",
+                    "memory_atom_evidence",
+                    "memory_proposals",
+                    "memory_operations",
+                    "memory_changes",
+                    "memory_atoms_fts",
+                    "memory_people",
+                    "memory_summaries",
+                    "companion_life_state",
+                    "companion_day_plan",
+                    "companion_journal",
+                    "companion_relationships",
+                    "companion_anniversaries",
+                    "companion_proactive_log",
+                    "memory_injection_log",
+                ),
+                memoryTables,
+            )
+
+            val memoryAtomColumns = database.openHelper.readableDatabase.query(
+                "PRAGMA table_info(memory_atoms)"
+            ).use { cursor ->
+                buildSet {
+                    val nameIndex = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) add(cursor.getString(nameIndex))
+                }
+            }
+            assertTrue(memoryAtomColumns.containsAll(setOf("dimension", "canonical_key", "salience", "sensitivity")))
             assertEquals(null, mcpServers.single().toolsExpireAt)
             assertEquals(null, mcpServers.single().toolsTruncationReason)
 

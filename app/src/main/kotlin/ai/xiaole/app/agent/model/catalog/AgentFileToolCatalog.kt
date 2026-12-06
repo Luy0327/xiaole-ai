@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object AgentFileToolCatalog {
-    val names = setOf("read_file", "write_file", "edit_file", "stat_file", "list_directory", "glob_files", "grep_files")
+    val names = setOf("read_file", "write_file", "edit_file", "apply_patch", "stat_file", "list_directory", "glob_files", "grep_files")
 
     fun appendTo(tools: JSONArray) {
         tools.put(tool("read_file", "读取 UTF-8 文本。已知路径直接读取；返回的 next_offset_bytes 是准确续读位置，续读同时传 expected_revision。支持 start_line 定位；超长行可分段，二进制请使用对应媒体工具。", properties()
@@ -26,6 +26,11 @@ internal object AgentFileToolCatalog {
             .put("expected_revision", revision()), listOf("path", "old_text", "new_text")))
         tools.put(tool("stat_file", "查询已知文件或目录的规范路径、类型、大小及版本，不读取正文。", properties()
             .put("path", path()), listOf("path")))
+        tools.put(tool("apply_patch", "用一段补丁批量新增、更新、删除或移动 UTF-8 文本文件，等价于多个 read/edit 步骤但只写一次。" +
+            "格式：以 *** Begin Patch 开始、*** End Patch 结束；每个文件用 *** Add File: 路径 / *** Update File: 路径（可跟 *** Move to: 新路径）/ *** Delete File: 路径；" +
+            "更新块以 @@ 开始，行首空格表示上下文、- 表示删除、+ 表示新增，上下文必须与原文逐字匹配。匹配失败时不写入任何文件。", properties()
+            .put("patch", text("完整补丁文本，最大 1 MiB；单文件更新仅支持不超过 512 KiB 的文本。", 1048576).put("minLength", 1))
+            .put("expected_revision", revision()), listOf("patch")))
         tools.put(tool("list_directory", "分页列出直接子项，返回结构化条目与 next_offset。下一页使用相同路径、next_offset 和 expected_revision；has_more=false 才表示列举完成。", properties()
             .put("path", path()).put("show_hidden", JSONObject().put("type", "boolean").put("default", false))
             .put("limit", integer("原始目录单页条目数，默认 80，隐藏项过滤后可能不足此数。", 1, 200))

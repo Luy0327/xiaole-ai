@@ -204,6 +204,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".agent.companion.proactive.CompanionContactAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".agent.scheduler.ScheduledTaskSystemReceiver"
             android:exported="false">
             <intent-filter>

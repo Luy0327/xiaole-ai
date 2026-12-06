@@ -1,5 +1,6 @@
 package ai.xiaole.app.agent.model.catalog
 
+import ai.xiaole.app.agent.companion.content.CompanionToolCatalog
 import ai.xiaole.app.agent.tool.AgentToolCapabilities
 import ai.xiaole.app.config.Prefs
 import org.json.JSONArray
@@ -15,6 +16,8 @@ internal object AgentToolCatalog {
         skillGitHubDiscovery: Boolean = false,
         skillGitHubInstall: Boolean = false,
         memoryTools: Boolean = false,
+        structuredMemoryTools: Boolean = false,
+        companionTools: Boolean = false,
         memoryWritable: Boolean = true,
         capabilities: AgentToolCapabilities = AgentToolCapabilities(rootAvailable = true),
         localWebSearch: Boolean = true,
@@ -22,6 +25,7 @@ internal object AgentToolCatalog {
     ): JSONArray =
         capabilities.project(JSONArray().also { tools ->
             AgentContextAppToolCatalog.appendTo(tools)
+            AgentPlanToolCatalog.appendTo(tools)
             AgentGestureToolCatalog.appendTo(tools)
             AgentTextSystemToolCatalog.appendTo(tools)
             AgentDeviceToolCatalog.appendTo(
@@ -40,6 +44,8 @@ internal object AgentToolCatalog {
                 githubInstall = skillGitHubInstall,
             )
             if (memoryTools) AgentMemoryToolCatalog.appendTo(tools, writable = memoryWritable)
+            if (structuredMemoryTools) StructuredMemoryToolCatalog.appendTo(tools, writable = memoryWritable)
+            if (companionTools) CompanionToolCatalog.appendTo(tools)
             if (terminalTools) {
                 AgentFileVisionToolCatalog.appendTo(tools)
                 AgentTerminalToolCatalog.appendTo(tools)

@@ -67,6 +67,14 @@ internal data class ConversationIdentity(
 
 internal data class ConversationMessageContent(val id: String, val content: String)
 
+internal data class ConversationMemoryMessage(
+    val id: String,
+    @ColumnInfo(name = "conversation_id") val conversationId: String,
+    @ColumnInfo(name = "sort_index") val sortIndex: Int,
+    val type: String,
+    val content: String,
+)
+
 @Serializable
 @Entity(
     tableName = "conversation_context_checkpoints",

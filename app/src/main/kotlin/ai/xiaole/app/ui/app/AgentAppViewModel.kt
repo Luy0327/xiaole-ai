@@ -15,7 +15,16 @@ internal class AgentAppViewModel(application: Application) : AndroidViewModel(ap
         scope = viewModelScope,
     )
     val skills = AgentSkillsStore(application, viewModelScope)
-    val memory = AgentMemoryStore(application, viewModelScope)
+    val memory = AgentMemoryStore(application, viewModelScope) { state.currentConversationId }
+    val companionLife = ai.xiaole.app.ui.state.CompanionLifeStore(application, viewModelScope) {
+        state.currentConversationId
+    }
+    val companionRelationships = ai.xiaole.app.ui.state.CompanionRelationshipStore(application, viewModelScope) {
+        state.currentConversationId
+    }
+    val companionPersonMemory = ai.xiaole.app.ui.state.CompanionPersonMemoryStore(application, viewModelScope) {
+        state.currentConversationId
+    }
     val permissionHealth = PermissionHealthStore(application, viewModelScope)
     private val terminalHost = TerminalSessionHost.get(application)
     val terminalStore = terminalHost.terminal

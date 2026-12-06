@@ -24,6 +24,7 @@ internal class AgentContextCompactor(
     private val mainSessionId: String? = null,
     private val messageProjector: ((JSONArray) -> JSONArray)? = null,
     private val enableCacheReuse: Boolean = false,
+    private val planReminder: (() -> String?)? = null,
 ) {
     data class CompactionOutcome(
         val messages: JSONArray,
@@ -50,7 +51,9 @@ internal class AgentContextCompactor(
         }
         val history = (systemCount until messages.length()).map { messages.getJSONObject(it) }
         val latestUser = history.indexOfLast {
-            it.optString("role") == "user" && !it.has("_xiaole_observation")
+            it.optString("role") == "user" &&
+                !it.has("_xiaole_observation") &&
+                !it.has("_xiaole_context_notice")
         }
         // 最新用户请求及其后尚在进行的工具链必须可以继续；长任务允许压缩该请求之后的已完成批次。
         val end = (history.size downTo 1).firstOrNull { canSplit(history, it) }
@@ -60,7 +63,9 @@ internal class AgentContextCompactor(
             )
         val protectedUser = history.getOrNull(latestUser)?.takeIf { latestUser < end }
         val foldedSlice = history.take(end)
-        val source = JSONArray(foldedSlice.filterNot { it === protectedUser })
+        val source = JSONArray(foldedSlice.filterNot {
+            it === protectedUser || it.optBoolean("_xiaole_context_notice")
+        })
         val durable = AgentConversationCodec.transcript(source, 0, sensitiveIds)
         if (durable.isEmpty()) {
             throw failure(
@@ -141,7 +146,7 @@ internal class AgentContextCompactor(
             AgentConversationCodec.toJsonObject(
                 AgentModelClient.ConversationMessage(
                     role = "assistant",
-                    content = "$archiveHeader${summaryResult.summary}",
+                    content = "$archiveHeader${appendPlanReminder(summaryResult.summary, planReminder?.invoke())}",
                     contextSummary = true,
                     compactedUserTurns = covered,
                     summaryThroughUserTurn = covered + if (protectedUser != null) 1 else 0,
@@ -178,6 +183,12 @@ internal class AgentContextCompactor(
 
     companion object {
         private val ARCHIVE_ID_REGEX = Regex("^fold-(\\d+)$")
+
+        /** 计划随摘要一起保留；摘要为空时也不丢计划。 */
+        fun appendPlanReminder(summary: String, reminder: String?): String =
+            reminder?.takeIf(String::isNotBlank)?.let {
+                if (summary.isBlank()) it else "$summary\n\n$it"
+            } ?: summary
 
         fun canSplit(history: List<JSONObject>, end: Int): Boolean {
             if (end <= 0 || end > history.size) return false

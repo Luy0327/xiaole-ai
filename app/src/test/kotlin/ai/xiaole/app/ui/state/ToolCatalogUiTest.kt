@@ -80,6 +80,12 @@ class ToolCatalogUiTest {
     }
 
     @Test
+    fun harnessToolsExposeDisplayNames() {
+        assertEquals(R.string.tool_apply_patch, toolDisplayNameResource("apply_patch"))
+        assertEquals(R.string.tool_update_plan, toolDisplayNameResource("update_plan"))
+    }
+
+    @Test
     fun personalQueriesAndNativeOperationsHaveSeparateGroups() {
         val group = buildToolsState(RuntimeEnvironment.getApplication()).groups.first { it.id == "personal_data" }
         assertTrue(group.tools.any { it.id == "search_bills" })

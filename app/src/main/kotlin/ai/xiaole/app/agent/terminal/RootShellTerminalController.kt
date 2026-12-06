@@ -29,6 +29,7 @@ internal class RootShellTerminalController(
     },
     private val rootAvailable: () -> Boolean = { TerminalRuntime.rootAvailable },
     executionContext: TerminalExecutionContext? = null,
+    private val outputDir: File? = null,
 ) : AutoCloseable {
     private companion object {
         const val USER_STORAGE = "/storage/emulated/0"
@@ -406,6 +407,8 @@ internal class RootShellTerminalController(
         }
         val stdout = rawStdout.truncateForJson()
         val stderr = if (mergeStderr) "" else result.stderr.truncateForJson()
+        val truncated = rawStdout.length > MAX_OUTPUT_CHARS || (!mergeStderr && result.stderr.length > MAX_OUTPUT_CHARS)
+        val outputPath = if (truncated) TerminalOutputSpill.write(outputDir, result.stdout, result.stderr) else null
         return JSONObject()
             .put("ok", result.exitCode == 0)
             .put("tool", "terminal")
@@ -422,7 +425,9 @@ internal class RootShellTerminalController(
             .put("stderr", stderr)
             .put("stdout_truncated", rawStdout.length > MAX_OUTPUT_CHARS)
             .put("stderr_truncated", !mergeStderr && result.stderr.length > MAX_OUTPUT_CHARS)
-            .put("output_truncated", rawStdout.length > MAX_OUTPUT_CHARS || (!mergeStderr && result.stderr.length > MAX_OUTPUT_CHARS))
+            .put("output_truncated", truncated)
+            .put("output_path", outputPath ?: JSONObject.NULL)
+            .put("output_environment", "android")
             .put("session_closed", result.timedOut || session.closed)
             .toString()
     }
@@ -559,6 +564,9 @@ internal class RootShellTerminalController(
         }
         val stdout = rawStdout.truncateForJson()
         val stderr = if (mergeStderr) "" else result.stderr.truncateForJson()
+        val truncated = result.outputTruncated || result.stderrTruncated ||
+            rawStdout.length > MAX_OUTPUT_CHARS || result.stderr.length > MAX_OUTPUT_CHARS
+        val outputPath = if (truncated) TerminalOutputSpill.write(outputDir, observation.text, result.stderr) else null
         return JSONObject()
             .put("ok", result.exitCode == 0)
             .put("tool", "terminal")
@@ -574,7 +582,9 @@ internal class RootShellTerminalController(
             .put("stderr", stderr)
             .put("stdout_truncated", result.outputTruncated || rawStdout.length > MAX_OUTPUT_CHARS || (mergeStderr && result.stderrTruncated))
             .put("stderr_truncated", !mergeStderr && (result.stderrTruncated || result.stderr.length > MAX_OUTPUT_CHARS))
-            .put("output_truncated", result.outputTruncated || result.stderrTruncated || rawStdout.length > MAX_OUTPUT_CHARS || result.stderr.length > MAX_OUTPUT_CHARS)
+            .put("output_truncated", truncated)
+            .put("output_path", outputPath ?: JSONObject.NULL)
+            .put("output_environment", "android")
             .toString()
     }
 

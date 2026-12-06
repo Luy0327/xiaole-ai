@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.core.safeLogType
+import ai.xiaole.app.agent.companion.proactive.CompanionContactAlarmScheduler
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +77,7 @@ internal class ScheduledTaskSystemReceiver : BroadcastReceiver() {
                         rescheduleAlarm = true,
                         context = appContext,
                     )
+                    CompanionContactAlarmScheduler.sync(appContext)
                 }
             } catch (failure: Throwable) {
                 AndroidAgentLogger.warn("Scheduled system reconcile failed: type=${failure.safeLogType()}")

@@ -6,7 +6,7 @@
 [![Total GitHub Releases downloads](https://img.shields.io/github/downloads/Luy0327/xiaole-ai/total?logo=github&label=Downloads&color=1677FF)](https://github.com/Luy0327/xiaole-ai/releases)
 ![minSdk 34](https://img.shields.io/badge/minSdk-34-3DDC84?logo=android&logoColor=white)
 ![Deep integrations for ColorOS and HyperOS](https://img.shields.io/badge/ROM%20Integrations-ColorOS%20%26%20HyperOS-1677FF)
-[![GPL-3.0 License](https://img.shields.io/github/license/Luy0327/xiaole-ai?color=1677FF)](LICENSE)
+[![AGPL-3.0 License](https://img.shields.io/github/license/Luy0327/xiaole-ai?color=1677FF)](LICENSE)
 
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Xiaole · Trendshift Kotlin Daily" width="250" height="55"></a>
 
@@ -23,7 +23,7 @@ Xiaole doesn't stop at the chat box. It brings the autonomy of coding agents lik
 
 Models are yours to choose: bring an **API key (BYOK)** or sign in with a **Codex (ChatGPT) / Grok subscription**. Requires **Android 14+** on any brand, with core features available without root; Root and LSPosed unlock the background virtual display, deep personal context, and enhanced system entry points.
 
-This repository is a derivative work based on [Eta](https://github.com/Mangi-11/Eta) by [蛮吉 (Mangi-11)](https://github.com/Mangi-11), released under **GPL-3.0**.
+This repository is a derivative work based on [Eta](https://github.com/Mangi-11/Eta) by [蛮吉 (Mangi-11)](https://github.com/Mangi-11); the upstream Eta portions remain under **GPL-3.0**. It also contains AGPL-3.0 code from [astrbot_plugin_private_companion](https://github.com/menglimi/astrbot_plugin_private_companion), and the combined work is released under **AGPL-3.0**.
 
 [Download APK](https://github.com/Luy0327/xiaole-ai/releases) · [Use Cases](#what-you-can-ask-xiaole) · [Capabilities](#core-capabilities) · [Permissions](#permissions--device-support) · [Getting Started](#getting-started) · [Why I Built Xiaole](docs/WHY_XIAOLE_EN.md)
 
@@ -144,7 +144,7 @@ For feature requests, bug reports, or contributions, feel free to share your ide
 
 ## License
 
-This repository is a derivative work based on [Eta](https://github.com/Mangi-11/Eta) by [蛮吉 (Mangi-11)](https://github.com/Mangi-11), and is released under the **GPL-3.0** license. Upstream copyright and license notices are retained.
+This repository is a derivative work based on [Eta](https://github.com/Mangi-11/Eta) by [蛮吉 (Mangi-11)](https://github.com/Mangi-11), and contains AGPL-3.0 code from [astrbot_plugin_private_companion](https://github.com/menglimi/astrbot_plugin_private_companion). The combined work is released under the **AGPL-3.0** license; the upstream Eta portions remain under **GPL-3.0**. Upstream copyright and license notices are retained. The Eta license text is preserved in [LICENSE-GPL-3.0](LICENSE-GPL-3.0).
 
 Copyright © 2026 [蛮吉 (Mangi-11)](https://github.com/Mangi-11)
 

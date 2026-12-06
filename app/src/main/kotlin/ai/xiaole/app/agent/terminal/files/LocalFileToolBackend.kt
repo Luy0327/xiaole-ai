@@ -160,8 +160,23 @@ internal class LocalFileToolBackend(
         }
     }
 
-    private fun verifyExpected(path: Path, current: FileToolStat?, revision: String?, sha256: String?) {
-        if (revision != null && current?.revision != revision) throw FileToolException("FILE_CHANGED", "文件已变化，本次未写入")
+    override fun delete(path: String, expectedRevision: String?) {
+        checkActive()
+        val target = File(resolve(path)).toPath()
+        val current = metadata(target)
+        if (current.kind != FileToolKind.FILE) throw FileToolException("NOT_REGULAR_FILE", "目标不是普通文件")
+        if (expectedRevision != null && current.revision != expectedRevision) {
+            throw FileToolException("FILE_CHANGED", "文件已变化，本次未删除")
+        }
+        checkActive()
+        try {
+            Files.delete(target)
+        } catch (_: NoSuchFileException) {
+            throw FileToolException("FILE_NOT_FOUND", "文件不存在")
+        }
+    }
+
+    private fun verifyExpected(path: Path, current: FileToolStat?, revision: String?, sha256: String?) {        if (revision != null && current?.revision != revision) throw FileToolException("FILE_CHANGED", "文件已变化，本次未写入")
         if (sha256 != null) {
             if (current == null || current.sizeBytes > MAX_WRITE_BYTES) throw FileToolException("FILE_CHANGED", "文件已变化，本次未写入")
             val digest = MessageDigest.getInstance("SHA-256")

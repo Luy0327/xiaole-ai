@@ -45,6 +45,10 @@ internal object AgentSensitiveToolPolicy {
         "set_setting",
         "memory_get",
         "memory_write",
+        "memory_search",
+        "memory_source",
+        "memory_remember",
+        "memory_forget",
         "character_memory_get",
         "character_memory_write",
     )

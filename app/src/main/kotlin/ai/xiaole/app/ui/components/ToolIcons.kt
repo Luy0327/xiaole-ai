@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -87,7 +88,8 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "computer", "computer_call", "计算机操作", "電腦操作", "Computer use" -> Icons.Rounded.Computer
     "image_generation", "image_generation_call", "generate_image", "图像生成", "影像生成", "圖片生成", "Image generation" -> Icons.Rounded.Image
     "mcp_call", "MCP 工具", "MCP tool" -> Icons.Rounded.Extension
-    "memory_get", "memory_write", "character_memory_get", "character_memory_write" ->
+    "memory_get", "memory_write", "character_memory_get", "character_memory_write",
+    "memory_search", "memory_source", "memory_remember", "memory_forget" ->
         Icons.Rounded.Psychology
     "release_gui" -> Icons.Rounded.Smartphone
     "present_to_user" -> Icons.AutoMirrored.Rounded.OpenInNew
@@ -131,7 +133,8 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "terminal", "terminal_job", "terminal_daemon", "run_command" -> Icons.Rounded.Terminal
     "subagent", "subagent_profile" -> Icons.Rounded.JoinLeft
     "read_file", "stat_file" -> Icons.Rounded.Description
-    "write_file", "edit_file" -> Icons.Rounded.EditNote
+    "write_file", "edit_file", "apply_patch" -> Icons.Rounded.EditNote
+    "update_plan" -> Icons.Rounded.Checklist
     "list_directory", "glob_files", "grep_files" -> Icons.Rounded.FolderOpen
     else -> when {
         toolId in ai.xiaole.app.agent.context.PersonalSearchTools.names -> Icons.Rounded.Insights

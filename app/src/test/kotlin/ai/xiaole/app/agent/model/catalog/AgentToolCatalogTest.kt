@@ -9,6 +9,19 @@ import org.junit.Test
 
 class AgentToolCatalogTest {
     @Test
+    fun structuredMemoryToolsRequireExplicitRunCapability() {
+        val disabled = AgentToolCatalog.build(terminalTools = false, browserTools = false).toolNames().toSet()
+        val enabled = AgentToolCatalog.build(
+            terminalTools = false,
+            browserTools = false,
+            structuredMemoryTools = true,
+        ).toolNames().toSet()
+
+        assertFalse("memory_search" in disabled)
+        assertTrue(enabled.containsAll(StructuredMemoryToolCatalog.TOOL_NAMES))
+    }
+
+    @Test
     fun featureFlagsProduceExactUniqueToolUnions() {
         val base = AgentToolCatalog.build(
             terminalTools = false,
@@ -226,6 +239,7 @@ class AgentToolCatalogTest {
             "terminal_daemon",
             "read_file",
             "edit_file",
+            "apply_patch",
             "stat_file",
             "glob_files",
             "grep_files",

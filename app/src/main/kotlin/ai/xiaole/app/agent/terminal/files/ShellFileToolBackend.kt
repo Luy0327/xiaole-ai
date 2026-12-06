@@ -164,6 +164,15 @@ internal class ShellFileToolBackend(
         return FileToolWriteResult(stat(path), atomic = false)
     }
 
+    override fun delete(path: String, expectedRevision: String?) {
+        val current = stat(path)
+        if (current.kind != FileToolKind.FILE) fail("NOT_REGULAR_FILE", "目标不是普通文件")
+        if (expectedRevision != null && expectedRevision != current.revision) {
+            fail("FILE_CHANGED", "文件已变化，请重新读取后再删除")
+        }
+        run("rm -f -- ${shellQuote(path)}", maxOutputBytes = 8192)
+    }
+
     private fun run(
         command: String,
         stdin: ByteArray? = null,

@@ -6,6 +6,7 @@ import android.view.Display
 import ai.xiaole.app.XiaoleApp
 import ai.xiaole.app.agent.browser.AgentBrowserSession
 import ai.xiaole.app.agent.context.PersonalSearchTools
+import ai.xiaole.app.agent.harness.ToolResultProjector
 import ai.xiaole.app.agent.device.BoundedRootCommandExecutor
 import ai.xiaole.app.agent.device.DeviceControlUnavailableException
 import ai.xiaole.app.agent.device.LocalNetworkPermission
@@ -14,9 +15,15 @@ import ai.xiaole.app.agent.device.RootShellDeviceController
 import ai.xiaole.app.agent.media.ModelImageBudget
 import ai.xiaole.app.agent.model.AgentScreenObservationContract
 import ai.xiaole.app.agent.model.AgentSensitiveToolPolicy
+import ai.xiaole.app.agent.plan.AgentPlanStore
+import ai.xiaole.app.agent.plan.AgentPlanValidationException
 import ai.xiaole.app.agent.model.catalog.AgentFileToolCatalog
 import ai.xiaole.app.agent.model.catalog.AgentPhoneToolCatalog
 import ai.xiaole.app.agent.model.catalog.AgentTerminalToolCatalog
+import ai.xiaole.app.agent.companion.content.CompanionToolCatalog
+import ai.xiaole.app.agent.companion.content.CompanionToolContext
+import ai.xiaole.app.agent.companion.content.CompanionToolExecutor
+import ai.xiaole.app.agent.model.catalog.StructuredMemoryToolCatalog
 import ai.xiaole.app.agent.model.provider.AgentHttpClient
 import ai.xiaole.app.agent.model.provider.AgentModelClient
 import ai.xiaole.app.agent.runtime.AgentAppContext
@@ -35,6 +42,7 @@ import ai.xiaole.app.agent.terminal.linux.LinuxEnvironmentPaths
 import ai.xiaole.app.agent.terminal.linux.SharedFolderMounts
 import ai.xiaole.app.agent.terminal.terminalEnvironment
 import ai.xiaole.app.agent.tool.chat.AgentImageTools
+import ai.xiaole.app.agent.tool.StructuredMemoryToolExecutor
 import ai.xiaole.app.agent.tool.device.ActiveDisplayUnavailableException
 import ai.xiaole.app.agent.tool.device.AgentStructuredDeviceTools
 import ai.xiaole.app.agent.tool.device.AppLaunchTools
@@ -50,6 +58,8 @@ import ai.xiaole.app.data.repository.AgentMemoryMutation
 import ai.xiaole.app.data.repository.AgentMemoryRepository
 import ai.xiaole.app.data.repository.AgentMemoryWriteResult
 import ai.xiaole.app.data.repository.LinuxEnvironmentSettingsRepository
+import ai.xiaole.app.data.repository.memory.MemoryRepository
+import ai.xiaole.app.data.repository.memory.MemorySourceRepository
 import ai.xiaole.app.data.repository.WebToolsSettingsRepository
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -81,6 +91,8 @@ internal class AgentLocalTools(
         runBlocking { AgentMemoryRepository.isEnabled() }
     },
     private val memoryWritable: Boolean = true,
+    private val structuredMemory: StructuredMemoryToolContext? = null,
+    private val companionContent: CompanionToolContext? = null,
     private val screenshotExcludedPackages: () -> Set<String> = { emptySet() },
     private val screenObservationProvider: (
         (AgentScreenObservationContract.Options) -> RootShellDeviceController.Observation
@@ -106,6 +118,7 @@ internal class AgentLocalTools(
     private val guiControl: GuiControlCoordinator.RunControl? = null,
     private val imageBudgetProvider: () -> ModelImageBudget = { ModelImageBudget.DEFAULT },
     browserSession: AgentBrowserSession? = null,
+    private val planStore: AgentPlanStore? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
     private val closed = AtomicBoolean(false)
@@ -149,6 +162,7 @@ internal class AgentLocalTools(
             rootAvailable = rootAvailable,
         ),
         linuxSharedMountsProvider = { SharedFolderMounts.current() },
+        outputDir = context.cacheDir.resolve("terminal-output"),
     )
     private val guiTools = GuiInteractionTools(
         context = context,
@@ -197,12 +211,20 @@ internal class AgentLocalTools(
     override fun execute(toolCall: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
         if (closed.get()) throw AgentRunCancelledException()
         val control = guiControl
-        return if (control != null && AgentToolRequirements.requiresGuiControl(toolCall.name)) {
+        val result = if (control != null && AgentToolRequirements.requiresGuiControl(toolCall.name)) {
             control.withAction { generation -> executeLocal(toolCall, generation) }
         } else {
             executeLocal(toolCall, null)
         }
+        return projectResult(toolCall.name, result)
     }
+
+    /** 只有新工具改写成文本；其余工具保持原始 JSON 合同。 */
+    private fun projectResult(
+        tool: String,
+        result: AgentModelClient.ToolResult,
+    ): AgentModelClient.ToolResult =
+        result.copy(content = ToolResultProjector.project(tool, result.content))
 
     private fun executeLocal(
         toolCall: AgentModelClient.ToolCall,
@@ -314,7 +336,58 @@ internal class AgentLocalTools(
                 )
                 in AgentFileToolCatalog.names -> textResult(terminalTool { terminalController.fileTool(toolCall.name, args) })
                 "memory_get" -> textResult(memoryGet(args))
+                "update_plan" -> {
+                    val store = planStore
+                    if (store == null) {
+                        textResult(errorResult("TOOL_UNAVAILABLE", "计划工具在当前入口不可用"))
+                    } else {
+                        try {
+                            textResult(store.update(args).toString())
+                        } catch (failure: AgentPlanValidationException) {
+                            textResult(errorResult(failure.code, failure.message ?: "计划参数无效"))
+                        }
+                    }
+                }
                 "memory_write" -> textResult(memoryWrite(args))
+                in StructuredMemoryToolCatalog.TOOL_NAMES -> {
+                    val memoryContext = structuredMemory
+                    if (memoryContext == null) {
+                        AgentModelClient.ToolResult(
+                            content = errorResult("MEMORY_UNAVAILABLE", "当前入口没有本地对话记忆作用域"),
+                            sensitive = true,
+                        )
+                    } else {
+                        val stableOperationKey = buildString {
+                            append(browserRunId)
+                            append(':')
+                            append(toolCall.name)
+                            append(':')
+                            append(MemorySourceRepository.sha256(toolCall.argumentsJson))
+                        }
+                        val result = runBlocking {
+                            StructuredMemoryToolExecutor(
+                                MemoryRepository.get(context),
+                                MemorySourceRepository.get(context),
+                                memoryContext,
+                            ).execute(toolCall.name, args, operationKey = stableOperationKey)
+                        }
+                        AgentModelClient.ToolResult(content = result, sensitive = true)
+                    }
+                }
+                in CompanionToolCatalog.TOOL_NAMES -> {
+                    val companion = companionContent
+                    if (companion == null) {
+                        textResult(errorResult("COMPANION_UNAVAILABLE", "当前入口没有角色生活作用域"))
+                    } else {
+                        val result = runBlocking {
+                            CompanionToolExecutor(
+                                ai.xiaole.app.data.repository.companion.CompanionLifeRepository.get(context),
+                                companion,
+                            ).execute(toolCall.name, args)
+                        }
+                        textResult(result)
+                    }
+                }
                 "skills_list" -> textResult(skillTools.list(args))
                 "skills_read" -> textResult(skillTools.read(args))
                 "skills_read_resource" -> textResult(skillTools.readResource(args))
@@ -401,6 +474,12 @@ internal class AgentLocalTools(
     }
 
     private fun memoryToolPermissionError(toolName: String): AgentModelClient.ToolResult? {
+        if (toolName in STRUCTURED_MEMORY_WRITE_TOOL_NAMES && !memoryWritable) {
+            return AgentModelClient.ToolResult(
+                content = errorResult("REAL_MEMORY_READ_ONLY", "角色会话的现实记忆只读；剧情请使用角色记忆工具"),
+                sensitive = true,
+            )
+        }
         if (toolName == "memory_write" && !memoryWritable) {
             return AgentModelClient.ToolResult(
                 content = errorResult("REAL_MEMORY_READ_ONLY", "角色会话的现实记忆只读；剧情请使用角色记忆工具"),
@@ -592,6 +671,7 @@ internal class AgentLocalTools(
         val DEVICE_TOOL_NAMES =
             DEVICE_DIRECT_TOOL_NAMES + DEVICE_SENSITIVE_READ_TOOL_NAMES +
                 DEVICE_SENSITIVE_ACTION_TOOL_NAMES
-        val MEMORY_TOOL_NAMES = setOf("memory_get", "memory_write")
+        val MEMORY_TOOL_NAMES = setOf("memory_get", "memory_write") + StructuredMemoryToolCatalog.TOOL_NAMES
+        val STRUCTURED_MEMORY_WRITE_TOOL_NAMES = setOf("memory_remember", "memory_forget")
     }
 }

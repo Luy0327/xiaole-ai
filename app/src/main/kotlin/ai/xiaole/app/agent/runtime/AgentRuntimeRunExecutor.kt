@@ -18,6 +18,12 @@ import ai.xiaole.app.agent.imagegen.ImageGenToolExecutor
 import ai.xiaole.app.agent.memory.AgentMemoryContext
 import ai.xiaole.app.agent.memory.AgentMemoryContextBuilder
 import ai.xiaole.app.agent.memory.ConversationMemoryPins
+import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
+import ai.xiaole.app.agent.memory.core.StructuredMemoryPins
+import ai.xiaole.app.agent.companion.content.CompanionToolContext
+import ai.xiaole.app.agent.companion.life.CompanionLifeRuntime
+import ai.xiaole.app.agent.companion.relationships.CompanionRelationshipRuntime
+import ai.xiaole.app.agent.memory.core.StructuredMemoryRuntime
 import ai.xiaole.app.agent.roleplay.CharacterMemoryTools
 import ai.xiaole.app.agent.roleplay.RoleplayRunContext
 import ai.xiaole.app.agent.scheduler.ScheduledDecisionFlow
@@ -39,6 +45,7 @@ import ai.xiaole.app.agent.skill.PublicGitHubSkillSource
 import ai.xiaole.app.agent.tool.AgentLocalTools
 import ai.xiaole.app.agent.tool.AgentToolRequirements
 import ai.xiaole.app.agent.tool.AgentToolCapabilities
+import ai.xiaole.app.agent.tool.StructuredMemoryToolContext
 import ai.xiaole.app.agent.tool.PendingSkillConflictCapabilityParser
 import ai.xiaole.app.agent.tool.ToolExecutionDecision
 import ai.xiaole.app.agent.voice.XiaoleAssistantOverlayService
@@ -49,6 +56,7 @@ import ai.xiaole.app.core.safeLogType
 import ai.xiaole.app.data.repository.AgentMemoryRepository
 import ai.xiaole.app.data.repository.ImageGenSettingsRepository
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -153,6 +161,9 @@ internal class AgentRuntimeRunExecutor(
                 ?.let(ScheduledTaskRunContext::fromAdapterPayload)
             val conversationId = uiPayload?.conversationId
                 ?.takeIf { it.isNotBlank() }
+            val structuredMemoryEnabled =
+                memoryEnabled && request.operation == AgentRuntimeWire.OP_CHAT &&
+                    !conversationId.isNullOrBlank()
             memoryConversationId = conversationId
             val roleplayContext = conversationId?.let { id ->
                 runBlocking { RoleplayRunContext.resolve(appContext, id, contextWindow, memoryEnabled) }
@@ -253,6 +264,21 @@ internal class AgentRuntimeRunExecutor(
                     runBlocking { AgentMemoryRepository.isEnabled() }
                 },
                 memoryWritable = roleplayContext == null,
+                structuredMemory = conversationId?.takeIf { structuredMemoryEnabled }?.let { id ->
+                    StructuredMemoryToolContext(
+                        conversationId = id,
+                        currentUserMessageId = uiPayload.promptMessageId(request.runId),
+                        owner = roleplayContext?.characterId?.let(MemoryOwnerKey::character)
+                            ?: MemoryOwnerKey.Assistant,
+                        writable = roleplayContext == null,
+                    )
+                },
+                companionContent = roleplayContext?.characterId?.let { characterId ->
+                    CompanionToolContext(
+                        owner = MemoryOwnerKey.character(characterId),
+                        conversationId = conversationId.orEmpty(),
+                    )
+                },
                 planStore = planStore,
                 screenshotExcludedPackages = {
                     entrySurfaceGuard?.consumeScreenshotExcludedPackages().orEmpty()
@@ -477,8 +503,72 @@ internal class AgentRuntimeRunExecutor(
                             ?.takeIf { it.optBoolean("ok") }
                             ?.let { ConversationMemoryPins.recordOwnWrite(conversationId, it.optString("revision")) }
                     }
+                    if (call.name == "memory_remember" || call.name == "memory_forget") {
+                        StructuredMemoryPins.forget(conversationId)
+                    }
                 }
             }
+            val structuredMemoryContext = if (structuredMemoryEnabled) {
+                val owner = roleplayContext?.characterId?.let(MemoryOwnerKey::character)
+                    ?: MemoryOwnerKey.Assistant
+                try {
+                    runBlocking(Dispatchers.IO) {
+                        StructuredMemoryRuntime.recallForRun(
+                            context = appContext,
+                            conversationId = conversationId,
+                            owner = owner,
+                            query = request.prompt.takeLast(240),
+                            writable = roleplayContext == null,
+                        )
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    AndroidAgentLogger.warnThrottled("structured_memory_recall_failed") {
+                        "Structured memory recall unavailable: type=${failure.safeLogType()}"
+                    }
+                    StructuredMemoryRuntime.disabled
+                }
+            } else {
+                StructuredMemoryRuntime.disabled
+            }
+            val companionOwner = roleplayContext?.characterId?.let(MemoryOwnerKey::character)
+                ?: MemoryOwnerKey.Assistant
+            val companionLifeBlock = roleplayContext?.characterId?.let {
+                try {
+                    runBlocking(Dispatchers.IO) {
+                        CompanionLifeRuntime.systemBlock(
+                            context = appContext,
+                            owner = MemoryOwnerKey.character(it),
+                        )
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    AndroidAgentLogger.warnThrottled("companion_life_context_failed") {
+                        "Companion life context unavailable: type=${failure.safeLogType()}"
+                    }
+                    ""
+                }
+            }.orEmpty()
+            val companionRelationshipBlock = try {
+                runBlocking(Dispatchers.IO) {
+                    CompanionRelationshipRuntime.systemBlock(appContext, companionOwner)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                AndroidAgentLogger.warnThrottled("companion_relationship_context_failed") {
+                    "Companion relationship context unavailable: type=${failure.safeLogType()}"
+                }
+                ""
+            }
+            val extraSystemContext = listOf(
+                scheduledRunContext?.buildSystemGuidance().orEmpty(),
+                structuredMemoryContext.stable.systemBlock,
+                companionLifeBlock,
+                companionRelationshipBlock,
+            ).filter(String::isNotBlank).joinToString("\n\n")
             val completedResponse = AgentModelClient.complete(
                 config = request.config,
                 sessionId = request.effectiveModelSessionId,
@@ -487,10 +577,14 @@ internal class AgentRuntimeRunExecutor(
                 initialSupplementIndex = uiPayload?.lastSupplementIndex ?: 0,
                 roleplayContext = roleplayContext,
                 rewriteReply = request.operation == AgentRuntimeWire.OP_REWRITE_REPLY,
+                structuredMemoryTools = structuredMemoryEnabled,
+                companionTools = roleplayContext != null,
+                structuredMemoryBlock = structuredMemoryContext.dynamicUserMessageBlock,
                 compactOnly = request.operation == AgentRuntimeWire.OP_COMPACT,
                 onContextSnapshot = { snapshot ->
                     // 压缩会把历史里的记忆写入摘要掉，下一轮需要重新注入最新记忆。
                     ConversationMemoryPins.forget(conversationId)
+                    StructuredMemoryPins.forget(conversationId)
                     val committed = snapshot.copy(operationId = request.runId)
                     AgentRunCheckpointStore.saveContext(appContext, request.runId, committed)
                     session.updateContext(committed)
@@ -502,7 +596,7 @@ internal class AgentRuntimeRunExecutor(
                 capabilitiesProvider = { AgentToolCapabilities.capture(appContext) },
                 prompt = request.prompt,
                 assistantScreenContext = request.assistantScreenContext,
-                extraSystemContext = scheduledRunContext?.buildSystemGuidance().orEmpty(),
+                extraSystemContext = extraSystemContext,
                 toolFilter = scheduledToolFilter,
                 toolExecutor = runToolExecutor,
                 images = request.images,
@@ -537,6 +631,7 @@ internal class AgentRuntimeRunExecutor(
         } catch (throwable: Throwable) {
             // 失败时历史是否完整落盘不确定，放弃固定的记忆快照；记忆未变时重新注入的内容逐字节相同。
             ConversationMemoryPins.forget(memoryConversationId)
+            StructuredMemoryPins.forget(memoryConversationId)
             cancelled = runController.isCancelled || throwable is AgentRunCancelledException
             val modelFailure = throwable as? AgentModelExecutionException
             val message = if (cancelled) {

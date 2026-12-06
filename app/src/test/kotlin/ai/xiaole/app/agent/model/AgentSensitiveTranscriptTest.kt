@@ -11,6 +11,10 @@ class AgentSensitiveTranscriptTest {
     fun memoryToolArgumentsAndResultsAreAlwaysSensitive() {
         assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_get"))
         assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_write"))
+        assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_search"))
+        assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_source"))
+        assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_remember"))
+        assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_forget"))
         assertTrue(AgentSensitiveToolPolicy.isSensitive("search_coloros_memories"))
         assertTrue(AgentSensitiveToolPolicy.isSensitive("search_notification_history"))
         assertTrue(AgentSensitiveToolPolicy.isSensitive("recent_app_activity"))

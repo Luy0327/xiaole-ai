@@ -7,6 +7,9 @@ import android.os.Looper
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import ai.xiaole.app.agent.browser.BrowserSessionRegistry
+import ai.xiaole.app.agent.companion.life.CompanionLifeAutomation
+import ai.xiaole.app.agent.companion.proactive.CompanionContactAlarmScheduler
+import ai.xiaole.app.agent.memory.assertions.MemorySummaryAutomation
 import ai.xiaole.app.config.Prefs
 import ai.xiaole.app.core.AppStrings
 import java.util.concurrent.CopyOnWriteArraySet
@@ -35,6 +38,9 @@ class XiaoleApp : Application(), XposedServiceHelper.OnServiceListener {
             return
         }
         container = AppContainer(this).also(AppContainer::initialize)
+        MemorySummaryAutomation.launchDaily(this)
+        CompanionLifeAutomation.launchDaily(this)
+        CompanionContactAlarmScheduler.sync(this)
         XposedServiceHelper.registerListener(this)
     }
 

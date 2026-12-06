@@ -6,7 +6,7 @@
 [![GitHub Releases 累计下载量](https://img.shields.io/github/downloads/Luy0327/xiaole-ai/total?logo=github&label=Downloads&color=1677FF)](https://github.com/Luy0327/xiaole-ai/releases)
 ![minSdk 34](https://img.shields.io/badge/minSdk-34-3DDC84?logo=android&logoColor=white)
 ![Deep integrations for ColorOS and HyperOS](https://img.shields.io/badge/ROM%20Integrations-ColorOS%20%26%20HyperOS-1677FF)
-[![GPL-3.0 License](https://img.shields.io/github/license/Luy0327/xiaole-ai?color=1677FF)](LICENSE)
+[![AGPL-3.0 License](https://img.shields.io/github/license/Luy0327/xiaole-ai?color=1677FF)](LICENSE)
 
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Xiaole · Trendshift Kotlin 日榜" width="250" height="55"></a>
 
@@ -23,7 +23,7 @@ Xiaole 不只停在聊天框里。它把 [Codex](https://openai.com/codex/) 这�
 
 模型不绑定厂商——自备 **API Key（BYOK）**，或登录 **Codex（ChatGPT）/ Grok 订阅**。支持 **Android 14+**，不限品牌，基础功能免 Root；Root 与 LSPosed 可进一步解锁后台虚拟屏、深层个人上下文与系统入口增强。
 
-本仓库基于 [蛮吉 (Mangi-11)](https://github.com/Mangi-11) 的 [Eta](https://github.com/Mangi-11/Eta) 二次开发，遵循 **GPL-3.0** 开源。
+本仓库基于 [蛮吉 (Mangi-11)](https://github.com/Mangi-11) 的 [Eta](https://github.com/Mangi-11/Eta) 二次开发；Eta 上游部分遵循 **GPL-3.0**。仓库还包含来自 [astrbot_plugin_private_companion](https://github.com/menglimi/astrbot_plugin_private_companion) 的 AGPL-3.0 代码，组合作品按 **AGPL-3.0** 发布。
 
 [下载 APK](https://github.com/Luy0327/xiaole-ai/releases) · [使用场景](#你可以直接对-xiaole-说) · [核心能力](#核心能力) · [权限分层](#权限与设备支持) · [快速开始](#快速开始) · [为什么做 Xiaole](docs/WHY_ETA.md)
 
@@ -142,10 +142,10 @@ AI 时代下，处理外部 PR 变得比以往更加困难：大量由 AI 生成
 
 ## 许可证
 
-本仓库是基于 [蛮吉 (Mangi-11)](https://github.com/Mangi-11) 的 [Eta](https://github.com/Mangi-11/Eta) 二次开发，遵循 **GPL-3.0** 开源，并保留上游版权与许可证声明。
+本仓库是基于 [蛮吉 (Mangi-11)](https://github.com/Mangi-11) 的 [Eta](https://github.com/Mangi-11/Eta) 二次开发，并包含来自 [astrbot_plugin_private_companion](https://github.com/menglimi/astrbot_plugin_private_companion) 的 AGPL-3.0 代码。组合作品按 **AGPL-3.0** 发布；Eta 上游部分继续保留 **GPL-3.0** 声明和版权。
 
 Copyright © 2026 [蛮吉 (Mangi-11)](https://github.com/Mangi-11)
 
-详见 [LICENSE](LICENSE)。
+详见 [LICENSE](LICENSE)；Eta 上游许可证全文见 [LICENSE-GPL-3.0](LICENSE-GPL-3.0)。
 
 <sub>社区：<a href="https://linux.do">LINUX DO</a></sub>

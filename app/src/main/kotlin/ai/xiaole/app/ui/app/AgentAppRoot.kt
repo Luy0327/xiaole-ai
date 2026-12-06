@@ -93,6 +93,9 @@ import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.model.AgentHomeAction
 import ai.xiaole.app.ui.model.AgentHomeDashboardUiState
 import ai.xiaole.app.ui.model.AgentMemoryAction
+import ai.xiaole.app.ui.model.CompanionLifeAction
+import ai.xiaole.app.ui.model.CompanionPersonMemoryAction
+import ai.xiaole.app.ui.model.CompanionRelationshipAction
 import ai.xiaole.app.ui.model.HomeCompletionUi
 import ai.xiaole.app.ui.model.HomeDecisionUi
 import ai.xiaole.app.ui.model.HomeRunStatus
@@ -135,6 +138,9 @@ import ai.xiaole.app.ui.screens.dashboard.HubAction
 import ai.xiaole.app.ui.screens.mcp.McpServerDetailScreen
 import ai.xiaole.app.ui.screens.mcp.McpServersScreen
 import ai.xiaole.app.ui.screens.memory.AgentMemoryScreen
+import ai.xiaole.app.ui.screens.companion.CompanionLifeScreen
+import ai.xiaole.app.ui.screens.companion.CompanionPersonMemoryScreen
+import ai.xiaole.app.ui.screens.companion.CompanionRelationshipScreen
 import ai.xiaole.app.ui.screens.permissions.PermissionHealthScreen
 import ai.xiaole.app.ui.screens.settings.AssistantOverlaySettingsScreen
 import ai.xiaole.app.ui.screens.settings.ConversationTitleSettingsScreen
@@ -252,6 +258,9 @@ fun AgentAppRoot(
     val autonomyPolicy by autonomyRepository.policy.collectAsStateWithLifecycle()
     val skills = appViewModel.skills
     val memory = appViewModel.memory
+    val companionLife = appViewModel.companionLife
+    val companionRelationships = appViewModel.companionRelationships
+    val companionPersonMemory = appViewModel.companionPersonMemory
     val permissionHealth = appViewModel.permissionHealth
     val rootState by RootAccess.state.collectAsStateWithLifecycle(initialValue = RootAccess.state.value)
     val terminalState by appViewModel.terminalStore.uiState.collectAsStateWithLifecycle()
@@ -1234,6 +1243,7 @@ fun AgentAppRoot(
                         }
                         AgentMemoryScreen(
                             state = memory.memoryState,
+                            onOpenAllFacts = { pushRoute(AppRoute.CompanionPersonMemory) },
                             onAction = { action ->
                                 when (action) {
                                     AgentMemoryAction.NavigateBack -> popRoute()
@@ -1241,7 +1251,93 @@ fun AgentAppRoot(
                                     is AgentMemoryAction.DraftChanged -> memory.updateMemoryDraft(action.content)
                                     AgentMemoryAction.Save -> memory.saveMemory()
                                     AgentMemoryAction.Clear -> memory.clearMemory()
+                                    AgentMemoryAction.Summarize -> memory.summarizeNow()
+                                    is AgentMemoryAction.ForgetStructuredFact ->
+                                        memory.forgetStructuredFact(action.atomId, action.revision)
+                                    AgentMemoryAction.EditPerson -> memory.editPerson()
+                                    AgentMemoryAction.CancelPersonEdit -> memory.cancelPersonEdit()
+                                    is AgentMemoryAction.PersonNameChanged -> memory.updatePersonName(action.value)
+                                    is AgentMemoryAction.PersonAddressChanged -> memory.updatePersonAddress(action.value)
+                                    is AgentMemoryAction.PersonRelationChanged -> memory.updatePersonRelation(action.value)
+                                    is AgentMemoryAction.PersonNoteChanged -> memory.updatePersonNote(action.value)
+                                    is AgentMemoryAction.PersonWeightChanged -> memory.updatePersonWeight(action.value)
+                                    AgentMemoryAction.SavePerson -> memory.savePerson()
+                                    is AgentMemoryAction.ExportTo -> memory.exportTo(action.uri)
+                                    is AgentMemoryAction.ImportFrom -> memory.importFrom(action.uri)
+                                    is AgentMemoryAction.ExportAuditTo -> memory.exportAuditTo(action.uri)
+                                    AgentMemoryAction.ClearAudit -> memory.clearAudit()
+                                    is AgentMemoryAction.AcceptProposal -> memory.acceptProposal(action.proposalId)
+                                    is AgentMemoryAction.RejectProposal -> memory.rejectProposal(action.proposalId)
                                     AgentMemoryAction.DismissNotice -> memory.dismissMemoryNotice()
+                                }
+                            },
+                        )
+                    }
+                    entry<AppRoute.CompanionLife>(swipeDismiss = activeSwipeDismiss) {
+                        CompanionLifeScreen(
+                            state = companionLife.lifeState,
+                            onRefresh = companionLife::refresh,
+                            onAction = { action ->
+                                when (action) {
+                                    CompanionLifeAction.NavigateBack -> popRoute()
+                                    is CompanionLifeAction.TogglePlan -> companionLife.togglePlan(action.planId)
+                                    CompanionLifeAction.WriteJournal -> companionLife.writeJournalNow()
+                                    CompanionLifeAction.DismissNotice -> companionLife.dismissNotice()
+                                }
+                            },
+                        )
+                    }
+                    entry<AppRoute.CompanionRelationships>(swipeDismiss = activeSwipeDismiss) {
+                        CompanionRelationshipScreen(
+                            state = companionRelationships.relationshipState,
+                            onRefresh = companionRelationships::refresh,
+                            onAction = { action ->
+                                when (action) {
+                                    CompanionRelationshipAction.NavigateBack -> popRoute()
+                                    is CompanionRelationshipAction.NicknameChanged ->
+                                        companionRelationships.updateNickname(action.value)
+                                    is CompanionRelationshipAction.RelationChanged ->
+                                        companionRelationships.updateRelation(action.value)
+                                    is CompanionRelationshipAction.InteractionChanged ->
+                                        companionRelationships.updateInteraction(action.value)
+                                    is CompanionRelationshipAction.BirthdayChanged ->
+                                        companionRelationships.updateBirthday(action.value)
+                                    CompanionRelationshipAction.SaveProfile -> companionRelationships.saveProfile()
+                                    is CompanionRelationshipAction.AnniversaryLabelChanged ->
+                                        companionRelationships.updateAnniversaryLabel(action.value)
+                                    is CompanionRelationshipAction.AnniversaryDateChanged ->
+                                        companionRelationships.updateAnniversaryDate(action.value)
+                                    CompanionRelationshipAction.AddAnniversary ->
+                                        companionRelationships.addAnniversary()
+                                    CompanionRelationshipAction.SendProactive ->
+                                        companionRelationships.sendProactive()
+                                    is CompanionRelationshipAction.ToggleProactive ->
+                                        companionRelationships.setProactiveEnabled(action.enabled)
+                                    is CompanionRelationshipAction.ProactiveIntensityChanged ->
+                                        companionRelationships.setProactiveIntensity(action.intensity)
+                                    CompanionRelationshipAction.DismissNotice ->
+                                        companionRelationships.dismissNotice()
+                                }
+                            },
+                        )
+                    }
+                    entry<AppRoute.CompanionPersonMemory>(swipeDismiss = activeSwipeDismiss) {
+                        CompanionPersonMemoryScreen(
+                            state = companionPersonMemory.state,
+                            onRefresh = companionPersonMemory::refresh,
+                            onAction = { action ->
+                                when (action) {
+                                    CompanionPersonMemoryAction.NavigateBack -> popRoute()
+                                    is CompanionPersonMemoryAction.MergePerson ->
+                                        companionPersonMemory.mergePerson(action.userId)
+                                    is CompanionPersonMemoryAction.RecallQueryChanged ->
+                                        companionPersonMemory.updateRecallQuery(action.value)
+                                    CompanionPersonMemoryAction.RunRecall ->
+                                        companionPersonMemory.runRecall()
+                                    is CompanionPersonMemoryAction.Forget ->
+                                        companionPersonMemory.forget(action.atomId, action.revision)
+                                    CompanionPersonMemoryAction.DismissNotice ->
+                                        companionPersonMemory.dismissNotice()
                                 }
                             },
                         )

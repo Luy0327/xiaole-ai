@@ -148,6 +148,8 @@ internal class AgentAppState(
     private val titleGenerationJobs = mutableMapOf<String, Job>()
 
     private var branchingConversationId by mutableStateOf<String?>(null)
+    val currentConversationId: String? get() = selectedConversationId
+
     val isBranchingCurrentConversation: Boolean
         get() = branchingConversationId != null && branchingConversationId == selectedConversationId
 

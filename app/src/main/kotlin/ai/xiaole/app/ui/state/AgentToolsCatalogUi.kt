@@ -131,6 +131,10 @@ internal fun buildToolsState(context: Context): AgentToolsUiState =
                 tools = listOf(
                     ToolItemUi("memory_get", context.getString(R.string.tool_ui_read_memory_979135), context.getString(R.string.tool_ui_paged_to_read_or_retrieve_long_term_memory_in_me_88afc4)),
                     ToolItemUi("memory_write", context.getString(R.string.tool_ui_organize_memory_2b08eb), context.getString(R.string.tool_ui_partially_update_append_or_clear_long_term_memor_c1bab6)),
+                    ToolItemUi("memory_search", context.getString(R.string.tool_memory_search), context.getString(R.string.tool_memory_search_description)),
+                    ToolItemUi("memory_source", context.getString(R.string.tool_memory_source), context.getString(R.string.tool_memory_source_description)),
+                    ToolItemUi("memory_remember", context.getString(R.string.tool_memory_remember), context.getString(R.string.tool_memory_remember_description)),
+                    ToolItemUi("memory_forget", context.getString(R.string.tool_memory_forget), context.getString(R.string.tool_memory_forget_description)),
                     ToolItemUi("character_memory_get", context.getString(R.string.ui_misc_tool_character_memory_get), context.getString(R.string.ui_misc_tool_character_memory_get_desc)),
                     ToolItemUi("character_memory_write", context.getString(R.string.ui_misc_tool_character_memory_write), context.getString(R.string.ui_misc_tool_character_memory_write_desc)),
                 ),

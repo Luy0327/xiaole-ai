@@ -1,0 +1,174 @@
+package ai.xiaole.app.agent.memory.core
+
+import android.content.Context
+import androidx.room.Room
+import ai.xiaole.app.data.db.ConversationEntity
+import ai.xiaole.app.data.db.ConversationMessageEntity
+import ai.xiaole.app.data.db.XiaoleDatabase
+import ai.xiaole.app.data.db.memory.MemoryFtsStore
+import ai.xiaole.app.data.repository.memory.MemoryRepository
+import ai.xiaole.app.data.repository.memory.MemorySourceRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class MemoryRecallServiceTest {
+    private lateinit var database: XiaoleDatabase
+    private lateinit var sources: MemorySourceRepository
+    private lateinit var repository: MemoryRepository
+    private lateinit var recall: MemoryRecallService
+
+    @Before
+    fun setUp() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        database = Room.inMemoryDatabaseBuilder(context, XiaoleDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        sources = MemorySourceRepository(database)
+        repository = MemoryRepository(database, sources)
+        recall = MemoryRecallService(repository, sources, clock = { 1_000_000_000L })
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun retrievesOnlyRelevantChineseFact(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "喜欢上海", "m2" to "住在北京")
+        writeFact(sourceIds.getValue("m1"), "用户喜欢上海的生煎")
+        writeFact(sourceIds.getValue("m2"), "用户住在北京")
+
+        val result = recall.recall("c1", MemoryOwnerKey.Assistant, "上海")
+
+        assertEquals(listOf("用户喜欢上海的生煎"), result.relevant.map { it.text })
+    }
+
+    @Test
+    fun longerChineseQueryStillMatchesBigramIndex(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "喜欢上海")
+        writeFact(sourceIds.getValue("m1"), "用户喜欢上海的生煎")
+
+        val result = recall.recall("c1", MemoryOwnerKey.Assistant, "上海天气")
+
+        assertEquals(listOf("用户喜欢上海的生煎"), result.relevant.map { it.text })
+    }
+
+    @Test
+    fun skipsWholeFactThatDoesNotFitCharacterBudget(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "喜欢上海")
+        writeFact(sourceIds.getValue("m1"), "用户喜欢上海的生煎")
+
+        val result = recall.recall(
+            conversationId = "c1",
+            owner = MemoryOwnerKey.Assistant,
+            query = "上海",
+            coreItems = 0,
+            coreChars = 0,
+            contextChars = 3,
+        )
+
+        assertEquals(emptyList<Any>(), result.relevant)
+    }
+
+    @Test
+    fun characterOwnerCannotReadAssistantMemory(): Unit = runBlocking(Dispatchers.IO) {
+        val assistantSources = seedConversation("c1", "a1" to "默认助手记忆")
+        writeFact(assistantSources.getValue("a1"), "默认助手的上海偏好")
+        val characterSources = seedConversation(
+            "c2",
+            "c1" to "角色会话",
+            roleplayJson = """{"characterId":"char-1"}""",
+        )
+        writeFact(characterSources.getValue("c1"), "角色的北京偏好", owner = MemoryOwnerKey.character("char-1"))
+
+        val characterResult = recall.recall("c2", MemoryOwnerKey.character("char-1"), "偏好")
+        val wrongOwnerResult = recall.recall("c2", MemoryOwnerKey.Assistant, "偏好")
+
+        assertEquals(listOf("角色的北京偏好"), characterResult.relevant.map { it.text })
+        assertEquals(emptyList<Any>(), wrongOwnerResult.relevant)
+    }
+
+    @Test
+    fun recallCapturesNewMessagesBeforeSearching(): Unit = runBlocking(Dispatchers.IO) {
+        insertConversation("c1")
+        insertMessage("c1", "m1", 0, "user", "我刚搬到上海")
+
+        recall.recall("c1", MemoryOwnerKey.Assistant, "上海")
+
+        assertEquals(1, database.memoryDao().sourcesForConversation("c1").size)
+    }
+
+    private suspend fun writeFact(sourceId: String, text: String, owner: MemoryOwnerKey = MemoryOwnerKey.Assistant) {
+        repository.write(
+            MemoryWriteRequest(
+                owner = owner,
+                subject = "user",
+                predicate = "fact",
+                objectText = text,
+                representation = text,
+                confidence = 0.9,
+                sourceIds = listOf(sourceId),
+            ),
+        )
+    }
+
+    private suspend fun seedConversation(
+        conversationId: String,
+        vararg messages: Pair<String, String>,
+        roleplayJson: String = "",
+    ): Map<String, String> {
+        insertConversation(conversationId, roleplayJson)
+        messages.forEachIndexed { index, (messageId, content) ->
+            insertMessage(conversationId, messageId, index, "user", content)
+        }
+        sources.captureConversation(conversationId)
+        val owner = MemoryOwners.forRoleplayJson(roleplayJson)
+        return messages.associate { (messageId, _) ->
+            messageId to sources.sourceIds(owner, listOf(messageId)).single()
+        }
+    }
+
+    private suspend fun insertConversation(id: String, roleplayJson: String = "") {
+        database.conversationDao().insertConversationRow(
+            ConversationEntity(
+                id = id,
+                title = "t",
+                thinkingEnabled = false,
+                roleplayJson = roleplayJson,
+                createdAt = 1L,
+                updatedAt = 1L,
+            ),
+        )
+    }
+
+    private suspend fun insertMessage(
+        conversationId: String,
+        id: String,
+        sortIndex: Int,
+        type: String,
+        content: String,
+    ) {
+        database.conversationDao().insertMessages(
+            listOf(
+                ConversationMessageEntity(
+                    id = id,
+                    conversationId = conversationId,
+                    sortIndex = sortIndex,
+                    type = type,
+                    content = content,
+                ),
+            ),
+        )
+    }
+}

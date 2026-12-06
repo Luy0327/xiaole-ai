@@ -165,6 +165,43 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query("SELECT id, content FROM conversation_messages WHERE conversation_id = :conversationId AND id IN (:messageIds)")
     suspend fun messageContents(conversationId: String, messageIds: List<String>): List<ConversationMessageContent>
 
+    @Query(
+        "SELECT * FROM conversation_messages " +
+            "WHERE conversation_id = :conversationId AND type IN ('user','assistant') " +
+            "ORDER BY sort_index ASC"
+    )
+    suspend fun memoryMessageRows(conversationId: String): List<ConversationMessageEntity>
+
+    @Transaction
+    suspend fun memoryMessages(conversationId: String): List<ConversationMemoryMessage> =
+        memoryMessageRows(conversationId).map { row ->
+            ConversationMemoryMessage(
+                id = row.id,
+                conversationId = row.conversationId,
+                sortIndex = row.sortIndex,
+                type = row.type,
+                content = restoreText("conversation_messages", row.id, "content", row.content),
+            )
+        }
+
+    @Query(
+        "SELECT * FROM conversation_messages " +
+            "WHERE conversation_id = :conversationId AND type = 'user' ORDER BY sort_index DESC LIMIT 1"
+    )
+    suspend fun latestMemoryUserMessageRow(conversationId: String): ConversationMessageEntity?
+
+    @Transaction
+    suspend fun latestMemoryUserMessage(conversationId: String): ConversationMemoryMessage? =
+        latestMemoryUserMessageRow(conversationId)?.let { row ->
+            ConversationMemoryMessage(
+                id = row.id,
+                conversationId = row.conversationId,
+                sortIndex = row.sortIndex,
+                type = row.type,
+                content = restoreText("conversation_messages", row.id, "content", row.content),
+            )
+        }
+
     @Query("SELECT EXISTS(SELECT 1 FROM conversation_messages WHERE conversation_id = :conversationId AND id = :messageId)")
     suspend fun hasMessage(conversationId: String, messageId: String): Boolean
 
