@@ -40,7 +40,7 @@ internal object AgentToolRequirements {
             "set_alarm", "set_timer", "device_status", "inspect_app", "media_control", "set_volume",
             "search_notification_history", "recent_app_activity", "app_usage_summary",
             "get_current_location", "get_device_environment", "memory_get", "memory_write",
-            "memory_search", "memory_source", "memory_remember", "memory_note", "memory_forget",
+            "memory_search", "memory_source", "memory_remember", "memory_note", "memory_forget", "memory_navigate",
             "companion_life", "companion_plan", "companion_journal",
             "companion_together", "companion_game",
             "character_memory_get", "character_memory_write",

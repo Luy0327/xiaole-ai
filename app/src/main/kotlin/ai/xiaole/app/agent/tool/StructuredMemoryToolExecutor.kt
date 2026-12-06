@@ -30,6 +30,7 @@ internal class StructuredMemoryToolExecutor(
             "memory_source" -> readSource(args)
             "memory_remember" -> remember(args, operationKey)
             "memory_note" -> note(args, operationKey)
+            "memory_navigate" -> navigate(args)
             "memory_forget" -> forget(args, operationKey)
             else -> error("UNKNOWN_TOOL", "未知结构化记忆工具")
         }
@@ -39,12 +40,27 @@ internal class StructuredMemoryToolExecutor(
         val query = args.optString("query").trim()
         if (query.isEmpty() || query.length > 500) return error("MEMORY_QUERY_INVALID", "查询线索为空或过长")
         val limit = args.optInt("limit", 8).coerceIn(1, 20)
-        val result = recall.recall(contextInfo.conversationId, contextInfo.owner, query, contextItems = limit)
+        // 游标分页需要比单页更大的候选窗口，否则第一页之后就没有内容可翻。
+        val result = recall.recall(
+            contextInfo.conversationId,
+            contextInfo.owner,
+            query,
+            contextItems = SEARCH_WINDOW,
+        )
         val kindFilter = args.optString("kind").trim().lowercase().takeIf { it.isNotEmpty() && it != "any" }
-        val items = (result.core + result.relevant)
+        val cursor = args.optString("cursor").trim().takeIf { it.isNotEmpty() }
+        val all = (result.core + result.relevant)
             .distinctBy { it.atomId }
             .filter { kindFilter == null || it.kind == kindFilter }
-            .take(limit)
+        val windowed = if (cursor == null) {
+            all
+        } else {
+            val index = all.indexOfFirst { it.atomId == cursor }
+            if (index < 0) return error("MEMORY_CURSOR_INVALID", "游标不在当前结果中，请重新搜索")
+            all.drop(index + 1)
+        }
+        val items = windowed.take(limit)
+        val nextCursor = if (windowed.size > items.size) items.lastOrNull()?.atomId else null
         return JSONObject()
             .put("ok", true)
             .put("items", JSONArray().apply {
@@ -58,6 +74,7 @@ internal class StructuredMemoryToolExecutor(
                         .put("score", item.score))
                 }
             })
+            .put("next_cursor", nextCursor ?: JSONObject.NULL)
             .toString()
     }
 
@@ -126,6 +143,34 @@ internal class StructuredMemoryToolExecutor(
                 .takeIf { it == "fact" || it == "experience" } ?: "fact",
         )
         return writeResult(repository.write(request))
+    }
+
+    private suspend fun navigate(args: JSONObject): String {
+        val atomId = args.optString("atom_id").takeIf(String::isNotBlank)
+            ?: return error("MEMORY_ATOM_REQUIRED", "缺少 atom_id")
+        val limit = args.optInt("limit", 5).coerceIn(1, 20)
+        val atoms = repository.activeAtoms(contextInfo.owner)
+        val seed = atoms.firstOrNull { it.atomId == atomId }
+            ?: return error("MEMORY_NOT_FOUND", "记忆不存在或不属于当前角色")
+        val related = ai.xiaole.app.agent.memory.core.MemoryVectorRetriever
+            .search(seed.representation, atoms.filter { it.atomId != atomId }, limit)
+        return JSONObject()
+            .put("ok", true)
+            .put("seed", JSONObject()
+                .put("atom_id", seed.atomId)
+                .put("revision", seed.revision)
+                .put("text", seed.representation))
+            .put("items", JSONArray().apply {
+                related.forEach { (atom, score) ->
+                    put(JSONObject()
+                        .put("atom_id", atom.atomId)
+                        .put("revision", atom.revision)
+                        .put("text", atom.representation)
+                        .put("kind", atom.memoryKind)
+                        .put("score", score))
+                }
+            })
+            .toString()
     }
 
     private suspend fun note(args: JSONObject, operationKey: String): String {
@@ -212,6 +257,7 @@ internal class StructuredMemoryToolExecutor(
 
     companion object {
         val WRITE_TOOLS = setOf("memory_remember", "memory_note", "memory_forget")
+        private const val SEARCH_WINDOW = 20
         private const val DEFAULT_SOURCE_CHARS = 2_400
         private const val MAX_SOURCE_CHARS = 8_000
     }

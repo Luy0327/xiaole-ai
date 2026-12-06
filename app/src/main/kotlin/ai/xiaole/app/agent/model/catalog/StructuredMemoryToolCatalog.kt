@@ -9,7 +9,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal object StructuredMemoryToolCatalog {
-    val TOOL_NAMES = setOf("memory_search", "memory_source", "memory_remember", "memory_forget", "memory_note")
+    val TOOL_NAMES = setOf(
+        "memory_search", "memory_source", "memory_remember", "memory_forget", "memory_note", "memory_navigate",
+    )
 
     fun appendTo(tools: JSONArray, writable: Boolean) {
         tools.put(
@@ -21,8 +23,22 @@ internal object StructuredMemoryToolCatalog {
                     .put("properties", JSONObject()
                         .put("query", JSONObject().put("type", "string").put("maxLength", 500))
                         .put("limit", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 20))
-                        .put("kind", JSONObject().put("type", "string").put("enum", JSONArray().put("any").put("fact").put("assertion").put("note").put("experience"))))
+                        .put("kind", JSONObject().put("type", "string").put("enum", JSONArray().put("any").put("fact").put("assertion").put("note").put("experience")))
+                        .put("cursor", JSONObject().put("type", "string").put("maxLength", 128)))
                     .put("required", JSONArray().put("query"))
+                    .put("additionalProperties", false),
+            ),
+        )
+        tools.put(
+            AgentToolSchema.function(
+                name = "memory_navigate",
+                description = "从一条已知记忆出发，找出语义相近的其它记忆，用于回忆串联；不能替代 memory_search。",
+                parameters = JSONObject()
+                    .put("type", "object")
+                    .put("properties", JSONObject()
+                        .put("atom_id", JSONObject().put("type", "string"))
+                        .put("limit", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 20)))
+                    .put("required", JSONArray().put("atom_id"))
                     .put("additionalProperties", false),
             ),
         )

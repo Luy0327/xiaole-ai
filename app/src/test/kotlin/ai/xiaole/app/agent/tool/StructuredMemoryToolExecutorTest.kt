@@ -107,6 +107,35 @@ class StructuredMemoryToolExecutorTest {
     }
 
     @Test
+    fun searchCursorPaginatesAndNavigateFindsRelatedFacts(): Unit = runBlocking(Dispatchers.IO) {
+        addConversation(withUserMessage = true)
+        val executor = executor(currentUserMessageId = "m1")
+        executor.execute("memory_remember", JSONObject()
+            .put("subject", "user")
+            .put("predicate", "likes")
+            .put("object", "上海生煎")
+            .put("representation", "用户喜欢上海生煎"))
+        executor.execute("memory_remember", JSONObject()
+            .put("subject", "user")
+            .put("predicate", "likes")
+            .put("object", "上海小笼包")
+            .put("representation", "用户喜欢上海小笼包"))
+
+        val first = JSONObject(executor.execute("memory_search", JSONObject().put("query", "上海").put("limit", 1)))
+        assertEquals(1, first.getJSONArray("items").length())
+        val cursor = first.getString("next_cursor")
+        val second = JSONObject(executor.execute("memory_search", JSONObject()
+            .put("query", "上海").put("limit", 1).put("cursor", cursor)))
+        assertEquals(1, second.getJSONArray("items").length())
+        assertTrue(second.isNull("next_cursor"))
+
+        val seedAtom = repository.activeAtoms(MemoryOwnerKey.Assistant).first()
+        val navigated = JSONObject(executor.execute("memory_navigate", JSONObject().put("atom_id", seedAtom.atomId)))
+        assertTrue(navigated.getBoolean("ok"))
+        assertTrue(navigated.getJSONArray("items").length() > 0)
+    }
+
+    @Test
     fun rememberWithoutCurrentSourceIsRejected(): Unit = runBlocking(Dispatchers.IO) {
         addConversation(withUserMessage = false)
         val executor = executor(currentUserMessageId = null)

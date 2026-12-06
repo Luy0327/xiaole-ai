@@ -8,12 +8,12 @@ import org.junit.Test
 
 class StructuredMemoryToolCatalogTest {
     @Test
-    fun writableCatalogContainsFiveTools() {
+    fun writableCatalogContainsSixTools() {
         val tools = JSONArray()
         StructuredMemoryToolCatalog.appendTo(tools, writable = true)
 
         assertEquals(
-            setOf("memory_search", "memory_source", "memory_remember", "memory_note", "memory_forget"),
+            setOf("memory_search", "memory_source", "memory_navigate", "memory_remember", "memory_note", "memory_forget"),
             names(tools),
         )
     }
@@ -23,7 +23,7 @@ class StructuredMemoryToolCatalogTest {
         val tools = JSONArray()
         StructuredMemoryToolCatalog.appendTo(tools, writable = false)
 
-        assertEquals(setOf("memory_search", "memory_source"), names(tools))
+        assertEquals(setOf("memory_search", "memory_source", "memory_navigate"), names(tools))
     }
 
     @Test
