@@ -149,6 +149,26 @@ class ScheduledTaskRepositoryDecisionWiringTest {
     }
 
     @Test
+    fun restartReconcile_turnsWaitingWithoutCheckpointIntoUnknownAndKeepsSchedule() = runBlocking {
+        saveTask("task-r", ScheduledTaskUnattendedPolicy.WAIT_AND_REMIND)
+        recordStarted("task-r", "run-r")
+        ScheduledTaskRepository.onDecisionRequested("run-r", "dec-r", nowMs = 2_000L, context = context)
+        val nextRunAt = ScheduledTaskRepository.getTask("task-r", context)!!.nextRunAt
+
+        ScheduledTaskRepository.reconcileAfterRestartOrClockChange(
+            nowMs = 3_000L,
+            rescheduleAlarm = false,
+            context = context,
+        )
+
+        val run = ScheduledTaskRepository.getRun("run-r", context)!!
+        assertEquals(ScheduledTaskRunStatus.UNKNOWN_RESULT, run.status)
+        assertEquals("dec-r", run.pendingDecisionId)
+        assertEquals(nextRunAt, ScheduledTaskRepository.getTask("task-r", context)!!.nextRunAt)
+        assertTrue(ScheduledDecisionFlow.blocksDuplicateDispatch(run.status))
+    }
+
+    @Test
     fun unknownResult_keepsReferenceAndBlocksDuplicateDispatch() = runBlocking {
         saveTask("task-u", ScheduledTaskUnattendedPolicy.WAIT_AND_REMIND)
         recordStarted("task-u", "run-u")

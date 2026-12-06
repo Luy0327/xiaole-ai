@@ -31,4 +31,5 @@
     <string name="ui2_decision_reject_end_message">不會執行此動作，本次執行將結束；已產生的結果與回執會保留。</string>
     <string name="ui2_decision_reject_skip_message">不會執行此動作，本次執行會跳過它並繼續後面的步驟。</string>
     <string name="ui2_decision_write_failed">未能寫入決策結果；本次仍在等待，可重試。</string>
+    <string name="ui2_decision_queue_position">第 %1$d/%2$d 件待確認</string>
 </resources>

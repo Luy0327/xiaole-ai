@@ -8,4 +8,8 @@
     <string name="ui2_unknown_confirm_executed">Confirm executed</string>
     <string name="ui2_unknown_still_unknown">Still cannot confirm</string>
     <string name="ui2_unknown_still_waiting">Still suspended. Rerun remains disabled; check again later.</string>
+    <string name="ui2_rerun_receipts_title">Completed external actions exist</string>
+    <string name="ui2_rerun_receipts_message">This task already has %1$d successful receipts. Running again may send, publish, or delete something twice:</string>
+    <string name="ui2_rerun_receipts_note">The new run will not undo these completed actions. Confirm the duplicate scope first.</string>
+    <string name="ui2_rerun_receipts_confirm">Run again anyway</string>
 </resources>

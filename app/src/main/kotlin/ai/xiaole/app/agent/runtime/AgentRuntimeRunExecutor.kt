@@ -5,6 +5,7 @@ import ai.xiaole.app.R
 import ai.xiaole.app.agent.accessibility.AgentAccessibilityKeeper
 import ai.xiaole.app.agent.browser.BrowserSessionRegistry
 import ai.xiaole.app.agent.model.AgentConversationCodec
+import ai.xiaole.app.agent.plan.AgentPlanStore
 import ai.xiaole.app.agent.model.catalog.AgentConversationToolCatalog
 import ai.xiaole.app.agent.tool.chat.ConversationHistoryTool
 import ai.xiaole.app.data.db.XiaoleDatabase
@@ -60,6 +61,8 @@ import ai.xiaole.app.agent.runtime.PendingDecisionNotice
 import ai.xiaole.app.agent.runtime.PendingDecisionNotificationCenter
 import ai.xiaole.app.agent.runtime.DecisionRisk
 import ai.xiaole.app.agent.runtime.DecisionDestination
+import ai.xiaole.app.agent.runtime.receipt.AgentActionReceipt
+import ai.xiaole.app.agent.runtime.receipt.AgentActionReceiptStore
 import ai.xiaole.app.agent.runtime.decision.OnReject
 import ai.xiaole.app.agent.runtime.decision.PendingDecision
 import ai.xiaole.app.agent.runtime.decision.RuntimeToolDecisionPolicy
@@ -219,6 +222,7 @@ internal class AgentRuntimeRunExecutor(
                     entrySurfaceGuard, checkpointRecorder,
                 )
             }
+            val planStore = AgentPlanStore()
             val executor = AgentLocalTools(
                 context = appContext,
                 logger = AndroidAgentLogger,
@@ -249,6 +253,7 @@ internal class AgentRuntimeRunExecutor(
                     runBlocking { AgentMemoryRepository.isEnabled() }
                 },
                 memoryWritable = roleplayContext == null,
+                planStore = planStore,
                 screenshotExcludedPackages = {
                     entrySurfaceGuard?.consumeScreenshotExcludedPackages().orEmpty()
                 },
@@ -295,14 +300,23 @@ internal class AgentRuntimeRunExecutor(
                 mcp = McpToolExecutor(mcpSnapshot),
             )
             val gatedExecutor = AgentModelClient.ToolExecutor { call ->
-                gateToolCall(
+                val gate = gateToolCall(
                     session = session,
                     request = request,
                     call = call,
                     checkpointRecorder = checkpointRecorder,
                     archivedEvents = archivedEvents,
                     entrySurfaceGuard = entrySurfaceGuard,
-                ) ?: routingExecutor.execute(call)
+                )
+                val blocked = gate.blocked
+                if (blocked != null) return@ToolExecutor blocked
+                val result = routingExecutor.execute(call)
+                gate.receipt?.let { receipt ->
+                    if (isSuccessfulToolResult(result)) {
+                        AgentActionReceiptStore.record(appContext, receipt)
+                    }
+                }
+                result
             }
             toolExecutor = routingExecutor
             toolsBinding = runController.register(routingExecutor::close)
@@ -402,14 +416,6 @@ internal class AgentRuntimeRunExecutor(
                     null
                 }
             val runToolExecutor = AgentModelClient.ToolExecutor { call ->
-                gateToolCall(
-                    session = session,
-                    request = request,
-                    call = call,
-                    checkpointRecorder = checkpointRecorder,
-                    archivedEvents = archivedEvents,
-                    entrySurfaceGuard = entrySurfaceGuard,
-                )?.let { blocked -> return@ToolExecutor blocked }
                 if (call.name in ImageGenToolCatalog.names) {
                     if (!Prefs.isToolEnabled(call.name)) {
                         AgentModelClient.ToolResult(
@@ -465,7 +471,7 @@ internal class AgentRuntimeRunExecutor(
                     } else {
                         characterMemoryTools.execute(call)
                     }
-                } else routingExecutor.execute(call).also { result ->
+                } else gatedExecutor.execute(call).also { result ->
                     if (call.name == "memory_write") {
                         runCatching { JSONObject(result.content) }.getOrNull()
                             ?.takeIf { it.optBoolean("ok") }
@@ -506,6 +512,7 @@ internal class AgentRuntimeRunExecutor(
                 memoryContext = memoryContext,
                 additionalTools = runTools,
                 executionContext = executor.terminalExecutionContext,
+                planStore = planStore,
             ) { event ->
                 timing.accept(event)
                 acceptEvent(
@@ -632,6 +639,11 @@ internal class AgentRuntimeRunExecutor(
      * Decision 与续行材料先原子落盘，再发布；裁决由 UI 写入同一 checkpoint，本 Run 原地等待，
      * 不新建 runId、不重新从 prompt 启动。
      */
+    private data class GateOutcome(
+        val blocked: AgentModelClient.ToolResult? = null,
+        val receipt: AgentActionReceipt? = null,
+    )
+
     private fun gateToolCall(
         session: AgentRuntimeSession,
         request: AgentRuntimeWire.RunRequest,
@@ -639,15 +651,8 @@ internal class AgentRuntimeRunExecutor(
         checkpointRecorder: AgentRunCheckpointRecorder?,
         archivedEvents: MutableList<AgentEvent>?,
         entrySurfaceGuard: EntrySurfaceGuard?,
-    ): AgentModelClient.ToolResult? {
-        val action = RuntimeToolDecisionPolicy.classify(call) ?: return null
-        val policy = AutonomyPolicyStoreProvider.get(appContext).policy.value
-        if (!RuntimeToolDecisionPolicy.requiresConfirmation(policy, action, System.currentTimeMillis())) {
-            return null
-        }
-        val recorder = checkpointRecorder ?: return decisionUnavailable("确认记录未启动")
-        val snapshot = session.contextSnapshot ?: return decisionUnavailable("缺少续行上下文")
-
+    ): GateOutcome {
+        val action = RuntimeToolDecisionPolicy.classify(call) ?: return GateOutcome()
         val payload = request.handoff
             ?.takeIf { it.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE }
             ?.let { AgentUiHandoffPayload.from(it.payload) }
@@ -656,9 +661,29 @@ internal class AgentRuntimeRunExecutor(
             ?.let { AgentExternalArchivePayload.from(it.payload)?.adapterPayload }
             ?.let(ScheduledTaskRunContext::fromAdapterPayload)
             ?.taskId
+        val taskId = payload?.taskIdOrFallback(request.runId) ?: scheduledTaskId ?: request.runId
+        fun receipt(decisionId: String?): AgentActionReceipt = AgentActionReceiptStore.newReceipt(
+            runId = request.runId,
+            taskId = taskId,
+            decisionId = decisionId,
+            toolName = call.name,
+            domain = action.domain,
+            risk = action.risk,
+            reversible = action.reversible,
+            target = action.target,
+            summary = action.actionScope,
+        )
+
+        val policy = AutonomyPolicyStoreProvider.get(appContext).policy.value
+        if (!RuntimeToolDecisionPolicy.requiresConfirmation(policy, action, System.currentTimeMillis())) {
+            return GateOutcome(receipt = receipt(decisionId = null))
+        }
+        val recorder = checkpointRecorder ?: return GateOutcome(blocked = decisionUnavailable("确认记录未启动"))
+        val snapshot = session.contextSnapshot ?: return GateOutcome(blocked = decisionUnavailable("缺少续行上下文"))
+
         val decision = PendingDecision(
             decisionId = "${request.runId}:tool:${call.id}",
-            taskId = payload?.taskIdOrFallback(request.runId) ?: scheduledTaskId ?: request.runId,
+            taskId = taskId,
             runId = request.runId,
             nodeId = call.id,
             actionScope = action.actionScope,
@@ -697,7 +722,7 @@ internal class AgentRuntimeRunExecutor(
                 PendingDecisionNotificationCenter.present(appContext, listOf(notice))
             },
         )
-        if (!persisted) return decisionUnavailable("确认记录写入失败")
+        if (!persisted) return GateOutcome(blocked = decisionUnavailable("确认记录写入失败"))
         recorder.syncSortIndex()
         if (scheduledTaskId != null) {
             val scheduledRun = runBlocking {
@@ -767,17 +792,21 @@ internal class AgentRuntimeRunExecutor(
                 )
             }
         }
-        if (resolution.outcome == ai.xiaole.app.agent.runtime.decision.DecisionOutcome.ALLOW) return null
+        if (resolution.outcome == ai.xiaole.app.agent.runtime.decision.DecisionOutcome.ALLOW) {
+            return GateOutcome(receipt = receipt(decision.decisionId))
+        }
         if (decision.onReject == OnReject.END_RUN) {
             session.controller.cancel()
             throw AgentRunCancelledException()
         }
-        return AgentModelClient.ToolResult(
-            content = JSONObject()
-                .put("ok", false)
-                .put("code", "DECISION_SKIPPED")
-                .put("message", "用户跳过此动作；本次未执行")
-                .toString(),
+        return GateOutcome(
+            blocked = AgentModelClient.ToolResult(
+                content = JSONObject()
+                    .put("ok", false)
+                    .put("code", "DECISION_SKIPPED")
+                    .put("message", "用户跳过此动作；本次未执行")
+                    .toString(),
+            ),
         )
     }
 
@@ -816,6 +845,9 @@ internal class AgentRuntimeRunExecutor(
         }
         runCatching { onAcceptedEvent(event, entrySurfaceGuard) }
     }
+
+    private fun isSuccessfulToolResult(result: AgentModelClient.ToolResult): Boolean =
+        runCatching { JSONObject(result.content).optBoolean("ok") }.getOrDefault(false)
 
     private fun decisionUnavailable(reason: String): AgentModelClient.ToolResult =
         AgentModelClient.ToolResult(

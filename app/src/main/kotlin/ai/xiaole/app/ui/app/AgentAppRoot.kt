@@ -205,6 +205,7 @@ fun AgentAppRoot(
     val uiScope = rememberCoroutineScope()
     val backStack = rememberNavBackStack<AppRoute>(AppRoute.Dashboard)
     var savedSectionStacks by rememberSaveable { mutableStateOf("") }
+    var decisionQueue by remember { mutableStateOf<List<DecisionQueueItem>>(emptyList()) }
     LaunchedEffect(openSpeechSettings) {
         if (openSpeechSettings) {
             if (backStack.lastOrNull() != AppRoute.SpeechSettings) backStack.add(AppRoute.SpeechSettings)
@@ -224,6 +225,14 @@ fun AgentAppRoot(
             taskId = request.taskId,
             runId = request.runId,
             conversationId = request.conversationId,
+        )
+        decisionQueue = listOf(
+            DecisionQueueItem(
+                decisionId = request.decisionId,
+                taskId = request.taskId,
+                runId = request.runId,
+                conversationId = request.conversationId,
+            ),
         )
         if (backStack.lastOrNull() != route) backStack.add(route)
         onDecisionOpened()
@@ -549,14 +558,23 @@ fun AgentAppRoot(
                                 state = dashboardState,
                                 onOpenAutonomy = { pushRoute(AppRoute.Autonomy) },
                                 onOpenDecision = { decision ->
-                                    pushRoute(
-                                        AppRoute.DecisionDetail(
-                                            decisionId = decision.decisionId,
-                                            taskId = decision.taskId,
-                                            runId = decision.runId,
-                                            conversationId = decision.conversationId,
-                                        ),
-                                    )
+                                    val queue = dashboardState.decisionQueue.map { item ->
+                                        DecisionQueueItem(
+                                            decisionId = item.decisionId,
+                                            taskId = item.taskId,
+                                            runId = item.runId,
+                                            conversationId = item.conversationId,
+                                        )
+                                    }
+                                    val index = queue.indexOfFirst { it.decisionId == decision.decisionId }
+                                        .coerceAtLeast(0)
+                                    decisionQueue = queue
+                                    pushRoute((queue.getOrNull(index) ?: DecisionQueueItem(
+                                        decisionId = decision.decisionId,
+                                        taskId = decision.taskId,
+                                        runId = decision.runId,
+                                        conversationId = decision.conversationId,
+                                    )).route())
                                 },
                                 onOpenDecisionQueue = { navigator.selectTopLevel(AppRoute.Workbench) },
                                 onDeferDecision = { /* 仅调整本屏队列顺序，不裁决 Decision。 */ },
@@ -729,14 +747,27 @@ fun AgentAppRoot(
                                     if (runId == null) {
                                         pushRoute(AppRoute.TaskDetail(item.source.sourceType, item.id))
                                     } else {
-                                        pushRoute(
-                                            AppRoute.DecisionDetail(
-                                                decisionId = decisionId,
-                                                taskId = item.id,
-                                                runId = runId,
-                                                conversationId = item.conversationId,
-                                            ),
-                                        )
+                                        val queue = ai.xiaole.app.ui.state.TaskInboxProjection.build(inboxTasks)
+                                            .decisionQueue
+                                            .mapNotNull { queued ->
+                                                val queuedDecision = queued.pendingDecisionId ?: return@mapNotNull null
+                                                val queuedRunId = queued.runId ?: return@mapNotNull null
+                                                DecisionQueueItem(
+                                                    decisionId = queuedDecision,
+                                                    taskId = queued.id,
+                                                    runId = queuedRunId,
+                                                    conversationId = queued.conversationId,
+                                                )
+                                            }
+                                        val index = queue.indexOfFirst { it.decisionId == decisionId }
+                                            .coerceAtLeast(0)
+                                        decisionQueue = queue
+                                        pushRoute((queue.getOrNull(index) ?: DecisionQueueItem(
+                                            decisionId = decisionId,
+                                            taskId = item.id,
+                                            runId = runId,
+                                            conversationId = item.conversationId,
+                                        )).route())
                                     }
                                 },
                                 onOpenScheduled = { pushRoute(AppRoute.ScheduledTasks) },
@@ -873,24 +904,26 @@ fun AgentAppRoot(
                                 onDecisionAllow = agentState::allowChatDecision,
                                 onDecisionReject = agentState::rejectChatDecision,
                                 onDecisionRationale = { decision ->
-                                    pushRoute(
-                                        AppRoute.DecisionDetail(
+                                    decisionQueue = listOf(
+                                        DecisionQueueItem(
                                             decisionId = decision.decisionId,
                                             taskId = decision.taskId,
                                             runId = decision.runId,
                                             conversationId = agentState.conversationPaneState.selectedConversationId,
                                         ),
                                     )
+                                    pushRoute(decisionQueue.single().route())
                                 },
                                 onDecisionModifyInstruction = { decision ->
-                                    pushRoute(
-                                        AppRoute.DecisionDetail(
+                                    decisionQueue = listOf(
+                                        DecisionQueueItem(
                                             decisionId = decision.decisionId,
                                             taskId = decision.taskId,
                                             runId = decision.runId,
                                             conversationId = agentState.conversationPaneState.selectedConversationId,
                                         ),
                                     )
+                                    pushRoute(decisionQueue.single().route())
                                 },
                                 isLoadingConversation = agentState.isLoadingConversation,
                                 conversationLoadFailed = agentState.conversationLoadFailed,
@@ -1282,13 +1315,10 @@ fun AgentAppRoot(
                             },
                             onOpenDecision = { run ->
                                 val decisionId = run.pendingDecisionId ?: return@TaskDetailScreen
-                                pushRoute(
-                                    AppRoute.DecisionDetail(
-                                        decisionId = decisionId,
-                                        taskId = run.taskId,
-                                        runId = run.id,
-                                    ),
+                                decisionQueue = listOf(
+                                    DecisionQueueItem(decisionId = decisionId, taskId = run.taskId, runId = run.id),
                                 )
+                                pushRoute(decisionQueue.single().route())
                             },
                             onBack = ::popRoute,
                         )
@@ -1316,6 +1346,21 @@ fun AgentAppRoot(
                         if (current == null) {
                             LaunchedEffect(route) { popRoute() }
                         } else {
+                            val queueIndex = decisionQueue
+                                .indexOfFirst { it.decisionId == current.decisionId }
+                                .coerceAtLeast(0)
+                            fun advanceDecisionQueue() {
+                                val remaining = decisionQueue.filterNot {
+                                    it.decisionId == current.decisionId
+                                }
+                                decisionQueue = remaining
+                                val next = remaining.firstOrNull()
+                                if (next != null) {
+                                    navigator.replace(next.route())
+                                } else {
+                                    popRoute()
+                                }
+                            }
                             fun resolveScheduled(outcome: DecisionOutcome) {
                                 val onReject = when (current.onReject) {
                                     DecisionOnRejectUi.END_RUN -> OnReject.END_RUN
@@ -1353,15 +1398,17 @@ fun AgentAppRoot(
                                         }
                                     }
                                     PendingDecisionNotificationCenter.resolve(context, current.decisionId)
-                                    popRoute()
+                                    advanceDecisionQueue()
                                 }
                             }
                             DecisionDetailScreen(
                                 decision = current,
+                                position = (queueIndex + 1).coerceAtMost(decisionQueue.size.coerceAtLeast(1)),
+                                total = decisionQueue.size.coerceAtLeast(1),
                                 onAllow = {
                                     if (chatDecision != null) {
                                         agentState.allowChatDecision(current)
-                                        popRoute()
+                                        advanceDecisionQueue()
                                     } else {
                                         resolveScheduled(DecisionOutcome.ALLOW)
                                     }
@@ -1369,7 +1416,7 @@ fun AgentAppRoot(
                                 onReject = {
                                     if (chatDecision != null) {
                                         agentState.rejectChatDecision(current)
-                                        popRoute()
+                                        advanceDecisionQueue()
                                     } else {
                                         resolveScheduled(DecisionOutcome.REJECT)
                                     }
@@ -1587,3 +1634,17 @@ private data class MessageMutationTarget(
     val messageId: String,
     val laterTurnCount: Int,
 )
+
+private data class DecisionQueueItem(
+    val decisionId: String,
+    val taskId: String,
+    val runId: String,
+    val conversationId: String? = null,
+) {
+    fun route(): AppRoute.DecisionDetail = AppRoute.DecisionDetail(
+        decisionId = decisionId,
+        taskId = taskId,
+        runId = runId,
+        conversationId = conversationId,
+    )
+}

@@ -31,4 +31,5 @@
     <string name="ui2_decision_reject_end_message">The action will not run and this run will end. Existing results and receipts are kept.</string>
     <string name="ui2_decision_reject_skip_message">The action will not run. This run will skip it and continue with later steps.</string>
     <string name="ui2_decision_write_failed">Could not save the decision. The run is still waiting; try again.</string>
+    <string name="ui2_decision_queue_position">Decision %1$d of %2$d</string>
 </resources>

@@ -2,6 +2,7 @@ package ai.xiaole.app.data.repository
 
 import android.content.Context
 import ai.xiaole.app.R
+import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
 import ai.xiaole.app.agent.scheduler.ScheduledDecisionFlow
 import ai.xiaole.app.agent.scheduler.ScheduledTaskAlarmScheduler
 import ai.xiaole.app.ui.state.UnknownResultAction
@@ -342,7 +343,8 @@ internal object ScheduledTaskRepository {
         val existing = getRun(runId, context) ?: return null
         if (existing.status == ScheduledTaskRunStatus.UNKNOWN_RESULT) return existing
         val unknown = ScheduledDecisionFlow.markUnknown(existing, nowMs)
-        recordRunFinished(unknown, advanceSchedule = true, nowMs = nowMs, context = context)
+        // 进入待决时已推进排期；缺失 checkpoint 的未知态不得再次推进。
+        recordRunFinished(unknown, advanceSchedule = false, nowMs = nowMs, context = context)
         return unknown
     }
 
@@ -375,6 +377,7 @@ internal object ScheduledTaskRepository {
             R.string.scheduled_run_interrupted_process_exit,
             "执行期间应用进程退出，任务已中断",
         )
+        val appContext = resolveContext(context)
         val dangling = d.runningRuns()
         dangling.forEach { entity ->
             when (ScheduledDecisionFlow.reconcileDisposition(ScheduledTaskRunStatus.fromWireValue(entity.status))) {
@@ -382,18 +385,42 @@ internal object ScheduledTaskRepository {
                 ScheduledDecisionFlow.ReconcileDisposition.Keep,
                 ScheduledDecisionFlow.ReconcileDisposition.LeaveTerminal,
                 -> Unit
-                ScheduledDecisionFlow.ReconcileDisposition.MarkDanglingFailed ->
+                ScheduledDecisionFlow.ReconcileDisposition.MarkDanglingFailed -> {
+                    // 曾进入决策并已裁决的 Run，进程死亡后外部副作用未知，不能降级成普通失败放行重跑。
+                    val hadDecision = appContext != null &&
+                        AgentRunCheckpointStore.hasDecision(appContext, entity.id)
                     d.upsertRun(
-                        entity.copy(
-                            status = ScheduledTaskRunStatus.FAILED.wireValue,
-                            finishedAt = nowMs,
-                            summary = entity.summary.ifBlank { interruptedSummary },
-                        ),
+                        if (hadDecision) {
+                            ScheduledDecisionFlow.markUnknown(
+                                entity.copy(status = ScheduledTaskRunStatus.RUNNING.wireValue).toDomain(),
+                                nowMs,
+                            ).copy(pendingDecisionId = entity.pendingDecisionId).toEntity()
+                        } else {
+                            entity.copy(
+                                status = ScheduledTaskRunStatus.FAILED.wireValue,
+                                finishedAt = nowMs,
+                                summary = entity.summary.ifBlank { interruptedSummary },
+                            )
+                        },
                     )
+                }
             }
         }
         val tasks = d.allTasks().map { it.toDomain() }
         tasks.forEach { task ->
+            // 重启时复核待确认 Run 的 checkpoint；丢失/损坏后不得继续等待或重派。
+            d.listRuns(task.id, limit = 100).forEach { runEntity ->
+                val waiting = runEntity.toDomain()
+                if (waiting.status == ScheduledTaskRunStatus.WAITING_FOR_DECISION &&
+                    appContext != null
+                ) {
+                    val checkpoint = AgentRunCheckpointStore
+                        .pendingDecisionCheckpoint(appContext, waiting.id)
+                    if (checkpoint == null || checkpoint.decision.decisionId != waiting.pendingDecisionId) {
+                        markRunUnknownResult(waiting.id, nowMs = nowMs, context = appContext)
+                    }
+                }
+            }
             val wasRunning = task.lastStatus == ScheduledTaskRunStatus.RUNNING
             var updated = if (wasRunning) {
                 task.copy(

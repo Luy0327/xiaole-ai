@@ -38,6 +38,8 @@ internal fun DecisionDetailScreen(
     onAllow: () -> Unit,
     onReject: () -> Unit,
     onBack: () -> Unit,
+    position: Int = 1,
+    total: Int = 1,
     modifier: Modifier = Modifier,
 ) {
     var confirmAllow by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -61,6 +63,16 @@ internal fun DecisionDetailScreen(
         onBack = onBack,
         modifier = modifier,
     ) {
+        if (total > 1) {
+            item(key = "decision-queue-position") {
+                Text(
+                    text = stringResource(R.string.ui2_decision_queue_position, position, total),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
         item(key = "decision-action") {
             Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

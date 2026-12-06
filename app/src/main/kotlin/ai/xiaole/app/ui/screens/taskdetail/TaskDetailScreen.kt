@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
+import ai.xiaole.app.agent.runtime.receipt.AgentActionReceipt
+import ai.xiaole.app.agent.runtime.receipt.AgentActionReceiptStore
 import ai.xiaole.app.agent.scheduler.ScheduledTaskRunner
 import ai.xiaole.app.agent.scheduler.ScheduledTaskScheduleCalculator
 import ai.xiaole.app.data.model.ScheduledTask
@@ -81,6 +83,7 @@ internal fun TaskDetailScreen(
     var stopRequested by remember(taskId) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showClearMemoConfirm by remember { mutableStateOf(false) }
+    var rerunReceipts by remember { mutableStateOf<List<AgentActionReceipt>?>(null) }
 
     val isRunning = taskId in activeTaskIds
     LaunchedEffect(taskId, isRunning) { if (!isRunning) stopRequested = false }
@@ -110,6 +113,40 @@ internal fun TaskDetailScreen(
         else -> stringResource(R.string.scheduled_model_unavailable_fallback)
     }
 
+    fun startManualRun() {
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                ScheduledTaskRunner.triggerManualRun(context, taskId)
+            }
+            when (res) {
+                ScheduledTaskRunner.ManualTriggerResult.Started ->
+                    Toast.makeText(
+                        context,
+                        resources.getString(R.string.scheduled_toast_manual_started),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                ScheduledTaskRunner.ManualTriggerResult.AlreadyRunning ->
+                    Toast.makeText(
+                        context,
+                        resources.getString(R.string.scheduled_toast_already_running),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                ScheduledTaskRunner.ManualTriggerResult.RequiresReview ->
+                    Toast.makeText(
+                        context,
+                        resources.getString(R.string.ui2_unknown_title),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                ScheduledTaskRunner.ManualTriggerResult.NotFound ->
+                    Toast.makeText(
+                        context,
+                        resources.getString(R.string.scheduled_toast_task_not_found),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+            }
+        }
+    }
+
     val onRunOrStop: () -> Unit = {
         if (isRunning) {
             stopRequested = true
@@ -121,35 +158,15 @@ internal fun TaskDetailScreen(
             ).show()
         } else {
             scope.launch {
-                val res = withContext(Dispatchers.IO) {
-                    ScheduledTaskRunner.triggerManualRun(context, taskId)
+                val receipts = withContext(Dispatchers.IO) {
+                    AgentActionReceiptStore.list(context = context, taskId = taskId, limit = 5)
+                        .filter {
+                            it.domain == ai.xiaole.app.autonomy.AutonomyDomain.EXTERNAL_ACTIONS ||
+                                it.domain == ai.xiaole.app.autonomy.AutonomyDomain.PAYMENTS ||
+                                !it.reversible
+                        }
                 }
-                when (res) {
-                    ScheduledTaskRunner.ManualTriggerResult.Started ->
-                        Toast.makeText(
-                            context,
-                            resources.getString(R.string.scheduled_toast_manual_started),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    ScheduledTaskRunner.ManualTriggerResult.AlreadyRunning ->
-                        Toast.makeText(
-                            context,
-                            resources.getString(R.string.scheduled_toast_already_running),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    ScheduledTaskRunner.ManualTriggerResult.RequiresReview ->
-                        Toast.makeText(
-                            context,
-                            resources.getString(R.string.ui2_unknown_title),
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    ScheduledTaskRunner.ManualTriggerResult.NotFound ->
-                        Toast.makeText(
-                            context,
-                            resources.getString(R.string.scheduled_toast_task_not_found),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                }
+                if (receipts.isEmpty()) startManualRun() else rerunReceipts = receipts
             }
         }
     }
@@ -415,6 +432,36 @@ internal fun TaskDetailScreen(
                 destructive = true,
                 onCancel = { showClearMemoConfirm = false },
                 onConfirm = onConfirmClearMemo,
+            )
+        }
+    }
+    rerunReceipts?.let { receipts ->
+        GlassDialog(
+            show = true,
+            title = stringResource(R.string.ui2_rerun_receipts_title),
+            summary = buildString {
+                append(stringResource(R.string.ui2_rerun_receipts_message, receipts.size))
+                receipts.forEach { receipt ->
+                    append('\n')
+                    append("• ")
+                    append(receipt.summary.take(160))
+                    append(" · ")
+                    append(ScheduledTaskUiFormatting.formatTimestamp(receipt.createdAt, nowMs))
+                }
+                append('\n')
+                append(stringResource(R.string.ui2_rerun_receipts_note))
+            },
+            backdrop = currentGlassOverlayBackdrop(),
+            onDismissRequest = { rerunReceipts = null },
+        ) {
+            DialogActions(
+                confirmText = stringResource(R.string.ui2_rerun_receipts_confirm),
+                destructive = true,
+                onCancel = { rerunReceipts = null },
+                onConfirm = {
+                    rerunReceipts = null
+                    startManualRun()
+                },
             )
         }
     }
