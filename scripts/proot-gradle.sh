@@ -17,6 +17,18 @@
 set -e
 ROOTFS=/data/user/0/ai.antigem/files/usr/var/lib/proot-distro/containers/ubuntu/rootfs
 JDK=/data/user/0/ai.antigem/files/home/.gradle/jdks/eclipse_adoptium-25-aarch64-linux
+GRADLE_HOME=/data/user/0/ai.antigem/files/home/.gradle
+SQLITE_LIB_DIR=/data/user/0/ai.antigem/files/home/xiaole-ai/app/build/proot-sqlite
+mkdir -p "$SQLITE_LIB_DIR"
+SQLITE_JAR=$(find "$GRADLE_HOME/caches" -name 'sqlite-jdbc-*.jar' | head -1)
+if [ -z "$SQLITE_JAR" ]; then
+  echo "sqlite-jdbc jar not found in Gradle cache" >&2
+  exit 1
+fi
+if [ ! -f "$SQLITE_LIB_DIR/libsqlitejdbc.so" ] || [ "$SQLITE_JAR" -nt "$SQLITE_LIB_DIR/libsqlitejdbc.so" ]; then
+  unzip -p "$SQLITE_JAR" org/sqlite/native/Linux/aarch64/libsqlitejdbc.so > "$SQLITE_LIB_DIR/libsqlitejdbc.so"
+  chmod 755 "$SQLITE_LIB_DIR/libsqlitejdbc.so"
+fi
 proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -b /data -b /system -b /system_ext -b /apex -b /vendor -b /odm -b /my_product \
   -w /data/user/0/ai.antigem/files/home/xiaole-ai \
-  /bin/bash -c "export LC_ALL=C.UTF-8 LANG=C.UTF-8 JAVA_HOME=$JDK LD_LIBRARY_PATH=/apex/com.android.tethering/lib64:/apex/com.android.runtime/lib64/bionic:/apex/com.android.conscrypt/lib64:/system/lib64:/system_ext/lib64:/vendor/lib64:/odm/lib64:/my_product/lib64:\$JAVA_HOME/lib:\$LD_LIBRARY_PATH; export PATH=\$JAVA_HOME/bin:\$PATH; ./gradlew $*"
+  /bin/bash -c "export LC_ALL=C.UTF-8 LANG=C.UTF-8 JAVA_HOME=$JDK LD_LIBRARY_PATH=\$JAVA_HOME/lib:\$LD_LIBRARY_PATH; export JAVA_TOOL_OPTIONS='-Dorg.sqlite.lib.path=$SQLITE_LIB_DIR -Dorg.sqlite.lib.name=libsqlitejdbc.so'; export GRADLE_USER_HOME=$GRADLE_HOME; export PATH=\$JAVA_HOME/bin:\$PATH; ./gradlew $*"
