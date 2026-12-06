@@ -41,6 +41,6 @@
 * T2.3 遗留：①`resolvePendingDecision` 与 recorder 的 sortIndex 并发写竞争（当前 scheduled 不经 recorder，chat 半边接线时须明确事件写入归属）；②严格解码对未知事件类型判"损坏"→ 结果未知（版本偏斜会增加人工处理量，符合"不猜测续行"）；③7 个 DB 级用例待 proot 门验证。
 * T2.4 遗留：运行时行为（等待→P35 队列/S02、跳过→已跳过）在 T2.5 落地；迁移链 6→32 待 proot 门确认。
 * T2.6 遗留：外部助手任务的 sourceType 命名（对话/定时/系统 三来源）待 T3.4 P35 定名后收口；生产接线（Store→RunRecord）随 P35。
-* 包 3 已知遗留：①动作边界已消费 AutonomyPolicy，Runtime 存活期间裁决后续行同一 runId；进程死亡仍按既有恢复语义（活跃 Run 重附着，死亡转中断/未知）；②S02 已由动作边界发布并直达 P32，主页轮询作为第二来源去重；③S06 已读同一 checkpoint 待决源；④proot 门已用 jar 内 glibc aarch64 SQLite 原生库跑通 DB/归档用例，不再依赖 Android-only libandroid 链。
+* 包 3 已知遗留：①动作边界已消费 AutonomyPolicy，Runtime 存活期间裁决后续行同一 runId；重启对账会把“WAIT 但 checkpoint 丢失”和“已裁决后进程死亡”的定时 Run 转结果未知，禁止重跑；②S02 已由动作边界发布并直达 P32，主页轮询作为第二来源去重；③S06 已读同一 checkpoint 待决源；④proot 门已用 jar 内 glibc aarch64 SQLite 原生库跑通 DB/归档用例；⑤P32 已按入口队列顺序审查并自动带出下一条；⑥成功外部动作写入追加式回执，再跑前必须确认。
 - T2.5 遗留：①决策**发射器**（动作边界策略求值产生 Decision）是运行时侧集成（T3 决策流落地时闭环），届时 runner 的 watchdog 释放/同 runId resume 调用一并接线；②续行后的终态提交必须 `advanceSchedule=false`（排期已在进入待决时推进，防双跳）——runner 接线时遵守；③recordRunFinished 的 trimRuns(100) 可能裁掉长期待决的 run 行（每任务 100 条后），待决保留策略后续加固；④DB 级 6 用例待 proot 门。
 * Robolectric 环境性失败需 stash 基线判别；全量构建走 `scripts/proot-gradle.sh -PfullSuite=true`。
