@@ -93,6 +93,28 @@ internal class CompanionProactiveService(
     suspend fun recentLogs(owner: MemoryOwnerKey) = engine.recentLogs(owner)
 
     companion object {
+        private suspend fun buildContext(context: Context, owner: MemoryOwnerKey): ProactiveContext {
+            val database = ai.xiaole.app.data.db.XiaoleDatabase.get(context)
+            val conversations = database.conversationDao().conversationIdentities()
+            var selected: ai.xiaole.app.data.db.ConversationIdentity? = null
+            for (candidate in conversations) {
+                val roleplayJson = database.conversationDao().roleplayJson(candidate.id)
+                if (ai.xiaole.app.agent.memory.core.MemoryOwners.forRoleplayJson(roleplayJson) == owner) {
+                    if (selected == null || candidate.updatedAt > selected.updatedAt) {
+                        selected = candidate
+                    }
+                }
+            }
+            val conversation = selected ?: return ProactiveContext()
+            val messages = database.conversationDao().memoryMessages(conversation.id)
+            val last = messages.lastOrNull() ?: return ProactiveContext()
+            return ProactiveContext(
+                lastUserMessage = last.content.take(500),
+                lastUserMessageAt = conversation.updatedAt,
+                lastMessageWasUser = last.type == "user",
+            )
+        }
+
         fun get(context: Context): CompanionProactiveService {
             val repository = CompanionRelationshipRepository.get(context)
             val settings = ai.xiaole.app.data.repository.companion.CompanionProactiveSettingsRepository
@@ -102,6 +124,9 @@ internal class CompanionProactiveService(
                 engine = CompanionProactiveEngine(
                     lifeRepository = ai.xiaole.app.data.repository.companion.CompanionLifeRepository.get(context),
                     relationshipRepository = repository,
+                    contextProvider = { owner ->
+                        buildContext(context.applicationContext, owner)
+                    },
                 ),
                 enabled = settings.enabled,
                 policy = ProactivePolicy(

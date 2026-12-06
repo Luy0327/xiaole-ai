@@ -90,6 +90,38 @@ class CompanionProactiveEngineTest {
     }
 
     @Test
+    fun unfinishedUserMessageTakesPriorityAfterAnniversary(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = MemoryOwnerKey.Assistant
+        life.saveState(CompanionLifeState(owner = owner, sleepState = "awake", updatedAt = NOON))
+        val contextEngine = CompanionProactiveEngine(
+            life,
+            relationships,
+            clock = { NOON },
+            zone = zone,
+            contextProvider = {
+                ProactiveContext(
+                    lastUserMessage = "我最近在考虑搬家",
+                    lastUserMessageAt = NOON - 60 * 60_000L,
+                    lastMessageWasUser = true,
+                )
+            },
+        )
+
+        val decision = contextEngine.nextCandidate(owner, now = NOON)
+
+        assertTrue(decision is ProactiveDecision.Send)
+        assertEquals(ProactiveKind.UNFINISHED, (decision as ProactiveDecision.Send).candidate.kind)
+    }
+
+    @Test
+    fun selfCheckRejectsBlankOrOverlongMessages(): Unit = runBlocking(Dispatchers.IO) {
+        val engine = CompanionProactiveEngine(life, relationships, clock = { NOON }, zone = zone)
+        assertEquals(null, engine.selfCheck(ProactiveCandidate(ProactiveKind.MORNING, "", "life:morning", "早安")))
+        assertEquals(null, engine.selfCheck(ProactiveCandidate(ProactiveKind.MORNING, "x".repeat(601), "life:morning", "早安")))
+        assertEquals("早", engine.selfCheck(ProactiveCandidate(ProactiveKind.MORNING, "早", "life:morning", "早安"))?.text)
+    }
+
+    @Test
     fun morningGreetingIsChosenWhenNothingElseApplies(): Unit = runBlocking(Dispatchers.IO) {
         val owner = MemoryOwnerKey.Assistant
         val morning = LocalDate.of(2026, 12, 6).atTime(8, 0)

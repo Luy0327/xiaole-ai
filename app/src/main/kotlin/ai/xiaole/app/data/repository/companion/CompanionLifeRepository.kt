@@ -20,6 +20,7 @@ internal data class CompanionLifeState(
     val mood: Int = 60,
     val sleepState: String = "awake",
     val fatigue: Int = 0,
+    val wokeAt: Long = 0L,
     val updatedAt: Long,
 )
 
@@ -157,6 +158,7 @@ internal class CompanionLifeRepository(
         mood = mood,
         sleepState = sleepState,
         fatigue = fatigue,
+        wokeAt = wokeAt,
         updatedAt = updatedAt,
     )
 
@@ -166,6 +168,7 @@ internal class CompanionLifeRepository(
         mood = mood.coerceIn(0, 100),
         sleepState = sleepState,
         fatigue = fatigue.coerceIn(0, 100),
+        wokeAt = wokeAt,
         updatedAt = updatedAt,
     )
 

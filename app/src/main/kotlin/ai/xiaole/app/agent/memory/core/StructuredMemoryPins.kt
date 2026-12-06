@@ -35,10 +35,13 @@ internal object StructuredMemoryPins {
     }
 
     @Synchronized
-    fun forget(conversationId: String?) {
-        if (conversationId != null) {
+    fun forget(conversationId: String?, owner: MemoryOwnerKey? = null) {
+        if (conversationId == null) return
+        if (owner == null) {
             val prefix = "$conversationId\u0000"
             pins.keys.removeAll { it.startsWith(prefix) }
+            return
         }
+        pins.remove("$conversationId\u0000${owner.value}")
     }
 }

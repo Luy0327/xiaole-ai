@@ -99,11 +99,16 @@ internal class CompanionLifeService(
         } else {
             mood
         }
+        val wokeAt = when {
+            state.sleepState == SLEEPING && !sleeping -> now
+            else -> state.wokeAt
+        }
         return state.copy(
             energy = energy,
             mood = mood,
             fatigue = fatigue,
             sleepState = if (sleeping) SLEEPING else AWAKE,
+            wokeAt = wokeAt,
             updatedAt = now,
         )
     }

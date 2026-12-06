@@ -18,6 +18,7 @@ internal data class CompanionLifeStateEntity(
     @ColumnInfo(name = "mood", defaultValue = "60") val mood: Int = 60,
     @ColumnInfo(name = "sleep_state", defaultValue = "'awake'") val sleepState: String = "awake",
     @ColumnInfo(name = "fatigue", defaultValue = "0") val fatigue: Int = 0,
+    @ColumnInfo(name = "woke_at", defaultValue = "0") val wokeAt: Long = 0L,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
 

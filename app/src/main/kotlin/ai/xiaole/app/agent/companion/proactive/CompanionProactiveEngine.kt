@@ -18,11 +18,18 @@ import java.util.UUID
 
 internal enum class ProactiveKind {
     ANNIVERSARY,
+    UNFINISHED,
     MORNING,
     EVENING,
     PLAN,
     REMINISCENCE,
 }
+
+internal data class ProactiveContext(
+    val lastUserMessage: String? = null,
+    val lastUserMessageAt: Long? = null,
+    val lastMessageWasUser: Boolean = false,
+)
 
 internal data class ProactiveCandidate(
     val kind: ProactiveKind,
@@ -36,6 +43,7 @@ internal data class ProactivePolicy(
     val quietEndHour: Int = 7,
     val minIntervalMs: Long = 4 * 60 * 60 * 1000L,
     val dailyBudget: Int = 3,
+    val wakeGraceMs: Long = 30 * 60 * 1000L,
 )
 
 internal sealed interface ProactiveDecision {
@@ -54,11 +62,13 @@ internal class CompanionProactiveEngine(
     private val relationshipRepository: CompanionRelationshipRepository,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: ZoneId = ZoneId.systemDefault(),
+    private val contextProvider: suspend (MemoryOwnerKey) -> ProactiveContext = { ProactiveContext() },
 ) {
     suspend fun nextCandidate(
         owner: MemoryOwnerKey,
         now: Long = clock(),
         policy: ProactivePolicy = ProactivePolicy(),
+        context: ProactiveContext = ProactiveContext(),
     ): ProactiveDecision {
         val local = LocalTime.ofInstant(Instant.ofEpochMilli(now), zone)
         val today = LocalDate.ofInstant(Instant.ofEpochMilli(now), zone)
@@ -66,6 +76,9 @@ internal class CompanionProactiveEngine(
             .ensureToday(owner, now)
         if (life.state.sleepState == CompanionLifeService.SLEEPING) {
             return ProactiveDecision.Skip("sleeping")
+        }
+        if (life.state.wokeAt > 0 && now - life.state.wokeAt < policy.wakeGraceMs) {
+            return ProactiveDecision.Skip("wake_grace")
         }
         if (isQuietHour(local.hour, policy)) return ProactiveDecision.Skip("quiet_hours")
         val lastDelivered = relationshipRepository.deliveredLogs(owner, 20)
@@ -78,8 +91,34 @@ internal class CompanionProactiveEngine(
             .filter { it.deliveredAt >= dayStart }
             .map { it.kind }
             .toSet()
-        val candidate = buildCandidate(owner, life, local.hour, today, sentKinds) ?: return ProactiveDecision.Skip("no_candidate")
-        return ProactiveDecision.Send(candidate)
+        val context = contextProvider(owner)
+        val candidate = buildCandidate(owner, life, local.hour, today, sentKinds, context, now)
+            ?: return ProactiveDecision.Skip("no_candidate")
+        val message = selfCheck(candidate) ?: return ProactiveDecision.Skip("self_check")
+        return ProactiveDecision.Send(message)
+    }
+
+    internal fun unfinishedCandidate(
+        context: ProactiveContext,
+        sentKinds: Set<String>,
+    ): ProactiveCandidate? {
+        if (ProactiveKind.UNFINISHED.name.lowercase() in sentKinds) return null
+        if (!context.lastMessageWasUser) return null
+        val message = context.lastUserMessage?.trim().orEmpty()
+        if (message.isEmpty() || message.length < 4) return null
+        return ProactiveCandidate(
+            kind = ProactiveKind.UNFINISHED,
+            text = "刚才那句「${message.take(60)}」还没聊完，你想继续吗？",
+            source = "conversation:unfinished",
+            reason = "用户消息没有接上后续",
+        )
+    }
+
+    internal fun selfCheck(candidate: ProactiveCandidate): ProactiveCandidate? {
+        val text = candidate.text.trim()
+        if (text.isEmpty() || text.length > 600) return null
+        if (candidate.reason.isBlank() || candidate.source.isBlank()) return null
+        return candidate.copy(text = text)
     }
 
     suspend fun recordDelivered(
@@ -110,6 +149,8 @@ internal class CompanionProactiveEngine(
         hour: Int,
         today: LocalDate,
         sentKinds: Set<String>,
+        context: ProactiveContext,
+        now: Long,
     ): ProactiveCandidate? {
         val anniversaries = relationshipRepository.anniversariesToday(owner, today)
         if (anniversaries.isNotEmpty() && ProactiveKind.ANNIVERSARY.name.lowercase() !in sentKinds) {
@@ -121,6 +162,8 @@ internal class CompanionProactiveEngine(
                 reason = "今天的纪念日",
             )
         }
+        val unfinished = unfinishedCandidate(context, sentKinds)
+        if (unfinished != null) return unfinished
         if (hour in 7..10 && ProactiveKind.MORNING.name.lowercase() !in sentKinds) {
             return ProactiveCandidate(
                 kind = ProactiveKind.MORNING,

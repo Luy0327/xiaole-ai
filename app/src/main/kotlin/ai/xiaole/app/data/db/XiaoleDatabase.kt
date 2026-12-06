@@ -495,7 +495,8 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
                 "CREATE TABLE IF NOT EXISTS companion_life_state (" +
                     "owner_key TEXT NOT NULL, energy INTEGER NOT NULL DEFAULT 60, " +
                     "mood INTEGER NOT NULL DEFAULT 60, sleep_state TEXT NOT NULL DEFAULT 'awake', " +
-                    "fatigue INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY(owner_key))"
+                    "fatigue INTEGER NOT NULL DEFAULT 0, woke_at INTEGER NOT NULL DEFAULT 0, " +
+                    "updated_at INTEGER NOT NULL, PRIMARY KEY(owner_key))"
             )
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS companion_day_plan (" +
