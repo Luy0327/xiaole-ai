@@ -42,6 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.Alignment
@@ -64,6 +67,10 @@ import ai.xiaole.app.agent.runtime.AssistantPermissionHealth
 import ai.xiaole.app.agent.runtime.AssistantSurfaceInput
 import ai.xiaole.app.agent.runtime.AssistantSurfaceProjection
 import ai.xiaole.app.agent.runtime.AssistantTask
+import ai.xiaole.app.agent.runtime.AssistantPendingDecision
+import ai.xiaole.app.agent.runtime.DecisionDestination
+import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
+import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
 import ai.xiaole.app.agent.runtime.ipc.AgentEvent
 import ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeClient
@@ -384,9 +391,40 @@ internal class XiaoleAssistantOverlayService : Service(), LifecycleOwner, SavedS
                     LocalSpeechPlayback provides playback,
                     LocalSpeechPlaybackEnabled provides (speechSettings?.let { it.tts != TtsProvider.NONE } == true)) {
                     SpeechPlaybackErrors(playback)
+                    val pendingDecisions by produceState(
+                        initialValue = emptyList<AssistantPendingDecision>(),
+                        activeRunId,
+                    ) {
+                        while (currentCoroutineContext().isActive) {
+                            value = withContext(Dispatchers.IO) {
+                                AgentRunCheckpointStore.list(this@XiaoleAssistantOverlayService)
+                                    .mapNotNull { checkpoint ->
+                                        val decision = AgentRunCheckpointStore
+                                            .findPendingDecision(checkpoint.events)
+                                            ?: return@mapNotNull null
+                                        val conversationId = AgentUiHandoffPayload
+                                            .from(checkpoint.handoff.payload)
+                                            .conversationId
+                                            .takeIf(String::isNotBlank)
+                                        AssistantPendingDecision(
+                                            decisionId = decision.decisionId,
+                                            conversationId = conversationId,
+                                            destination = if (conversationId != null) {
+                                                DecisionDestination.CONVERSATION
+                                            } else {
+                                                DecisionDestination.SCHEDULED_TASK
+                                            },
+                                            actionScope = decision.actionScope,
+                                        )
+                                    }
+                            }
+                            delay(1_000)
+                        }
+                    }
                     val assistantSurface = AssistantSurfaceProjection.project(
                         AssistantSurfaceInput(
-                            pendingDecisionsAvailable = false,
+                            pendingDecisionsAvailable = true,
+                            pendingDecisions = pendingDecisions,
                             currentTasks = activeRunId?.let { runId ->
                                 listOf(
                                     AssistantTask(

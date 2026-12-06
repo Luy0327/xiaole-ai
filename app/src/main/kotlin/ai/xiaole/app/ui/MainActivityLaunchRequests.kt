@@ -24,11 +24,20 @@ data class IncomingShareRequest(
     val text: String? = null,
 )
 
+/** 系统通知进入同一 Decision，不经过列表二次查找。 */
+data class DecisionLaunchRequest(
+    val decisionId: String,
+    val taskId: String,
+    val runId: String,
+    val conversationId: String? = null,
+)
+
 internal data class MainActivityLaunchRequests(
     val assistantConversationKey: String? = null,
     val conversationId: String? = null,
     val archivedConversation: ArchivedConversationRequest? = null,
     val scheduledTaskId: String? = null,
+    val decision: DecisionLaunchRequest? = null,
     val sharedContent: IncomingShareRequest? = null,
     val speechSettings: Boolean = false,
     val terminal: Boolean = false,
@@ -36,6 +45,23 @@ internal data class MainActivityLaunchRequests(
     fun accept(intent: Intent?): MainActivityLaunchRequests = when (intent?.action) {
         MainActivity.ACTION_OPEN_TERMINAL -> copy(terminal = true)
         ACTION_SPEECH_SETTINGS -> copy(speechSettings = true)
+        MainActivity.ACTION_OPEN_DECISION -> {
+            val decisionId = intent.nonBlankExtra(MainActivity.EXTRA_DECISION_ID)
+            val decisionTaskId = intent.nonBlankExtra(MainActivity.EXTRA_DECISION_TASK_ID)
+            val decisionRunId = intent.nonBlankExtra(MainActivity.EXTRA_DECISION_RUN_ID)
+            copy(
+                decision = if (decisionId != null && decisionTaskId != null && decisionRunId != null) {
+                    DecisionLaunchRequest(
+                        decisionId = decisionId,
+                        taskId = decisionTaskId,
+                        runId = decisionRunId,
+                        conversationId = intent.nonBlankExtra(MainActivity.EXTRA_CONVERSATION_ID),
+                    )
+                } else {
+                    null
+                },
+            )
+        }
         MainActivity.ACTION_OPEN_CONVERSATION_ID -> copy(
             conversationId = intent.nonBlankExtra(MainActivity.EXTRA_CONVERSATION_ID),
         )
@@ -69,6 +95,12 @@ internal data class MainActivityLaunchRequests(
             putString("archive_source", archivedConversation?.source)
             putString("archive_conversation_key", archivedConversation?.conversationKey)
             putString("scheduled_task_id", scheduledTaskId)
+            decision?.let { decision ->
+                putString("decision_id", decision.decisionId)
+                putString("decision_task_id", decision.taskId)
+                putString("decision_run_id", decision.runId)
+                putString("decision_conversation_id", decision.conversationId)
+            }
             sharedContent?.let { share ->
                 putStringArrayList("share_uris", ArrayList(share.uris))
                 putString("share_mime_type", share.mimeType)
@@ -101,6 +133,18 @@ internal data class MainActivityLaunchRequests(
                     ArchivedConversationRequest(source, key)
                 } else null,
                 scheduledTaskId = saved.getString("scheduled_task_id"),
+                decision = saved.getString("decision_id")?.let { decisionId ->
+                    saved.getString("decision_task_id")?.let { taskId ->
+                        saved.getString("decision_run_id")?.let { runId ->
+                            DecisionLaunchRequest(
+                                decisionId = decisionId,
+                                taskId = taskId,
+                                runId = runId,
+                                conversationId = saved.getString("decision_conversation_id"),
+                            )
+                        }
+                    }
+                },
                 sharedContent = if (shareUris.isNotEmpty() || shareText != null) {
                     IncomingShareRequest(
                         uris = shareUris,

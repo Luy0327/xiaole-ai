@@ -63,9 +63,11 @@ class SystemSurfaceNotificationsTest {
         assertFalse(allVisibleText.contains("自动"))
 
         val intent = shadowOf(notification.contentIntent).savedIntent
-        assertEquals(MainActivity.ACTION_OPEN_CONVERSATION_ID, intent.action)
+        assertEquals(MainActivity.ACTION_OPEN_DECISION, intent.action)
         assertEquals("conv-7", intent.getStringExtra(MainActivity.EXTRA_CONVERSATION_ID))
-        assertEquals("dec-1", intent.getStringExtra(PendingDecisionNotificationCenter.EXTRA_DECISION_ID))
+        assertEquals("dec-1", intent.getStringExtra(MainActivity.EXTRA_DECISION_ID))
+        assertEquals("task-1", intent.getStringExtra(MainActivity.EXTRA_DECISION_TASK_ID))
+        assertEquals("run-1", intent.getStringExtra(MainActivity.EXTRA_DECISION_RUN_ID))
     }
 
     @Test

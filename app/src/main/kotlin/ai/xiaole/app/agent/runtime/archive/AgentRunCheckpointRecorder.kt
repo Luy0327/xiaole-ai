@@ -48,6 +48,12 @@ internal class AgentRunCheckpointRecorder private constructor(
         append(checkpointEvent)
     }
 
+    /** 外部原子写入（决策/裁决）后同步序号，避免下一次 append 覆盖它。 */
+    @Synchronized
+    fun syncSortIndex() {
+        nextSortIndex = AgentRunCheckpointStore.nextSortIndex(appContext, runId)
+    }
+
     /** 把最后一段增量提交到日志；日志由结果 ACK 或中断恢复负责删除。 */
     @Synchronized
     fun seal() {

@@ -105,6 +105,47 @@ internal object AgentRunCheckpointStore {
         }
     }
 
+    /** 供运行中 recorder 与外部原子写入共用同一单调事件序号。 */
+    fun nextSortIndex(context: Context, runId: String): Int = runBlocking(Dispatchers.IO) {
+        val stored = XiaoleDatabase.get(context.applicationContext)
+            .runtimeRunDao()
+            .inFlightRunRows()
+            .firstOrNull { it.run.runId == runId }
+            ?.events.orEmpty()
+        (stored.maxOfOrNull { it.sortIndex } ?: -1) + 1
+    }
+
+    /** 该 run 是否曾在 checkpoint 中产生过 Decision（用于防止决策后续行重复推进排期）。 */
+    fun hasDecision(context: Context, runId: String): Boolean = runCatching {
+        runBlocking(Dispatchers.IO) {
+            XiaoleDatabase.get(context.applicationContext)
+                .runtimeRunDao()
+                .inFlightRunRows()
+                .firstOrNull { it.run.runId == runId }
+                ?.events.orEmpty()
+                .mapNotNull { AgentEventJsonCodec.decode(it.eventJson) }
+                .any { it is AgentEvent.DecisionRequired }
+        }
+    }.getOrDefault(false)
+
+    /** 读取已持久化的首次裁决；未裁决或 checkpoint 缺失返回 null。 */
+    fun decisionResolution(context: Context, runId: String, decisionId: String): DecisionResolution? =
+        runCatching {
+            runBlocking(Dispatchers.IO) {
+                val stored = XiaoleDatabase.get(context.applicationContext)
+                    .runtimeRunDao()
+                    .inFlightRunRows()
+                    .firstOrNull { it.run.runId == runId }
+                    ?.events.orEmpty()
+                stored
+                    .sortedBy { it.sortIndex }
+                    .mapNotNull { AgentEventJsonCodec.decode(it.eventJson) }
+                    .filterIsInstance<AgentEvent.DecisionResolved>()
+                    .firstOrNull { it.resolution.decisionId == decisionId }
+                    ?.resolution
+            }
+        }.getOrNull()
+
     /** 返回所有未确认 run；是否 active 或已完成由恢复协调器结合 Runtime 状态判断。 */
     fun list(context: Context): List<Checkpoint> =
         runBlocking(Dispatchers.IO) {

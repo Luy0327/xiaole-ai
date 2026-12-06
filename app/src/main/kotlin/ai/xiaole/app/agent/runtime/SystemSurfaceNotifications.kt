@@ -106,21 +106,18 @@ internal object PendingDecisionNotificationCenter {
         )
     }
 
-    /** 复用现有 MainActivity 深链；decisionId extra 供后续 P32/P21 宿主接线消费。 */
-    private fun decisionIntent(context: Context, notice: PendingDecisionNotice): Intent = when (notice.destination) {
-        DecisionDestination.CONVERSATION -> Intent(context, MainActivity::class.java)
-            .setAction(MainActivity.ACTION_OPEN_CONVERSATION_ID)
+    /** 所有渲染面共用 P32 深链；conversationId 仍保留，供返回与对话内联定位。 */
+    private fun decisionIntent(context: Context, notice: PendingDecisionNotice): Intent =
+        Intent(context, MainActivity::class.java)
+            .setAction(MainActivity.ACTION_OPEN_DECISION)
+            .putExtra(MainActivity.EXTRA_DECISION_ID, notice.decisionId)
+            .putExtra(MainActivity.EXTRA_DECISION_TASK_ID, notice.taskId)
+            .putExtra(MainActivity.EXTRA_DECISION_RUN_ID, notice.runId)
             .putExtra(MainActivity.EXTRA_CONVERSATION_ID, notice.conversationId.orEmpty())
-        DecisionDestination.SCHEDULED_TASK -> Intent(context, MainActivity::class.java)
-            .setAction(MainActivity.ACTION_OPEN_SCHEDULED_TASK_DETAIL)
-            .putExtra(MainActivity.EXTRA_SCHEDULED_TASK_ID, notice.taskId)
-        DecisionDestination.APP_HOME -> Intent(context, MainActivity::class.java)
-            .setAction(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-    }.apply {
-        putExtra(EXTRA_DECISION_ID, notice.decisionId)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    }
+            .apply {
+                putExtra(EXTRA_DECISION_ID, notice.decisionId)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
 
     private fun notificationIdFor(decisionId: String): Int = 41_000 + (decisionId.hashCode() and 0x0FFF)
 

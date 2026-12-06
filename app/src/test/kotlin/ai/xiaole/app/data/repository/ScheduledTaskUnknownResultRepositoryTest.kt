@@ -2,8 +2,13 @@ package ai.xiaole.app.data.repository
 
 import android.content.Context
 import ai.xiaole.app.data.db.XiaoleDatabase
+import ai.xiaole.app.data.model.ScheduledTask
+import ai.xiaole.app.data.model.ScheduledTaskDeliveryMode
 import ai.xiaole.app.data.model.ScheduledTaskRun
 import ai.xiaole.app.data.model.ScheduledTaskRunStatus
+import ai.xiaole.app.data.model.ScheduledTaskSchedule
+import ai.xiaole.app.data.model.ScheduledTaskSessionMode
+import ai.xiaole.app.data.model.ScheduledTaskTriggerKind
 import ai.xiaole.app.data.model.ScheduledTaskTriggerSource
 import ai.xiaole.app.ui.state.UnknownResultAction
 import kotlinx.coroutines.runBlocking
@@ -34,6 +39,18 @@ class ScheduledTaskUnknownResultRepositoryTest {
 
     @Test
     fun confirmNotExecuted_persistsInterruptedAndClearsDecisionReference() = runBlocking {
+        ScheduledTaskRepository.saveTask(
+            task = ScheduledTask(
+                id = "task-u",
+                name = "task-u",
+                prompt = "p",
+                schedule = ScheduledTaskSchedule(kind = ScheduledTaskTriggerKind.INTERVAL, intervalMinutes = 60),
+                deliveryMode = ScheduledTaskDeliveryMode.ALWAYS,
+                sessionMode = ScheduledTaskSessionMode.ISOLATED,
+            ),
+            nowMs = 100L,
+            context = context,
+        )
         val run = ScheduledTaskRun(
             id = "run-u",
             taskId = "task-u",

@@ -10,6 +10,7 @@ import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
 import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
 import ai.xiaole.app.agent.scheduler.ScheduledTaskRunner
 import ai.xiaole.app.autonomy.AutonomyPolicyRepository
+import ai.xiaole.app.autonomy.AutonomyPolicyStoreProvider
 import ai.xiaole.app.autonomy.AutonomyRule
 import ai.xiaole.app.autonomy.SharedPreferencesAutonomyPolicyStorage
 import android.content.pm.PackageManager
@@ -81,6 +82,7 @@ import ai.xiaole.app.data.model.ScheduledTaskRunStatus
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.ui.screens.settings.AppearanceSettingsScreen
 import ai.xiaole.app.ui.IncomingShareRequest
+import ai.xiaole.app.ui.DecisionLaunchRequest
 import ai.xiaole.app.ui.screens.settings.SettingsScreen
 import ai.xiaole.app.ui.components.ChatImagePreviewHost
 import ai.xiaole.app.ui.components.DialogActions
@@ -188,6 +190,8 @@ fun AgentAppRoot(
     onArchivedConversationOpened: () -> Unit = {},
     requestedScheduledTaskId: String? = null,
     onScheduledTaskOpened: () -> Unit = {},
+    requestedDecision: DecisionLaunchRequest? = null,
+    onDecisionOpened: () -> Unit = {},
     sharedContent: IncomingShareRequest? = null,
     onSharedContentAccepted: () -> Unit = {},
     openSpeechSettings: Boolean = false,
@@ -213,6 +217,17 @@ fun AgentAppRoot(
             onTerminalOpened()
         }
     }
+    LaunchedEffect(requestedDecision) {
+        val request = requestedDecision ?: return@LaunchedEffect
+        val route = AppRoute.DecisionDetail(
+            decisionId = request.decisionId,
+            taskId = request.taskId,
+            runId = request.runId,
+            conversationId = request.conversationId,
+        )
+        if (backStack.lastOrNull() != route) backStack.add(route)
+        onDecisionOpened()
+    }
     val navigator = remember(backStack) {
         AgentNavigator(backStack, savedSectionStacks) { savedSectionStacks = it }
     }
@@ -221,7 +236,7 @@ fun AgentAppRoot(
     val agentState = appViewModel.state
     // P10/P63 共用同一个策略仓库；页面不得各自创建实例。
     val autonomyRepository = remember(context.applicationContext) {
-        AutonomyPolicyRepository(SharedPreferencesAutonomyPolicyStorage(context.applicationContext))
+        AutonomyPolicyStoreProvider.get(context)
     }
     val autonomyPolicy by autonomyRepository.policy.collectAsStateWithLifecycle()
     val skills = appViewModel.skills
@@ -1264,6 +1279,16 @@ fun AgentAppRoot(
                                         ).show()
                                     }
                                 }
+                            },
+                            onOpenDecision = { run ->
+                                val decisionId = run.pendingDecisionId ?: return@TaskDetailScreen
+                                pushRoute(
+                                    AppRoute.DecisionDetail(
+                                        decisionId = decisionId,
+                                        taskId = run.taskId,
+                                        runId = run.id,
+                                    ),
+                                )
                             },
                             onBack = ::popRoute,
                         )

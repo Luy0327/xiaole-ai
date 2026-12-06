@@ -9,6 +9,7 @@ import ai.xiaole.app.agent.device.RootAccess
 import ai.xiaole.app.agent.model.provider.AgentModelClient
 import ai.xiaole.app.agent.runtime.AgentExecutionService
 import ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload
+import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeClient
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
 import ai.xiaole.app.config.Prefs
@@ -413,6 +414,14 @@ internal object ScheduledTaskRunner {
         val reported = ScheduledTaskRunReportRegistry.consume(runId)
         val timedOut = execution?.timedOut?.get() == true
         val userCancelled = execution?.userCancelled?.get() == true
+        val decisionRun = ScheduledTaskRepository.getRun(runId, context)
+        val decisionStatus = decisionRun
+            ?.status
+            ?.takeIf {
+                it == ScheduledTaskRunStatus.WAITING_FOR_DECISION ||
+                    it == ScheduledTaskRunStatus.UNKNOWN_RESULT ||
+                    it == ScheduledTaskRunStatus.SKIPPED
+            }
 
         val (status, summary, shouldNotifySuccess) = when {
             timedOut -> Triple(
@@ -423,6 +432,16 @@ internal object ScheduledTaskRunner {
             userCancelled -> Triple(
                 ScheduledTaskRunStatus.CANCELLED,
                 context.getString(R.string.scheduled_run_cancelled_summary),
+                false,
+            )
+            decisionStatus == ScheduledTaskRunStatus.SKIPPED -> Triple(
+                ScheduledTaskRunStatus.SKIPPED,
+                decisionRun?.summary ?: ScheduledDecisionFlow.skipSummary(),
+                false,
+            )
+            decisionStatus == ScheduledTaskRunStatus.UNKNOWN_RESULT -> Triple(
+                ScheduledTaskRunStatus.UNKNOWN_RESULT,
+                decisionRun?.summary ?: context.getString(R.string.run_status_unknown_result),
                 false,
             )
             !runResult.ok -> Triple(
@@ -461,6 +480,7 @@ internal object ScheduledTaskRunner {
             notified = false,
             archiveConversationKey = archiveKey,
             modelLabel = modelLabel,
+            pendingDecisionId = decisionRun?.pendingDecisionId,
         )
         val notified = when {
             shouldNotifySuccess -> ScheduledTaskNotificationManager.notifyResult(
@@ -476,7 +496,8 @@ internal object ScheduledTaskRunner {
         val committedRun = finalRun.copy(notified = notified)
         val commit = ScheduledTaskRepository.recordRunFinished(
             run = committedRun,
-            advanceSchedule = advanceSchedule,
+            // 进入决策时 onDecisionRequested 已推进排期；同 runId 续行后不得再跳一次。
+            advanceSchedule = advanceSchedule && !AgentRunCheckpointStore.hasDecision(context, runId),
             nowMs = finishedAt,
             context = context,
         )

@@ -1,6 +1,7 @@
 package ai.xiaole.app.ui.state
 
 import android.content.Context
+import ai.xiaole.app.agent.runtime.AgentExecutionService
 import ai.xiaole.app.agent.runtime.PendingDecisionNotice
 import ai.xiaole.app.agent.runtime.PendingDecisionNotificationCenter
 import ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload
@@ -31,6 +32,7 @@ internal data class HomeDashboardFacts(
     val scheduledTasks: Map<String, ScheduledTask> = emptyMap(),
     val decisions: List<HomeDecisionUi> = emptyList(),
     val completions: List<AgentRuntimeWire.CompletedRun> = emptyList(),
+    val notificationDismissed: Boolean = false,
 ) {
     fun uiState(
         policy: AutonomyPolicy,
@@ -95,8 +97,9 @@ internal data class HomeDashboardFacts(
             aggregate = HomeDashboardProjection.aggregate(runs, decisions.size),
             unreadCompletions = HomeDashboardProjection.unreadCompletions(completionUi),
             shortcuts = shortcuts,
-            notificationUnavailable = notificationUnavailable && runs.isNotEmpty(),
+            notificationUnavailable = (notificationUnavailable || notificationDismissed) && runs.isNotEmpty(),
             notificationActionAvailable = notificationActionAvailable,
+            notificationDismissed = notificationDismissed && runs.isNotEmpty(),
         )
     }
 
@@ -156,6 +159,7 @@ internal data class HomeDashboardFacts(
                     scheduledTasks = tasks.associateBy(ScheduledTask::id),
                     decisions = decisions,
                     completions = AgentRuntimeResultStore.list(appContext),
+                    notificationDismissed = AgentExecutionService.isS05Dismissed(),
                 ).also { facts ->
                     // S02 只发布已从 checkpoint 读出的 Decision；文案去重与裁决撤销由发布器负责。
                     PendingDecisionNotificationCenter.present(

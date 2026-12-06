@@ -232,6 +232,32 @@ class AgentRunCheckpointStoreScheduledDecisionTest {
     }
 
     @Test
+    fun resolution_isReadableByRuntimeAndNextSortIndexNeverOverwritesIt() {
+        assertTrue(
+            AgentRunCheckpointStore.requestPendingDecision(
+                context = context,
+                request = scheduledRequest("sched-8"),
+                decision = decision("sched-8"),
+                contextSnapshot = snapshot(),
+                publish = {},
+            )
+        )
+        val expected = DecisionResolution("dec-1", DecisionOutcome.ALLOW, resolvedAt = 9L)
+        assertTrue(
+            AgentRunCheckpointStore.resolvePendingDecision(
+                context = context,
+                runId = "sched-8",
+                resolution = expected,
+            )
+        )
+
+        assertEquals(expected, AgentRunCheckpointStore.decisionResolution(context, "sched-8", "dec-1"))
+        val events = AgentRunCheckpointStore.list(context).single().events
+        assertEquals(events.size, AgentRunCheckpointStore.nextSortIndex(context, "sched-8"))
+        assertNull(AgentRunCheckpointStore.decisionResolution(context, "sched-8", "other"))
+    }
+
+    @Test
     fun recovery_returnsPendingDecisionAfterRestart_andNullWhenMissing() {
         assertTrue(
             AgentRunCheckpointStore.requestPendingDecision(

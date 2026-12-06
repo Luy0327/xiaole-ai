@@ -115,7 +115,14 @@ internal fun AgentHomeDashboardScreen(
             NoticeCard(state.backgroundRestriction, onOpenPermissionHealth)
         }
         if (state.notificationUnavailable && state.notificationActionAvailable) item(key = "notification_fallback") {
-            NoticeCard(stringResource(R.string.ui2_home_notification_unavailable), onOpenNotificationSettings)
+            NoticeCard(
+                if (state.notificationDismissed) {
+                    stringResource(R.string.ui2_system_d12_dismissed)
+                } else {
+                    stringResource(R.string.ui2_home_notification_unavailable)
+                },
+                onOpenNotificationSettings,
+            )
         }
         if (queue.isNotEmpty()) item(key = "pending_decision") {
             SmallTitle(text = stringResource(R.string.ui2_home_decision_count, state.decisionQueue.size))

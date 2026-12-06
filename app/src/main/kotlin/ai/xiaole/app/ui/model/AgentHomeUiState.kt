@@ -60,6 +60,7 @@ internal data class AgentHomeDashboardUiState(
     val shortcuts: List<HomeShortcutUi>,
     val notificationUnavailable: Boolean = false,
     val notificationActionAvailable: Boolean = false,
+    val notificationDismissed: Boolean = false,
     val backgroundRestriction: String? = null,
 )
 

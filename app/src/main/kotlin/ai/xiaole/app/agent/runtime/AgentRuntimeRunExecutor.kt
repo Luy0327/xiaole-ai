@@ -19,7 +19,10 @@ import ai.xiaole.app.agent.memory.AgentMemoryContextBuilder
 import ai.xiaole.app.agent.memory.ConversationMemoryPins
 import ai.xiaole.app.agent.roleplay.CharacterMemoryTools
 import ai.xiaole.app.agent.roleplay.RoleplayRunContext
+import ai.xiaole.app.agent.scheduler.ScheduledDecisionFlow
 import ai.xiaole.app.agent.scheduler.ScheduledTaskRunContext
+import ai.xiaole.app.data.model.ScheduledTaskRunStatus
+import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.agent.scheduler.ScheduledTaskToolCatalog
 import ai.xiaole.app.agent.scheduler.ScheduledTaskToolExecutor
 import ai.xiaole.app.agent.subagent.AgentSubagentToolCatalog
@@ -53,6 +56,18 @@ import ai.xiaole.app.agent.runtime.archive.AgentRunArchiveStore
 import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointRecorder
 import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
 import ai.xiaole.app.agent.runtime.archive.recoveryProjection
+import ai.xiaole.app.agent.runtime.PendingDecisionNotice
+import ai.xiaole.app.agent.runtime.PendingDecisionNotificationCenter
+import ai.xiaole.app.agent.runtime.DecisionRisk
+import ai.xiaole.app.agent.runtime.DecisionDestination
+import ai.xiaole.app.agent.runtime.decision.OnReject
+import ai.xiaole.app.agent.runtime.decision.PendingDecision
+import ai.xiaole.app.agent.runtime.decision.RuntimeToolDecisionPolicy
+import ai.xiaole.app.autonomy.AutonomyDomain
+import ai.xiaole.app.autonomy.AutonomyPolicyStoreProvider
+import ai.xiaole.app.autonomy.ActionRisk
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import ai.xiaole.app.agent.runtime.ipc.AgentEvent
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
 import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
@@ -279,6 +294,16 @@ internal class AgentRuntimeRunExecutor(
                 local = executor,
                 mcp = McpToolExecutor(mcpSnapshot),
             )
+            val gatedExecutor = AgentModelClient.ToolExecutor { call ->
+                gateToolCall(
+                    session = session,
+                    request = request,
+                    call = call,
+                    checkpointRecorder = checkpointRecorder,
+                    archivedEvents = archivedEvents,
+                    entrySurfaceGuard = entrySurfaceGuard,
+                ) ?: routingExecutor.execute(call)
+            }
             toolExecutor = routingExecutor
             toolsBinding = runController.register(routingExecutor::close)
             timing.preparationFinished(skillContext.installedSkills.size)
@@ -315,7 +340,7 @@ internal class AgentRuntimeRunExecutor(
                     AgentRuntimePolicy.constrain(rawSubagentConfig, currentPermissions())
                 },
                 capabilitiesProvider = { AgentToolCapabilities.capture(appContext) },
-                baseToolExecutor = routingExecutor,
+                baseToolExecutor = gatedExecutor,
                 skillContext = skillContext,
                 memoryContext = memoryContext,
                 mcpTools = mcpTools,
@@ -377,6 +402,14 @@ internal class AgentRuntimeRunExecutor(
                     null
                 }
             val runToolExecutor = AgentModelClient.ToolExecutor { call ->
+                gateToolCall(
+                    session = session,
+                    request = request,
+                    call = call,
+                    checkpointRecorder = checkpointRecorder,
+                    archivedEvents = archivedEvents,
+                    entrySurfaceGuard = entrySurfaceGuard,
+                )?.let { blocked -> return@ToolExecutor blocked }
                 if (call.name in ImageGenToolCatalog.names) {
                     if (!Prefs.isToolEnabled(call.name)) {
                         AgentModelClient.ToolResult(
@@ -593,6 +626,205 @@ internal class AgentRuntimeRunExecutor(
             shouldUpdateHost = committed,
         )
     }
+
+    /**
+     * 动作边界门：只有需要确认的动作才创建 Decision。
+     * Decision 与续行材料先原子落盘，再发布；裁决由 UI 写入同一 checkpoint，本 Run 原地等待，
+     * 不新建 runId、不重新从 prompt 启动。
+     */
+    private fun gateToolCall(
+        session: AgentRuntimeSession,
+        request: AgentRuntimeWire.RunRequest,
+        call: AgentModelClient.ToolCall,
+        checkpointRecorder: AgentRunCheckpointRecorder?,
+        archivedEvents: MutableList<AgentEvent>?,
+        entrySurfaceGuard: EntrySurfaceGuard?,
+    ): AgentModelClient.ToolResult? {
+        val action = RuntimeToolDecisionPolicy.classify(call) ?: return null
+        val policy = AutonomyPolicyStoreProvider.get(appContext).policy.value
+        if (!RuntimeToolDecisionPolicy.requiresConfirmation(policy, action, System.currentTimeMillis())) {
+            return null
+        }
+        val recorder = checkpointRecorder ?: return decisionUnavailable("确认记录未启动")
+        val snapshot = session.contextSnapshot ?: return decisionUnavailable("缺少续行上下文")
+
+        val payload = request.handoff
+            ?.takeIf { it.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE }
+            ?.let { AgentUiHandoffPayload.from(it.payload) }
+        val scheduledTaskId = request.handoff
+            ?.takeIf { it.source == AgentRuntimeWire.SCHEDULED_TASK_HANDOFF_SOURCE }
+            ?.let { AgentExternalArchivePayload.from(it.payload)?.adapterPayload }
+            ?.let(ScheduledTaskRunContext::fromAdapterPayload)
+            ?.taskId
+        val decision = PendingDecision(
+            decisionId = "${request.runId}:tool:${call.id}",
+            taskId = payload?.taskIdOrFallback(request.runId) ?: scheduledTaskId ?: request.runId,
+            runId = request.runId,
+            nodeId = call.id,
+            actionScope = action.actionScope,
+            onReject = if (action.risk == ActionRisk.HIGH && !action.reversible) {
+                OnReject.END_RUN
+            } else {
+                OnReject.SKIP_ACTION
+            },
+        )
+        val notice = PendingDecisionNotice(
+            decisionId = decision.decisionId,
+            taskId = decision.taskId,
+            runId = decision.runId,
+            actionScope = decision.actionScope,
+            risk = when {
+                action.involvesPayment -> DecisionRisk.PAYMENT
+                !action.reversible -> DecisionRisk.IRREVERSIBLE
+                else -> DecisionRisk.STANDARD
+            },
+            conversationId = payload?.conversationId?.takeIf(String::isNotBlank),
+            destination = if (!payload?.conversationId.isNullOrBlank()) {
+                DecisionDestination.CONVERSATION
+            } else if (scheduledTaskId != null) {
+                DecisionDestination.SCHEDULED_TASK
+            } else {
+                DecisionDestination.APP_HOME
+            },
+        )
+        val persisted = AgentRunCheckpointStore.requestPendingDecision(
+            context = appContext,
+            request = request,
+            decision = decision,
+            contextSnapshot = snapshot,
+            transcript = session.transcript,
+            publish = {
+                PendingDecisionNotificationCenter.present(appContext, listOf(notice))
+            },
+        )
+        if (!persisted) return decisionUnavailable("确认记录写入失败")
+        recorder.syncSortIndex()
+        if (scheduledTaskId != null) {
+            val scheduledRun = runBlocking {
+                ScheduledTaskRepository.onDecisionRequested(
+                    runId = request.runId,
+                    decisionId = decision.decisionId,
+                    context = appContext,
+                )
+            }
+            if (scheduledRun?.status == ScheduledTaskRunStatus.SKIPPED) {
+                runCatching {
+                    AgentRunCheckpointStore.resolvePendingDecision(
+                        context = appContext,
+                        runId = request.runId,
+                        resolution = ai.xiaole.app.agent.runtime.decision.DecisionResolution(
+                            decisionId = decision.decisionId,
+                            outcome = ai.xiaole.app.agent.runtime.decision.DecisionOutcome.REJECT,
+                            resolvedAt = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+                PendingDecisionNotificationCenter.resolve(appContext, decision.decisionId)
+                session.controller.cancel()
+                throw AgentRunCancelledException()
+            }
+        }
+        emitPersistedEvent(
+            session = session,
+            event = AgentEvent.DecisionRequired(decision),
+            archivedEvents = archivedEvents,
+            entrySurfaceGuard = entrySurfaceGuard,
+        )
+
+        val resolution = try {
+            awaitDecision(session.controller, request.runId, decision.decisionId)
+        } catch (cancelled: AgentRunCancelledException) {
+            // 用户停止时撤销待决卡，避免运行已结束后仍留在 P35/主页队列。
+            runCatching {
+                AgentRunCheckpointStore.resolvePendingDecision(
+                    context = appContext,
+                    runId = request.runId,
+                    resolution = ai.xiaole.app.agent.runtime.decision.DecisionResolution(
+                        decisionId = decision.decisionId,
+                        outcome = ai.xiaole.app.agent.runtime.decision.DecisionOutcome.REJECT,
+                        resolvedAt = System.currentTimeMillis(),
+                    ),
+                )
+            }
+            PendingDecisionNotificationCenter.resolve(appContext, decision.decisionId)
+            throw cancelled
+        }
+        recorder.syncSortIndex()
+        emitPersistedEvent(
+            session = session,
+            event = AgentEvent.DecisionResolved(resolution),
+            archivedEvents = archivedEvents,
+            entrySurfaceGuard = entrySurfaceGuard,
+        )
+        PendingDecisionNotificationCenter.resolve(appContext, decision.decisionId)
+
+        if (scheduledTaskId != null) {
+            runBlocking {
+                ScheduledTaskRepository.applyDecisionResolution(
+                    runId = request.runId,
+                    action = ScheduledDecisionFlow.onDecisionResolved(resolution.outcome, decision.onReject),
+                    context = appContext,
+                )
+            }
+        }
+        if (resolution.outcome == ai.xiaole.app.agent.runtime.decision.DecisionOutcome.ALLOW) return null
+        if (decision.onReject == OnReject.END_RUN) {
+            session.controller.cancel()
+            throw AgentRunCancelledException()
+        }
+        return AgentModelClient.ToolResult(
+            content = JSONObject()
+                .put("ok", false)
+                .put("code", "DECISION_SKIPPED")
+                .put("message", "用户跳过此动作；本次未执行")
+                .toString(),
+        )
+    }
+
+    private fun awaitDecision(
+        controller: AgentRunController,
+        runId: String,
+        decisionId: String,
+    ): ai.xiaole.app.agent.runtime.decision.DecisionResolution {
+        val cancelled = CountDownLatch(1)
+        val binding = controller.register { cancelled.countDown() }
+        try {
+            while (true) {
+                AgentRunCheckpointStore.decisionResolution(appContext, runId, decisionId)?.let { return it }
+                controller.throwIfCancelled()
+                cancelled.await(200, TimeUnit.MILLISECONDS)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw AgentRunCancelledException()
+        } finally {
+            binding.close()
+        }
+    }
+
+    private fun emitPersistedEvent(
+        session: AgentRuntimeSession,
+        event: AgentEvent,
+        archivedEvents: MutableList<AgentEvent>?,
+        entrySurfaceGuard: EntrySurfaceGuard?,
+    ) {
+        if (!session.emit(event)) return
+        if (archivedEvents != null) {
+            event.recoveryProjection()?.let { durable ->
+                synchronized(archivedEvents) { archivedEvents.add(durable) }
+            }
+        }
+        runCatching { onAcceptedEvent(event, entrySurfaceGuard) }
+    }
+
+    private fun decisionUnavailable(reason: String): AgentModelClient.ToolResult =
+        AgentModelClient.ToolResult(
+            content = JSONObject()
+                .put("ok", false)
+                .put("code", "DECISION_UNAVAILABLE")
+                .put("message", "$reason；本次未执行")
+                .toString(),
+        )
 
     private fun acceptEvent(
         session: AgentRuntimeSession,

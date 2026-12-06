@@ -91,6 +91,11 @@ class MainActivity : ComponentActivity() {
                             launchRequests = launchRequests.copy(scheduledTaskId = null)
                             intent?.action = null
                         },
+                        requestedDecision = launchRequests.decision,
+                        onDecisionOpened = {
+                            launchRequests = launchRequests.copy(decision = null)
+                            intent?.action = null
+                        },
                         sharedContent = launchRequests.sharedContent,
                         onSharedContentAccepted = {
                             launchRequests = launchRequests.copy(sharedContent = null)
@@ -213,5 +218,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_CONVERSATION_KEY = "ai.xiaole.app.extra.CONVERSATION_KEY"
         const val ACTION_OPEN_SCHEDULED_TASK_DETAIL = "ai.xiaole.app.action.OPEN_SCHEDULED_TASK_DETAIL"
         const val EXTRA_SCHEDULED_TASK_ID = "ai.xiaole.app.extra.SCHEDULED_TASK_ID"
+        const val ACTION_OPEN_DECISION = "ai.xiaole.app.action.OPEN_DECISION"
+        const val EXTRA_DECISION_ID = "ai.xiaole.app.extra.DECISION_ID"
+        const val EXTRA_DECISION_TASK_ID = "ai.xiaole.app.extra.DECISION_TASK_ID"
+        const val EXTRA_DECISION_RUN_ID = "ai.xiaole.app.extra.DECISION_RUN_ID"
     }
 }

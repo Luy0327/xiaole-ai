@@ -66,6 +66,7 @@ internal fun TaskDetailScreen(
     taskId: String,
     onNavigate: (AppRoute) -> Unit,
     onOpenRun: (ScheduledTaskRun, ScheduledTask, Boolean) -> Unit,
+    onOpenDecision: (ScheduledTaskRun) -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -222,6 +223,34 @@ internal fun TaskDetailScreen(
                     onRunOrStop = onRunOrStop,
                     onToggleEnabled = onToggleEnabled,
                 )
+            }
+            runs.firstOrNull { it.pendingDecisionId != null }?.let { waitingRun ->
+                item(key = "pending_decision_${waitingRun.id}") {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ui2_home_decision_count, 1),
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = waitingRun.summary.ifBlank { stringResource(R.string.ui2_decision_waiting) },
+                                fontSize = 14.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            TextButton(
+                                text = stringResource(R.string.ui2_home_decide),
+                                onClick = { onOpenDecision(waitingRun) },
+                            )
+                        }
+                    }
+                }
             }
             latestUnknownRun?.let { unknownRun ->
                 item(key = "unknown_result_${unknownRun.id}") {
