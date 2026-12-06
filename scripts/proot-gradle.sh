@@ -31,4 +31,4 @@ if [ ! -f "$SQLITE_LIB_DIR/libsqlitejdbc.so" ] || [ "$SQLITE_JAR" -nt "$SQLITE_L
 fi
 proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -b /data -b /system -b /system_ext -b /apex -b /vendor -b /odm -b /my_product \
   -w /data/user/0/ai.antigem/files/home/xiaole-ai \
-  /bin/bash -c "export LC_ALL=C.UTF-8 LANG=C.UTF-8 JAVA_HOME=$JDK LD_LIBRARY_PATH=\$JAVA_HOME/lib:\$LD_LIBRARY_PATH; export JAVA_TOOL_OPTIONS='-Dorg.sqlite.lib.path=$SQLITE_LIB_DIR -Dorg.sqlite.lib.name=libsqlitejdbc.so'; export GRADLE_USER_HOME=$GRADLE_HOME; export PATH=\$JAVA_HOME/bin:\$PATH; ./gradlew $*"
+  /bin/bash -c "export LC_ALL=C.UTF-8 LANG=C.UTF-8 JAVA_HOME=$JDK LD_LIBRARY_PATH=\$JAVA_HOME/lib:\$LD_LIBRARY_PATH; export JAVA_TOOL_OPTIONS='-Dorg.sqlite.lib.path=/data/user/0/ai.antigem/files/home/xiaole-ai/app/build/proot-sqlite -Dorg.sqlite.lib.name=libsqlitejdbc.so -Drobolectric.nativeruntime.enabled=false'; export GRADLE_USER_HOME=$GRADLE_HOME; export PATH=\$JAVA_HOME/bin:\$PATH; ./gradlew $*"
