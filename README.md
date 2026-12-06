@@ -10,18 +10,18 @@
 
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Xiaole · Trendshift Kotlin 日榜" width="250" height="55"></a>
 
-**大模型时代的 Android 系统级 AI 助手与移动设备 Agent。**
+**大模型时代的 Android 系统级 AI 助手，也是一个能自己动手的移动 Agent。**
 
-**Xiaole** 是面向手机与移动设备设计的 AI Agent，结合了 [Codex](https://openai.com/codex/) 这类 Coding Agent 的自主规划与执行能力，以及[豆包手机助手](https://o.doubao.com/)的跨应用 GUI 操作体验。
+Xiaole 不只停在聊天框里。它把 [Codex](https://openai.com/codex/) 这类 Coding Agent 的自主执行力，和[豆包手机助手](https://o.doubao.com/)式的跨应用操作，一起装进 Android 的系统层——让模型真正在手机上办事：
 
-Xiaole 对标手机厂商预装的一方系统助手，围绕 Android 系统服务、厂商 ROM 与个人数据做了深度适配，**目标是做出大模型时代真正的 AI 手机体验**：
+- **系统入口**：设为默认数字助理后，长按电源键即可带着当前屏幕直接对话；适配 ROM 还支持电源键路由（唤起 Xiaole 或 Gemini）与 Google 一圈即搜，Android 16+ 上支持实时活动（Live Updates / 流体云）。
+- **个人上下文**：按需读取通知、短信验证码、通话、相册（文字与画面搜图）、录音摘要、便签、健康、剪贴板、聊天图片，以及账单、行程与外卖快递订单；ColorOS 上更直连**小布记忆**，把一键闪记与收藏的小红书、抖音、B站内容一并交给模型。
+- **真机操作**：直接调用 Android API 与一方应用接口，管理日历、闹钟、计时器、便签与系统开关；Root 或 LSPosed 下，跨应用任务可在后台受信任**虚拟屏**静默执行。
+- **完整 Agent Runtime**：自研 Agent Loop，内置并发 Subagent、定时任务、移动端 PTY 终端与 Linux、AI 生图、长期记忆、Skills、MCP 与酒馆角色陪伴。
 
-- **全方位的手机个人上下文**：直连系统与厂商底层数据及**小布记忆**（含一键闪记或收藏的小红书、抖音、B站图文与视频摘要），按需检索通知、短信验证码、通话、相册（文字与画面搜图）、录音摘要、便签、健康、剪贴板、聊天图片，以及账单收支、行程与外卖快递订单等等。
-- **系统与一方应用原生操作**：直接调用 Android API 与一方应用原生接口读写日历日程、管理闹钟与计时器、操作便签并控制各类系统开关；跨应用任务可在后台受信任**虚拟屏**静默执行。
-- **原生数字助理与系统入口**：将系统默认数字助理切换为 Xiaole 后，长按电源键即可带屏直唤（早期曾通过 Xposed 接管小布助手与超级小爱，现已演进为原生数字助理），支持 Android 16+ 实时活动（Live Updates / 流体云），并在适配 ROM 上支持电源键路由（唤起 Xiaole 或 Gemini）与解锁 Google 一圈即搜。
-- **完整的 Agent Runtime 与扩展**：独立实现 Agent Runtime 与 Agent Loop，内置并发 Subagent、定时任务、移动端 PTY 终端与 Linux、AI 生图、长期记忆、Skills、MCP 与酒馆角色陪伴。
+**目标很简单：把一方系统助手的深度集成，和第三方 Agent 的自由，装进同一台手机。**
 
-支持自备 **API Key（BYOK）** 及 **Codex（ChatGPT）/ Grok 订阅登录**，模型由你自由选择。支持 **Android 14+** 设备，不限品牌，基础功能免 Root；Root 与 LSPosed 可进一步解锁后台虚拟屏、深层个人上下文与系统入口增强。
+模型不绑定厂商——自备 **API Key（BYOK）**，或登录 **Codex（ChatGPT）/ Grok 订阅**。支持 **Android 14+**，不限品牌，基础功能免 Root；Root 与 LSPosed 可进一步解锁后台虚拟屏、深层个人上下文与系统入口增强。
 
 [下载 APK](https://github.com/Luy0327/xiaole-ai/releases) · [使用场景](#你可以直接对-xiaole-说) · [核心能力](#核心能力) · [权限分层](#权限与设备支持) · [快速开始](#快速开始) · [为什么做 Xiaole](docs/WHY_ETA.md)
 

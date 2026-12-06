@@ -10,18 +10,18 @@
 
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Xiaole · Trendshift Kotlin Daily" width="250" height="55"></a>
 
-**A system-level AI assistant and mobile agent for Android in the LLM era.**
+**A system-level AI assistant for Android in the LLM era—and a mobile agent that actually gets things done.**
 
-**Xiaole** is an AI agent built for phones and mobile devices, combining the autonomous planning and execution of coding agents like [Codex](https://openai.com/codex/) with the cross-app GUI experience of [Doubao Phone Assistant](https://o.doubao.com/).
+Xiaole doesn't stop at the chat box. It brings the autonomy of coding agents like [Codex](https://openai.com/codex/) and the cross-app fluency of [Doubao Phone Assistant](https://o.doubao.com/) into Android's system layer—so the model can actually get things done on your phone:
 
-Benchmarked against built-in OEM system assistants, Xiaole integrates deeply with Android system services, OEM ROMs, and on-device data—**aiming to deliver a true AI phone experience for the LLM era**:
+- **System entry points**: Set Xiaole as your default digital assistant and long-press the power button to talk with the current screen in context; compatible ROMs add power-button routing (Xiaole or Gemini) and Google Circle to Search, plus Android 16+ Live Updates on supported devices.
+- **Personal context**: Retrieve notifications, SMS & OTPs, calls, photos (OCR text & visual search), recording summaries, notes, health data, clipboard, and chat images, along with bills, itineraries, and delivery orders; on ColorOS, it also connects directly to **Xiaobu Memory** and its saved Xiaohongshu, Douyin, and Bilibili content.
+- **Real device control**: Call Android and first-party APIs to manage calendars, alarms, timers, notes, and system toggles; with Root or LSPosed, cross-app tasks run silently on a trusted background **virtual display**.
+- **A complete agent runtime**: A self-built agent loop with parallel Subagents, scheduled tasks, a mobile PTY terminal with Linux, AI image generation, long-term memory, Skills, MCP, and Tavern character companionship.
 
-- **Comprehensive personal context**: taps directly into system data, OEM data, and **Xiaobu Memory** (including saved Xiaohongshu, Douyin, and Bilibili posts & video summaries) to retrieve notifications, SMS & OTPs, calls, photos (text & visual search), recording summaries, notes, health data, clipboard, chat images, bills, itineraries, delivery orders, and more.
-- **Native system & first-party actions**: calls Android APIs and native first-party interfaces to manage calendar events, alarms, timers, system notes, and device controls, while running cross-app tasks silently on a trusted background **virtual display**.
-- **Native digital assistant & system entry points**: set Xiaole as Android's default digital assistant to wake it with screen context from the power button (succeeding earlier Xposed hooks for Breeno and Super XiaoAI), with Android 16+ Live Updates / Fluid Cloud, plus power-button routing (Xiaole or Gemini) and Google Circle to Search on compatible ROMs.
-- **Full Agent Runtime & extensions**: implements its own Agent Runtime and Agent Loop, with parallel Subagents, scheduled tasks, a mobile PTY terminal & Linux environment, AI image generation, long-term memory, Skills, MCP, and Tavern character companionship.
+**The goal is simple: combine the deep integration of a built-in assistant with the freedom of a third-party agent—on one phone.**
 
-Bring your own **API key (BYOK)** or sign in with a **Codex (ChatGPT) / Grok subscription**—you choose the model. Requires **Android 14+** across phone brands, with core features available without root; Root and LSPosed unlock the background virtual display, deep personal context, and ROM entry points.
+Models are yours to choose: bring an **API key (BYOK)** or sign in with a **Codex (ChatGPT) / Grok subscription**. Requires **Android 14+** on any brand, with core features available without root; Root and LSPosed unlock the background virtual display, deep personal context, and enhanced system entry points.
 
 [Download APK](https://github.com/Luy0327/xiaole-ai/releases) · [Use Cases](#what-you-can-ask-xiaole) · [Capabilities](#core-capabilities) · [Permissions](#permissions--device-support) · [Getting Started](#getting-started) · [Why I Built Xiaole](docs/WHY_XIAOLE_EN.md)
 
