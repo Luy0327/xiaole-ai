@@ -22,7 +22,7 @@ import ai.xiaole.app.data.model.ReasoningEffort
 import ai.xiaole.app.data.repository.CharacterRepository
 import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.UserMessageUi
 import java.util.concurrent.TimeUnit
@@ -187,7 +187,7 @@ class AgentAppStateConversationTitleTest {
     fun roleplayImageOnlyFirstTurnKeepsCharacterNameUntilRecoveryGeneratesTitle() {
         val generationCalls = AtomicInteger(0)
         val binding = sampleBinding(name = "米娅")
-        val initialState = AgentChatHomeUiState(
+        val initialState = AgentChatUiState(
             roleplay = binding,
             messages = listOf(
                 AgentMessageUi(id = "greeting-1", content = "今天拍了什么照片？", characterEditable = true),
@@ -223,7 +223,7 @@ class AgentAppStateConversationTitleTest {
     fun pagedConversationWithEarlierMessagesDoesNotRegenerateTitle() {
         val generationCalls = AtomicInteger(0)
         val binding = sampleBinding(name = "诺亚")
-        val pagedState = AgentChatHomeUiState(
+        val pagedState = AgentChatUiState(
             roleplay = binding,
             messages = listOf(UserMessageUi(id = "user-last", content = "接下来去哪里")),
             history = emptyList(),
@@ -263,7 +263,7 @@ class AgentAppStateConversationTitleTest {
             )
         }
         val binding = runBlocking { CharacterRepository.binding(profile.id) }
-        val loadedThemed = AgentChatHomeUiState(
+        val loadedThemed = AgentChatUiState(
             roleplay = binding,
             messages = listOf(
                 UserMessageUi(id = "u-1", content = "我走进雨夜里的旧书店"),
@@ -276,7 +276,7 @@ class AgentAppStateConversationTitleTest {
             thinkingEnabled = false,
             modelId = "model-1",
         )
-        val unloadedDefault = AgentChatHomeUiState(
+        val unloadedDefault = AgentChatUiState(
             roleplay = binding,
             messages = listOf(AgentMessageUi(id = "g-2", content = "你好呀", characterEditable = true)),
             history = emptyList(),
@@ -286,7 +286,7 @@ class AgentAppStateConversationTitleTest {
             thinkingEnabled = false,
             modelId = "model-1",
         )
-        val unloadedThemed = AgentChatHomeUiState(
+        val unloadedThemed = AgentChatUiState(
             roleplay = binding,
             messages = listOf(
                 UserMessageUi(id = "u-3", content = "我们去钟楼看看"),

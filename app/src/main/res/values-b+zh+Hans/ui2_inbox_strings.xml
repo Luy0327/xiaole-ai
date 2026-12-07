@@ -18,4 +18,5 @@
     <string name="ui2_inbox_source_scheduled">定时</string>
     <string name="ui2_inbox_source_system">系统</string>
     <string name="ui2_inbox_status_never_run">尚未运行</string>
+    <string name="ui2_inbox_attention_count">%1$d 项待处理</string>
 </resources>

@@ -70,7 +70,7 @@ import ai.xiaole.app.ui.components.glassOverlayTextFieldColors
 import ai.xiaole.app.ui.markdown.MarkdownTone
 import ai.xiaole.app.ui.markdown.StaticMarkdown
 import ai.xiaole.app.ui.navigation.AppRoute
-import ai.xiaole.app.ui.screens.tools.GroupBatchTogglePill
+import ai.xiaole.app.ui.components.GroupBatchTogglePill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

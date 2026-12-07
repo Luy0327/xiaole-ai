@@ -554,6 +554,16 @@ private fun SettingsPageContent(
         item(key = "section_extensions") {
             SettingsGroupCard {
                 ArrowPreference(
+                    title = stringResource(R.string.ui2_inbox_title),
+                    startAction = { SettingsIcon(Icons.Rounded.Schedule) },
+                    onClick = { onNavigate(AppRoute.TaskInbox) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.ui2_autonomy_title),
+                    startAction = { SettingsIcon(Icons.Rounded.Security) },
+                    onClick = { onNavigate(AppRoute.Autonomy) },
+                )
+                ArrowPreference(
                     title = stringResource(R.string.route_skills),
                     startAction = { SettingsIcon(Icons.Rounded.ImportContacts) },
                     onClick = { onNavigate(AppRoute.Skills) },
@@ -587,9 +597,9 @@ private fun SettingsPageContent(
         item(key = "section_tools") {
             SettingsGroupCard {
                 ArrowPreference(
-                    title = stringResource(R.string.settings_tools_list),
-                    startAction = { SettingsIcon(Icons.Rounded.Dashboard) },
-                    onClick = { onNavigate(AppRoute.Tools) },
+                    title = stringResource(R.string.ui2_capability_title),
+                    startAction = { SettingsIcon(Icons.Rounded.Tune) },
+                    onClick = { onNavigate(AppRoute.Capabilities) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.web_tools_settings_title),

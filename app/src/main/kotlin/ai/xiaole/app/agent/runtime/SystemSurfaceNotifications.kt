@@ -10,20 +10,29 @@ import ai.xiaole.app.R
 import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.core.safeLogType
 import ai.xiaole.app.ui.MainActivity
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
-/**
- * S02 待确认通知的唯一发布入口。
- *
- * Decision 的实时生产源尚未在 runtime 侧形成可订阅投影（T2.4/T2.5 遗留）。本对象只接收
- * 已持久化成功的 [PendingDecisionNotice]，不扫描/伪造决策；接线点在 checkpoint 的
- * `requestPendingDecision(..., publish = ...)` 与裁决完成回调处调用 present/resolve。
- */
+/** 发布已落盘的待确认通知，并在裁决后撤销。 */
 internal object PendingDecisionNotificationCenter {
     const val EXTRA_DECISION_ID = "ai.xiaole.app.extra.DECISION_ID"
     private const val CHANNEL = "xiaole_ui2_decisions"
     private const val BRAND_COLOR = 0xFF4285F4.toInt()
     private val ledger = DecisionNotificationLedger()
     private val active = LinkedHashMap<String, PendingDecisionNotice>()
+    private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val changes = mutableChanges.asSharedFlow()
+
+    @Synchronized
+    fun publish(context: Context, notice: PendingDecisionNotice) {
+        present(context, active.values.filterNot { it.decisionId == notice.decisionId } + notice)
+        mutableChanges.tryEmit(Unit)
+    }
+
+    @Synchronized
+    fun restore(context: Context, readNotices: () -> List<PendingDecisionNotice>) {
+        present(context, readNotices())
+    }
 
     @Synchronized
     fun present(context: Context, notices: List<PendingDecisionNotice>): List<NotificationDelivery> {
@@ -42,6 +51,7 @@ internal object PendingDecisionNotificationCenter {
     fun resolve(context: Context, decisionId: String) {
         active.remove(decisionId)
         ledger.reconcile(active.values.toList()).cancelIds.forEach { cancel(context, it) }
+        mutableChanges.tryEmit(Unit)
     }
 
     @Synchronized
@@ -131,7 +141,7 @@ internal enum class NotificationDelivery { DELIVERED, NOTIFICATIONS_DISABLED, FA
 
 /**
  * D12 的实时状态入口：只读取系统通知开关与 AgentExecutionService 的真实前台租约。
- * 主页/底栏宿主直接消费该投影，不需要另建后台服务或状态库。
+ * 对话状态区可使用这个投影显示通知兜底提示。
  */
 internal object SystemSurfaceFallbackSignal {
     fun current(context: Context): FallbackBarUi = NotificationFallbackProjection.project(

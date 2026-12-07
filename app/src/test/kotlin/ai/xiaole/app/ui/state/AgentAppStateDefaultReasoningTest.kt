@@ -12,7 +12,7 @@ import ai.xiaole.app.data.model.OpenAiCompatibleProviderSetting
 import ai.xiaole.app.data.model.ReasoningEffort
 import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.UserMessageUi
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -130,7 +130,7 @@ class AgentAppStateDefaultReasoningTest {
         runBlocking {
             val message = UserMessageUi("u1", "你好")
             val history = listOf(AgentModelClient.ConversationMessage(role = "user", content = "你好", messageId = "u1"))
-            val existing = AgentChatHomeUiState(
+            val existing = AgentChatUiState(
                 messages = listOf(message),
                 history = history,
                 journal = history,

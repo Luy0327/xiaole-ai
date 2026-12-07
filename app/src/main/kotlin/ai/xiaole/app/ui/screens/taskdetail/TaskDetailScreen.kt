@@ -261,7 +261,7 @@ internal fun TaskDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = stringResource(R.string.ui2_home_decision_count, 1),
+                                text = stringResource(R.string.ui2_taskdetail_decision_count, 1),
                                 color = MiuixTheme.colorScheme.onSurface,
                             )
                             Text(
@@ -270,7 +270,7 @@ internal fun TaskDetailScreen(
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                             TextButton(
-                                text = stringResource(R.string.ui2_home_decide),
+                                text = stringResource(R.string.ui2_taskdetail_review_decision),
                                 onClick = { onOpenDecision(waitingRun) },
                             )
                         }

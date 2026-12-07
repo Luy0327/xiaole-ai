@@ -2,18 +2,18 @@ package ai.xiaole.app.ui.state
 
 import ai.xiaole.app.agent.model.AgentContextSnapshot
 import ai.xiaole.app.agent.model.provider.AgentModelClient
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.UserMessageUi
 
 /** live result 与 outbox recovery 共用的 history 幂等提交点。 */
 internal object AgentRuntimeHistoryReducer {
     data class Outcome(
-        val state: AgentChatHomeUiState,
+        val state: AgentChatUiState,
         val alreadyApplied: Boolean,
     )
 
     fun apply(
-        state: AgentChatHomeUiState,
+        state: AgentChatUiState,
         runId: String,
         additions: List<AgentModelClient.ConversationMessage>,
         snapshot: AgentContextSnapshot? = null,
@@ -49,7 +49,7 @@ internal object AgentRuntimeHistoryReducer {
         )
     }
 
-    fun wasApplied(state: AgentChatHomeUiState, runId: String): Boolean =
+    fun wasApplied(state: AgentChatUiState, runId: String): Boolean =
         runId in state.appliedRuntimeRunIds
 
 }

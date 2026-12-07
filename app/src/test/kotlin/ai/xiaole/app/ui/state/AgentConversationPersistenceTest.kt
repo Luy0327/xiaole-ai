@@ -8,7 +8,7 @@ import ai.xiaole.app.agent.roleplay.RoleplayMessageLink
 import ai.xiaole.app.agent.roleplay.RoleplayMessageState
 import ai.xiaole.app.agent.roleplay.RoleplayReplyRevision
 import ai.xiaole.app.data.db.XiaoleDatabase
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.ThinkingMessageUi
 import ai.xiaole.app.ui.model.UserMessageUi
@@ -313,16 +313,16 @@ class AgentConversationPersistenceTest {
         assertEquals(current.roleplayMessages, AgentConversationStore.loadConversation(context, "active")!!.roleplayMessages)
     }
 
-    private fun state(id: String): AgentChatHomeUiState {
+    private fun state(id: String): AgentChatUiState {
         val history = listOf(AgentModelClient.ConversationMessage(role = "assistant", content = "历史".repeat(12_000)))
-        return AgentChatHomeUiState(
+        return AgentChatUiState(
             messages = listOf(UserMessageUi("$id-user", "请求"),
                 ThinkingMessageUi("$id-thinking", "思考".repeat(12_000), false)),
             history = history, journal = history, input = "", isStreaming = false, thinkingEnabled = false,
         )
     }
 
-    private fun snapshot(states: Map<String, AgentChatHomeUiState>) = AgentConversationStore.Snapshot(
+    private fun snapshot(states: Map<String, AgentChatUiState>) = AgentConversationStore.Snapshot(
         "active", states, states.keys.associateWith { it }, states.keys.associateWith { 1L },
     )
 

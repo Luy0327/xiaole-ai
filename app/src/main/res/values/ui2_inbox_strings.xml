@@ -18,4 +18,5 @@
     <string name="ui2_inbox_source_scheduled">Scheduled</string>
     <string name="ui2_inbox_source_system">System</string>
     <string name="ui2_inbox_status_never_run">Not run yet</string>
+    <string name="ui2_inbox_attention_count">%1$d need attention</string>
 </resources>

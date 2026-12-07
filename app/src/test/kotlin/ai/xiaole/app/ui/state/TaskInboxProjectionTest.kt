@@ -3,7 +3,10 @@ package ai.xiaole.app.ui.state
 import ai.xiaole.app.data.model.ScheduledTask
 import ai.xiaole.app.data.model.ScheduledTaskRunStatus
 import ai.xiaole.app.data.model.ScheduledTaskUnattendedPolicy
+import ai.xiaole.app.data.model.ScheduledTaskSessionMode
+import ai.xiaole.app.agent.scheduler.ScheduledTaskRunContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -169,6 +172,65 @@ class TaskInboxProjectionTest {
     }
 
     @Test
+    fun archivedDedicatedScheduledRunMapsToTaskId() {
+        val mapped = TaskInboxTask.fromArchivedRun(archivedScheduledRun(
+            ScheduledTaskSessionMode.DEDICATED,
+            "dedicated-schedule",
+        ))
+
+        assertEquals(TaskInboxSource.SCHEDULED, mapped.source)
+        assertEquals("schedule-2", mapped.id)
+        assertFalse(mapped.isolatedScheduledRun)
+    }
+
+    @Test
+    fun archivedIsolatedScheduledRunUsesRunIdAndArchiveConversationKey() {
+        val mapped = TaskInboxTask.fromArchivedRun(archivedScheduledRun(
+            ScheduledTaskSessionMode.ISOLATED,
+            "run-2",
+        ))
+
+        assertEquals(TaskInboxSource.SCHEDULED, mapped.source)
+        assertEquals("run-2", mapped.id)
+        assertEquals("run-2", mapped.conversationId)
+        assertTrue(mapped.isolatedScheduledRun)
+    }
+
+    private fun archivedScheduledRun(
+        mode: ScheduledTaskSessionMode,
+        conversationKey: String,
+    ) = ai.xiaole.app.agent.runtime.archive.AgentRunArchiveStore.ArchivedRun(
+            handoff = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.EntryHandoff(
+                id = "handoff-2",
+                source = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.SCHEDULED_TASK_HANDOFF_SOURCE,
+                payload = ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload(
+                    userText = "prompt",
+                    conversationKey = conversationKey,
+                    title = "计划任务",
+                    adapterPayload = ScheduledTaskRunContext(
+                        taskId = "schedule-2",
+                        taskName = "计划任务",
+                        runId = "run-2",
+                        triggerSource = ai.xiaole.app.data.model.ScheduledTaskTriggerSource.SCHEDULE,
+                        deliveryMode = ai.xiaole.app.data.model.ScheduledTaskDeliveryMode.ALWAYS,
+                        sessionMode = mode,
+                        capabilities = ai.xiaole.app.data.model.ScheduledTaskCapabilities(),
+                        memo = "",
+                        scheduledForAt = null,
+                        startedAt = 1000L,
+                    ).toAdapterPayload(),
+                ).toJson(),
+            ),
+            events = emptyList(),
+            result = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.RunResult(
+                runId = "run-2",
+                ok = true,
+                content = "结果",
+            ),
+            createdAt = 2000L,
+        )
+
+    @Test
     fun manualAndScheduleSources_areDistinguished() {
         val projection = TaskInboxProjection.build(
             listOf(
@@ -181,5 +243,61 @@ class TaskInboxProjectionTest {
         assertEquals(TaskInboxSource.SCHEDULED, projection.inProgress[0].source)
         assertEquals(TaskInboxSource.CHAT, projection.inProgress[1].source)
         assertEquals(TaskInboxSource.SYSTEM, projection.inProgress[2].source)
+    }
+
+    @Test
+    fun completedRuntimeResult_isMarkedForAcknowledgement() {
+        val mapped = TaskInboxTask.fromCompletedRun(
+            ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.CompletedRun(
+                handoff = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.EntryHandoff(
+                    id = "handoff-2",
+                    source = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
+                    payload = ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
+                        .forChatRun("conv-2", "message-2")
+                        .toJson(),
+                ),
+                result = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.RunResult(
+                    runId = "run-2",
+                    ok = true,
+                    content = "完成",
+                ),
+                createdAt = 2000L,
+            ),
+        )
+
+        assertTrue(mapped.acknowledgeRuntimeResult)
+        assertEquals("conv-2", mapped.conversationId)
+        assertEquals(ScheduledTaskRunStatus.DELIVERED, mapped.lastStatus)
+    }
+
+    @Test
+    fun mergedChatTaskPreservesPendingDecisionAndUnacknowledgedResult() {
+        val active = task("chat-task", ScheduledTaskRunStatus.RUNNING).copy(
+            source = TaskInboxSource.CHAT,
+            runId = "run-1",
+            conversationSource = true,
+        )
+        val waiting = active.copy(
+            lastStatus = ScheduledTaskRunStatus.WAITING_FOR_DECISION,
+            pendingDecisionId = "decision-1",
+        )
+        val completed = active.copy(
+            lastStatus = ScheduledTaskRunStatus.DELIVERED,
+            acknowledgeRuntimeResult = true,
+            summary = "complete result",
+        )
+        val archived = active.copy(
+            lastStatus = ScheduledTaskRunStatus.DELIVERED,
+            acknowledgeRuntimeResult = false,
+            summary = "archive result",
+        )
+
+        val mergedWaiting = mergeTaskInboxTasks(listOf(active, waiting)).single()
+        val mergedCompleted = mergeTaskInboxTasks(listOf(archived, completed)).single()
+
+        assertEquals(ScheduledTaskRunStatus.WAITING_FOR_DECISION, mergedWaiting.lastStatus)
+        assertEquals("decision-1", mergedWaiting.pendingDecisionId)
+        assertEquals("complete result", mergedCompleted.summary)
+        assertTrue(mergedCompleted.acknowledgeRuntimeResult)
     }
 }

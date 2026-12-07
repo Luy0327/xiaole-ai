@@ -42,11 +42,12 @@ import ai.xiaole.app.data.model.AppearanceThemeMode
 import ai.xiaole.app.ui.screens.settings.AppearanceSettingsScreen
 import ai.xiaole.app.ui.app.AgentAppTheme
 import ai.xiaole.app.ui.layout.TopBarBackdropLayout
-import ai.xiaole.app.ui.model.AgentToolsUiState
 import ai.xiaole.app.ui.model.ToolGroupUi
 import ai.xiaole.app.ui.model.ToolItemUi
 import ai.xiaole.app.ui.navigation.AppRoute
-import ai.xiaole.app.ui.screens.tools.AgentToolsScreen
+import ai.xiaole.app.ui.screens.dashboard.CapabilityCatalogScreen
+import ai.xiaole.app.ui.screens.dashboard.capabilityGrantStore
+import ai.xiaole.app.ui.state.buildToolsState
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -269,40 +270,31 @@ class GlassComponentsTest {
     }
 
     @Test
-    fun agentToolsScreen_glassTabRowSwitchesTabs() {
+    fun capabilityCatalogComposesWithToolGroups() {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
         val activity = controller.get()
         val frameClock = BroadcastFrameClock()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + frameClock)
         val recomposer = Recomposer(scope.coroutineContext)
 
-        val toolsState = AgentToolsUiState(
-            groups = listOf(
-                ToolGroupUi(
-                    id = "root",
-                    title = "高级",
-                    tools = listOf(
-                        ToolItemUi(id = "get_logcat", title = "日志检查", summary = "需要 Root"),
-                    ),
-                ),
-            ),
-        )
+        val toolsState = buildToolsState(activity)
 
         try {
             mount(activity, scope, recomposer) {
                 AgentAppTheme(appearance = AppearanceSettings()) {
-                    AgentToolsScreen(state = toolsState, onAction = {})
+                    CapabilityCatalogScreen(
+                        groups = toolsState.groups,
+                        grants = capabilityGrantStore(activity),
+                        onOpenCapability = {},
+                        onBack = {},
+                    )
                 }
             }
             pumpFrames(activity, frameClock)
 
-            val allTabLabel = activity.getString(R.string.capability_all)
-            clickByText(activity, allTabLabel)
-            pumpFrames(activity, frameClock)
-
             assertTrue(
-                "Switching to All tab should expose root-gated tools",
-                collectAllTexts(activity).any { it == "日志检查" },
+                "Capability catalog should expose its title",
+                collectAllTexts(activity).any { it == activity.getString(R.string.ui2_capability_title) },
             )
         } finally {
             recomposer.cancel()

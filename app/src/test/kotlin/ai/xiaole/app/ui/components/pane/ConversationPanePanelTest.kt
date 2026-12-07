@@ -149,7 +149,7 @@ class ConversationPanePanelTest {
                         onConversationDelete = {},
                         onOpenSettings = { settingsClicks++ },
                         onOpenModelProviders = { modelsClicks++ },
-                        onOpenTools = { toolsClicks++ },
+                        onOpenCapabilities = { toolsClicks++ },
                         onOpenSkills = { skillsClicks++ },
                         onOpenCharacters = { charactersClicks++ },
                         onOpenPermissions = { permissionsClicks++ },
@@ -183,7 +183,7 @@ class ConversationPanePanelTest {
             clickByLabel(activity, activity.getString(R.string.action_new_conversation))
             clickByLabel(activity, activity.getString(R.string.conversation_dock_models))
             clickByLabel(activity, activity.getString(R.string.conversation_dock_characters))
-            clickByLabel(activity, activity.getString(R.string.route_tools))
+            clickByLabel(activity, activity.getString(R.string.ui2_capability_title))
             clickByLabel(activity, activity.getString(R.string.route_skills))
             clickByLabel(activity, activity.getString(R.string.conversation_permission_attention))
             clickByLabel(activity, activity.getString(R.string.route_settings))
@@ -232,7 +232,7 @@ class ConversationPanePanelTest {
             clickByLabel(activity, activity.getString(R.string.action_new_conversation))
             clickByLabel(activity, activity.getString(R.string.conversation_dock_models))
             clickByLabel(activity, activity.getString(R.string.conversation_dock_characters))
-            clickByLabel(activity, activity.getString(R.string.route_tools))
+            clickByLabel(activity, activity.getString(R.string.ui2_capability_title))
             clickByLabel(activity, activity.getString(R.string.route_skills))
             clickByLabel(activity, activity.getString(R.string.route_permissions))
             clickByLabel(activity, activity.getString(R.string.route_settings))
@@ -296,7 +296,7 @@ class ConversationPanePanelTest {
                         onConversationDelete = {},
                         onOpenSettings = {},
                         onOpenModelProviders = {},
-                        onOpenTools = {},
+                        onOpenCapabilities = {},
                         onOpenSkills = {},
                         onOpenCharacters = {},
                         onOpenPermissions = {},
@@ -380,7 +380,7 @@ class ConversationPanePanelTest {
                         onConversationDelete = {},
                         onOpenSettings = {},
                         onOpenModelProviders = {},
-                        onOpenTools = {},
+                        onOpenCapabilities = {},
                         onOpenSkills = {},
                         onOpenCharacters = {},
                         onOpenPermissions = {},
@@ -464,7 +464,7 @@ class ConversationPanePanelTest {
                         onConversationDelete = {},
                         onOpenSettings = { settingsClicks++ },
                         onOpenModelProviders = {},
-                        onOpenTools = {},
+                        onOpenCapabilities = {},
                         onOpenSkills = {},
                         onOpenCharacters = {},
                         onOpenPermissions = { permissionsClicks++ },

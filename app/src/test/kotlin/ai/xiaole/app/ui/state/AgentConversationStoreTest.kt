@@ -12,7 +12,7 @@ import ai.xiaole.app.data.db.ConversationMessageEntity
 import ai.xiaole.app.data.db.ConversationStateEntity
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.model.ReasoningEffort
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.SystemNoticeCode
 import ai.xiaole.app.ui.model.SystemNoticeMessageUi
@@ -58,7 +58,7 @@ class AgentConversationStoreTest {
             cardSnapshotJson = CharacterCardCodec.encodeJson(CharacterCardCodec.create("旅人")),
             characterName = "旅人", userName = "朋友", userDescription = "同行的伙伴",
         )
-        val state = AgentChatHomeUiState(
+        val state = AgentChatUiState(
             messages = listOf(AgentMessageUi(id = original.messageId, content = original.content, isStreaming = false)),
             input = "", isStreaming = false, thinkingEnabled = false,
             journal = listOf(original), history = listOf(original), roleplay = binding,
@@ -70,7 +70,7 @@ class AgentConversationStoreTest {
         var role = RoleplayConversationReducer.edit(state, original.messageId, "用户修订的回答")!!
         repeat(2) {
             AgentConversationStore.save(
-                context, "role", mapOf("role" to role, "ordinary" to AgentChatHomeUiState(
+                context, "role", mapOf("role" to role, "ordinary" to AgentChatUiState(
                     messages = listOf(UserMessageUi(id = "ordinary-user", content = "查看电量")),
                     input = "", isStreaming = false, thinkingEnabled = false,
                 )), mapOf("role" to "旅人", "ordinary" to "查看电量"), mapOf("role" to 1L, "ordinary" to 2L),
@@ -93,7 +93,7 @@ class AgentConversationStoreTest {
 
     @Test
     fun saveAndLoadPreservesConversations() {
-        val conversation = AgentChatHomeUiState(
+        val conversation = AgentChatUiState(
             messages = listOf(
                 UserMessageUi(
                     id = "user-1",
@@ -208,7 +208,7 @@ class AgentConversationStoreTest {
                 context = context,
                 selectedConversationId = "conv-notice",
                 conversationsById = mapOf(
-                    "conv-notice" to AgentChatHomeUiState(
+                    "conv-notice" to AgentChatUiState(
                         messages = listOf(notice),
                         input = "",
                         isStreaming = false,
@@ -231,12 +231,12 @@ class AgentConversationStoreTest {
     @Test
     fun conversationModelBindingRoundTripsAndChangeAloneIsPersisted() = runBlocking {
         val user = UserMessageUi(id = "user-1", content = "你好")
-        val base = AgentChatHomeUiState(
+        val base = AgentChatUiState(
             messages = listOf(user), input = "", isStreaming = false, thinkingEnabled = false,
             reasoningEffort = ReasoningEffort.OFF,
         )
         val persistence = AgentConversationPersistence()
-        fun snapshot(state: AgentChatHomeUiState) = AgentConversationStore.Snapshot(
+        fun snapshot(state: AgentChatUiState) = AgentConversationStore.Snapshot(
             selectedConversationId = "conv-a",
             conversationsById = mapOf("conv-a" to state, "conv-b" to base),
             titles = mapOf("conv-a" to "A", "conv-b" to "B"),
@@ -296,7 +296,7 @@ class AgentConversationStoreTest {
         val conversations = buildMap {
             put(
                 "conv-0",
-                AgentChatHomeUiState(
+                AgentChatUiState(
                     messages = primaryMessages,
                     input = "",
                     isStreaming = false,
@@ -307,7 +307,7 @@ class AgentConversationStoreTest {
                 val id = "conv-${index + 1}"
                 put(
                     id,
-                    AgentChatHomeUiState(
+                    AgentChatUiState(
                         messages = listOf(UserMessageUi(id = "$id-user", content = "message-$id")),
                         input = "",
                         isStreaming = false,
@@ -367,7 +367,7 @@ class AgentConversationStoreTest {
 
     @Test
     fun unloadedCharacterKeepsItsIdentityWithoutRetainingTheCard() = runBlocking {
-        val base = AgentChatHomeUiState(messages = emptyList(), input = "", isStreaming = false, thinkingEnabled = false)
+        val base = AgentChatUiState(messages = emptyList(), input = "", isStreaming = false, thinkingEnabled = false)
         val role = base.copy(roleplay = RoleplayBinding(
             characterId = "character", cardSnapshotJson = "角色😀".repeat(20_000), characterName = "旅人",
             avatarPath = "/test/avatar.png", userDescription = "很长的用户设定".repeat(5_000),
@@ -458,7 +458,7 @@ class AgentConversationStoreTest {
                 context = context,
                 selectedConversationId = "conv-large",
                 conversationsById = mapOf(
-                    "conv-large" to AgentChatHomeUiState(
+                    "conv-large" to AgentChatUiState(
                         messages = listOf(
                             UserMessageUi(id = "user-large", content = displayedContent)
                         ),
@@ -588,7 +588,7 @@ class AgentConversationStoreTest {
                 context = context,
                 selectedConversationId = "conv-1",
                 conversationsById = mapOf(
-                    "conv-1" to AgentChatHomeUiState(
+                    "conv-1" to AgentChatUiState(
                         messages = listOf(UserMessageUi(id = "user-1", content = "hello")),
                         input = "",
                         isStreaming = false,
@@ -619,13 +619,13 @@ class AgentConversationStoreTest {
             val firstSnapshot = AgentConversationStore.Snapshot(
                 selectedConversationId = "conv-1",
                 conversationsById = mapOf(
-                    "conv-1" to AgentChatHomeUiState(
+                    "conv-1" to AgentChatUiState(
                         messages = listOf(UserMessageUi(id = "user-1", content = "第一条")),
                         input = "",
                         isStreaming = false,
                         thinkingEnabled = false,
                     ),
-                    "conv-2" to AgentChatHomeUiState(
+                    "conv-2" to AgentChatUiState(
                         messages = listOf(UserMessageUi(id = "user-2", content = "第二条")),
                         input = "",
                         isStreaming = false,

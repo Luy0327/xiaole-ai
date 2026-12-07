@@ -12,7 +12,7 @@ import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.model.ReasoningEffort
 import ai.xiaole.app.data.repository.ConversationBranchBoundary
 import ai.xiaole.app.data.repository.ConversationBranchUnavailable
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.PendingImageUi
 import ai.xiaole.app.ui.model.QueuedMessageUi
@@ -239,10 +239,10 @@ class AgentConversationBranchPersistenceTest {
         assertEquals(source.journal, AgentConversationCodec.decodeTranscript(dao.contextCheckpoint("source")!!.journalJson))
     }
 
-    private fun conversation(turns: Int): AgentChatHomeUiState {
+    private fun conversation(turns: Int): AgentChatUiState {
         val history = (0 until turns).flatMap { listOf(ConversationMessage("user", "问题 $it", messageId = "user-$it"),
             ConversationMessage("assistant", "回答 $it", messageId = "assistant-$it")) }
-        return AgentChatHomeUiState(
+        return AgentChatUiState(
             messages = (0 until turns).flatMap { listOf(UserMessageUi("user-$it", "问题 $it"), AgentMessageUi("assistant-$it-0", "回答 $it")) },
             history = history, journal = history, input = "源草稿", isStreaming = false, thinkingEnabled = true,
             reasoningEffort = ReasoningEffort.HIGH, modelId = "model-local", appliedRuntimeRunIds = listOf("old-run"),
@@ -251,7 +251,7 @@ class AgentConversationBranchPersistenceTest {
         )
     }
 
-    private fun snapshot(source: AgentChatHomeUiState) = AgentConversationStore.Snapshot(
+    private fun snapshot(source: AgentChatUiState) = AgentConversationStore.Snapshot(
         "source", mapOf("source" to source), mapOf("source" to "原对话"), mapOf("source" to 1L), pinnedIds = setOf("source"),
     )
 }

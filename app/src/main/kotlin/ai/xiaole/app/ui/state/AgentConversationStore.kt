@@ -22,7 +22,7 @@ import ai.xiaole.app.data.repository.memory.MemoryRepository
 import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.core.safeLogType
 import ai.xiaole.app.core.safeStackTrace
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentChatMessageUi
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.MessageSourceUi
@@ -52,7 +52,7 @@ internal object AgentConversationStore {
 
     data class Snapshot(
         val selectedConversationId: String?,
-        val conversationsById: Map<String, AgentChatHomeUiState>,
+        val conversationsById: Map<String, AgentChatUiState>,
         val titles: Map<String, String>,
         val updatedAt: Map<String, Long>,
         val pinnedIds: Set<String> = emptySet(),
@@ -73,7 +73,7 @@ internal object AgentConversationStore {
     suspend fun save(
         context: Context,
         selectedConversationId: String?,
-        conversationsById: Map<String, AgentChatHomeUiState>,
+        conversationsById: Map<String, AgentChatUiState>,
         titles: Map<String, String>,
         updatedAt: Map<String, Long>,
         pinnedIds: Set<String> = emptySet(),
@@ -216,14 +216,14 @@ internal object AgentConversationStore {
             )
         }
 
-        val states = linkedMapOf<String, AgentChatHomeUiState>()
+        val states = linkedMapOf<String, AgentChatUiState>()
         val titles = mutableMapOf<String, String>()
         val updatedAt = mutableMapOf<String, Long>()
         val pinnedIds = mutableSetOf<String>()
         conversations.forEach { conversation ->
             val effort = ReasoningEffort.fromWireValue(conversation.reasoningEffort) ?: ReasoningEffort.DEFAULT
             val character = if (conversation.hasRoleplay) loadCharacterSummary(dao, conversation.id) else null
-            states[conversation.id] = AgentChatHomeUiState(
+            states[conversation.id] = AgentChatUiState(
                 messages = listOfNotNull(conversation.messageId?.let { messageId ->
                     ConversationMessageEntity(
                         id = messageId, conversationId = conversation.id, sortIndex = 0,
@@ -266,7 +266,7 @@ internal object AgentConversationStore {
         val hasEarlierMessages: Boolean,
     )
 
-    suspend fun loadConversation(context: Context, conversationId: String): AgentChatHomeUiState? = withContext(Dispatchers.IO) {
+    suspend fun loadConversation(context: Context, conversationId: String): AgentChatUiState? = withContext(Dispatchers.IO) {
         val database = XiaoleDatabase.get(context.applicationContext)
         database.withTransaction {
             val dao = database.conversationDao()
@@ -277,7 +277,7 @@ internal object AgentConversationStore {
             val history = if (checkpoint != null && checkpoint.historyJson == checkpoint.journalJson &&
                 !checkpoint.historyJson.startsWith(ai.xiaole.app.data.db.ChunkedTextDao.REFERENCE_PREFIX)
             ) journal else decodeCheckpoint(dao, conversationId, "history", checkpoint?.historyJson)
-            val state = AgentChatHomeUiState(
+            val state = AgentChatUiState(
                 roleplay = conversation.roleplayJson.takeIf(String::isNotBlank)?.let { json.decodeFromString<RoleplayBinding>(it) },
                 roleplayMessages = conversation.revisionsJson.takeIf(String::isNotBlank)?.let {
                     json.decodeFromString<RoleplayMessageState>(it)
@@ -353,7 +353,7 @@ internal object AgentConversationStore {
         matchingNoticeCodes: List<SystemNoticeCode> = emptyList(),
     ): Set<String> = ConversationSearchRepository.search(context, query, matchingNoticeCodes.map { it.wireValue })
 
-    fun unloadConversation(state: AgentChatHomeUiState): AgentChatHomeUiState = state.copy(
+    fun unloadConversation(state: AgentChatUiState): AgentChatUiState = state.copy(
         messages = listOfNotNull(state.messages.lastOrNull()?.let { message -> when (message) {
             is UserMessageUi -> message.copy(content = message.content.take(256), images = emptyList())
             is AgentMessageUi -> message.copy(content = message.content.take(256), sources = emptyList())

@@ -125,9 +125,11 @@ internal fun ConversationPanePanel(
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenModelProviders: () -> Unit,
-    onOpenTools: () -> Unit,
+    onOpenCapabilities: () -> Unit,
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
+    onOpenTaskInbox: () -> Unit = {},
+    taskAttentionCount: Int = 0,
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -194,9 +196,11 @@ internal fun ConversationPanePanel(
                                         activeModelLabel = activeModelLabel,
                                         onOpenModelProviders = onOpenModelProviders,
                                         onOpenCharacters = onOpenCharacters,
-                                        onOpenTools = onOpenTools,
+                                        onOpenCapabilities = onOpenCapabilities,
                                         onOpenSkills = onOpenSkills,
                                         onOpenScheduledTasks = onOpenScheduledTasks,
+                                        onOpenTaskInbox = onOpenTaskInbox,
+                                        taskAttentionCount = taskAttentionCount,
                                     )
                                 }
                             }
@@ -289,9 +293,11 @@ private fun PaneWorkbenchSection(
     activeModelLabel: String?,
     onOpenModelProviders: () -> Unit,
     onOpenCharacters: () -> Unit,
-    onOpenTools: () -> Unit,
+    onOpenCapabilities: () -> Unit,
     onOpenSkills: () -> Unit,
-    onOpenScheduledTasks: () -> Unit = {},
+    onOpenScheduledTasks: () -> Unit,
+    onOpenTaskInbox: () -> Unit,
+    taskAttentionCount: Int,
 ) {
     val modelSummary = activeModelLabel?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.conversation_model_unconfigured)
@@ -309,13 +315,21 @@ private fun PaneWorkbenchSection(
         ),
         WorkbenchEntry(
             icon = MiuixIcons.Glass.GridView,
-            title = stringResource(R.string.route_tools),
-            onClick = onOpenTools,
+            title = stringResource(R.string.ui2_capability_title),
+            onClick = onOpenCapabilities,
         ),
         WorkbenchEntry(
             icon = MiuixIcons.Glass.BookOutline,
             title = stringResource(R.string.route_skills),
             onClick = onOpenSkills,
+        ),
+        WorkbenchEntry(
+            icon = MiuixIcons.Glass.ClockOutline,
+            title = stringResource(R.string.ui2_inbox_title),
+            trailingValue = taskAttentionCount.takeIf { it > 0 }?.let {
+                stringResource(R.string.ui2_inbox_attention_count, it)
+            },
+            onClick = onOpenTaskInbox,
         ),
         WorkbenchEntry(
             icon = MiuixIcons.Glass.ClockOutline,

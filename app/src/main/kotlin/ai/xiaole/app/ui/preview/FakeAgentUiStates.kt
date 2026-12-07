@@ -1,6 +1,5 @@
 package ai.xiaole.app.ui.preview
 
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
 import ai.xiaole.app.ui.model.AgentChatMessageUi
 import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentToolsUiState
@@ -73,7 +72,7 @@ internal object FakeAgentUiStates {
         ),
     )
 
-    val chatHome: AgentChatHomeUiState = AgentChatHomeUiState(
+    val chatHome: AgentChatUiState = AgentChatUiState(
         messages = emptyList(),
         input = "",
         isStreaming = false,

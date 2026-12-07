@@ -6,7 +6,7 @@ import ai.xiaole.app.R
 import ai.xiaole.app.agent.model.AgentFileReferencePolicy
 import ai.xiaole.app.agent.model.AgentFileReferencePromptCodec
 import ai.xiaole.app.agent.runtime.GuiControlStatus
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.ConversationModeUi
 import ai.xiaole.app.ui.model.ConversationSummaryUi
@@ -37,7 +37,7 @@ internal class ConversationSummaryProjector(
     }
 
     fun project(
-        conversationsById: Map<String, AgentChatHomeUiState>,
+        conversationsById: Map<String, AgentChatUiState>,
         titles: Map<String, String>,
         updatedAt: Map<String, Long>,
         pinnedIds: Set<String>,
@@ -46,7 +46,7 @@ internal class ConversationSummaryProjector(
     ): List<ConversationSummaryUi> {
         val summaries = conversationsById.entries
             .sortedWith(
-                compareByDescending<Map.Entry<String, AgentChatHomeUiState>> { (id, _) ->
+                compareByDescending<Map.Entry<String, AgentChatUiState>> { (id, _) ->
                     id in pinnedIds
                 }.thenByDescending { (id, _) ->
                     updatedAt[id] ?: 0L
@@ -118,7 +118,7 @@ internal class ConversationSummaryProjector(
     }
 
     private fun conversationContentMatches(
-        conversationsById: Map<String, AgentChatHomeUiState>,
+        conversationsById: Map<String, AgentChatUiState>,
         conversationId: String,
         query: String,
     ): Boolean {
@@ -134,7 +134,7 @@ internal class ConversationSummaryProjector(
 
     private data class ContentMatchCacheEntry(
         val query: String,
-        val state: AgentChatHomeUiState,
+        val state: AgentChatUiState,
         val matches: Boolean,
     )
 

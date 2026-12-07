@@ -27,7 +27,7 @@ sealed interface AgentHomeAction {
     data class RegenerateMessage(val id: String) : AgentHomeAction
     data class BranchConversation(val conversationId: String, val messageId: String) : AgentHomeAction
     data class SelectReplyCandidate(val id: String, val index: Int) : AgentHomeAction
-    data object OpenTools : AgentHomeAction
+    data object OpenCapabilities : AgentHomeAction
     data object OpenSkills : AgentHomeAction
     data object OpenPermissions : AgentHomeAction
     data object OpenSystemEnhance : AgentHomeAction
@@ -39,15 +39,6 @@ sealed interface AgentHomeAction {
 sealed interface PermissionHealthAction {
     data class OpenItemAction(val itemId: String) : PermissionHealthAction
     data object NavigateBack : PermissionHealthAction
-}
-
-sealed interface AgentToolsAction {
-    data object OpenEnhancements : AgentToolsAction
-    data object OpenPermissions : AgentToolsAction
-    data object NavigateBack : AgentToolsAction
-    data object OpenBrowser : AgentToolsAction
-    data object OpenWebToolsSettings : AgentToolsAction
-    data object OpenImageGenSettings : AgentToolsAction
 }
 
 sealed interface AgentSkillsAction {

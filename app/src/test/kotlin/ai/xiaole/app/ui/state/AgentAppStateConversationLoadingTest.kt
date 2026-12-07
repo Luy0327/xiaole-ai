@@ -5,7 +5,7 @@ import ai.xiaole.app.agent.model.provider.AgentModelClient
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.db.ConversationMessageEntity
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.ConversationHistoryLoadState
 import ai.xiaole.app.ui.model.UserMessageUi
 import ai.xiaole.app.ui.model.AgentMessageUi
@@ -410,11 +410,11 @@ class AgentAppStateConversationLoadingTest {
         awaitCondition { state.conversationPaneState.conversations.size == 2 }
     }
 
-    private fun branchSource(): AgentChatHomeUiState {
+    private fun branchSource(): AgentChatUiState {
         val journal = (0 until 3).flatMap { index -> listOf(
             AgentModelClient.ConversationMessage("user", "问题 $index", messageId = "user-source-$index"),
             AgentModelClient.ConversationMessage("assistant", "回答 $index", messageId = "assistant-source-$index")) }
-        return AgentChatHomeUiState(
+        return AgentChatUiState(
             messages = (0 until 3).flatMap { index -> listOf(UserMessageUi("user-source-$index", "问题 $index"),
                 AgentMessageUi("assistant-source-$index-0", "回答 $index")) },
             history = journal, journal = journal, input = "", isStreaming = false, thinkingEnabled = false,
@@ -440,18 +440,18 @@ class AgentAppStateConversationLoadingTest {
             .apply { isAccessible = true }.invoke(this, runId, result, false)
     }
 
-    private fun conversation(id: String, count: Int = 3): AgentChatHomeUiState {
+    private fun conversation(id: String, count: Int = 3): AgentChatUiState {
         val messages = (0 until count).map { index -> UserMessageUi("$id-$index", "$id-message-$index-end") }
         val history = messages.map { message ->
             AgentModelClient.ConversationMessage(role = "user", content = message.content, messageId = message.id)
         }
-        return AgentChatHomeUiState(
+        return AgentChatUiState(
             messages = messages, history = history, journal = history,
             input = "", isStreaming = false, thinkingEnabled = false,
         )
     }
 
-    private fun seed(vararg conversations: Pair<String, AgentChatHomeUiState>) = runBlocking {
+    private fun seed(vararg conversations: Pair<String, AgentChatUiState>) = runBlocking {
         val states = linkedMapOf(*conversations)
         AgentConversationStore.save(
             context, states.keys.first(), states,

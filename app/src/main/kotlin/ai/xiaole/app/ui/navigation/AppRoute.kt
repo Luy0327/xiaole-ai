@@ -1,40 +1,24 @@
 package ai.xiaole.app.ui.navigation
 
 import kotlinx.serialization.Serializable
-import ai.xiaole.app.agent.browser.BrowserSessionRegistry
 import top.yukonga.miuix.kmp.nav.core.NavKey
 
 @Serializable
 sealed interface AppRoute : NavKey {
     @Serializable
-    data object Dashboard : AppRoute
+    data object Chat : AppRoute
 
     @Serializable
     data object Autonomy : AppRoute
 
     @Serializable
-    data object Workbench : AppRoute
+    data object TaskInbox : AppRoute
 
     @Serializable
-    data object ToolCatalog : AppRoute
-
-    @Serializable
-    data object Security : AppRoute
-
-    @Serializable
-    data object Profile : AppRoute
-
-    @Serializable
-    data object Chat : AppRoute
-
-    @Serializable
-    data class Browser(val sessionKey: String = BrowserSessionRegistry.MANUAL_SESSION_KEY) : AppRoute
+    data object Capabilities : AppRoute
 
     @Serializable
     data object Terminal : AppRoute
-
-    @Serializable
-    data object Tools : AppRoute
 
     @Serializable
     data object WebToolsSettings : AppRoute
@@ -63,17 +47,8 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object ScheduledTasks : AppRoute
 
-    /**
-     * 统一任务详情（WP5 条目 50）：`TaskDetail(sourceType, sourceTaskId)` 取代
-     * `ScheduledTaskDetail(taskId)`——映射规则 `TaskDetail("scheduled_task", taskId)`。
-     * 不并存两套详情页。
-     */
     @Serializable
     data class TaskDetail(val sourceType: String, val sourceTaskId: String) : AppRoute
-
-    /** 统一报告路由（WP5 条目 50）。 */
-    @Serializable
-    data class TaskReport(val sourceType: String, val sourceTaskId: String) : AppRoute
 
     @Serializable
     data class ScheduledTaskEditor(

@@ -34,7 +34,7 @@ class AgentNavigationRestorationTest {
             restored.get().compose()
 
             assertEquals(
-                listOf(AppRoute.Dashboard, AppRoute.Settings, AppRoute.ModelProviderDetail("provider")),
+                listOf(AppRoute.Chat, AppRoute.Settings, AppRoute.ModelProviderDetail("provider")),
                 restored.get().backStack.toList(),
             )
         } finally {
@@ -51,7 +51,7 @@ class AgentNavigationRestorationTest {
             composeView = ComposeView(this)
             setContentView(composeView)
             composeView.setContent {
-                backStack = rememberNavBackStack<AppRoute>(AppRoute.Dashboard)
+                backStack = rememberNavBackStack<AppRoute>(AppRoute.Chat)
             }
         }
 

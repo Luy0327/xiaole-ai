@@ -864,7 +864,7 @@ internal class AgentRuntimeRunExecutor(
             contextSnapshot = snapshot,
             transcript = session.transcript,
             publish = {
-                PendingDecisionNotificationCenter.present(appContext, listOf(notice))
+                PendingDecisionNotificationCenter.publish(appContext, notice)
             },
         )
         if (!persisted) return GateOutcome(blocked = decisionUnavailable("确认记录写入失败"))

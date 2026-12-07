@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui2_decision_allow_once">允許（僅限本次執行）</string>
     <string name="ui2_decision_reject_end_run">不執行並結束本次執行</string>

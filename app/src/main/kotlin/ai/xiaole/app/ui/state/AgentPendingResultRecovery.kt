@@ -5,7 +5,7 @@ import ai.xiaole.app.agent.model.provider.AgentModelClient
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
 import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
 import ai.xiaole.app.core.AppStrings
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentChatMessageUi
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.SystemNoticeCode
@@ -15,12 +15,12 @@ import ai.xiaole.app.ui.model.UserMessageUi
 /** 将 Runtime outbox 的结果幂等折叠回 App 会话。 */
 internal object AgentPendingResultRecovery {
     data class Outcome(
-        val state: AgentChatHomeUiState,
+        val state: AgentChatUiState,
         val alreadyApplied: Boolean,
     )
 
     fun apply(
-        state: AgentChatHomeUiState,
+        state: AgentChatUiState,
         runId: String,
         result: AgentRuntimeWire.RunResult,
         promptSupplement: AgentUiHandoffPayload.Supplement? = null,

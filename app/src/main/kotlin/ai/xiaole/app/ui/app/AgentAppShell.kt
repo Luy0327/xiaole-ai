@@ -1,8 +1,6 @@
 package ai.xiaole.app.ui.app
 
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,16 +26,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.TtsProvider
 import ai.xiaole.app.data.repository.SpeechSettingsRepository
@@ -59,10 +53,8 @@ import ai.xiaole.app.ui.model.AgentModelPickerUiState
 import ai.xiaole.app.ui.model.ConversationPaneUiState
 import ai.xiaole.app.ui.model.ConversationSummaryUi
 import ai.xiaole.app.ui.navigation.AppRoute
-import ai.xiaole.app.ui.navigation.isTopLevel
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -81,6 +73,9 @@ import top.yukonga.miuix.kmp.icon.glass.Computer
 import top.yukonga.miuix.kmp.icon.glass.GlobalVpn
 import top.yukonga.miuix.kmp.icon.glass.More
 import top.yukonga.miuix.kmp.icon.glass.NewMessage
+import top.yukonga.miuix.kmp.icon.glass.SettingsFill
+import ai.xiaole.app.ui.navigation.AppRoute.Capabilities
+import ai.xiaole.app.ui.navigation.AppRoute.TaskInbox
 import top.yukonga.miuix.kmp.icon.glass.Sidebar
 import top.yukonga.miuix.kmp.icon.glass.VolumeOff
 import top.yukonga.miuix.kmp.icon.glass.VolumeUp
@@ -115,15 +110,16 @@ internal fun AgentAppShell(
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
     onConversationDelete: (ConversationSummaryUi) -> Unit,
-    onOpenTools: () -> Unit,
+    onOpenCapabilities: () -> Unit,
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
+    onOpenTaskInbox: () -> Unit,
+    taskAttentionCount: Int,
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenModelProviders: () -> Unit,
     modifier: Modifier = Modifier,
-    onTopLevelSelected: (AppRoute) -> Unit = {},
     homeTitle: String? = null,
     homeCharacter: RoleplayChatUi? = null,
     homeModelPickerState: AgentModelPickerUiState? = null,
@@ -143,7 +139,7 @@ internal fun AgentAppShell(
                 WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
             ),
             topBar = {
-                if (currentRoute !is AppRoute.Settings && currentRoute?.isTopLevel != true) {
+                if (currentRoute !is AppRoute.Settings) {
                     AgentTopBar(
                         route = currentRoute,
                         isCurrentRoute = isCurrentRoute,
@@ -154,20 +150,13 @@ internal fun AgentAppShell(
                         onNewConversation = onNewConversation,
                         onOpenTerminal = onOpenTerminal,
                         onOpenBrowser = onOpenBrowser,
+                        onOpenSettings = onOpenSettings,
                         homeTitle = homeTitle,
                         homeCharacter = homeCharacter,
                         homeModelPickerState = homeModelPickerState,
                         isHomeStreaming = isHomeStreaming,
                         onHomeModelSelected = onHomeModelSelected,
                         onOpenCharacter = onOpenCharacter,
-                    )
-                }
-            },
-            bottomBar = {
-                if (currentRoute?.isTopLevel == true) {
-                    TopLevelNavigationBar(
-                        currentRoute = currentRoute,
-                        onSelect = onTopLevelSelected,
                     )
                 }
             },
@@ -205,9 +194,11 @@ internal fun AgentAppShell(
                 onConversationDelete = onConversationDelete,
                 onOpenSettings = onOpenSettings,
                 onOpenModelProviders = onOpenModelProviders,
-                onOpenTools = onOpenTools,
+                onOpenCapabilities = onOpenCapabilities,
                 onOpenSkills = onOpenSkills,
                 onOpenScheduledTasks = onOpenScheduledTasks,
+                onOpenTaskInbox = onOpenTaskInbox,
+                taskAttentionCount = taskAttentionCount,
                 onOpenCharacters = onOpenCharacters,
                 onOpenPermissions = onOpenPermissions,
                 activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
@@ -232,42 +223,6 @@ internal fun AgentAppShell(
 }
 
 @Composable
-private fun TopLevelNavigationBar(
-    currentRoute: AppRoute,
-    onSelect: (AppRoute) -> Unit,
-) {
-    val items = listOf(
-        AppRoute.Dashboard to R.string.route_dashboard,
-        AppRoute.Workbench to R.string.route_workbench,
-        AppRoute.ToolCatalog to R.string.route_tool_catalog,
-        AppRoute.Security to R.string.route_security,
-        AppRoute.Profile to R.string.route_profile,
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color(0xF2071424))
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-    ) {
-        items.forEach { (route, label) ->
-            val selected = currentRoute == route
-            Text(
-                text = stringResource(label),
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onSelect(route) }
-                    .padding(vertical = 12.dp),
-                color = if (selected) Color(0xFF52D6FF) else Color(0xFF8AA4B5),
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
 private fun AgentTopBar(
     route: AppRoute?,
     isCurrentRoute: Boolean,
@@ -278,6 +233,7 @@ private fun AgentTopBar(
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenSettings: () -> Unit,
     homeTitle: String?,
     homeCharacter: RoleplayChatUi?,
     homeModelPickerState: AgentModelPickerUiState?,
@@ -294,6 +250,7 @@ private fun AgentTopBar(
             onNewConversation = onNewConversation,
             onOpenTerminal = onOpenTerminal,
             onOpenBrowser = onOpenBrowser,
+            onOpenSettings = onOpenSettings,
         ) {
             AgentTopBarChatHeader(
                 conversationTitle = homeTitle,
@@ -325,6 +282,7 @@ private fun HomeTopBar(
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenSettings: () -> Unit,
     centerContent: @Composable () -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -393,6 +351,7 @@ private fun HomeTopBar(
                 onNewConversation = onNewConversation,
                 onOpenTerminal = onOpenTerminal,
                 onOpenBrowser = onOpenBrowser,
+                onOpenSettings = onOpenSettings,
             )
         }
     }
@@ -405,6 +364,7 @@ private fun TopBarOverflowMenu(
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
     LaunchedEffect(isCurrentRoute) {
@@ -496,6 +456,14 @@ private fun TopBarOverflowMenu(
                         },
                     )
                 }
+                GlassPopupItem(
+                    text = stringResource(R.string.route_settings),
+                    icon = MiuixIcons.Glass.SettingsFill,
+                    onClick = {
+                        showMenu = false
+                        onOpenSettings()
+                    },
+                )
             }
         }
     }
@@ -503,55 +471,53 @@ private fun TopBarOverflowMenu(
 
 @Composable
 private fun titleForRoute(route: AppRoute?): String = when (route) {
-    is AppRoute.Dashboard, is AppRoute.Autonomy, is AppRoute.Workbench, is AppRoute.ToolCatalog,
-    is AppRoute.Security, is AppRoute.Profile -> ""
-    is AppRoute.Chat, is AppRoute.Browser -> ""
-    is AppRoute.Terminal -> stringResource(R.string.route_terminal)
-    is AppRoute.Tools -> stringResource(R.string.route_tools)
-    is AppRoute.WebToolsSettings -> stringResource(R.string.web_tools_settings_title)
-    is AppRoute.ImageGenSettings -> stringResource(R.string.image_gen_settings_title)
-    is AppRoute.ImageGenGallery -> stringResource(R.string.image_gen_gallery_title)
-    is AppRoute.Skills -> stringResource(R.string.route_skills)
-    is AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
+    null -> stringResource(R.string.app_name)
+    AppRoute.Chat -> ""
+    AppRoute.Autonomy -> stringResource(R.string.ui2_autonomy_title)
+    TaskInbox -> stringResource(R.string.ui2_inbox_title)
+    Capabilities -> stringResource(R.string.ui2_capability_title)
+    AppRoute.Terminal -> stringResource(R.string.route_terminal)
+    AppRoute.WebToolsSettings -> stringResource(R.string.web_tools_settings_title)
+    AppRoute.ImageGenSettings -> stringResource(R.string.image_gen_settings_title)
+    AppRoute.ImageGenGallery -> stringResource(R.string.image_gen_gallery_title)
+    AppRoute.Skills -> stringResource(R.string.route_skills)
+    AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
     is AppRoute.CapabilityDetail -> stringResource(R.string.ui2_capability_detail_title)
     is AppRoute.DecisionDetail -> stringResource(R.string.ui2_decision_detail_title)
-    // 统一详情（WP5 条目 50）：标题按 sourceType 归一（scheduled_task 沿用既有文案）
     is AppRoute.TaskDetail -> stringResource(R.string.route_scheduled_task_detail)
-    is AppRoute.TaskReport -> stringResource(R.string.route_scheduled_task_detail)
     is AppRoute.ScheduledTaskEditor -> stringResource(
         if (route.taskId.isNullOrBlank()) R.string.route_scheduled_task_new else R.string.route_scheduled_task_edit,
     )
-    is AppRoute.Subagents -> stringResource(R.string.ui_misc_route_subagents)
-    is AppRoute.ConversationTitleSettings -> stringResource(R.string.conversation_title_settings_title)
-    is AppRoute.AssistantOverlaySettings -> stringResource(R.string.assistant_overlay_settings_title)
-    is AppRoute.Characters -> stringResource(R.string.conversation_dock_characters)
+    AppRoute.Subagents -> stringResource(R.string.ui_misc_route_subagents)
+    AppRoute.ConversationTitleSettings -> stringResource(R.string.conversation_title_settings_title)
+    AppRoute.AssistantOverlaySettings -> stringResource(R.string.assistant_overlay_settings_title)
+    AppRoute.Characters -> stringResource(R.string.conversation_dock_characters)
     is AppRoute.CharacterDetail -> stringResource(R.string.ui_misc_route_character_detail)
     is AppRoute.CharacterEditor -> stringResource(R.string.ui_misc_route_character_editor)
-    is AppRoute.CharacterPersona -> stringResource(R.string.ui_misc_route_character_persona)
+    AppRoute.CharacterPersona -> stringResource(R.string.ui_misc_route_character_persona)
     is AppRoute.CharacterMemory -> stringResource(R.string.ui_misc_route_character_memory)
-    is AppRoute.Permissions -> stringResource(R.string.route_permissions)
-    is AppRoute.SystemEnhance -> stringResource(R.string.route_system_enhancements)
-    is AppRoute.Settings -> stringResource(R.string.route_settings)
-    is AppRoute.SpeechSettings -> stringResource(R.string.speech_settings_title)
-    is AppRoute.SpeechRecognition -> stringResource(R.string.speech_recognition_title)
-    is AppRoute.SpeechSynthesis -> stringResource(R.string.speech_synthesis_title)
-    is AppRoute.SpeechOss -> stringResource(R.string.speech_oss_title)
-    is AppRoute.AppearanceSettings -> stringResource(R.string.appearance_title)
-    is AppRoute.DataBackup -> stringResource(R.string.data_backup_title)
-    is AppRoute.Memory -> stringResource(R.string.route_memory)
-    is AppRoute.CompanionLife -> stringResource(R.string.companion_life_title)
-    is AppRoute.CompanionRelationships -> stringResource(R.string.companion_relationship_title)
-    is AppRoute.CompanionPersonMemory -> stringResource(R.string.person_memory_title)
-    is AppRoute.LinuxEnvironment -> stringResource(R.string.route_linux_environment)
-    is AppRoute.Workspace -> stringResource(R.string.capability_workspace)
-    is AppRoute.SharedFolders -> stringResource(R.string.route_shared_folders)
+    AppRoute.Permissions -> stringResource(R.string.route_permissions)
+    AppRoute.SystemEnhance -> stringResource(R.string.route_system_enhancements)
+    AppRoute.Settings -> stringResource(R.string.route_settings)
+    AppRoute.SpeechSettings -> stringResource(R.string.speech_settings_title)
+    AppRoute.SpeechRecognition -> stringResource(R.string.speech_recognition_title)
+    AppRoute.SpeechSynthesis -> stringResource(R.string.speech_synthesis_title)
+    AppRoute.SpeechOss -> stringResource(R.string.speech_oss_title)
+    AppRoute.AppearanceSettings -> stringResource(R.string.appearance_title)
+    AppRoute.DataBackup -> stringResource(R.string.data_backup_title)
+    AppRoute.Memory -> stringResource(R.string.route_memory)
+    AppRoute.CompanionLife -> stringResource(R.string.companion_life_title)
+    AppRoute.CompanionRelationships -> stringResource(R.string.companion_relationship_title)
+    AppRoute.CompanionPersonMemory -> stringResource(R.string.person_memory_title)
+    AppRoute.LinuxEnvironment -> stringResource(R.string.route_linux_environment)
+    AppRoute.Workspace -> stringResource(R.string.capability_workspace)
+    AppRoute.SharedFolders -> stringResource(R.string.route_shared_folders)
     is AppRoute.LinuxFiles -> stringResource(R.string.route_linux_files)
-    is AppRoute.ModelProviders -> stringResource(R.string.route_model_providers)
-    is AppRoute.CommunityCatalog -> stringResource(R.string.catalog_i18n_title)
+    AppRoute.ModelProviders -> stringResource(R.string.route_model_providers)
+    AppRoute.CommunityCatalog -> stringResource(R.string.catalog_i18n_title)
     is AppRoute.CommunityCatalogProvider -> stringResource(R.string.catalog_i18n_select_models)
-    is AppRoute.McpServers -> stringResource(R.string.route_mcp_servers)
+    AppRoute.McpServers -> stringResource(R.string.route_mcp_servers)
     is AppRoute.McpServerDetail -> stringResource(R.string.route_mcp_server_detail)
     is AppRoute.ModelProviderDetail -> stringResource(R.string.route_provider_details)
     is AppRoute.ModelProviderNew -> stringResource(R.string.route_new_provider)
-    null -> stringResource(R.string.app_name)
 }

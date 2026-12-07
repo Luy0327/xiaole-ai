@@ -56,7 +56,7 @@ import ai.xiaole.app.data.repository.backup.XiaoleBackupSummary
 import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.ui.IncomingShareRequest
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentChatMessageUi
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.AgentModelPickerProjector
@@ -162,7 +162,7 @@ internal class AgentAppState(
     val isLoadingEarlierMessages: Boolean get() = historyLoadState == ConversationHistoryLoadState.Loading
 
     private var selectedConversationId: String? = initialConversations.selectedConversationId
-    private var conversationsById: Map<String, AgentChatHomeUiState> = initialConversations.conversationsById
+    private var conversationsById: Map<String, AgentChatUiState> = initialConversations.conversationsById
     private var conversationTitles: Map<String, String> = initialConversations.titles
     private var conversationUpdatedAt: Map<String, Long> = initialConversations.updatedAt
     private var conversationPinnedIds: Set<String> = initialConversations.pinnedIds
@@ -412,7 +412,7 @@ internal class AgentAppState(
         )
     }
 
-    private fun AgentChatHomeUiState.withCurrentReasoningCapabilities(): AgentChatHomeUiState {
+    private fun AgentChatUiState.withCurrentReasoningCapabilities(): AgentChatUiState {
         val normalized = currentReasoningCapabilities?.normalize(reasoningEffort) ?: ReasoningEffort.OFF
         return copy(
             thinkingEnabled = normalized.enablesReasoning,
@@ -421,19 +421,21 @@ internal class AgentAppState(
         )
     }
 
-    private val AgentChatHomeUiState.effectiveModelId: String?
+    private val AgentChatUiState.effectiveModelId: String?
         get() = providers.enabledModel(modelId)?.model?.id
             ?: AgentModelPickerProjector.project(providers, defaultProviderId, defaultModelId).selectedModel?.id
 
     fun refreshRuntimeResults() {
+        scope.launch(Dispatchers.IO) { refreshRuntimeResultsAwait() }
+    }
+
+    suspend fun refreshRuntimeResultsAwait() {
         if (!runtimeRecoveryInProgress.compareAndSet(false, true)) return
-        scope.launch(Dispatchers.IO) {
-            try {
-                recoverRuntimeRuns()
-                importArchivedExternalRuns()
-            } finally {
-                runtimeRecoveryInProgress.set(false)
-            }
+        try {
+            recoverRuntimeRuns()
+            importArchivedExternalRuns()
+        } finally {
+            runtimeRecoveryInProgress.set(false)
         }
     }
 
@@ -1304,7 +1306,7 @@ internal class AgentAppState(
         historyLoadState = ConversationHistoryLoadState.Idle
     }
 
-    private suspend fun releaseInactiveConversations(saved: Map<String, AgentChatHomeUiState>) {
+    private suspend fun releaseInactiveConversations(saved: Map<String, AgentChatUiState>) {
         conversationLoadMutex.withLock {
             for ((id, state) in saved) {
                 // 较旧的排队保存可能在卸载后重新持有该会话基线，必须再次释放。
@@ -1808,7 +1810,7 @@ internal class AgentAppState(
 
     private fun dispatchMessageToConversation(
         conversationId: String,
-        state: AgentChatHomeUiState,
+        state: AgentChatUiState,
         prompt: String,
         pendingImages: List<PendingImageUi>,
         pendingFileReferences: List<PendingFileReferenceUi>,
@@ -2122,7 +2124,7 @@ internal class AgentAppState(
         userHistoryMessage: AgentModelClient.ConversationMessage?,
         originUserMessageId: String? = null,
         messages: List<AgentChatMessageUi>,
-        state: AgentChatHomeUiState,
+        state: AgentChatUiState,
         reasoningEffort: ReasoningEffort,
         operation: String = AgentRuntimeWire.OP_CHAT,
         rewriteTargetMessageId: String? = null,
@@ -2339,7 +2341,7 @@ internal class AgentAppState(
         stopRun(runId)
     }
 
-    fun stopRun(runId: String) {
+    private fun stopRun(runId: String) {
         conversationIdForRun(runId)?.let { id ->
             conversationsById[id]?.let { state ->
                 val cleared = AgentMessageQueueReducer.clearInterruptFlags(state)
@@ -2351,20 +2353,8 @@ internal class AgentAppState(
         requestCancelRun(runId, byUser = true)
     }
 
-    /** P10 只读停止标志；不在 UI 侧提前把 Run 改成终态。 */
-    fun isRunStopRequested(runId: String): Boolean = runStore.isStopRequested(runId)
-
-    fun conversationTitleForRun(runId: String): String? =
-        conversationIdForRun(runId)?.let(conversationTitles::get)
-
     /** 只读标题快照，供后台投影填充对话来源任务标题。 */
     fun conversationTitlesSnapshot(): Map<String, String> = conversationTitles
-
-    fun selectConversationForRun(runId: String): Boolean {
-        val conversationId = conversationIdForRun(runId) ?: return false
-        selectConversation(conversationId)
-        return true
-    }
 
     private fun requestCancelRun(runId: String, byUser: Boolean = false) {
         if (!runStore.requestStop(runId, byUser)) return
@@ -2736,7 +2726,7 @@ internal class AgentAppState(
     }
 
     private fun updateCurrentConversation(
-        state: AgentChatHomeUiState,
+        state: AgentChatUiState,
         updateTimestamp: Boolean = true,
     ) {
         val conversationId = selectedConversationId
@@ -2765,7 +2755,7 @@ internal class AgentAppState(
 
     private fun updateConversation(
         conversationId: String,
-        state: AgentChatHomeUiState,
+        state: AgentChatUiState,
         updateTimestamp: Boolean = true,
     ) {
         conversationsById = conversationsById + (conversationId to state)
@@ -2785,7 +2775,7 @@ internal class AgentAppState(
 
     private fun conversationIdForRun(runId: String): String? = runStore.conversationId(runId)
 
-    private fun conversationStateForRun(runId: String): AgentChatHomeUiState {
+    private fun conversationStateForRun(runId: String): AgentChatUiState {
         val conversationId = conversationIdForRun(runId) ?: return emptyChatState(defaultReasoningEffort())
         return conversationsById[conversationId] ?: emptyChatState(defaultReasoningEffort())
     }
@@ -2840,11 +2830,11 @@ internal class AgentAppState(
         const val LEGACY_STOPPED_ERROR = "已停止"
         const val SYNTHETIC_STATUS_STOPPED = "xiaole_status:stopped"
 
-        fun emptyChatState(thinkingEnabled: Boolean): AgentChatHomeUiState =
+        fun emptyChatState(thinkingEnabled: Boolean): AgentChatUiState =
             emptyChatState(ReasoningEffort.fromLegacy(thinkingEnabled))
 
-        fun emptyChatState(reasoningEffort: ReasoningEffort): AgentChatHomeUiState =
-            AgentChatHomeUiState(
+        fun emptyChatState(reasoningEffort: ReasoningEffort): AgentChatUiState =
+            AgentChatUiState(
                 messages = emptyList(),
                 history = emptyList(),
                 journal = emptyList(),
@@ -2862,7 +2852,7 @@ internal data class MessageRevisionImpact(
     val laterTurnCount: Int,
 )
 
-private fun AgentChatHomeUiState.canReplaceMessageWindowOf(saved: AgentChatHomeUiState): Boolean =
+private fun AgentChatUiState.canReplaceMessageWindowOf(saved: AgentChatUiState): Boolean =
     isConversationLoaded && !isStreaming && messageEdit == null &&
         messages === saved.messages && messageStartIndex == saved.messageStartIndex &&
         history === saved.history && journal === saved.journal && roleplayMessages == saved.roleplayMessages

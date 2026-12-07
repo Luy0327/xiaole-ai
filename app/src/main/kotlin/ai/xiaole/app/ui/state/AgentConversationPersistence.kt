@@ -8,7 +8,7 @@ import ai.xiaole.app.agent.roleplay.RoleplayMessageState
 import ai.xiaole.app.data.model.ReasoningEffort
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.repository.ConversationBranchRepository
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.AgentChatMessageUi
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -36,7 +36,7 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
         branchId: String,
         title: String,
         now: Long,
-    ): AgentChatHomeUiState = mutex.withLock {
+    ): AgentChatUiState = mutex.withLock {
         val database = XiaoleDatabase.get(context)
         val state = database.withTransaction {
             ConversationBranchRepository.create(database, sourceId, targetMessageId, branchId, title, now)
@@ -50,7 +50,7 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
 
     suspend fun adoptConversation(
         id: String,
-        state: AgentChatHomeUiState,
+        state: AgentChatUiState,
         title: String,
         updatedAt: Long,
         isPinned: Boolean = false,
@@ -83,7 +83,7 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
         val messageStartIndex: Int,
     ) {
         constructor(
-            state: AgentChatHomeUiState,
+            state: AgentChatUiState,
             title: String,
             updatedAt: Long,
             isPinned: Boolean = false,

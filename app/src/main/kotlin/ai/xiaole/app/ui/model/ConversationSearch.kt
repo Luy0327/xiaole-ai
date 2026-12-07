@@ -6,7 +6,7 @@ import ai.xiaole.app.agent.model.AgentFileReferencePromptCodec
  * 会话内容搜索：对完整消息流做大小写不敏感匹配。
  * 标题与预览的匹配由调用方负责；notice 文案由调用方按当前语言注入。
  */
-internal fun AgentChatHomeUiState.contentMatches(
+internal fun AgentChatUiState.contentMatches(
     query: String,
     noticeText: (SystemNoticeCode) -> String,
 ): Boolean {

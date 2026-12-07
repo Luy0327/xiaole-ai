@@ -40,7 +40,6 @@ import ai.xiaole.app.ui.screens.settings.AppearanceSettingsScreen
 import ai.xiaole.app.ui.screens.settings.SettingsScreen
 import ai.xiaole.app.ui.model.AgentMemoryUiState
 import ai.xiaole.app.ui.model.AgentSkillsUiState
-import ai.xiaole.app.ui.model.AgentToolsUiState
 import ai.xiaole.app.ui.model.PermissionHealthItemUi
 import ai.xiaole.app.ui.model.PermissionHealthUiState
 import ai.xiaole.app.ui.model.PermissionStatusUi
@@ -68,7 +67,9 @@ import ai.xiaole.app.ui.screens.terminal.LinuxEnvironmentScreen
 import ai.xiaole.app.ui.screens.terminal.LinuxFilesScreen
 import ai.xiaole.app.ui.screens.terminal.SharedFoldersScreen
 import ai.xiaole.app.ui.screens.terminal.WorkspaceScreen
-import ai.xiaole.app.ui.screens.tools.AgentToolsScreen
+import ai.xiaole.app.ui.screens.dashboard.CapabilityCatalogScreen
+import ai.xiaole.app.ui.screens.dashboard.capabilityGrantStore
+import ai.xiaole.app.ui.state.buildToolsState
 import ai.xiaole.app.ui.screens.tools.WebToolsSettingsScreen
 import ai.xiaole.app.ui.screens.voice.SpeechOssScreen
 import ai.xiaole.app.ui.screens.voice.SpeechRecognitionScreen
@@ -191,17 +192,7 @@ class AppThemeAndScreensTest {
         val baseDensity = activity.resources.displayMetrics.density
         var pageDensity = 0f
 
-        val toolsState = AgentToolsUiState(
-            groups = listOf(
-                ToolGroupUi(
-                    id = "device",
-                    title = "设备控制",
-                    tools = listOf(
-                        ToolItemUi(id = "terminal", title = "终端", summary = "执行命令"),
-                    ),
-                ),
-            ),
-        )
+        val toolsState = buildToolsState(activity)
         val skillsState = AgentSkillsUiState(
             isLoading = false,
             skills = listOf(
@@ -253,7 +244,12 @@ class AppThemeAndScreensTest {
                                 newType = NewProviderType.OpenAiCompatible,
                                 onBack = { backPressedCount++ },
                             )
-                            4 -> AgentToolsScreen(state = toolsState, onAction = {})
+                             4 -> CapabilityCatalogScreen(
+                                 groups = toolsState.groups,
+                                 grants = capabilityGrantStore(activity),
+                                 onOpenCapability = {},
+                                 onBack = { backPressedCount++ },
+                             )
                             5 -> WebToolsSettingsScreen(onBack = { backPressedCount++ })
                             6 -> AgentSkillsScreen(state = skillsState, onAction = {})
                             7 -> SubagentSettingsScreen(onBack = { backPressedCount++ })

@@ -14,7 +14,7 @@ import ai.xiaole.app.agent.model.AgentFileReferencePolicy
 import ai.xiaole.app.agent.runtime.AgentConversationIdentity
 import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.ui.IncomingShareRequest
-import ai.xiaole.app.ui.model.AgentChatHomeUiState
+import ai.xiaole.app.ui.model.AgentChatUiState
 import ai.xiaole.app.ui.model.PendingFileReferenceUi
 import ai.xiaole.app.ui.model.PendingImageUi
 import java.io.File
@@ -31,10 +31,10 @@ import kotlinx.coroutines.withContext
 internal class AgentAttachmentController(
     private val appContext: Context,
     private val scope: CoroutineScope,
-    private val currentHomeState: () -> AgentChatHomeUiState,
+    private val currentHomeState: () -> AgentChatUiState,
     private val selectedConversationId: () -> String?,
     private val createConversation: () -> Unit,
-    private val updateCurrentConversation: (state: AgentChatHomeUiState, updateTimestamp: Boolean) -> Unit,
+    private val updateCurrentConversation: (state: AgentChatUiState, updateTimestamp: Boolean) -> Unit,
 ) {
 
     private var ownerVersion = 0L

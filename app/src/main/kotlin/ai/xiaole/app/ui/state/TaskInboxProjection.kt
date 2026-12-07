@@ -2,9 +2,11 @@ package ai.xiaole.app.ui.state
 
 import ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload
 import ai.xiaole.app.agent.runtime.archive.AgentRunArchiveStore
-import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
+import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
+import ai.xiaole.app.agent.scheduler.ScheduledTaskRunContext
 import ai.xiaole.app.data.model.ScheduledTask
+import ai.xiaole.app.data.model.ScheduledTaskSessionMode
 import ai.xiaole.app.data.model.ScheduledTaskRunStatus
 
 /** P35 任务来源（与统一任务投影的 sourceType 对齐，展示层不复制执行状态）。 */
@@ -30,6 +32,9 @@ internal data class TaskInboxTask(
     val runId: String? = null,
     val conversationId: String? = null,
     val archiveSource: String? = null,
+    val acknowledgeRuntimeResult: Boolean = false,
+    val conversationSource: Boolean = false,
+    val isolatedScheduledRun: Boolean = false,
 ) {
     companion object {
         fun fromScheduled(task: ScheduledTask, pendingDecisionId: String?, runId: String? = null): TaskInboxTask =
@@ -45,11 +50,68 @@ internal data class TaskInboxTask(
                 runId = runId,
             )
 
+        fun fromActiveChatRun(
+            run: AgentRuntimeWire.ActiveRunSnapshot,
+            taskId: String,
+            title: String,
+            startedAt: Long,
+        ): TaskInboxTask =
+            TaskInboxTask(
+                id = taskId,
+                title = title,
+                source = TaskInboxSource.CHAT,
+                lastStatus = ScheduledTaskRunStatus.RUNNING,
+                updatedAt = startedAt,
+                lastRunAt = startedAt,
+                summary = "",
+                pendingDecisionId = null,
+                runId = run.runId,
+                conversationId = run.conversationId,
+            )
+
+        fun fromCompletedRun(run: AgentRuntimeWire.CompletedRun): TaskInboxTask {
+            val isChat = run.handoff.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE
+            val isScheduled = run.handoff.source == AgentRuntimeWire.SCHEDULED_TASK_HANDOFF_SOURCE
+            val payload = AgentUiHandoffPayload.from(run.handoff.payload)
+            val external = AgentExternalArchivePayload.from(run.handoff.payload)
+            val scheduled = external?.let {
+                ScheduledTaskRunContext.fromAdapterPayload(it.adapterPayload)
+            }
+            val scheduledTaskId = scheduled?.takeIf { it.sessionMode == ScheduledTaskSessionMode.DEDICATED }
+                ?.taskId
+            return TaskInboxTask(
+                id = when {
+                    isChat -> payload.taskIdOrFallback(run.result.runId)
+                    scheduledTaskId != null -> scheduledTaskId
+                    else -> run.result.runId.ifBlank { run.handoff.id }
+                },
+                title = external?.title.orEmpty().ifBlank { payload.conversationId },
+                source = when {
+                    isChat -> TaskInboxSource.CHAT
+                    isScheduled -> TaskInboxSource.SCHEDULED
+                    else -> TaskInboxSource.SYSTEM
+                },
+                lastStatus = if (run.result.ok) ScheduledTaskRunStatus.DELIVERED else ScheduledTaskRunStatus.FAILED,
+                updatedAt = run.createdAt,
+                lastRunAt = run.createdAt,
+                summary = if (run.result.ok) run.result.content else run.result.error.orEmpty(),
+                pendingDecisionId = null,
+                runId = run.result.runId.ifBlank { run.handoff.id },
+                conversationId = if (isChat) payload.conversationId.ifBlank { null } else external?.conversationKey,
+                archiveSource = run.handoff.source,
+                acknowledgeRuntimeResult = !isScheduled,
+                conversationSource = isChat,
+                isolatedScheduledRun = isScheduled && scheduled?.sessionMode == ScheduledTaskSessionMode.ISOLATED,
+            )
+        }
+
         /** 外部入口归档按既有 ChatTaskId 归组；摘要是结果元数据，不复制到执行事实源。 */
         fun fromArchivedRun(run: AgentRunArchiveStore.ArchivedRun): TaskInboxTask {
             val isChat = run.handoff.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE
+            val isScheduled = run.handoff.source == AgentRuntimeWire.SCHEDULED_TASK_HANDOFF_SOURCE
             val external = AgentExternalArchivePayload.from(run.handoff.payload)
             val payload = AgentUiHandoffPayload.from(run.handoff.payload)
+            val scheduled = external?.let { ScheduledTaskRunContext.fromAdapterPayload(it.adapterPayload) }
             val taskId = if (isChat) {
                 DeviceTaskProjectionSources.chatTaskKey(
                     DeviceTaskProjectionSources.RunRecord(
@@ -58,13 +120,21 @@ internal data class TaskInboxTask(
                         handoffPayload = run.handoff.payload,
                     ),
                 ).sourceTaskId
+            } else if (isScheduled && scheduled?.sessionMode == ScheduledTaskSessionMode.DEDICATED) {
+                scheduled.taskId
+            } else if (isScheduled) {
+                run.result.runId.ifBlank { run.handoff.id }
             } else {
                 external?.conversationKey ?: run.result.runId
             }
             return TaskInboxTask(
                 id = taskId,
                 title = external?.title.orEmpty(),
-                source = if (isChat) TaskInboxSource.CHAT else TaskInboxSource.SYSTEM,
+                source = when {
+                    isChat -> TaskInboxSource.CHAT
+                    isScheduled -> TaskInboxSource.SCHEDULED
+                    else -> TaskInboxSource.SYSTEM
+                },
                 lastStatus = if (run.result.ok) ScheduledTaskRunStatus.DELIVERED else ScheduledTaskRunStatus.FAILED,
                 updatedAt = run.createdAt,
                 lastRunAt = run.createdAt,
@@ -73,6 +143,8 @@ internal data class TaskInboxTask(
                 runId = run.result.runId,
                 conversationId = if (isChat) payload.conversationId.ifBlank { null } else external?.conversationKey,
                 archiveSource = run.handoff.source,
+                conversationSource = isChat,
+                isolatedScheduledRun = isScheduled && scheduled?.sessionMode == ScheduledTaskSessionMode.ISOLATED,
             )
         }
     }

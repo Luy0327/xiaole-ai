@@ -8,34 +8,21 @@ import org.junit.Test
 
 class AppRouteSerializationTest {
     @Test
-    fun legacyBrowserRouteRestoresTheManualPage() {
-        val restored = Json.decodeFromString<AppRoute>(
-            """{"type":"ai.xiaole.app.ui.navigation.AppRoute.Browser"}""",
-        )
-        assertEquals(AppRoute.Browser(), restored)
-    }
-
-    @Test
     fun allRoutesRoundTripWithMiuixNavJsonConfiguration() {
         val routes = listOf<AppRoute>(
-            AppRoute.Dashboard,
-            AppRoute.Workbench,
-            AppRoute.ToolCatalog,
-            AppRoute.Security,
-            AppRoute.Profile,
             AppRoute.Chat,
-            AppRoute.Browser(),
-            AppRoute.Browser("conversation-a"),
-            AppRoute.Browser("conversation-b"),
+            AppRoute.TaskInbox,
+            AppRoute.Capabilities,
+            AppRoute.CapabilityDetail("companion"),
+            AppRoute.Autonomy,
             AppRoute.Terminal,
-            AppRoute.Tools,
             AppRoute.WebToolsSettings,
             AppRoute.ImageGenSettings,
             AppRoute.ImageGenGallery,
             AppRoute.Skills,
             AppRoute.ScheduledTasks,
             AppRoute.TaskDetail("scheduled_task", "task-1"),
-            AppRoute.TaskReport("scheduled_task", "task-1"),
+            AppRoute.DecisionDetail("decision-1", "task-1", "run-1", "conversation-1"),
             AppRoute.ScheduledTaskEditor(),
             AppRoute.ScheduledTaskEditor(taskId = "task-1"),
             AppRoute.ScheduledTaskEditor(presetId = "evening_briefing"),
@@ -58,6 +45,9 @@ class AppRouteSerializationTest {
             AppRoute.SpeechOss,
             AppRoute.DataBackup,
             AppRoute.Memory,
+            AppRoute.CompanionLife,
+            AppRoute.CompanionRelationships,
+            AppRoute.CompanionPersonMemory,
             AppRoute.LinuxEnvironment,
             AppRoute.SharedFolders,
             AppRoute.Workspace,

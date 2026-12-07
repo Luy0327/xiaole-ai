@@ -20,7 +20,7 @@ class ConversationSearchTest {
         }
     }
 
-    private fun stateWith(vararg messages: AgentChatMessageUi) = AgentChatHomeUiState(
+    private fun stateWith(vararg messages: AgentChatMessageUi) = AgentChatUiState(
         messages = messages.toList(),
         input = "",
         isStreaming = false,
