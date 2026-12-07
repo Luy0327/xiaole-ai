@@ -8,6 +8,8 @@ import ai.xiaole.app.R
 import ai.xiaole.app.agent.memory.AgentMemoryContextBuilder
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.agent.memory.core.MemoryOwners
+import ai.xiaole.app.agent.memory.core.MemorySourceSyncCoordinator
+import ai.xiaole.app.agent.tool.AgentToolCapabilities
 import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.core.safeLogType
@@ -19,6 +21,10 @@ import ai.xiaole.app.data.repository.memory.MemoryRepository
 import ai.xiaole.app.ui.model.AgentMemoryUiState
 import ai.xiaole.app.ui.model.MemoryProposalUi
 import ai.xiaole.app.ui.model.StructuredFactUi
+import ai.xiaole.app.ui.model.ExternalMemoryGroupUi
+import ai.xiaole.app.ui.model.ExternalMemorySourceUi
+import ai.xiaole.app.data.db.memory.MemorySourceType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -40,6 +46,7 @@ private data class LoadedMemory(
     val personWeight: Int,
     val personAddress: String,
     val personNote: String,
+    val externalGroups: List<ExternalMemoryGroupUi>,
 )
 
 /** 记忆页的读取、编辑与保存状态；与会话和 Agent run 无共享状态。 */
@@ -49,6 +56,7 @@ internal class AgentMemoryStore(
     private val currentConversationId: () -> String? = { null },
 ) {
     private val appContext = context.applicationContext
+    private val sourceSync = MemorySourceSyncCoordinator(appContext)
 
     private var hasLoadedOnce = false
 
@@ -109,6 +117,7 @@ internal class AgentMemoryStore(
                     personWeight = person?.weight ?: 0,
                     personAddress = person?.addressName.orEmpty(),
                     personNote = person?.note.orEmpty(),
+                    externalGroups = loadExternalSources(),
                 )
             }.fold(
                 onSuccess = { loaded ->
@@ -124,6 +133,8 @@ internal class AgentMemoryStore(
                         val editingPerson = memoryState.isEditingPerson
                         memoryState = AgentMemoryUiState(
                             enabled = enabled,
+                            externalMemoryGroups = loaded.externalGroups,
+                            externalMemoryBusy = memoryState.externalMemoryBusy,
                             isLoading = false,
                             draft = nextDraft,
                             savedContent = snapshot.content,
@@ -162,6 +173,51 @@ internal class AgentMemoryStore(
                     }
                 },
             )
+        }
+    }
+
+    private suspend fun loadExternalSources(): List<ExternalMemoryGroupUi> {
+        val dao = XiaoleDatabase.get(appContext).memoryDao()
+        return MemorySourceSyncCoordinator.TYPES.mapNotNull { type ->
+            val state = dao.sourceSyncState(MemoryOwnerKey.Assistant.value, type.wire)
+            val sources = dao.recentExternalSources(MemoryOwnerKey.Assistant.value, type.wire, 5)
+            if (!AgentToolCapabilities.isColorOsDevice() && state == null && sources.isEmpty()) return@mapNotNull null
+            ExternalMemoryGroupUi(type.wire, state?.enabled == true, state?.autoAccept == true,
+                state?.lastSyncAt, state?.status.orEmpty(), state?.errorCode,
+                sources.map { ExternalMemorySourceUi(it.sourceId, it.content, it.occurredAt) })
+        }
+    }
+
+    fun configureExternalSource(type: String, enabled: Boolean?, autoAccept: Boolean?) = updateExternalSources {
+        val sourceType = MemorySourceSyncCoordinator.TYPES.firstOrNull { it.wire == type } ?: return@updateExternalSources
+        sourceSync.configure(sourceType, enabled, autoAccept)
+    }
+
+    fun syncExternalSources() = updateExternalSources { sourceSync.sync(manual = true) }
+
+    fun forgetExternalSource(sourceId: String) = updateExternalSources {
+        MemoryRepository.get(appContext).forgetExternalSource(MemoryOwnerKey.Assistant, sourceId)
+    }
+
+    fun forgetExternalAdapter() = updateExternalSources {
+        MemoryRepository.get(appContext).forgetAdapter(MemoryOwnerKey.Assistant, MemorySourceSyncCoordinator.TYPES.toSet())
+    }
+
+    private fun updateExternalSources(action: suspend () -> Unit) {
+        if (memoryState.externalMemoryBusy) return
+        memoryState = memoryState.copy(externalMemoryBusy = true)
+        scope.launch {
+            try {
+                val groups = withContext(Dispatchers.IO) { action(); loadExternalSources() }
+                memoryState = memoryState.copy(externalMemoryGroups = groups)
+                refreshMemory()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                memoryState = memoryState.copy(notice = appContext.getString(R.string.memory_external_error))
+            } finally {
+                memoryState = memoryState.copy(externalMemoryBusy = false)
+            }
         }
     }
 

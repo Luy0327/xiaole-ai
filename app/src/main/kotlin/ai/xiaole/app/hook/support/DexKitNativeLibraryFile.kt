@@ -3,6 +3,7 @@ package ai.xiaole.app.hook.support
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermission
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
@@ -27,24 +28,45 @@ internal object DexKitNativeLibraryFile {
         val library = File(directory, "libdexkit.so")
         if (!Files.isSymbolicLink(library.toPath()) && library.isFile && library.length() == bytes.size.toLong()) {
             if (library.inputStream().use { it.readNBytes(bytes.size + 1) }.contentEquals(bytes)) {
-                check(library.setReadOnly()) { "DexKit 原生库无法设为只读" }
+                makeReadOnly(library)
                 return library
             }
         }
         val temporary = File.createTempFile("xiaole-dexkit-", ".tmp", directory)
         try {
             temporary.outputStream().use { it.write(bytes) }
-            check(temporary.setReadOnly()) { "DexKit 原生库无法设为只读" }
+            makeReadOnly(temporary)
             Files.move(
                 temporary.toPath(), library.toPath(),
                 StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
             )
+            makeReadOnly(library)
             return library
         } finally {
             Files.deleteIfExists(temporary.toPath())
         }
     }
 
+    private fun makeReadOnly(file: File) {
+        val path = file.toPath()
+        try {
+            val permissions = Files.getPosixFilePermissions(path)
+            if (permissions.any { it in WRITE_PERMISSIONS }) {
+                Files.setPosixFilePermissions(path, permissions - WRITE_PERMISSIONS)
+            }
+            check(Files.getPosixFilePermissions(path).none { it in WRITE_PERMISSIONS }) {
+                "DexKit 原生库仍具有写权限"
+            }
+        } catch (_: UnsupportedOperationException) {
+            check(file.setReadOnly()) { "DexKit 原生库无法设为只读" }
+        }
+    }
+
     private const val MAX_LIBRARY_BYTES = 8 * 1024 * 1024
     private val ABI_PATTERN = Regex("[a-zA-Z0-9_-]+")
+    private val WRITE_PERMISSIONS = setOf(
+        PosixFilePermission.OWNER_WRITE,
+        PosixFilePermission.GROUP_WRITE,
+        PosixFilePermission.OTHERS_WRITE,
+    )
 }

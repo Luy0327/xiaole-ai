@@ -89,8 +89,12 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "image_generation", "image_generation_call", "generate_image", "图像生成", "影像生成", "圖片生成", "Image generation" -> Icons.Rounded.Image
     "mcp_call", "MCP 工具", "MCP tool" -> Icons.Rounded.Extension
     "memory_get", "memory_write", "character_memory_get", "character_memory_write",
-    "memory_search", "memory_source", "memory_remember", "memory_forget" ->
-        Icons.Rounded.Psychology
+    "memory_search", "memory_source", "memory_remember", "memory_forget",
+    "companion_creative", "companion_device_context" -> Icons.Rounded.Psychology
+    "companion_life", "companion_together", "companion_together_session" -> Icons.Rounded.ChatBubble
+    "companion_plan", "companion_journal" -> Icons.Rounded.CalendarMonth
+    "companion_game" -> Icons.Rounded.PlayArrow
+    "companion_screen_context" -> Icons.Rounded.ScreenshotMonitor
     "release_gui" -> Icons.Rounded.Smartphone
     "present_to_user" -> Icons.AutoMirrored.Rounded.OpenInNew
     "press_key" -> Icons.Rounded.KeyboardCommandKey

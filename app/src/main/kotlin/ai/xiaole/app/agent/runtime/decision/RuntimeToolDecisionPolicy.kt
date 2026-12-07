@@ -1,6 +1,8 @@
 package ai.xiaole.app.agent.runtime.decision
 
 import ai.xiaole.app.agent.model.provider.AgentModelClient
+import ai.xiaole.app.agent.companion.creative.CreativeToolCatalog
+import ai.xiaole.app.agent.companion.together.CompanionTogetherToolCatalog
 import ai.xiaole.app.autonomy.ActionRisk
 import ai.xiaole.app.autonomy.AutonomyDomain
 import ai.xiaole.app.autonomy.AutonomyPolicy
@@ -62,14 +64,19 @@ internal object RuntimeToolDecisionPolicy {
             )
         }
 
+        val roleplayWrite = roleplayWriteFacts(call.name, arguments)
         return when {
-            call.name in LOCAL_FILE_WRITES || call.name == SKILL_INSTALL -> request(
-                call = call,
-                domain = AutonomyDomain.LOCAL_FILES,
-                risk = if (isOverwrite(call.name, arguments)) ActionRisk.HIGH else ActionRisk.MEDIUM,
-                reversible = !isOverwrite(call.name, arguments),
-                target = target,
-            )
+            call.name in LOCAL_FILE_WRITES || call.name == SKILL_INSTALL || roleplayWrite != null -> {
+                val risk = roleplayWrite?.risk ?: if (isOverwrite(call.name, arguments)) ActionRisk.HIGH else ActionRisk.MEDIUM
+                val reversible = roleplayWrite?.reversible ?: !isOverwrite(call.name, arguments)
+                request(
+                    call = call,
+                    domain = AutonomyDomain.LOCAL_FILES,
+                    risk = risk,
+                    reversible = reversible,
+                    target = target,
+                )
+            }
             call.name in TERMINAL_TOOLS -> request(
                 call = call,
                 domain = AutonomyDomain.SYSTEM_SETTINGS,
@@ -129,6 +136,31 @@ internal object RuntimeToolDecisionPolicy {
             if (target != null) append(" · ").append(target.take(160))
         }.take(240),
     )
+
+    private fun roleplayWriteFacts(
+        toolName: String,
+        arguments: JSONObject?,
+    ): RoleplayWriteFacts? {
+        val args = arguments ?: JSONObject()
+        return when {
+            toolName == CreativeToolCatalog.TOOL_NAME -> when (args.optString("action").trim()) {
+                "create" -> RoleplayWriteFacts(ActionRisk.MEDIUM, reversible = true)
+                "append" -> RoleplayWriteFacts(ActionRisk.MEDIUM, reversible = true)
+                "update" -> RoleplayWriteFacts(ActionRisk.HIGH, reversible = false)
+                else -> null
+            }
+            toolName == CompanionTogetherToolCatalog.TOOL_NAME -> if (CompanionTogetherToolCatalog.isWriteAction(args)) {
+                RoleplayWriteFacts(ActionRisk.MEDIUM, reversible = true)
+            } else null
+            toolName == "companion_plan" && args.optString("action") == "add" -> RoleplayWriteFacts(ActionRisk.MEDIUM, reversible = true)
+            toolName == "companion_plan" && args.optString("action") == "complete" -> RoleplayWriteFacts(ActionRisk.MEDIUM, reversible = true)
+            toolName == "companion_journal" -> RoleplayWriteFacts(ActionRisk.MEDIUM, reversible = true)
+            toolName == "companion_together" || toolName == "companion_game" -> RoleplayWriteFacts(ActionRisk.LOW, reversible = true)
+            else -> null
+        }
+    }
+
+    private data class RoleplayWriteFacts(val risk: ActionRisk, val reversible: Boolean)
 
     private fun isOverwrite(toolName: String, arguments: JSONObject?): Boolean {
         if (toolName == SKILL_INSTALL) return false

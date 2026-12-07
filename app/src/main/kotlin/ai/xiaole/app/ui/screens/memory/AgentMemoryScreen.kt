@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -89,6 +90,9 @@ internal fun AgentMemoryScreen(
     onOpenAllFacts: () -> Unit = {},
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
+    var sourceToForget by remember { mutableStateOf<String?>(null) }
+    var forgetAdapter by remember { mutableStateOf(false) }
+    var sourceToEnable by remember { mutableStateOf<String?>(null) }
     var retainedNotice by remember { mutableStateOf(state.notice) }
     if (state.notice != null) retainedNotice = state.notice
     var mode by rememberSaveable {
@@ -129,6 +133,41 @@ internal fun AgentMemoryScreen(
         },
         overlay = {
             val overlayBackdrop = currentGlassOverlayBackdrop()
+            GlassDialog(
+                show = sourceToEnable != null,
+                backdrop = overlayBackdrop,
+                title = stringResource(R.string.memory_external_title),
+                summary = stringResource(R.string.memory_external_consent),
+                onDismissRequest = { sourceToEnable = null },
+            ) {
+                DialogActions(
+                    confirmText = stringResource(R.string.memory_external_enable),
+                    onCancel = { sourceToEnable = null },
+                    onConfirm = {
+                        sourceToEnable?.let { onAction(AgentMemoryAction.ConfigureExternalSource(it, enabled = true)) }
+                        sourceToEnable = null
+                    },
+                )
+            }
+            GlassDialog(
+                show = sourceToForget != null || forgetAdapter,
+                backdrop = overlayBackdrop,
+                title = stringResource(R.string.memory_external_forget),
+                summary = stringResource(if (forgetAdapter) R.string.memory_external_forget_all_summary else R.string.memory_external_forget_summary),
+                onDismissRequest = { sourceToForget = null; forgetAdapter = false },
+            ) {
+                DialogActions(
+                    confirmText = stringResource(R.string.memory_external_forget),
+                    destructive = true,
+                    onCancel = { sourceToForget = null; forgetAdapter = false },
+                    onConfirm = {
+                        if (forgetAdapter) onAction(AgentMemoryAction.ForgetExternalAdapter)
+                        else sourceToForget?.let { onAction(AgentMemoryAction.ForgetExternalSource(it)) }
+                        sourceToForget = null
+                        forgetAdapter = false
+                    },
+                )
+            }
             GlassDialog(
                 show = showClearDialog,
                 backdrop = overlayBackdrop,
@@ -187,6 +226,14 @@ internal fun AgentMemoryScreen(
             ) {
                 MemorySettingsGroup(state = state, onAction = onAction)
             }
+            if (!imeVisible && state.externalMemoryGroups.isNotEmpty()) {
+                ExternalMemorySourcesCard(
+                    state, onAction,
+                    onEnable = { sourceToEnable = it },
+                    onForget = { sourceToForget = it },
+                    onForgetAll = { forgetAdapter = true },
+                )
+            }
             MemoryProposalCard(state = state, onAction = onAction)
             MemoryAuditCard(
                 state = state,
@@ -217,6 +264,67 @@ internal fun AgentMemoryScreen(
                 onSave = { onAction(AgentMemoryAction.Save) },
             )
             Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun ExternalMemorySourcesCard(
+    state: AgentMemoryUiState,
+    onAction: (AgentMemoryAction) -> Unit,
+    onEnable: (String) -> Unit,
+    onForget: (String) -> Unit,
+    onForgetAll: () -> Unit,
+) {
+    Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Column(Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState())) {
+            BasicComponent(title = stringResource(R.string.memory_external_title))
+            val editable = !state.isLoading && !state.externalMemoryBusy
+            for (group in state.externalMemoryGroups) {
+                val label = stringResource(when (group.type) {
+                    "xiaobu_order" -> R.string.memory_external_orders
+                    "xiaobu_place" -> R.string.memory_external_places
+                    else -> R.string.memory_external_records
+                })
+                val status = when {
+                    group.errorCode == "ROOT_REQUIRED" -> stringResource(R.string.memory_external_root_required)
+                    group.errorCode == "MEMORY_MODEL_UNAVAILABLE" -> stringResource(R.string.memory_external_model_unavailable)
+                    group.errorCode != null -> stringResource(R.string.memory_external_error)
+                    group.lastSyncAt != null -> java.text.DateFormat.getDateTimeInstance().format(java.util.Date(group.lastSyncAt))
+                    else -> null
+                }
+                SwitchPreference(title = label, summary = status, checked = group.enabled, enabled = editable,
+                    onCheckedChange = { enabled ->
+                        if (enabled) onEnable(group.type)
+                        else onAction(AgentMemoryAction.ConfigureExternalSource(group.type, enabled = false))
+                    })
+                if (group.enabled) {
+                    SwitchPreference(
+                        title = stringResource(R.string.memory_external_auto_accept, label),
+                        checked = group.autoAccept,
+                        enabled = editable,
+                        onCheckedChange = { onAction(AgentMemoryAction.ConfigureExternalSource(group.type, autoAccept = it)) },
+                    )
+                }
+                for (source in group.sources) {
+                    BasicComponent(
+                        title = source.text.take(100),
+                        summary = source.occurredAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) }
+                            ?: stringResource(R.string.memory_external_unknown_time),
+                        endActions = {
+                            TextButton(text = stringResource(R.string.memory_external_forget), enabled = editable,
+                                onClick = { onForget(source.id) })
+                        },
+                    )
+                }
+            }
+            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(text = stringResource(R.string.memory_external_sync),
+                    enabled = editable && state.enabled && state.externalMemoryGroups.any { it.enabled },
+                    onClick = { onAction(AgentMemoryAction.SyncExternalSources) })
+                TextButton(text = stringResource(R.string.memory_external_forget_all), enabled = editable,
+                    onClick = onForgetAll)
+            }
         }
     }
 }

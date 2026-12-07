@@ -34,6 +34,7 @@ internal data class AgentToolCapabilities(
     val nightLightAvailable: Boolean = true,
 ) {
     fun unavailableCode(name: String): String? {
+        // DEVICE_STATE uses Android's public battery/network state and needs no sensitive permission.
         if (name in setOf("get_flashlight", "set_flashlight") && !flashlightAvailable) return "DEVICE_UNSUPPORTED"
         if (name in setOf("get_hotspot", "set_hotspot") && !hotspotAvailable) return "DEVICE_UNSUPPORTED"
         val requirement = AgentToolRequirements.find(name) ?: return "UNKNOWN_TOOL"
@@ -48,8 +49,7 @@ internal data class AgentToolCapabilities(
             ToolSystemAccess.CALENDAR_WRITE -> if (rootAvailable || calendarWritable) null else "CALENDAR_PERMISSION_REQUIRED"
             ToolSystemAccess.NONE -> null
             ToolSystemAccess.NOTIFICATIONS -> if (notificationsAllowed ||
-                (rootAvailable && (name == "recent_notifications" ||
-                    (name == "search_personal_orders" && colorOs)))
+                (rootAvailable && name == "recent_notifications")
             ) null else "NOTIFICATION_ACCESS_REQUIRED"
             ToolSystemAccess.USAGE -> if (usageAllowed) null else "APP_USAGE_ACCESS_REQUIRED"
             ToolSystemAccess.LOCATION -> if (locationAllowed) null else "LOCATION_PERMISSION_REQUIRED"

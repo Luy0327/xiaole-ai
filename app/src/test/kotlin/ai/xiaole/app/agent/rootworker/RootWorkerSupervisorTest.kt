@@ -72,6 +72,17 @@ class RootWorkerSupervisorTest {
         assertTrue(supervisor.cancel("missing") == false)
     }
 
+    @Test fun systemLauncherConsumesOnlyTheProcessGroupHandshake() {
+        val launcher = SystemProcessLauncher()
+        val process = launcher.launch(
+            RootWorkerSupervisor.Entry.FixedCommand("printf '%s' \"\$\$\""),
+            ptyLibrary = null,
+        )
+        assertEquals(0, process.waitFor(2_000))
+        assertTrue(process.processId > 1)
+        assertEquals(process.processId.toString(), process.openOutput()!!.bufferedReader().use { it.readText() })
+    }
+
     @Test fun subprocessEntryIsScheduledNotLoadedInline() {
         val launcher = FakeLauncher()
         val supervisor = RootWorkerSupervisor(launcher, nativeLibraryDir = File("/data/app/lib"))

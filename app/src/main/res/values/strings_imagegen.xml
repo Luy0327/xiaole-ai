@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <!-- Backends -->
     <string name="imagegen_backend_gemini">Google Gemini (Nano Banana)</string>
     <string name="imagegen_backend_openai">OpenAI &amp; compatible</string>

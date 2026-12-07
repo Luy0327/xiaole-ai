@@ -44,6 +44,9 @@ import ai.xiaole.app.agent.skill.SkillContext
 import ai.xiaole.app.agent.skill.SkillRuntime
 import ai.xiaole.app.agent.skill.PublicGitHubSkillSource
 import ai.xiaole.app.agent.tool.AgentLocalTools
+import ai.xiaole.app.ui.MainActivity
+import ai.xiaole.app.agent.companion.CompanionToolInvocationPolicy
+import ai.xiaole.app.agent.companion.device.CompanionDeviceContextExecutor
 import ai.xiaole.app.agent.tool.AgentToolRequirements
 import ai.xiaole.app.agent.tool.AgentToolCapabilities
 import ai.xiaole.app.agent.tool.StructuredMemoryToolContext
@@ -162,9 +165,29 @@ internal class AgentRuntimeRunExecutor(
                 ?.let(ScheduledTaskRunContext::fromAdapterPayload)
             val conversationId = uiPayload?.conversationId
                 ?.takeIf { it.isNotBlank() }
+            val originUserPrompt = if (uiPayload != null && !conversationId.isNullOrBlank()) {
+                runCatching {
+                    val messageId = uiPayload.promptMessageId(request.runId)
+                    val stored = runBlocking(Dispatchers.IO) {
+                        XiaoleDatabase.get(appContext).conversationDao()
+                            .messageContents(conversationId, listOf(messageId))
+                    }.firstOrNull()
+                    stored?.content.orEmpty()
+                }.getOrDefault("")
+            } else {
+                ""
+            }
             val structuredMemoryEnabled =
                 memoryEnabled && request.operation == AgentRuntimeWire.OP_CHAT &&
                     !conversationId.isNullOrBlank()
+            // Manual compaction must publish the same tool catalog as chat so the Provider
+            // prefix remains reusable. The compact request uses tool_choice=none, so these
+            // tools are catalog-only in that operation and are never executed.
+            val structuredMemoryToolCatalogEnabled =
+                memoryEnabled && request.operation in setOf(
+                    AgentRuntimeWire.OP_CHAT,
+                    AgentRuntimeWire.OP_COMPACT,
+                ) && !conversationId.isNullOrBlank()
             memoryConversationId = conversationId
             val roleplayContext = conversationId?.let { id ->
                 runBlocking { RoleplayRunContext.resolve(appContext, id, contextWindow, memoryEnabled) }
@@ -274,10 +297,27 @@ internal class AgentRuntimeRunExecutor(
                         writable = roleplayContext == null,
                     )
                 },
+                companionToolsEnabled = true,
+                companionWritesEnabled = request.operation == AgentRuntimeWire.OP_CHAT && scheduledRunContext == null,
                 companionContent = roleplayContext?.characterId?.let { characterId ->
                     CompanionToolContext(
                         owner = MemoryOwnerKey.character(characterId),
                         conversationId = conversationId.orEmpty(),
+                    )
+                },
+                companionUserPrompt = originUserPrompt,
+                companionWritable = roleplayContext != null && request.operation == AgentRuntimeWire.OP_CHAT &&
+                    uiPayload != null && scheduledRunContext == null && originUserPrompt.isNotBlank() &&
+                    CompanionToolInvocationPolicy.allowsAnyCreativeWrite(originUserPrompt),
+                deviceInvocationEvidence = {
+                    val capabilities = if (uiPayload != null && scheduledRunContext == null &&
+                        request.operation == AgentRuntimeWire.OP_CHAT && originUserPrompt.isNotBlank()
+                    ) CompanionToolInvocationPolicy.explicitDeviceCapabilities(originUserPrompt) else emptySet()
+                    CompanionDeviceContextExecutor.InvocationEvidence(
+                        explicitUserRequest = capabilities.isNotEmpty(),
+                        appForeground = MainActivity.isInForeground,
+                        verifiedAtMillis = System.currentTimeMillis(),
+                        allowedCapabilities = capabilities,
                     )
                 },
                 planStore = planStore,
@@ -415,6 +455,8 @@ internal class AgentRuntimeRunExecutor(
                     else request.images.filterNot { it.preserveOriginal }
                 },
                 runController = runController,
+                characterName = roleplayContext?.characterName,
+                characterAppearance = roleplayContext?.card?.description.orEmpty().trim().take(1_200),
             )
             val runTools = buildRunTools(
                 mcpTools = mcpTools,
@@ -425,6 +467,7 @@ internal class AgentRuntimeRunExecutor(
                     supportsHistoryTool(request.operation),
                 includeScheduledSelfRunTools = scheduledRunContext != null,
                 includeImageGenTool = imageGenEnabled,
+                includeCharacterImageModes = roleplayContext != null,
             )
             val scheduledToolFilter: ((JSONArray) -> JSONArray)? =
                 if (scheduledRunContext != null && !scheduledRunContext.capabilities.guiTools) {
@@ -584,7 +627,7 @@ internal class AgentRuntimeRunExecutor(
                 initialSupplementIndex = uiPayload?.lastSupplementIndex ?: 0,
                 roleplayContext = roleplayContext,
                 rewriteReply = request.operation == AgentRuntimeWire.OP_REWRITE_REPLY,
-                structuredMemoryTools = structuredMemoryEnabled,
+                structuredMemoryTools = structuredMemoryToolCatalogEnabled,
                 companionTools = roleplayContext != null,
                 structuredMemoryBlock = structuredMemoryContext.dynamicUserMessageBlock,
                 compactOnly = request.operation == AgentRuntimeWire.OP_COMPACT,
@@ -1008,12 +1051,15 @@ internal class AgentRuntimeRunExecutor(
             includeScheduledManageTool: Boolean = false,
             includeScheduledSelfRunTools: Boolean = false,
             includeImageGenTool: Boolean = false,
+            includeCharacterImageModes: Boolean = false,
         ): JSONArray = JSONArray(mcpTools.toString()).also { tools ->
             if (subagentAllowed) AgentSubagentToolCatalog.appendSchemas(tools)
             if (includeHistoryTool) tools.put(AgentConversationToolCatalog.schema())
             if (includeScheduledManageTool) ScheduledTaskToolCatalog.appendManageTool(tools)
             if (includeScheduledSelfRunTools) ScheduledTaskToolCatalog.appendSelfRunTools(tools)
-            if (includeImageGenTool) ImageGenToolCatalog.appendTo(tools)
+            if (includeImageGenTool) {
+                ImageGenToolCatalog.appendTo(tools, includeCharacterModes = includeCharacterImageModes)
+            }
             if (includeCharacterMemoryTools) {
                 val temp = JSONArray().also(CharacterMemoryTools::appendSchemas)
                 for (index in 0 until temp.length()) {

@@ -17,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import ai.xiaole.app.agent.memory.core.MemorySourceSyncCoordinator
 import ai.xiaole.app.agent.runtime.AgentRuntimeService
 import ai.xiaole.app.agent.voice.XiaoleAssistantOverlayService
 import ai.xiaole.app.core.AndroidAgentLogger
@@ -29,6 +30,8 @@ import ai.xiaole.app.ui.app.installStartupSplash
 import java.util.Collections
 import java.util.IdentityHashMap
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var launchRequests by mutableStateOf(MainActivityLaunchRequests())
@@ -40,6 +43,13 @@ class MainActivity : ComponentActivity() {
         var contentReady = false
         installStartupSplash { contentReady }
         enableEdgeToEdge()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                withContext(Dispatchers.IO) {
+                    MemorySourceSyncCoordinator(applicationContext).sync(manual = false)
+                }
+            }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 AgentRuntimeService.keepScreenOn.collect { enabled ->

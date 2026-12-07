@@ -490,6 +490,60 @@ class ImageGenClientsTest {
     }
 
     @Test
+    fun characterImagePromptExplicitlyDistinguishesSelfieAndPortrait() {
+        val selfie = CharacterImagePrompt.compile(
+            prompt = "雨夜街景",
+            mode = CharacterImageMode.SELFIE,
+            characterName = "小雪",
+            characterAppearance = "银色短发，蓝眼睛",
+            referenceSelected = true,
+        )
+        assertTrue(selfie.contains("自拍"))
+        assertTrue(selfie.contains("小雪"))
+        assertTrue(selfie.contains("银色短发，蓝眼睛"))
+        assertTrue(selfie.contains("必须遵守已明确提交"))
+        assertFalse(selfie.contains("avatar"))
+
+        val portrait = CharacterImagePrompt.compile(
+            prompt = "白色背景",
+            mode = CharacterImageMode.PORTRAIT,
+            characterName = "小雪",
+            characterAppearance = "",
+            referenceSelected = false,
+        )
+        assertTrue(portrait.contains("角色肖像"))
+        assertFalse(portrait.contains("必须遵守已明确提交"))
+    }
+
+    @Test
+    fun characterImageReferencePolicyRequiresExplicitSessionReferenceTokens() {
+        assertEquals(
+            listOf("latest_user_image", "latest_generated_image"),
+            CharacterImageReferencePolicy.validate(listOf("latest_user_image", "latest_generated_image")),
+        )
+        assertTrue(runCatching { CharacterImageReferencePolicy.validate(emptyList()) }.isFailure)
+        assertTrue(runCatching { CharacterImageReferencePolicy.validate(listOf("/sdcard/avatar.png")) }.isFailure)
+        assertTrue(runCatching { CharacterImageReferencePolicy.validate(listOf("img_other_session")) }.isFailure)
+        assertTrue(runCatching { CharacterImageReferencePolicy.validate(listOf("https://example.invalid/a.png")) }.isFailure)
+    }
+
+    @Test
+    fun characterModeIsOnlyPublishedForCharacterSessions() {
+        val userTools = JSONArray().also { ImageGenToolCatalog.appendTo(it, includeCharacterModes = false) }
+        val roleplayTools = JSONArray().also { ImageGenToolCatalog.appendTo(it, includeCharacterModes = true) }
+        val userProperties = userTools.getJSONObject(0).getJSONObject("function")
+            .getJSONObject("parameters").getJSONObject("properties")
+        val characterProperties = roleplayTools.getJSONObject(0).getJSONObject("function")
+            .getJSONObject("parameters").getJSONObject("properties")
+        assertFalse(userProperties.has("character_image_mode"))
+        assertTrue(characterProperties.has("character_image_mode"))
+        assertEquals(
+            "selfie",
+            characterProperties.getJSONObject("character_image_mode").getJSONArray("enum").getString(0),
+        )
+    }
+
+    @Test
     fun payloadRoundTripAndToolCatalogSchema() {
         val initial = GeneratedImageActivityPayload.initialFromArguments(
             """{"prompt":"一只柴犬","aspect_ratio":"16:9","count":2,"reference_images":["latest_user_image"]}""",

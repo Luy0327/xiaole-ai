@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
   <!-- SkillPackageInstaller -->
   <string name="skill_i18n_skills_dir_parent_required">The Skills directory must have a parent directory</string>
   <string name="skill_i18n_zip_missing_skill_md">SKILL.md was not found in the ZIP archive</string>

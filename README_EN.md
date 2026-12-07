@@ -15,7 +15,7 @@
 Xiaole doesn't stop at the chat box. It brings the autonomy of coding agents like [Codex](https://openai.com/codex/) and the cross-app fluency of [Doubao Phone Assistant](https://o.doubao.com/) into Android's system layer—so the model can actually get things done on your phone:
 
 - **System entry points**: Set Xiaole as your default digital assistant and long-press the power button to talk with the current screen in context; compatible ROMs add power-button routing (Xiaole or Gemini) and Google Circle to Search, plus Android 16+ Live Updates on supported devices.
-- **Personal context**: Retrieve notifications, SMS & OTPs, calls, photos (OCR text & visual search), recording summaries, notes, health data, clipboard, and chat images, along with bills, itineraries, and delivery orders; on ColorOS, it also connects directly to **Xiaobu Memory** and its saved Xiaohongshu, Douyin, and Bilibili content.
+- **Personal context**: Retrieve notifications, SMS and verification codes, calls, photos, recording summaries, notes, health data, clipboard history, and chat images, along with bills, itineraries, and delivery orders. Xiaole manages its own long-term memory.
 - **Real device control**: Call Android and first-party APIs to manage calendars, alarms, timers, notes, and system toggles; with Root or LSPosed, cross-app tasks run silently on a trusted background **virtual display**.
 - **A complete agent runtime**: A self-built agent loop with parallel Subagents, scheduled tasks, a mobile PTY terminal with Linux, AI image generation, long-term memory, Skills, MCP, and Tavern character companionship.
 
@@ -33,7 +33,7 @@ This repository is a derivative work based on [Eta](https://github.com/Mangi-11/
 - **On-device Android tinkering & Magisk modules** — *"Inspect my phone's current system properties and config files, write a Magisk module tailored to this device, package it, and flash it directly."*
 - **Device troubleshooting & live debugging** — *Hit a weird phone issue like battery drain, missing notifications, permission conflicts, or an app crash? Have Xiaole inspect system state, pull recent logcat logs, or analyze the APK to pinpoint and resolve it.*
 - **Vibe Coding right on your phone** — *Write code, build projects, clone repos, and run tests anywhere using a full Linux environment and Android's own root shell, or run Claude Code and Codex in the touch PTY terminal; when building Android apps or system modules, the agent can inspect live device state, system internals, and even decompile system components right on the device.*
-- **Tap into Xiaobu Memory & personal data** — *"Pull my saved Xiaohongshu guides, Douyin video summaries, bills, and flight orders from Xiaobu Memory, build next week's itinerary into my calendar, and set an alarm for departure morning."*
+- **Bring together memory and personal context** — *“Use what Xiaole remembers about my trip, along with my notifications and calendar, to plan next week and set an alarm for departure morning.”*
 - **Run cross-app tasks quietly in the background** — *Skip hunting through menus in unfamiliar or rarely used apps—for example, "Open my airline app, find seat selection, and pick a window seat while I keep watching my video; hand it over at the confirmation screen."*
 - **Scheduled briefings & parallel research** — *"Every morning at 8 AM, compile yesterday's notifications and today's schedule and alert me on changes—or spin up multiple Subagents to research in parallel."*
 - **Emotional companionship & character roleplay** — *Create your own character or import SillyTavern cards with worldbooks and isolated story memory; backed by your phone's personal context, your companion understands your daily life and can check your schedule, set alarms, or operate apps directly.*
@@ -56,7 +56,7 @@ This repository is a derivative work based on [Eta](https://github.com/Mangi-11/
 
 ### System-Level Assistant & Personal Context
 
-- **Comprehensive Personal Context**: Retrieves notification history, calendar, location, SMS & OTPs, contacts, call logs, photos (OCR text & visual search), recordings, clipboard, health summaries, and chat images. On ColorOS, Xiaole also connects directly to **Xiaobu Memory** and **ColorOS Aggregated Search Service (DMP)**—opening up your saved Xiaohongshu / Douyin / Bilibili posts and video summaries, voice notes, memory collections, bills, itineraries, delivery orders, notes, recording summaries, and saved places to any model you choose.
+- **Comprehensive Personal Context**: Retrieves notification history, calendar events, location, SMS and verification codes, contacts, call logs, photos, recordings, clipboard history, health summaries, and chat images. ColorOS users can opt in to importing selected Xiaobu Memory data types into Xiaole. Import requires Root. Encrypted databases require the LSPosed bridge. Extracted facts go to review by default.
 - **Native System & 1st-Party Actions**: Calls Android and first-party app APIs directly to manage calendars, alarms, timers, system notes, and device controls (brightness, volume, DND, flashlight, Wi-Fi, Bluetooth, hotspot, NFC, app freezing, etc.).
 - **Native Digital Assistant & Entry Points**: Set Xiaole as Android's default digital assistant for power-button wake with screen context (succeeding earlier Xposed hooks for Breeno and Super XiaoAI); supports Android 16+ Live Updates / Fluid Cloud / Super Island, hold-to-talk ASR (Qwen / Doubao / MiMo / DeepSeek), and multi-engine TTS; compatible ROMs add power-button routing (Xiaole, Gemini, or OEM default, with automatic default-assistant syncing) and Google Circle to Search (handle long press / two-finger press).
 - **GUI & Background Virtual Display**: Combines accessibility and lossless screenshots for cross-app control; operates in place on the main screen, or defaults to a silent trusted background virtual display with Root or LSPosed, with a live miniature preview in the top capsule for instant takeover or one-tap handoff to the main screen.
@@ -90,7 +90,7 @@ Most mobile AI tools today fall into two camps:
 
 - **Standard Device (No Root)**: Full chat & models, emotional companionship & Tavern character cards, AI image gen, Subagents, scheduled tasks, memory / Skills / MCP, web & browser, standard terminal & PRoot Linux, calendar / notifications / location / app usage, main-screen GUI, and Xiaole native digital assistant.
 - **Rooted Device**: Background virtual display, system controls & native 1st-party actions (alarm management / notes), app management, deep personal context (SMS / calls / photo content search / health / chat images), and root shell & chroot.
-- **LSPosed + Compatible ROM**: Background virtual display, ColorOS / HyperOS power-button routing (Xiaole or Gemini), direct Xiaobu Memory access, and Google Circle to Search (handle long press / two-finger press).
+- **LSPosed + Compatible ROM**: Background virtual display, ColorOS / HyperOS power-button routing (Xiaole or Gemini), and Google Circle to Search (handle long press / two-finger press).
 
 See [Device Support & Permissions](docs/ROOTLESS_SUPPORT.md) for full details.
 

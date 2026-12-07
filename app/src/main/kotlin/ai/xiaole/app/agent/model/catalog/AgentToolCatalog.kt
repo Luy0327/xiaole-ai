@@ -1,6 +1,10 @@
 package ai.xiaole.app.agent.model.catalog
 
 import ai.xiaole.app.agent.companion.content.CompanionToolCatalog
+import ai.xiaole.app.agent.companion.device.CompanionDeviceContextCatalog
+import ai.xiaole.app.agent.companion.creative.CreativeToolCatalog
+import ai.xiaole.app.agent.companion.screen.CompanionScreenToolCatalog
+import ai.xiaole.app.agent.companion.together.CompanionTogetherToolCatalog
 import ai.xiaole.app.agent.tool.AgentToolCapabilities
 import ai.xiaole.app.config.Prefs
 import org.json.JSONArray
@@ -45,7 +49,13 @@ internal object AgentToolCatalog {
             )
             if (memoryTools) AgentMemoryToolCatalog.appendTo(tools, writable = memoryWritable)
             if (structuredMemoryTools) StructuredMemoryToolCatalog.appendTo(tools, writable = memoryWritable)
-            if (companionTools) CompanionToolCatalog.appendTo(tools)
+            if (companionTools) {
+                CompanionToolCatalog.appendTo(tools)
+                CreativeToolCatalog.appendTo(tools)
+                CompanionTogetherToolCatalog.appendTo(tools)
+                CompanionScreenToolCatalog.appendTo(tools)
+                CompanionDeviceContextCatalog.appendTo(tools)
+            }
             if (terminalTools) {
                 AgentFileVisionToolCatalog.appendTo(tools)
                 AgentTerminalToolCatalog.appendTo(tools)

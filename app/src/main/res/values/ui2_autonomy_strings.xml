@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="ui2_capability_title">Capabilities</string>
     <string name="ui2_capability_search">Search by goal, for example “organize photos”</string>
     <string name="ui2_capability_enabled">Enabled</string>

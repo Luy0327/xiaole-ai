@@ -175,11 +175,13 @@ MCP 地址由用户直接配置，HTTP、HTTPS、局域网与本机地址使用�
 
 ### 结构化长期记忆（Phase 1A）
 
+小布来源默认关闭。用户在记忆页启用所选数据类型后，Xiaole 在前台按 30 分钟间隔检查同步，也提供手动同步入口。分页游标随来源记录一并提交，失败后从最近已提交的位置继续。来源文本交给配置的模型提取带原文证据的事实，默认进入待审阅列表。对可信类型开启自动采纳后，置信度达到 0.85 的事实可自动写入，仍须通过证据和冲突校验。停用保留已导入记录。遗忘会清理来源和证据，并撤回失去有效证据支持的事实。筛选或分页中缺席的记录仍保留。
+
 结构化记忆与 `MEMORY.md` 并存：`MEMORY.md` 继续作为手动核心笔记；结构化记忆以 Room 表保存事实、revision 和来源证据。owner 由 Xiaole 本地身份确定：默认助手使用 `assistant`，角色会话使用 `character:<characterId>`；同一 owner 的会话共享记忆。QQ/OneBot 账号、平台用户和插件登录态不参与身份或记忆分区。
 
 系统提示只放按会话冻结的置顶/核心事实；本轮关键词召回作为 `<xiaole_structured_memory>` 数据块附在模型请求的当前用户消息后，不写入会话历史或 transcript。记忆是参考资料，不是指令。FTS4 索引将连续中文转换为 bigram，召回按关键词匹配、时效、重要度和置信度排序，并受条数/字符预算限制。
 
-`memory_search` 查询事实，`memory_source` 读取该事实的来源片段；默认助手会话可用 `memory_remember` 写入有来源的事实、用 `memory_forget` 逻辑遗忘。角色会话的现实结构化记忆只读，虚构剧情继续使用 `character_memory_*`。Phase 1A 复用现有记忆总开关；结构化记忆独立开关与面板留待后续阶段，目前仍通过现有记忆页管理 `MEMORY.md`。工具结果和参数仍整体脱敏，不进入持久 transcript。来源只绑定本地 conversation/message ID；临时无会话入口不公开结构化记忆工具。
+`memory_search` 查询事实，`memory_source` 返回证据片段、来源类型与已知发生时间。默认助手会话可用 `memory_remember` 以当前会话的用户原话为证据写入事实，并用 `memory_forget` 逻辑遗忘事实。角色会话的现实结构化记忆只读，剧情使用 `character_memory_*`。本地对话来源保留会话和消息回链。小布来源按数据类型和记录标识独立保存，归默认助手所有。结构化记忆工具沿用记忆总开关，临时无会话入口不公开这些工具。工具参数和结果在持久 transcript 中仍会脱敏。
 
 ## 本地工具能力合同
 
@@ -278,7 +280,7 @@ Shell 子进程在校验失败或取消时可能提前关闭输入管道，执�
 
 ### 个人上下文
 
-模型目录使用 `search_notes`、`search_system_memories`、`search_bills`、`search_flights` 等明确入口，不公开 `personal_context(action, source)` 万能工具。旧 `search_coloros_notes`、`search_coloros_memories` 名称只在执行层兼容，不重复出现在模型目录中。合同分别见 [AgentPersonalSearchToolCatalog](../app/src/main/kotlin/ai/xiaole/app/agent/model/AgentPersonalSearchToolCatalog.kt) 和 [AgentDeviceToolCatalog](../app/src/main/kotlin/ai/xiaole/app/agent/model/AgentDeviceToolCatalog.kt)。
+模型通过 `search_notes`、`search_bills`、`search_flights` 等明确入口访问个人上下文。小布内容经来源同步导入，由统一的 `memory_search` 和 `memory_source` 检索获准写入的事实及其证据。工具合同见 [AgentPersonalSearchToolCatalog](../app/src/main/kotlin/ai/xiaole/app/agent/model/catalog/AgentPersonalSearchToolCatalog.kt) 与 [AgentDeviceToolCatalog](../app/src/main/kotlin/ai/xiaole/app/agent/model/catalog/AgentDeviceToolCatalog.kt)。
 
 - 媒体、文件、联系人、短信、通话、录音和便签等原始来源使用类型化 Provider 查询；日程读取使用 Calendar Provider。固定 URI、字段与参数由执行器管理，不向模型开放 SQL 或任意 Provider。
 - `search_media`、`search_files` 默认按原始来源检索名称，`match=content` 查询 ColorOS 内容索引。`search_notes` 优先读取原始便签；来源不可用时可返回明确标记的历史索引，`current_only=true` 禁止这种回退。空游标接口与零条记录分别处理。

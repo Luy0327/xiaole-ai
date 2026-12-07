@@ -52,6 +52,11 @@ internal class AgentColorOsMemoryTools(
     fun searchSavedPlaces(args: JSONObject): AgentModelClient.ToolResult =
         query(ColorOsMemoryBridgeProtocol.OPERATION_PLACES, args)
 
+    fun exportPage(sourceType: String, cursor: String?): JSONObject = JSONObject(
+        query(ColorOsMemoryBridgeProtocol.OPERATION_EXPORT_PAGE,
+            JSONObject().put("source_type", sourceType).put("cursor", cursor)).content,
+    )
+
     private fun query(operation: String, args: JSONObject): AgentModelClient.ToolResult {
         queryHook(operation, args)?.let { return sensitive(it) }
         return querySnapshot { database ->

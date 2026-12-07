@@ -29,6 +29,38 @@ if [ ! -f "$SQLITE_LIB_DIR/libsqlitejdbc.so" ] || [ "$SQLITE_JAR" -nt "$SQLITE_L
   unzip -p "$SQLITE_JAR" org/sqlite/native/Linux/aarch64/libsqlitejdbc.so > "$SQLITE_LIB_DIR/libsqlitejdbc.so"
   chmod 755 "$SQLITE_LIB_DIR/libsqlitejdbc.so"
 fi
-proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -b /data -b /system -b /system_ext -b /apex -b /vendor -b /odm -b /my_product \
+# Android 16 native graphics tests need ICU 76 even on newer Android hosts.
+# Use the matching Robolectric SDK data and expose it only inside PRoot.
+ICU_BINDS=()
+ICU_TARGET=/apex/com.android.i18n/etc/icu/icudt76l.dat
+ICU_SDK_VERSION=16-robolectric-13921718-2-i7
+ICU_SDK_JAR="$HOME/.m2/repository/org/robolectric/android-all-instrumented/$ICU_SDK_VERSION/android-all-instrumented-$ICU_SDK_VERSION.jar"
+if [ ! -r "$ICU_TARGET" ] && [ -r "$ICU_SDK_JAR" ]; then
+  ICU_DATA="$SQLITE_LIB_DIR/$ICU_SDK_VERSION.dat"
+  if [ ! -s "$ICU_DATA" ] || [ "$ICU_SDK_JAR" -nt "$ICU_DATA" ]; then
+    # Cache only successfully extracted data. Both paths are in this checkout's build directory.
+    ICU_TMP=$(mktemp "$SQLITE_LIB_DIR/icu76.XXXXXXXX")
+    test "$(realpath "$ICU_TMP")" = "$ICU_TMP"
+    test "$(realpath -m "$ICU_DATA")" = "$ICU_DATA"
+    if unzip -p "$ICU_SDK_JAR" icu/icudt76l.dat > "$ICU_TMP" && [ -s "$ICU_TMP" ]; then
+      mv -f -- "$ICU_TMP" "$ICU_DATA"
+    else
+      rm -f -- "$ICU_TMP"
+      echo 'Could not extract ICU 76 data from the Robolectric Android 16 SDK.' >&2
+      exit 1
+    fi
+  fi
+  ICU_BINDS=(-b "$ICU_DATA:$ICU_TARGET!")
+fi
+proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -b /data -b /system -b /system_ext -b /apex -b /vendor -b /odm -b /my_product "${ICU_BINDS[@]}" \
   -w /data/user/0/ai.antigem/files/home/xiaole-ai \
-  /bin/bash -c "export LC_ALL=C.UTF-8 LANG=C.UTF-8 JAVA_HOME=$JDK LD_LIBRARY_PATH=\$JAVA_HOME/lib:\$LD_LIBRARY_PATH; export JAVA_TOOL_OPTIONS='-Dorg.sqlite.lib.path=/data/user/0/ai.antigem/files/home/xiaole-ai/app/build/proot-sqlite -Dorg.sqlite.lib.name=libsqlitejdbc.so -Drobolectric.nativeruntime.enabled=false'; export GRADLE_USER_HOME=$GRADLE_HOME; export PATH=\$JAVA_HOME/bin:\$PATH; ./gradlew $*"
+  /bin/bash -c '
+    export LC_ALL=C.UTF-8 LANG=C.UTF-8 JAVA_HOME="$1"
+    export GRADLE_USER_HOME="$2"
+    export LD_LIBRARY_PATH="$JAVA_HOME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export JAVA_TOOL_OPTIONS="-Dorg.sqlite.lib.path=$3 -Dorg.sqlite.lib.name=libsqlitejdbc.so -Drobolectric.nativeruntime.enabled=false"
+    export PATH="$JAVA_HOME/bin:$PATH"
+    unset LD_PRELOAD
+    shift 3
+    exec ./gradlew "$@"
+  ' proot-gradle "$JDK" "$GRADLE_HOME" "$SQLITE_LIB_DIR" "$@"

@@ -42,7 +42,8 @@ internal object AgentToolRequirements {
             "get_current_location", "get_device_environment", "memory_get", "memory_write",
             "memory_search", "memory_source", "memory_remember", "memory_note", "memory_forget", "memory_navigate",
             "companion_life", "companion_plan", "companion_journal",
-            "companion_together", "companion_game",
+            "companion_together", "companion_game", "companion_creative",
+            "companion_together_session", "companion_screen_context", "companion_device_context",
             "character_memory_get", "character_memory_write",
             "skills_list", "skills_read", "skills_read_resource", "skills_list_curated",
             "skills_inspect_github", "skills_install_from_github",
@@ -63,7 +64,7 @@ internal object AgentToolRequirements {
             "search_media", "search_audio", "search_recordings", "search_files",
             "search_calendar_events", "search_contacts", "search_call_history", "search_messages",
             "search_downloads", "search_notes", "search_coloros_recordings",
-            "search_recording_summaries", "search_system_memories", "search_saved_places",
+            "search_recording_summaries",
             "search_qq_chat_images", "search_wechat_chat_images",
         )
         PersonalSearchTools.names.forEach { put(it, LocalToolRequirement(RootRequirement.REQUIRED, colorOs = true)) }
@@ -99,12 +100,7 @@ internal object AgentToolRequirements {
         ).forEach { (name, access) -> put(name, getValue(name).copy(systemAccess = access)) }
         listOf(
             "search_notes", "search_coloros_recordings", "search_recording_summaries",
-            "search_system_memories", "search_saved_places",
         ).forEach { name -> put(name, getValue(name).copy(colorOs = true)) }
-        // 系统记忆优先使用 Hook 桥接，框架失联时仍有独立的 Root 快照来源。
-        listOf("search_system_memories", "search_saved_places", "search_personal_orders").forEach { name ->
-            put(name, getValue(name).copy(lsposedRequirement = LsposedRequirement.OPTIONAL))
-        }
     }
 
     val toolNames: Set<String> get() = definitions.keys
@@ -163,8 +159,6 @@ internal object AgentToolRequirements {
                 })
                 button.put("description", "无障碍支持的系统按键；输入文本请使用 type_text。")
             }
-            "search_personal_orders" -> function.put("description",
-                "从用户已授权保存的通知历史检索外卖、购物、快递、票券和出行订单。")
         }
     }
 }

@@ -1,47 +1,47 @@
-<resources>
-    <!-- S02 待确认通知 -->
-    <string name="ui2_system_s02_title">需要你确认</string>
-    <string name="ui2_system_s02_action">去处理</string>
-    <string name="ui2_system_s02_risk_notice">支付或高风险不可逆操作需在应用内逐次核对，不会被自动通过。</string>
-    <string name="ui2_system_s02_channel">待确认通知</string>
-    <string name="ui2_system_s02_channel_desc">有决定需要你处理时提醒；不会代为允许或通过。</string>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <!-- S02 pending decision notification -->
+    <string name="ui2_system_s02_title">Needs your confirmation</string>
+    <string name="ui2_system_s02_action">Review</string>
+    <string name="ui2_system_s02_risk_notice">Payments and high-risk irreversible actions must be confirmed in the app one at a time. They are never approved automatically.</string>
+    <string name="ui2_system_s02_channel">Decision requests</string>
+    <string name="ui2_system_s02_channel_desc">Reminds you when a decision needs your attention; never approves or allows it for you.</string>
 
-    <!-- S05 唯一常驻聚合 -->
-    <string name="ui2_system_s05_title_single">1 件事在忙</string>
-    <string name="ui2_system_s05_title_multi">%1$d 件事在忙</string>
-    <string name="ui2_system_s05_title_stopping">%1$d 个任务正在停止…</string>
-    <string name="ui2_system_s05_summary_single">小乐正在处理这件事。</string>
-    <string name="ui2_system_s05_summary_multi">小乐正在同时处理 %1$d 件事。</string>
-    <string name="ui2_system_s05_summary_stopping">正在等待执行端确认，确认前不会显示为已停止。</string>
-    <string name="ui2_system_s05_run_running">执行中</string>
-    <string name="ui2_system_s05_run_generic">任务 %1$d</string>
-    <string name="ui2_system_s05_stopping">停止中…</string>
-    <string name="ui2_system_s05_stopped">已停止</string>
-    <string name="ui2_system_s05_stop_run">停止</string>
-    <string name="ui2_system_s05_stop_all">停止全部（%1$d 项）</string>
-    <string name="ui2_system_s05_impact">将停止全部 %1$d 个任务及其在途动作，影响范围包含后续步骤。</string>
-    <string name="ui2_system_s05_impact_partial">将停止其余任务；共 %1$d 个任务，其中 %2$d 个正在停止。</string>
+    <!-- S05 single ongoing aggregate -->
+    <string name="ui2_system_s05_title_single">1 thing in progress</string>
+    <string name="ui2_system_s05_title_multi">%1$d things in progress</string>
+    <string name="ui2_system_s05_title_stopping">Stopping %1$d tasks…</string>
+    <string name="ui2_system_s05_summary_single">Xiaole is working on this.</string>
+    <string name="ui2_system_s05_summary_multi">Xiaole is working on %1$d things at once.</string>
+    <string name="ui2_system_s05_summary_stopping">Waiting for the executor to confirm; nothing is shown as stopped before that.</string>
+    <string name="ui2_system_s05_run_running">Running</string>
+    <string name="ui2_system_s05_run_generic">Task %1$d</string>
+    <string name="ui2_system_s05_stopping">Stopping…</string>
+    <string name="ui2_system_s05_stopped">Stopped</string>
+    <string name="ui2_system_s05_stop_run">Stop</string>
+    <string name="ui2_system_s05_stop_all">Stop all (%1$d)</string>
+    <string name="ui2_system_s05_impact">Stops all %1$d tasks and their in-flight actions, including remaining steps.</string>
+    <string name="ui2_system_s05_impact_partial">Stops the remaining tasks; %1$d total, %2$d already stopping.</string>
 
-    <!-- D12 通知不可用兜底条 -->
-    <string name="ui2_system_d12_denied">小乐在后台工作，通知已关闭</string>
-    <string name="ui2_system_d12_dismissed">小乐在后台工作，通知被划掉</string>
-    <string name="ui2_system_d12_action_enable">去开启</string>
-    <string name="ui2_system_d12_action_open">打开小乐</string>
-    <string name="ui2_system_d12_retained">完成结果已保存在应用内，不会丢失。</string>
+    <!-- D12 notification fallback bar -->
+    <string name="ui2_system_d12_denied">Xiaole is working in the background, but notifications are off</string>
+    <string name="ui2_system_d12_dismissed">Xiaole is working in the background, but the notification was dismissed</string>
+    <string name="ui2_system_d12_action_enable">Turn on</string>
+    <string name="ui2_system_d12_action_open">Open Xiaole</string>
+    <string name="ui2_system_d12_retained">Completed results are kept in the app and will not be lost.</string>
 
-    <!-- S06 悬浮助手 -->
-    <string name="ui2_system_s06_pending_title">待你决定</string>
-    <string name="ui2_system_s06_pending_empty">暂无待确认</string>
-    <string name="ui2_system_s06_current_title">当前任务</string>
-    <string name="ui2_system_s06_current_empty">当前没有运行中的任务</string>
-    <string name="ui2_system_s06_permission_title">权限</string>
-    <string name="ui2_system_s06_permission_overlay">悬浮窗</string>
-    <string name="ui2_system_s06_permission_mic">麦克风</string>
-    <string name="ui2_system_s06_permission_notifications">通知</string>
-    <string name="ui2_system_s06_permission_missing">未开启</string>
-    <string name="ui2_system_s06_action_enable">去开启</string>
-    <string name="ui2_system_s06_sending">正在创建任务…</string>
-    <string name="ui2_system_s06_created">已创建任务</string>
-    <string name="ui2_system_s06_waiting">已创建任务，等待处理</string>
-    <string name="ui2_system_s06_failed">任务创建失败：%1$s</string>
+    <!-- S06 floating assistant -->
+    <string name="ui2_system_s06_pending_title">Waiting for you</string>
+    <string name="ui2_system_s06_pending_empty">Nothing to confirm</string>
+    <string name="ui2_system_s06_current_title">Current task</string>
+    <string name="ui2_system_s06_current_empty">No task is running</string>
+    <string name="ui2_system_s06_permission_title">Permissions</string>
+    <string name="ui2_system_s06_permission_overlay">Overlay</string>
+    <string name="ui2_system_s06_permission_mic">Microphone</string>
+    <string name="ui2_system_s06_permission_notifications">Notifications</string>
+    <string name="ui2_system_s06_permission_missing">Not enabled</string>
+    <string name="ui2_system_s06_action_enable">Turn on</string>
+    <string name="ui2_system_s06_sending">Creating task…</string>
+    <string name="ui2_system_s06_created">Task created</string>
+    <string name="ui2_system_s06_waiting">Task created, waiting to run</string>
+    <string name="ui2_system_s06_failed">Could not create task: %1$s</string>
 </resources>

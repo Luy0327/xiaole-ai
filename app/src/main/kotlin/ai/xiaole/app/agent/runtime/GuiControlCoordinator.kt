@@ -89,6 +89,12 @@ internal class GuiControlCoordinator {
             if (closed) binding.close() else cancellationBinding = binding
         }
 
+        /** Non-blocking proof that a published observation generation is still this active GUI owner. */
+        fun isCurrentGeneration(value: Long): Boolean = lock.withLock {
+            owner === this && !closed && !controller.isCancelled &&
+                !userPauseRequested && !releaseRequested && generation == value
+        }
+
         fun <T> withAction(block: (generation: Long) -> T): T {
             controller.throwIfCancelled()
             val queued = lock.withLock {

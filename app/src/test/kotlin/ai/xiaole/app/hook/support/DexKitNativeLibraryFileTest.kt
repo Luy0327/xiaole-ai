@@ -1,6 +1,8 @@
 package ai.xiaole.app.hook.support
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermission
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertArrayEquals
@@ -8,6 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -24,7 +27,7 @@ class DexKitNativeLibraryFileTest {
         val library = DexKitNativeLibraryFile.extract(apk.path, cache, listOf("x86_64", "arm64-v8a"))
 
         assertEquals("library64", library.readText())
-        assertFalse(library.canWrite())
+        assertNoWriteBits(library)
         assertEquals(library, DexKitNativeLibraryFile.extract(apk.path, cache, listOf("arm64-v8a")))
     }
 
@@ -64,7 +67,7 @@ class DexKitNativeLibraryFileTest {
         val repaired = DexKitNativeLibraryFile.extract(apk.path, cache, listOf("arm64-v8a"))
 
         assertArrayEquals("library-one".toByteArray(), repaired.readBytes())
-        assertFalse(repaired.canWrite())
+        assertNoWriteBits(repaired)
         assertEquals(listOf("libdexkit.so"), repaired.parentFile!!.list()!!.toList())
     }
 
@@ -88,6 +91,16 @@ class DexKitNativeLibraryFileTest {
         assertEquals("not_found", nativeLoadFailureReason(UnsatisfiedLinkError("couldn't find /private/file")))
         assertEquals("jni_binding", nativeLoadFailureReason(UnsatisfiedLinkError("No implementation found for method")))
         assertEquals("linker_error", nativeLoadFailureReason(UnsatisfiedLinkError("/private/file unknown failure")))
+    }
+
+    private fun assertNoWriteBits(file: File) {
+        val writable = setOf(
+            PosixFilePermission.OWNER_WRITE,
+            PosixFilePermission.GROUP_WRITE,
+            PosixFilePermission.OTHERS_WRITE,
+        )
+        val permissions = Files.getPosixFilePermissions(file.toPath())
+        assertTrue("permissions=$permissions", permissions.intersect(writable).isEmpty())
     }
 
     private fun apk(vararg libraries: Pair<String, String>): File =

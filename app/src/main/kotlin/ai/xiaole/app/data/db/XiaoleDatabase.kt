@@ -27,6 +27,8 @@ import ai.xiaole.app.data.db.companion.CompanionRelationshipEntity
 import ai.xiaole.app.data.db.companion.CompanionAnniversaryEntity
 import ai.xiaole.app.data.db.companion.CompanionProactiveLogEntity
 import ai.xiaole.app.data.db.memory.MemorySourceEntity
+import ai.xiaole.app.data.db.memory.MemorySourceSyncStateEntity
+import ai.xiaole.app.data.db.memory.ForgottenMemorySourceEntity
 
 @Database(
     entities = [
@@ -49,6 +51,8 @@ import ai.xiaole.app.data.db.memory.MemorySourceEntity
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
         MemorySourceEntity::class,
+        MemorySourceSyncStateEntity::class,
+        ForgottenMemorySourceEntity::class,
         MemoryAtomEntity::class,
         MemoryAtomRevisionEntity::class,
         MemoryAtomEvidenceEntity::class,
@@ -66,7 +70,7 @@ import ai.xiaole.app.data.db.memory.MemorySourceEntity
         CompanionLifeEventEntity::class,
         MemoryInjectionLogEntity::class,
     ],
-    version = 40,
+    version = 41,
     exportSchema = false,
 )
 internal abstract class XiaoleDatabase : RoomDatabase() {
@@ -128,6 +132,7 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
                         MIGRATION_37_38,
                         MIGRATION_38_39,
                         MIGRATION_39_40,
+                        MIGRATION_40_41,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
@@ -587,6 +592,47 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
         internal val MIGRATION_39_40 = Migration(39, 40) { database ->
             database.execSQL(
                 "ALTER TABLE companion_relationships ADD COLUMN boundary TEXT NOT NULL DEFAULT ''"
+            )
+        }
+
+        internal val MIGRATION_40_41 = Migration(40, 41) { database ->
+            database.execSQL(
+                "CREATE TABLE memory_sources_new (" +
+                    "source_id TEXT NOT NULL PRIMARY KEY, owner_key TEXT NOT NULL, " +
+                    "source_type TEXT NOT NULL, source_key TEXT NOT NULL, conversation_id TEXT, message_id TEXT, " +
+                    "speaker TEXT NOT NULL, content TEXT NOT NULL, content_hash TEXT NOT NULL, " +
+                    "occurred_at INTEGER, captured_at INTEGER NOT NULL, extracted_at INTEGER, " +
+                    "superseded_at INTEGER, metadata_json TEXT NOT NULL)"
+            )
+            database.execSQL(
+                "INSERT INTO memory_sources_new (source_id, owner_key, source_type, source_key, conversation_id, " +
+                    "message_id, speaker, content, content_hash, occurred_at, captured_at, superseded_at, metadata_json) " +
+                    "SELECT source_id, owner_key, 'xiaole_conversation', " +
+                    "length(CAST(conversation_id AS BLOB)) || ':' || conversation_id || message_id, " +
+                    "conversation_id, message_id, speaker, content, content_hash, occurred_at, occurred_at, " +
+                    "superseded_at, metadata_json FROM memory_sources"
+            )
+            database.execSQL("DROP TABLE memory_sources")
+            database.execSQL("ALTER TABLE memory_sources_new RENAME TO memory_sources")
+            database.execSQL(
+                "CREATE UNIQUE INDEX index_memory_sources_owner_key_source_type_source_key_content_hash " +
+                    "ON memory_sources(owner_key, source_type, source_key, content_hash)"
+            )
+            database.execSQL(
+                "CREATE INDEX index_memory_sources_conversation_id_message_id ON memory_sources(conversation_id, message_id)"
+            )
+            database.execSQL(
+                "CREATE INDEX index_memory_sources_owner_key_occurred_at ON memory_sources(owner_key, occurred_at)"
+            )
+            database.execSQL(
+                "CREATE TABLE memory_source_sync_state (owner_key TEXT NOT NULL, source_type TEXT NOT NULL, " +
+                    "enabled INTEGER NOT NULL DEFAULT 0, auto_accept INTEGER NOT NULL DEFAULT 0, cursor_json TEXT, " +
+                    "last_sync_at INTEGER, status TEXT NOT NULL, error_code TEXT, updated_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(owner_key, source_type))"
+            )
+            database.execSQL(
+                "CREATE TABLE memory_forgotten_sources (owner_key TEXT NOT NULL, source_type TEXT NOT NULL, " +
+                    "source_key TEXT NOT NULL, PRIMARY KEY(owner_key, source_type, source_key))"
             )
         }
 

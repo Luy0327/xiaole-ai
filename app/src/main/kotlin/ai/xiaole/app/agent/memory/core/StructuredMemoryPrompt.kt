@@ -98,7 +98,12 @@ internal object StructuredMemoryPrompt {
         }
         if (block.isBlank()) return projected
         val targetIndex = (projected.length() - 1 downTo 0).firstOrNull { index ->
-            projected.optJSONObject(index)?.optString("role") == "user"
+            val message = projected.optJSONObject(index) ?: return@firstOrNull false
+            if (message.optString("role") != "user") return@firstOrNull false
+            // 瞬态消息不是当前用户请求：上下文压力提示与屏幕观察都不能承载检索块。
+            if (message.optBoolean("_xiaole_context_notice")) return@firstOrNull false
+            if (message.optBoolean("_xiaole_observation")) return@firstOrNull false
+            true
         } ?: return projected
         val target = projected.getJSONObject(targetIndex)
         val content = target.opt("content")

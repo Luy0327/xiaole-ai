@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
   <string name="character_library_title">Characters</string>
   <string name="character_library_search_hint">Search by name or tag</string>
   <string name="character_library_empty_title">No characters yet</string>

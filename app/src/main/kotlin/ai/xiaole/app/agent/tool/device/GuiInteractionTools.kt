@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.Display
 import ai.xiaole.app.agent.device.RootShellDeviceController
 import ai.xiaole.app.agent.model.AgentScreenObservationContract
+import ai.xiaole.app.agent.companion.screen.CompanionScreenContextCache
 import ai.xiaole.app.agent.model.provider.AgentModelClient
 import ai.xiaole.app.agent.overlay.AgentHapticFeedback
 import ai.xiaole.app.agent.overlay.AgentOverlayClearance
@@ -42,13 +43,19 @@ internal class GuiInteractionTools(
     private val setActiveDisplayId: (Int) -> Unit,
     private val isClosed: () -> Boolean,
     private val checkCancellation: () -> Unit,
+    private val isScreenObservationGenerationCurrent: (Long) -> Boolean = { false },
 ) {
 
     private val publishedObservation = AtomicReference(PublishedObservation())
+    private val screenContextCache = CompanionScreenContextCache(isScreenObservationGenerationCurrent)
 
     fun clearObservation() {
         publishedObservation.set(PublishedObservation())
+        screenContextCache.clear()
     }
+
+    /** Read-only current-run context. It never captures a new frame or reads rendered observation content. */
+    fun screenCollaborationContext(): JSONObject = screenContextCache.read()
 
     fun matchesGeneration(generation: Long): Boolean =
         publishedObservation.get().generation == generation
@@ -58,19 +65,52 @@ internal class GuiInteractionTools(
         val startedAt = SystemClock.elapsedRealtime()
         val options = AgentScreenObservationContract.resolve(args)
         val displayId = currentActiveDisplayId()
-        val observation = screenObservationProvider?.invoke(options)
-            ?: deviceController.observe(
-                includeScreenshot = options.includeScreenshot,
-                includeUiTree = options.includeUiTree,
-                maxNodes = options.maxNodes,
-                displayId = displayId,
-            )
+        val observation = try {
+            screenObservationProvider?.invoke(options)
+                ?: deviceController.observe(
+                    includeScreenshot = options.includeScreenshot,
+                    includeUiTree = options.includeUiTree,
+                    maxNodes = options.maxNodes,
+                    displayId = displayId,
+                )
+        } catch (throwable: Throwable) {
+            clearObservation()
+            throw throwable
+        }
+        val successful = runCatching { JSONObject(observation.content).optBoolean("ok", false) }
+            .getOrDefault(false)
+        val dimensions = observation.coordinateSpace?.let { it.screenWidth to it.screenHeight }
+            ?: runCatching { deviceController.screenDimensions(displayId) }.getOrDefault(0 to 0)
         publishObservation(
             PublishedObservation(
                 elements = observation.elementObservation,
                 coordinateSpace = observation.coordinateSpace,
-                generation = generation.takeIf { JSONObject(observation.content).optBoolean("ok") },
+                generation = generation.takeIf { successful },
             ),
+        )
+        screenContextCache.replace(
+            generation = generation,
+            successful = successful,
+            canvas = if (CanvasRoutingPolicy.isVirtualDisplay(displayId)) {
+                CompanionScreenContextCache.Canvas.VIRTUAL
+            } else {
+                CompanionScreenContextCache.Canvas.MAIN
+            },
+            displayId = displayId,
+            screenWidth = dimensions.first,
+            screenHeight = dimensions.second,
+            foregroundAppPresent = !observation.elementObservation?.packageName.isNullOrBlank(),
+            observationSource = observation.elementObservation?.source?.let { source ->
+                when (source) {
+                    RootShellDeviceController.ElementSource.ACCESSIBILITY ->
+                        CompanionScreenContextCache.ObservationSource.ACCESSIBILITY
+                    RootShellDeviceController.ElementSource.UIAUTOMATOR ->
+                        CompanionScreenContextCache.ObservationSource.UIAUTOMATOR
+                }
+            },
+            uiTreeAvailable = observation.elementObservation != null,
+            screenshotRequested = options.includeScreenshot,
+            screenshotAvailable = observation.image != null,
         )
         logger.debug {
             "Agent local tool action=observe_screen outcome=completed " +
@@ -92,6 +132,8 @@ internal class GuiInteractionTools(
      */
     fun afterAction(raw: String): AgentModelClient.ToolResult {
         checkCancellation()
+        // Any attempted GUI action makes this metadata stale, even if the action result is uncertain.
+        screenContextCache.clear()
         val result = runCatching { JSONObject(raw) }.getOrNull()
         if (result == null || !result.optBoolean("ok")) return AgentModelClient.ToolResult(raw)
         val before = publishedObservation.get().elements

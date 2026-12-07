@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <!-- List screen & health banner -->
     <string name="scheduled_section_quick_start">Quick start</string>
     <string name="scheduled_empty_hint">Scheduled tasks run silently in the background and only notify you when there is something worth your attention. You can also tell Xiaole AI directly in chat, e.g. \"Summarize today\'s important notifications every night at 10 PM.\"</string>

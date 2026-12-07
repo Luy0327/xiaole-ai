@@ -31,6 +31,19 @@ class StructuredMemoryPromptTest {
     }
 
     @Test
+    fun transientUserMessagesNeverCarryTheRecallBlock() {
+        val source = JSONArray()
+            .put(JSONObject().put("role", "user").put("content", "原问题"))
+            .put(JSONObject().put("role", "assistant").put("content", "好的"))
+            .put(JSONObject().put("role", "user").put("content", "屏幕观察").put("_xiaole_observation", true))
+            .put(JSONObject().put("role", "user").put("content", "[上下文提示] 已使用约 65%").put("_xiaole_context_notice", true))
+        val projected = StructuredMemoryPrompt.attachToCurrentUserMessage(source, "检索块")
+        assertTrue(projected.getJSONObject(0).getString("content").contains("检索块"))
+        assertEquals("[上下文提示] 已使用约 65%", projected.getJSONObject(3).getString("content"))
+        assertEquals("屏幕观察", projected.getJSONObject(2).getString("content"))
+    }
+
+    @Test
     fun lowConfidenceFactsGoToUncertainImpressions() {
         val context = StructuredMemoryPrompt.build(
             owner = MemoryOwnerKey.Assistant,

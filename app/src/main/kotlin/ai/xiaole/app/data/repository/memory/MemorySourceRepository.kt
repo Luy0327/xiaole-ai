@@ -10,6 +10,8 @@ import ai.xiaole.app.agent.memory.core.MemoryOwners
 import ai.xiaole.app.agent.memory.core.MemorySensitiveContent
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.db.memory.MemorySourceEntity
+import ai.xiaole.app.data.db.memory.MemorySourceType
+import ai.xiaole.app.data.db.memory.MemorySourceSyncStateEntity
 import android.content.Context
 import androidx.room.withTransaction
 import java.security.MessageDigest
@@ -22,6 +24,58 @@ internal class MemorySourceRepository(
     private val database: XiaoleDatabase,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    suspend fun ingestPage(
+        expected: MemorySourceSyncStateEntity,
+        page: MemorySourcePage,
+    ): MemorySourcePageCommit? {
+        require(expected.sourceType != MemorySourceType.XIAOLE_CONVERSATION.wire)
+        require(page.records.size <= 50 && (page.nextCursor?.length ?: 0) <= 2_048)
+        require(page.records.sumOf { it.content.toByteArray(Charsets.UTF_8).size.toLong() } <= 240 * 1024)
+        require(page.records.all { it.sourceKey.isNotBlank() && it.sourceKey.length <= 256 })
+        val dao = database.memoryDao()
+        return database.withTransaction {
+            if (!expected.enabled || dao.sourceSyncState(expected.ownerKey, expected.sourceType) != expected) {
+                return@withTransaction null
+            }
+            var added = 0
+            val now = clock()
+            for (record in page.records) {
+                val content = record.content.trim()
+                if (content.isBlank() || content.length > 4_000 || MemorySensitiveContent.contains(content)) continue
+                val key = sha256(record.sourceKey)
+                if (dao.isSourceForgotten(expected.ownerKey, expected.sourceType, key)) continue
+                val hash = sha256(content)
+                val versions = dao.sourcesByIdentity(expected.ownerKey, expected.sourceType, key)
+                if (versions.any { it.supersededAt == null && it.contentHash == hash }) continue
+                dao.supersedeExternalSources(expected.ownerKey, expected.sourceType, key, now)
+                val existing = versions.firstOrNull { it.contentHash == hash }
+                if (existing != null) {
+                    dao.reactivateSource(existing.sourceId)
+                } else {
+                    dao.insertSource(
+                        MemorySourceEntity(
+                            sourceId = "src-" + sha256("${expected.ownerKey}\u0000${expected.sourceType}\u0000$key\u0000$hash"),
+                            ownerKey = expected.ownerKey,
+                            sourceType = expected.sourceType,
+                            sourceKey = key,
+                            conversationId = null,
+                            messageId = null,
+                            speaker = "external",
+                            content = content,
+                            contentHash = hash,
+                            occurredAt = record.occurredAt,
+                            capturedAt = now,
+                        ),
+                    )
+                }
+                added++
+            }
+            val next = expected.copy(cursorJson = page.nextCursor, updatedAt = maxOf(now, expected.updatedAt + 1))
+            dao.upsertSourceSyncState(next)
+            MemorySourcePageCommit(next, added)
+        }
+    }
+
     suspend fun ownerForConversation(conversationId: String): MemoryOwnerKey? =
         database.conversationDao().roleplayJson(conversationId)
             ?.let(MemoryOwners::forRoleplayJson)
@@ -57,12 +111,15 @@ internal class MemorySourceRepository(
                 val source = MemorySourceEntity(
                     sourceId = sourceId(owner, conversationId, message.id, hash),
                     ownerKey = ownerKey,
+                    sourceType = MemorySourceType.XIAOLE_CONVERSATION.wire,
+                    sourceKey = conversationSourceKey(conversationId, message.id),
                     conversationId = conversationId,
                     messageId = message.id,
                     speaker = message.type,
                     content = content,
                     contentHash = hash,
                     occurredAt = now,
+                    capturedAt = now,
                 )
                 val rowId = database.memoryDao().insertSourceIgnore(source)
                 if (rowId != -1L) {
@@ -93,12 +150,15 @@ internal class MemorySourceRepository(
         val source = MemorySourceEntity(
             sourceId = sourceId(owner, conversationId, messageId, hash),
             ownerKey = ownerKey,
+            sourceType = MemorySourceType.XIAOLE_CONVERSATION.wire,
+            sourceKey = conversationSourceKey(conversationId, message.id),
             conversationId = conversationId,
             messageId = messageId,
             speaker = message.type,
             content = message.content,
             contentHash = hash,
             occurredAt = now,
+            capturedAt = now,
         )
         val rowId = database.memoryDao().insertSourceIgnore(source)
         if (rowId == -1L) {
@@ -124,6 +184,9 @@ internal class MemorySourceRepository(
     }
 
     companion object {
+        private fun conversationSourceKey(conversationId: String, messageId: String): String =
+            "${conversationId.toByteArray(Charsets.UTF_8).size}:$conversationId$messageId"
+
         fun get(context: Context): MemorySourceRepository =
             MemorySourceRepository(XiaoleDatabase.get(context.applicationContext))
 

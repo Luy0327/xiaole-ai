@@ -10,10 +10,17 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+internal enum class MemorySourceType(val wire: String) {
+    XIAOLE_CONVERSATION("xiaole_conversation"),
+    XIAOBU_MEMORY("xiaobu_memory"),
+    XIAOBU_ORDER("xiaobu_order"),
+    XIAOBU_PLACE("xiaobu_place"),
+}
+
 @Entity(
     tableName = "memory_sources",
     indices = [
-        Index(value = ["owner_key", "conversation_id", "message_id", "content_hash"], unique = true),
+        Index(value = ["owner_key", "source_type", "source_key", "content_hash"], unique = true),
         Index(value = ["conversation_id", "message_id"]),
         Index(value = ["owner_key", "occurred_at"]),
     ],
@@ -22,14 +29,38 @@ internal data class MemorySourceEntity(
     @PrimaryKey
     @ColumnInfo(name = "source_id") val sourceId: String,
     @ColumnInfo(name = "owner_key") val ownerKey: String,
-    @ColumnInfo(name = "conversation_id") val conversationId: String,
-    @ColumnInfo(name = "message_id") val messageId: String,
+    @ColumnInfo(name = "source_type") val sourceType: String,
+    @ColumnInfo(name = "source_key") val sourceKey: String,
+    @ColumnInfo(name = "conversation_id") val conversationId: String?,
+    @ColumnInfo(name = "message_id") val messageId: String?,
     val speaker: String,
     val content: String,
     @ColumnInfo(name = "content_hash") val contentHash: String,
-    @ColumnInfo(name = "occurred_at") val occurredAt: Long,
+    @ColumnInfo(name = "occurred_at") val occurredAt: Long?,
+    @ColumnInfo(name = "captured_at") val capturedAt: Long,
+    @ColumnInfo(name = "extracted_at") val extractedAt: Long? = null,
     @ColumnInfo(name = "superseded_at") val supersededAt: Long? = null,
     @ColumnInfo(name = "metadata_json") val metadataJson: String = "{}",
+)
+
+@Entity(tableName = "memory_forgotten_sources", primaryKeys = ["owner_key", "source_type", "source_key"])
+internal data class ForgottenMemorySourceEntity(
+    @ColumnInfo(name = "owner_key") val ownerKey: String,
+    @ColumnInfo(name = "source_type") val sourceType: String,
+    @ColumnInfo(name = "source_key") val sourceKey: String,
+)
+
+@Entity(tableName = "memory_source_sync_state", primaryKeys = ["owner_key", "source_type"])
+internal data class MemorySourceSyncStateEntity(
+    @ColumnInfo(name = "owner_key") val ownerKey: String,
+    @ColumnInfo(name = "source_type") val sourceType: String,
+    @ColumnInfo(defaultValue = "0") val enabled: Boolean = false,
+    @ColumnInfo(name = "auto_accept", defaultValue = "0") val autoAccept: Boolean = false,
+    @ColumnInfo(name = "cursor_json") val cursorJson: String? = null,
+    @ColumnInfo(name = "last_sync_at") val lastSyncAt: Long? = null,
+    val status: String = "idle",
+    @ColumnInfo(name = "error_code") val errorCode: String? = null,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
 
 @Entity(

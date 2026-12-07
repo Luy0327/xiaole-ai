@@ -37,7 +37,7 @@ class ToolCapabilityProjectionTest {
         assertTrue(visibleOnCurrentDevice("observe_screen", false, false))
         assertTrue(visibleOnCurrentDevice("search_notification_history", false, false))
         assertEquals(RootRequirement.PARTIAL, toolCardRequirement("terminal").rootRequirement)
-        assertFalse(visibleOnCurrentDevice("search_coloros_memories", true, false))
+        assertFalse(visibleOnCurrentDevice("search_coloros_recordings", true, false))
     }
 
     @Test fun missingOrdinaryPermissionOpensPermissionsBeforePartialRootBenefits() {
@@ -48,7 +48,7 @@ class ToolCapabilityProjectionTest {
         assertEquals(AgentToolsAction.OpenWebToolsSettings, toolCardAction("web_search", capabilities))
         assertEquals(AgentToolsAction.OpenWebToolsSettings, toolCardAction("fetch_url", capabilities))
         assertEquals(AgentToolsAction.OpenEnhancements,
-            toolCardAction("search_coloros_memories", capabilities.copy(rootAvailable = true, colorOs = false)))
+            toolCardAction("search_coloros_recordings", capabilities.copy(rootAvailable = true, colorOs = false)))
     }
 
     @Test(expected = IllegalArgumentException::class)

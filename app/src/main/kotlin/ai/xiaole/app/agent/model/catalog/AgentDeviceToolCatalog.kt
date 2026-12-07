@@ -226,9 +226,7 @@ internal object AgentDeviceToolCatalog {
             .put(searchFunction("search_notes", "按标题、正文或时间查询便签，优先原始来源。原始接口暂不可读时返回明确标记的历史索引；需要最新状态时设置 current_only=true。"))
             .put(searchFunction("search_coloros_recordings", "检索 ColorOS 录音应用中的普通录音和通话录音，返回名称、时长、类型和文件路径。"))
             .put(searchFunction("search_recording_summaries", "检索 ColorOS 录音关联的转写摘要和便签内容。仅在录音应用生成过摘要时可用。"))
-            .put(searchFunction("search_system_memories", "查询系统记忆的历史索引、摘要和原文。账单、行程等结构化信息使用对应领域查询；不读取 Agent 自己的 MEMORY.md。"))
-            .put(searchFunction("search_saved_places", "检索系统记忆中保存或识别的地点。"))
-            .put(searchFunction("search_personal_orders", "检索系统记忆中识别的外卖、购物、快递、票券和出行订单。"))
+            .put(searchFunction("search_personal_orders", "从已授权的通知历史中检索外卖、购物、快递、票券和出行订单。"))
             .put(searchFunction("search_qq_chat_images", "检索 QQ 聊天图片缓存，返回最近文件的时间、大小、类型和私有路径。仅在安装 QQ 且缓存仍存在时可用。"))
             .put(searchFunction("search_wechat_chat_images", "检索微信聊天图片缓存，返回最近文件的时间、大小和私有路径。仅在安装微信且缓存仍存在时可用。"))
     }
@@ -288,7 +286,7 @@ internal object AgentDeviceToolCatalog {
         function(
             name,
             description,
-            if (name in setOf("search_notes", "search_system_memories", "search_calendar_events", "search_media", "search_files")) {
+            if (name in setOf("search_notes", "search_calendar_events", "search_media", "search_files")) {
                 AgentPersonalSearchToolCatalog.searchProperties().also { properties ->
                     if (name == "search_notes") properties.put("current_only", boolean("仅使用当前原始便签来源，不回退历史索引"))
                     if (name in setOf("search_media", "search_files")) properties.put("match", enumString("name 查当前文件名；content 查历史内容索引", "name", "content"))

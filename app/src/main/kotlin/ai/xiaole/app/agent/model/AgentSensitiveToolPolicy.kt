@@ -1,11 +1,15 @@
 package ai.xiaole.app.agent.model
 
+import ai.xiaole.app.agent.context.PersonalSearchTools
 import ai.xiaole.app.agent.model.catalog.AgentPhoneToolCatalog
 
 /** 标记原始参数或结果不得进入持久会话的工具。 */
 internal object AgentSensitiveToolPolicy {
-    fun isSensitive(toolName: String): Boolean =
-        toolName.startsWith("mcp_") || toolName in sensitiveTools || toolName in ai.xiaole.app.agent.context.PersonalSearchTools.names || toolName in AgentPhoneToolCatalog.names
+    fun isSensitive(toolName: String): Boolean {
+        val canonicalName = PersonalSearchTools.canonical(toolName)
+        return toolName.startsWith("mcp_") || canonicalName in sensitiveTools ||
+            canonicalName in PersonalSearchTools.names || canonicalName in AgentPhoneToolCatalog.names
+    }
 
     private val sensitiveTools = setOf(
         "get_setting",
@@ -31,11 +35,9 @@ internal object AgentSensitiveToolPolicy {
         "search_call_history",
         "search_messages",
         "search_downloads",
-        "search_coloros_notes",
         "search_notes",
         "search_coloros_recordings",
         "search_recording_summaries",
-        "search_coloros_memories",
         "search_system_memories",
         "search_saved_places",
         "search_personal_orders",
@@ -51,5 +53,9 @@ internal object AgentSensitiveToolPolicy {
         "memory_forget",
         "character_memory_get",
         "character_memory_write",
+        "companion_device_context",
+        "companion_screen_context",
+        "companion_creative",
+        "companion_together_session",
     )
 }

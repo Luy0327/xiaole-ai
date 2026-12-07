@@ -89,6 +89,10 @@ sealed interface AgentMemoryAction {
     data class AcceptProposal(val proposalId: String) : AgentMemoryAction
     data class RejectProposal(val proposalId: String) : AgentMemoryAction
     data class ForgetStructuredFact(val atomId: String, val revision: Int) : AgentMemoryAction
+    data class ConfigureExternalSource(val type: String, val enabled: Boolean? = null, val autoAccept: Boolean? = null) : AgentMemoryAction
+    data object SyncExternalSources : AgentMemoryAction
+    data class ForgetExternalSource(val sourceId: String) : AgentMemoryAction
+    data object ForgetExternalAdapter : AgentMemoryAction
     data object DismissNotice : AgentMemoryAction
 }
 

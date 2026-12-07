@@ -17,7 +17,11 @@ class AgentToolRequirementsTest {
         val tools = catalog(root = true)
             .also { CharacterMemoryTools.appendSchemas(it) }
             .also { ImageGenToolCatalog.appendTo(it) }
-        val executionOnly = setOf("input_text", "replace_text", "clear_text", "paste_text")
+        val executionOnly = setOf(
+            "input_text", "replace_text", "clear_text", "paste_text",
+            // Retained only for old transcripts; vendor memory is no longer exposed to new runs.
+            "search_system_memories", "search_saved_places",
+        )
         assertEquals(AgentToolRequirements.toolNames - executionOnly, tools.names())
         executionOnly.forEach { name -> assertFalse("$name 仅保留执行兼容，不再向模型暴露", name in tools.names()) }
         assertEquals(tools.length(), tools.names().size)
@@ -70,7 +74,8 @@ class AgentToolRequirementsTest {
         assertEquals("DEVICE_UNSUPPORTED", restricted.copy(rootAvailable = true).unavailableCode("search_coloros_notes"))
         assertEquals(null, restricted.copy(notificationsAllowed = true).unavailableCode("recent_notifications"))
         assertEquals("NOTIFICATION_ACCESS_REQUIRED", restricted.copy(rootAvailable = true).unavailableCode("search_personal_orders"))
-        assertEquals(null, restricted.copy(rootAvailable = true, colorOs = true).unavailableCode("search_personal_orders"))
+        assertEquals("NOTIFICATION_ACCESS_REQUIRED", restricted.copy(rootAvailable = true, colorOs = true)
+            .unavailableCode("search_personal_orders"))
         assertEquals(null, restricted.copy(accessibilityAvailable = true).unavailableCode("observe_screen"))
         assertEquals(null, restricted.copy(accessibilityRecoveryAvailable = true).unavailableCode("observe_screen"))
     }
@@ -83,12 +88,9 @@ class AgentToolRequirementsTest {
     }
 
     @Test
-    fun frameworkConnectionDoesNotGrantRootAndRootSnapshotDoesNotRequireFramework() {
-        assertEquals(LsposedRequirement.OPTIONAL, AgentToolRequirements.find("search_coloros_memories")?.lsposedRequirement)
-        assertEquals("ROOT_REQUIRED", AgentToolCapabilities(rootAvailable = false, lsposedAvailable = true)
-            .unavailableCode("search_coloros_memories"))
-        assertEquals(null, AgentToolCapabilities(rootAvailable = true, lsposedAvailable = false)
-            .unavailableCode("search_coloros_memories"))
+    fun vendorMemoryToolsAreNoLongerPublishedToNewRuns() {
+        assertEquals(null, AgentToolRequirements.find("search_system_memories"))
+        assertEquals(null, AgentToolRequirements.find("search_saved_places"))
     }
 
     @Test

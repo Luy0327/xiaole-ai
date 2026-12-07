@@ -30,8 +30,94 @@ internal object ColorOsMemoryDatabaseQuery {
             toolName = "search_personal_orders",
         )
         ColorOsMemoryBridgeProtocol.OPERATION_PLACES -> searchPlaces(database, args)
+        ColorOsMemoryBridgeProtocol.OPERATION_EXPORT_PAGE -> exportPage(database, args)
         else -> error("COLOROS_MEMORY_OPERATION_UNSUPPORTED", "不支持的 ColorOS 系统记忆查询")
     }
+
+    private fun exportPage(database: ColorOsMemoryReadDatabase, args: JSONObject): String {
+        val columns = database.tableColumns(MEMORIES_TABLE)
+        if ("memory_id" !in columns) return error("COLOROS_MEMORY_SCHEMA_UNSUPPORTED", "当前小布记忆版本不支持导入")
+        val type = args.optString("source_type")
+        if (type !in setOf("xiaobu_memory", "xiaobu_order", "xiaobu_place")) {
+            return error("COLOROS_MEMORY_OPERATION_UNSUPPORTED", "不支持的来源类型")
+        }
+        val after = args.optString("cursor")
+        if (after.length > 256) return error("COLOROS_MEMORY_CURSOR_INVALID", "来源分页位置无效")
+        val limit = args.optInt("limit", 10).coerceIn(1, 20)
+        val textFields = listOf("data_text_cleanup", "data_text", "data_abstract", "notes")
+        val projection = (listOf("memory_id", "created_time") + textFields).filter(columns::contains)
+        val conditions = mutableListOf("CAST(memory_id AS TEXT) COLLATE BINARY > ?")
+        if ("deleted" in columns) conditions += "deleted=0"
+        if ("recycle_time" in columns) conditions += "recycle_time=0"
+        val records = JSONArray()
+        var lastId = after
+        var more = false
+        var recordBytes = 0
+        database.query(
+            MEMORIES_TABLE, projection.sqlProjection(), conditions.joinToString(" AND "), arrayOf(after),
+            null, null, "CAST(memory_id AS TEXT) COLLATE BINARY ASC", (limit + 1).toString(),
+        ).use { cursor ->
+            var visited = 0
+            while (cursor.moveToNext()) {
+                if (visited++ == limit) {
+                    more = true
+                    break
+                }
+                val row = cursor.currentRow()
+                val id = row.optString("memory_id")
+                if (id.isBlank() || id.length > 256 || id == lastId) {
+                    return error("COLOROS_MEMORY_SCHEMA_UNSUPPORTED", "小布记忆条目标识无效")
+                }
+                val content = when (type) {
+                    "xiaobu_memory" -> textFields.mapNotNull { row.optString(it).takeIf(String::isNotBlank) }
+                        .distinct().joinToString("\n")
+                    "xiaobu_order" -> exportDetails(database, id, listOf("bills", "schedules", "shipments"))
+                    else -> exportDetails(database, id, listOf("places"))
+                }.take(1_200).trimEnd { it.isHighSurrogate() }
+                if (content.isNotBlank()) {
+                    val created = row.optLong("created_time").let { time ->
+                        when (time) {
+                            in 1_000_000_000L..9_999_999_999L -> time * 1_000
+                            in 1_000_000_000_000L..9_999_999_999_999L -> time
+                            else -> null
+                        }
+                    }
+                    val record = JSONObject().put("source_key", id).put("content", content)
+                        .put("occurred_at", created ?: JSONObject.NULL)
+                    val size = record.toString().toByteArray(StandardCharsets.UTF_8).size + 1
+                    // 查询桥的 Base64 响应必须放入 Root Worker 的 16 KiB 内联尾部。
+                    if (recordBytes + size > 9_000 && records.length() > 0) {
+                        more = true
+                        break
+                    }
+                    records.put(record)
+                    recordBytes += size
+                }
+                lastId = id
+            }
+        }
+        return JSONObject().put("ok", true).put("records", records)
+            .put("next_cursor", if (more) lastId else JSONObject.NULL).toString()
+    }
+
+    private fun exportDetails(database: ColorOsMemoryReadDatabase, memoryId: String, names: List<String>): String =
+        names.mapNotNull { name ->
+            val spec = DETAIL_SPECS.first { it.outputName == name }
+            val columns = database.tableColumns(spec.table)
+            val allowed = when (name) {
+                "bills" -> listOf("merchant_name", "product_name", "category", "amount", "currency", "transaction_time", "transaction_status")
+                "schedules" -> listOf("content", "type", "start_time", "end_time", "status")
+                "shipments" -> listOf("type", "status", "save_time", "create_time", "update_time")
+                else -> listOf("name", "category", "province", "city", "district")
+            }.filter(columns::contains)
+            if (spec.linkColumn !in columns || allowed.isEmpty()) return@mapNotNull null
+            val active = spec.activeColumn?.takeIf(columns::contains)?.let { " AND ${it.sqlIdentifier()}=0" }.orEmpty()
+            val rows = JSONArray()
+            database.query(spec.table, allowed.sqlProjection(), "${spec.linkColumn.sqlIdentifier()}=?$active",
+                arrayOf(memoryId), null, null, allowed.joinToString { it.sqlIdentifier() }, RELATED_LIMIT.toString(),
+            ).use { cursor -> while (cursor.moveToNext()) rows.put(cursor.currentRow()) }
+            if (rows.length() == 0) null else "$name: $rows"
+        }.joinToString("\n")
 
     private fun searchMemories(
         database: ColorOsMemoryReadDatabase,

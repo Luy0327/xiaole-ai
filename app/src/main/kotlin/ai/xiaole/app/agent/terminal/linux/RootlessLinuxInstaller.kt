@@ -78,7 +78,13 @@ internal object RootlessLinuxInstaller {
                 if (!source.isFile || Files.isSymbolicLink(source.toPath())) continue
                 require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
                 require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) { "重复归档路径" }
-                Files.createLink(target.toPath(), source.toPath())
+                if (!tryCreateHardLink(target, source)) {
+                    // Count copies against the same expansion budget as archived files.
+                    val size = source.length()
+                    require(size <= MAX_EXPANDED_BYTES - bytes) { "归档展开大小超限" }
+                    Files.copy(source.toPath(), target.toPath(), LinkOption.NOFOLLOW_LINKS, java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
+                    bytes += size
+                }
                 iterator.remove()
                 resolved = true
             }
@@ -94,6 +100,15 @@ internal object RootlessLinuxInstaller {
             require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) { "重复归档路径" }
             Files.createSymbolicLink(target.toPath(), target.parentFile!!.toPath().relativize(normalized))
         }
+    }
+
+    private fun tryCreateHardLink(target: File, source: File): Boolean = try {
+        Files.createLink(target.toPath(), source.toPath())
+        true
+    } catch (_: java.nio.file.AccessDeniedException) {
+        false
+    } catch (_: UnsupportedOperationException) {
+        false
     }
 
     private fun normalizedArchivePath(raw: String, strip: Int): String? {

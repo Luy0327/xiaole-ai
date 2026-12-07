@@ -29,6 +29,8 @@ import ai.xiaole.app.data.db.memory.MemoryInjectionLogEntity
 import ai.xiaole.app.data.db.memory.MemoryOperationEntity
 import ai.xiaole.app.data.db.memory.MemoryProposalEntity
 import ai.xiaole.app.data.db.memory.MemorySourceEntity
+import ai.xiaole.app.data.db.memory.ForgottenMemorySourceEntity
+import ai.xiaole.app.data.db.memory.MemorySourceType
 import android.content.Context
 import androidx.room.withTransaction
 import java.util.Locale
@@ -50,7 +52,10 @@ internal class MemoryRepository(
     private val dao = database.memoryDao()
     private val fts = MemoryFtsStore(database)
 
-    suspend fun write(request: MemoryWriteRequest): MemoryWriteResult {
+    suspend fun write(
+        request: MemoryWriteRequest,
+        canCommit: suspend () -> Boolean = { true },
+    ): MemoryWriteResult {
         val invalid = validate(request)
         if (invalid != null) return invalid
         val operationKey = request.operationKey.ifBlank { UUID.randomUUID().toString() }
@@ -68,9 +73,21 @@ internal class MemoryRepository(
         if (sourceRows.any { it.supersededAt != null }) {
             return MemoryWriteResult.Rejected("MEMORY_SOURCE_SUPERSEDED", "记忆来源已被编辑或替换")
         }
-        if (request.confidence < MIN_CONFIDENCE) {
+        val sourcesById = sourceRows.associateBy { it.sourceId }
+        if (request.evidence.any { span ->
+                val length = sourcesById[span.sourceId]?.content?.length ?: 0
+                span.start < 0 || span.end <= span.start || span.end > length
+            } || request.evidence.isNotEmpty() && request.evidence.map { it.sourceId }.toSet() != sourceIds.toSet()
+        ) {
+            return MemoryWriteResult.Rejected("MEMORY_EVIDENCE_INVALID", "记忆证据片段无效")
+        }
+        if (request.requireProposal || request.confidence < MIN_CONFIDENCE) {
             return database.withTransaction {
+                if (!canCommit()) return@withTransaction sourceDisabled()
                 replayWrite(operationId, payloadHash, request.owner)?.let { return@withTransaction it }
+                if (dao.sourcesByIds(sourceIds) != sourceRows) {
+                    return@withTransaction MemoryWriteResult.Rejected("MEMORY_SOURCE_UNAVAILABLE", "记忆来源已变化")
+                }
                 val proposal = proposalFor(request, sourceIds.first())
                 val result = JSONObject()
                     .put("state", "pending")
@@ -93,14 +110,24 @@ internal class MemoryRepository(
             }
         }
         return database.withTransaction {
+            if (!canCommit()) return@withTransaction sourceDisabled()
             replayWrite(operationId, payloadHash, request.owner)?.let { return@withTransaction it }
+            if (dao.sourcesByIds(sourceIds) != sourceRows) {
+                return@withTransaction MemoryWriteResult.Rejected("MEMORY_SOURCE_UNAVAILABLE", "记忆来源已变化")
+            }
             val running = operationEntity(operationId, request.owner, payloadHash, "running", "{}")
             if (dao.insertOperation(running) == -1L) {
                 return@withTransaction replayWrite(operationId, payloadHash, request.owner)
                     ?: MemoryWriteResult.Rejected("MEMORY_OPERATION_UNKNOWN", "原记忆操作状态无法确认")
             }
             val now = clock()
-            val target = resolveTarget(request)
+            val equivalent = request.canonicalKey.takeIf {
+                it.isNotBlank() && request.operation == MemoryOperation.ADD && request.evidence.isNotEmpty()
+            }?.let { dao.activeByCanonicalKey(request.owner.value, it) }?.takeIf {
+                it.subject == request.subject.trim() && it.predicate == request.predicate.trim() &&
+                    it.objectText == request.objectText.trim()
+            }
+            val target = equivalent?.let(TargetResult::Found) ?: resolveTarget(request)
             if (target is TargetResult.Conflict) {
                 val rejected = MemoryWriteResult.Rejected(target.code, target.message)
                 saveOperationResult(running, "rejected", rejectedResult(rejected))
@@ -131,7 +158,7 @@ internal class MemoryRepository(
             } else {
                 request.pinned
             }
-            val atom = MemoryAtomEntity(
+            val atom = if (equivalent != null) equivalent.copy(revision = revision, updatedAt = now) else MemoryAtomEntity(
                 atomId = atomId,
                 ownerKey = MemoryOwners.storageKey(request.owner),
                 subject = request.subject.trim(),
@@ -170,18 +197,24 @@ internal class MemoryRepository(
                 dao.insertAtom(atom)
             }
             dao.insertRevision(revisionEntity(atom, now))
+            val spans = request.evidence.ifEmpty {
+                sourceRows.map { MemoryEvidence(it.sourceId, 0, it.content.length) }
+            }
+            val inheritedEvidence = if (equivalent != null) dao.evidence(atomId, equivalent.revision)
+                .map { it.copy(revision = revision) } else emptyList()
             dao.insertEvidence(
-                sourceRows.map { source ->
+                (inheritedEvidence + spans.map { span ->
+                    val source = sourcesById.getValue(span.sourceId)
                     MemoryAtomEvidenceEntity(
                         atomId = atomId,
                         revision = revision,
                         sourceId = source.sourceId,
-                        spanStart = 0,
-                        spanEnd = source.content.length.coerceAtLeast(1),
-                        spanHash = MemorySourceRepository.sha256(source.content),
+                        spanStart = span.start,
+                        spanEnd = span.end,
+                        spanHash = MemorySourceRepository.sha256(source.content.substring(span.start, span.end)),
                         speaker = source.speaker,
                     )
-                },
+                }).distinct(),
             )
             dao.insertChange(
                 MemoryChangeEntity(
@@ -203,6 +236,8 @@ internal class MemoryRepository(
             committed
         }
     }
+
+    private fun sourceDisabled() = MemoryWriteResult.Rejected("MEMORY_SOURCE_DISABLED", "记忆来源已停用")
 
     suspend fun forget(
         owner: MemoryOwnerKey,
@@ -333,6 +368,89 @@ internal class MemoryRepository(
             MemoryProposal(it.proposalId, MemoryOwnerKey(it.ownerKey), it.payloadJson, it.confidence, it.createdAt)
         }
 
+    suspend fun forgetExternalSource(owner: MemoryOwnerKey, sourceId: String): Int = database.withTransaction {
+        val source = dao.source(sourceId) ?: return@withTransaction 0
+        if (source.ownerKey != owner.value || source.sourceType == MemorySourceType.XIAOLE_CONVERSATION.wire) {
+            return@withTransaction 0
+        }
+        removeExternalSources(owner, dao.sourcesByIdentity(owner.value, source.sourceType, source.sourceKey))
+    }
+
+    suspend fun forgetAdapter(owner: MemoryOwnerKey, types: Set<MemorySourceType>): Int = database.withTransaction {
+        require(MemorySourceType.XIAOLE_CONVERSATION !in types)
+        val affectedAtoms = mutableSetOf<String>()
+        var removed = 0
+        for (type in types) {
+            dao.sourceSyncState(owner.value, type.wire)?.let { state ->
+                dao.upsertSourceSyncState(state.copy(enabled = false, status = "idle", errorCode = null))
+            }
+            while (true) {
+                val sources = dao.externalSourcesForRemoval(owner.value, type.wire, 100)
+                if (sources.isEmpty()) break
+                removed += deleteExternalEvidence(owner, sources, affectedAtoms)
+            }
+        }
+        reviseAtomsAfterSourceRemoval(owner, affectedAtoms)
+        removed
+    }
+
+    private suspend fun removeExternalSources(owner: MemoryOwnerKey, sources: List<MemorySourceEntity>): Int {
+        val affectedAtoms = mutableSetOf<String>()
+        val removed = deleteExternalEvidence(owner, sources, affectedAtoms)
+        reviseAtomsAfterSourceRemoval(owner, affectedAtoms)
+        return removed
+    }
+
+    private suspend fun deleteExternalEvidence(
+        owner: MemoryOwnerKey,
+        sources: List<MemorySourceEntity>,
+        affectedAtoms: MutableSet<String>,
+    ): Int {
+        val ids = sources.mapTo(mutableSetOf()) { it.sourceId }
+        dao.rememberForgottenSources(sources.map {
+            ForgottenMemorySourceEntity(it.ownerKey, it.sourceType, it.sourceKey)
+        }.distinct())
+        val atomIds = ids.chunked(100).flatMap { dao.atomIdsForSources(it) }.distinct()
+        for (atomId in atomIds) {
+            val atom = dao.atom(owner.value, atomId) ?: continue
+            if (atom.state == "active" && dao.evidence(atomId, atom.revision).any { it.sourceId in ids }) {
+                affectedAtoms += atomId
+            }
+        }
+        val proposalIds = dao.proposalsForOwner(owner.value).filter { proposal ->
+            val evidence = runCatching { JSONObject(proposal.payloadJson).optJSONArray("source_ids") }.getOrNull()
+            proposal.sourceId in ids || evidence != null &&
+                (0 until evidence.length()).any { evidence.optString(it) in ids }
+        }.map { it.proposalId }
+        proposalIds.chunked(100).forEach { dao.deleteProposals(owner.value, it) }
+        ids.chunked(100).forEach {
+            dao.deleteEvidenceForSources(it)
+            dao.deleteSources(it)
+        }
+        return ids.size
+    }
+
+    private suspend fun reviseAtomsAfterSourceRemoval(owner: MemoryOwnerKey, affectedAtoms: Set<String>) {
+        for (atomId in affectedAtoms) {
+            val atom = dao.atom(owner.value, atomId) ?: continue
+            val now = clock()
+            val evidence = dao.evidence(atom.atomId, atom.revision).filter {
+                dao.source(it.sourceId)?.let { source -> source.supersededAt == null } == true
+            }
+            if (evidence.isEmpty()) {
+                retract(atom, now)
+            } else {
+                val revised = atom.copy(revision = atom.revision + 1, updatedAt = now)
+                dao.updateRevisionState(atom.atomId, atom.revision, "superseded")
+                dao.updateAtom(revised)
+                dao.insertRevision(revisionEntity(revised, now))
+                dao.insertEvidence(evidence.map { it.copy(revision = revised.revision) })
+                dao.insertChange(MemoryChangeEntity(ownerKey = owner.value, atomId = atom.atomId,
+                    revision = revised.revision, kind = "evidence_removed", occurredAt = now))
+            }
+        }
+    }
+
     suspend fun retractOrphaned(owner: MemoryOwnerKey, deletedSourceIds: Set<String>): Int {
         if (deletedSourceIds.isEmpty()) return 0
         val ids = dao.atomIdsForSources(deletedSourceIds.toList())
@@ -435,6 +553,8 @@ internal class MemoryRepository(
                 .put("expected_revision", request.expectedRevision)
                 .put("source_ids", JSONArray(request.sourceIds.distinct().sorted()))
                 .put("pinned", request.pinned)
+                .apply { if (request.requireProposal) put("require_proposal", true) }
+                .apply { if (request.evidence.isNotEmpty()) put("evidence", evidenceJson(request.evidence)) }
                 .toString(),
         )
 
@@ -588,6 +708,15 @@ internal class MemoryRepository(
                 factKey = payload.optString("fact_key").takeIf(String::isNotBlank),
                 operationKey = "proposal:$proposalId",
                 sourceIds = sources,
+                memoryKind = payload.optString("memory_kind", "fact"),
+                dimension = payload.optString("dimension"),
+                canonicalKey = payload.optString("canonical_key"),
+                evidence = payload.optJSONArray("evidence")?.let { array ->
+                    (0 until array.length()).map { index ->
+                        val item = array.getJSONObject(index)
+                        MemoryEvidence(item.getString("source_id"), item.getInt("start"), item.getInt("end"))
+                    }
+                }.orEmpty(),
             ),
         )
         if (result is MemoryWriteResult.Committed || result is MemoryWriteResult.Replayed) {
@@ -609,7 +738,11 @@ internal class MemoryRepository(
             .put("confidence", request.confidence)
             .put("single_value", request.singleValue)
             .put("fact_key", request.factKey)
+            .put("memory_kind", request.memoryKind)
+            .put("dimension", request.dimension)
+            .put("canonical_key", request.canonicalKey)
             .put("source_ids", JSONArray(request.sourceIds.distinct()))
+            .put("evidence", evidenceJson(request.evidence))
         return MemoryProposalEntity(
             proposalId = "proposal-${UUID.randomUUID()}",
             ownerKey = MemoryOwners.storageKey(request.owner),
@@ -619,6 +752,12 @@ internal class MemoryRepository(
             state = "pending",
             createdAt = now,
         )
+    }
+
+    private fun evidenceJson(evidence: List<MemoryEvidence>): JSONArray = JSONArray().apply {
+        for (span in evidence) {
+            put(JSONObject().put("source_id", span.sourceId).put("start", span.start).put("end", span.end))
+        }
     }
 
     private fun revisionEntity(atom: MemoryAtomEntity, now: Long): MemoryAtomRevisionEntity {

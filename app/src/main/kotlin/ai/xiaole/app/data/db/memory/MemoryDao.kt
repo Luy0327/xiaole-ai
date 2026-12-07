@@ -10,6 +10,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 
 @Dao
 internal interface MemoryDao {
@@ -25,17 +26,47 @@ internal interface MemoryDao {
     @Query("SELECT * FROM memory_sources WHERE source_id IN (:sourceIds)")
     suspend fun sourcesByIds(sourceIds: List<String>): List<MemorySourceEntity>
 
+    @Query("SELECT * FROM memory_sources WHERE owner_key = :ownerKey AND source_type = :sourceType AND source_key = :sourceKey")
+    suspend fun sourcesByIdentity(ownerKey: String, sourceType: String, sourceKey: String): List<MemorySourceEntity>
+
+    @Query("SELECT * FROM memory_sources WHERE owner_key = :ownerKey AND source_type = :sourceType AND superseded_at IS NULL ORDER BY captured_at DESC, source_id LIMIT :limit")
+    suspend fun recentExternalSources(ownerKey: String, sourceType: String, limit: Int): List<MemorySourceEntity>
+
+    @Query("SELECT * FROM memory_sources WHERE owner_key = :ownerKey AND source_type = :sourceType AND superseded_at IS NULL AND extracted_at IS NULL ORDER BY captured_at, source_id LIMIT :limit")
+    suspend fun pendingExternalSources(ownerKey: String, sourceType: String, limit: Int): List<MemorySourceEntity>
+
+    @Query("UPDATE memory_sources SET extracted_at = :at WHERE source_id IN (:ids) AND superseded_at IS NULL")
+    suspend fun markSourcesExtracted(ids: List<String>, at: Long)
+
+    @Query("SELECT * FROM memory_sources WHERE owner_key = :ownerKey AND source_type = :sourceType LIMIT :limit")
+    suspend fun externalSourcesForRemoval(ownerKey: String, sourceType: String, limit: Int): List<MemorySourceEntity>
+
+    @Query("UPDATE memory_sources SET superseded_at = :at WHERE owner_key = :ownerKey AND source_type = :sourceType AND source_key = :sourceKey AND superseded_at IS NULL")
+    suspend fun supersedeExternalSources(ownerKey: String, sourceType: String, sourceKey: String, at: Long)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM memory_forgotten_sources WHERE owner_key = :ownerKey AND source_type = :sourceType AND source_key = :sourceKey)")
+    suspend fun isSourceForgotten(ownerKey: String, sourceType: String, sourceKey: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun rememberForgottenSources(rows: List<ForgottenMemorySourceEntity>)
+
+    @Query("SELECT * FROM memory_source_sync_state WHERE owner_key = :ownerKey AND source_type = :sourceType")
+    suspend fun sourceSyncState(ownerKey: String, sourceType: String): MemorySourceSyncStateEntity?
+
+    @Upsert
+    suspend fun upsertSourceSyncState(state: MemorySourceSyncStateEntity)
+
     @Query(
         "SELECT * FROM memory_sources WHERE owner_key = :ownerKey AND conversation_id = :conversationId " +
-            "AND message_id = :messageId AND superseded_at IS NULL"
+            "AND source_type = 'xiaole_conversation' AND message_id = :messageId AND superseded_at IS NULL"
     )
     suspend fun activeSourcesForMessage(ownerKey: String, conversationId: String, messageId: String): List<MemorySourceEntity>
 
-    @Query("SELECT * FROM memory_sources WHERE conversation_id = :conversationId ORDER BY occurred_at ASC")
+    @Query("SELECT * FROM memory_sources WHERE source_type = 'xiaole_conversation' AND conversation_id = :conversationId ORDER BY occurred_at ASC")
     suspend fun sourcesForConversation(conversationId: String): List<MemorySourceEntity>
 
     @Query(
-        "SELECT s.* FROM memory_sources s WHERE (" +
+        "SELECT s.* FROM memory_sources s WHERE s.source_type = 'xiaole_conversation' AND (" +
             "NOT EXISTS (SELECT 1 FROM conversations c WHERE c.id = s.conversation_id) OR " +
             "NOT EXISTS (SELECT 1 FROM conversation_messages m " +
             "WHERE m.id = s.message_id AND m.conversation_id = s.conversation_id))"
@@ -48,7 +79,7 @@ internal interface MemoryDao {
     @Query(
         "UPDATE memory_sources SET superseded_at = :at " +
             "WHERE owner_key = :ownerKey AND conversation_id = :conversationId " +
-            "AND message_id = :messageId AND superseded_at IS NULL"
+            "AND source_type = 'xiaole_conversation' AND message_id = :messageId AND superseded_at IS NULL"
     )
     suspend fun supersedeSources(ownerKey: String, conversationId: String, messageId: String, at: Long)
 
@@ -57,7 +88,7 @@ internal interface MemoryDao {
 
     @Query(
         "SELECT source_id FROM memory_sources WHERE owner_key = :ownerKey " +
-            "AND message_id IN (:messageIds) AND superseded_at IS NULL"
+            "AND source_type = 'xiaole_conversation' AND message_id IN (:messageIds) AND superseded_at IS NULL"
     )
     suspend fun sourceIdsForMessages(ownerKey: String, messageIds: List<String>): List<String>
 
@@ -120,6 +151,12 @@ internal interface MemoryDao {
 
     @Query("SELECT COUNT(*) FROM memory_atom_evidence WHERE atom_id = :atomId")
     suspend fun evidenceCount(atomId: String): Int
+
+    @Query("SELECT * FROM memory_proposals WHERE owner_key = :ownerKey")
+    suspend fun proposalsForOwner(ownerKey: String): List<MemoryProposalEntity>
+
+    @Query("DELETE FROM memory_proposals WHERE owner_key = :ownerKey AND proposal_id IN (:ids)")
+    suspend fun deleteProposals(ownerKey: String, ids: List<String>)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertProposal(proposal: MemoryProposalEntity)

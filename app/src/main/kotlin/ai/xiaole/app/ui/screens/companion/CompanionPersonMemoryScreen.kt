@@ -326,13 +326,14 @@ private fun SummaryCard(state: CompanionPersonMemoryUiState) {
 @Composable
 private fun SummaryRow(summary: PersonSummaryUi) {
     val colors = MiuixTheme.colorScheme
+    val locale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
     Column(modifier = Modifier.padding(top = 8.dp)) {
         Text(
             text = summary.content,
             style = MiuixTheme.textStyles.footnote1,
             color = colors.onSurface,
         )
-        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", locale)
             .format(java.util.Date(summary.windowEnd))
         Text(
             text = "$date · ${summary.state}",

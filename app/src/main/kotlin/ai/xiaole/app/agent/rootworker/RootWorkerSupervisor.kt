@@ -1,5 +1,6 @@
 package ai.xiaole.app.agent.rootworker
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -178,6 +179,34 @@ internal class SystemProcessLauncher(
     /** 子进程入口的 CLASSPATH（app sourceDir，由 worker 侧包上下文提供）。 */
     private val classPath: String? = null,
 ) : RootWorkerSupervisor.ProcessLauncher {
+    private companion object {
+        const val PID_MARKER = "__XIAOLE_PGID__"
+        const val MAX_PID_MARKER_BYTES = 64
+    }
+    private fun readProcessGroupId(process: Process): Long {
+        val input = process.inputStream
+        val line = ByteArrayOutputStream(MAX_PID_MARKER_BYTES)
+        val start = System.nanoTime()
+        while (line.size() < MAX_PID_MARKER_BYTES && System.nanoTime() - start < TimeUnit.SECONDS.toNanos(2)) {
+            if (input.available() == 0) {
+                if (!process.isAlive) break
+                Thread.sleep(5)
+                continue
+            }
+            val byte = input.read()
+            if (byte < 0) break
+            if (byte == '\n'.code) {
+                val text = line.toString(Charsets.US_ASCII.name())
+                val pid = text.takeIf { it.startsWith(PID_MARKER) }
+                    ?.removePrefix(PID_MARKER)?.toIntOrNull()
+                if (pid != null && pid > 1) return pid.toLong()
+                break
+            }
+            line.write(byte)
+        }
+        throw java.io.IOException("未收到有效的进程组编号")
+    }
+
     override fun launch(entry: RootWorkerSupervisor.Entry, ptyLibrary: File?): RootWorkerSupervisor.LaunchedProcess {
         val command = when (entry) {
             is RootWorkerSupervisor.Entry.FixedCommand -> listOf("sh", "-c", entry.script)
@@ -188,14 +217,25 @@ internal class SystemProcessLauncher(
             ) + entry.args
             is RootWorkerSupervisor.Entry.SessionShell -> listOf("sh", "-i")
         }
-        val builder = ProcessBuilder(listOf("setsid") + command)
+        val wrapped = listOf(
+            "sh", "-c",
+            "printf '${PID_MARKER}%s\\n' \"\$\$\" && exec \"\$@\"",
+            "xiaole-process-group-launcher",
+        ) + command
+        val builder = ProcessBuilder(listOf("setsid") + wrapped)
             .redirectErrorStream(false)
         if (entry is RootWorkerSupervisor.Entry.SubprocessMain && classPath != null) {
             runCatching { builder.environment()["CLASSPATH"] = classPath }
         }
         val process = builder.start()
+        val processId = try {
+            readProcessGroupId(process)
+        } catch (failure: Exception) {
+            process.destroyForcibly()
+            throw failure
+        }
         return object : RootWorkerSupervisor.LaunchedProcess {
-            override val processId: Long = runCatching { process.pid() }.getOrDefault(-1L)
+            override val processId: Long = processId
 
             override fun waitFor(timeoutMs: Long): Int? {
                 val finished = if (timeoutMs == Long.MAX_VALUE) {
@@ -208,9 +248,11 @@ internal class SystemProcessLauncher(
             }
 
             override fun destroyGroup() {
-                // setsid 使子进程成为新进程组组长：杀负 pid 即杀整组
-                runCatching {
-                    ProcessBuilder("sh", "-c", "kill -TERM -$processId").start().waitFor()
+                // pid() is not in every Android SDK; only issue the group signal after a verified positive PID.
+                if (processId > 0L) {
+                    runCatching {
+                        ProcessBuilder("sh", "-c", "kill -TERM -$processId").start().waitFor()
+                    }
                 }
                 runCatching { process.destroy() }
             }

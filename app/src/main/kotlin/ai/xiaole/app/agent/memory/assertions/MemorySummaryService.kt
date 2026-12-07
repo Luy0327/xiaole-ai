@@ -31,11 +31,11 @@ internal class MemorySummaryService(
             .firstOrNull { it.state != "failed" }
             ?.windowEnd
         val eligible = database.memoryDao().sourcesForConversation(conversationId)
-            .filter { it.ownerKey == owner.value && it.occurredAt > (last ?: 0L) }
+            .filter { it.ownerKey == owner.value && (it.occurredAt ?: 0L) > (last ?: 0L) }
             .take(MAX_SOURCES)
         if (eligible.isEmpty()) return null
-        val windowStart = eligible.first().occurredAt
-        val windowEnd = eligible.last().occurredAt
+        val windowStart = checkNotNull(eligible.first().occurredAt)
+        val windowEnd = checkNotNull(eligible.last().occurredAt)
         return runner.summarize(
             owner = owner,
             conversationId = conversationId,

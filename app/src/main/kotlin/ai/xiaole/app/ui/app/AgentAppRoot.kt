@@ -262,7 +262,7 @@ fun AgentAppRoot(
     val companionRelationships = appViewModel.companionRelationships
     val companionPersonMemory = appViewModel.companionPersonMemory
     val permissionHealth = appViewModel.permissionHealth
-    val rootState by RootAccess.state.collectAsStateWithLifecycle(initialValue = RootAccess.state.value)
+    val rootState by RootAccess.state.collectAsStateWithLifecycle()
     val terminalState by appViewModel.terminalStore.uiState.collectAsStateWithLifecycle()
     val configuration = LocalConfiguration.current
     val toolsState = remember(configuration) { buildToolsState(context) }
@@ -1254,6 +1254,11 @@ fun AgentAppRoot(
                                     AgentMemoryAction.Summarize -> memory.summarizeNow()
                                     is AgentMemoryAction.ForgetStructuredFact ->
                                         memory.forgetStructuredFact(action.atomId, action.revision)
+                                    is AgentMemoryAction.ConfigureExternalSource ->
+                                        memory.configureExternalSource(action.type, action.enabled, action.autoAccept)
+                                    AgentMemoryAction.SyncExternalSources -> memory.syncExternalSources()
+                                    is AgentMemoryAction.ForgetExternalSource -> memory.forgetExternalSource(action.sourceId)
+                                    AgentMemoryAction.ForgetExternalAdapter -> memory.forgetExternalAdapter()
                                     AgentMemoryAction.EditPerson -> memory.editPerson()
                                     AgentMemoryAction.CancelPersonEdit -> memory.cancelPersonEdit()
                                     is AgentMemoryAction.PersonNameChanged -> memory.updatePersonName(action.value)

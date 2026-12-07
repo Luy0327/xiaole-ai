@@ -1,0 +1,36 @@
+<resources>
+    <string name="ui2_decision_allow_once">允许（仅本次运行）</string>
+    <string name="ui2_decision_reject_end_run">不执行并结束本次运行</string>
+    <string name="ui2_decision_reject_skip">跳过此动作并继续</string>
+    <string name="ui2_decision_waiting">我会在你允许前一直等待</string>
+    <string name="ui2_decision_rationale_alternatives">依据与备选</string>
+    <string name="ui2_decision_modify_instruction">修改指令</string>
+    <string name="ui2_decision_no_alternatives">没有更优备选</string>
+    <string name="ui2_decision_impact_scope">影响范围</string>
+    <string name="ui2_decision_risk">风险等级</string>
+    <string name="ui2_decision_reversible">可撤销</string>
+    <string name="ui2_decision_irreversible">不可撤销</string>
+    <string name="ui2_decision_compensation">补偿建议</string>
+    <string name="ui2_decision_resolved_allowed">已允许（仅本次运行）</string>
+    <string name="ui2_decision_resolved_skipped">已跳过此动作并继续</string>
+    <string name="ui2_decision_resolved_ended">未执行，本次运行已结束</string>
+    <string name="ui2_decision_detail_title">决策详情</string>
+    <string name="ui2_decision_impact_unavailable">影响范围尚未由执行端提供</string>
+    <string name="ui2_decision_risk_low">低风险</string>
+    <string name="ui2_decision_risk_medium">中风险</string>
+    <string name="ui2_decision_risk_high">高风险</string>
+    <string name="ui2_decision_risk_unavailable">风险等级尚未由执行端提供</string>
+    <string name="ui2_decision_reversibility_unavailable">能否撤销尚未由执行端提供</string>
+    <string name="ui2_decision_payment_notice">涉及资金或支付：每次都必须单独确认，不能自动执行。</string>
+    <string name="ui2_decision_policy_unavailable">策略求值尚未由执行端提供</string>
+    <string name="ui2_decision_no_recommendation">没有推荐选项</string>
+    <string name="ui2_decision_evidence_unavailable">没有可用证据；请不要把“未提示”当作已验证。</string>
+    <string name="ui2_decision_single_grant_only">“允许”只授权本次运行中的这一个动作；不会自动打开整域授权。</string>
+    <string name="ui2_decision_allow_confirm_title">允许本次动作？</string>
+    <string name="ui2_decision_allow_confirm_message">只允许本次运行中的这一个动作。支付、不可撤销和高风险操作仍需逐次确认。</string>
+    <string name="ui2_decision_reject_end_message">不会执行此动作，本次运行将结束；已产生的结果与回执会保留。</string>
+    <string name="ui2_decision_reject_skip_message">不会执行此动作，本次运行会跳过它并继续后面的步骤。</string>
+    <string name="ui2_decision_write_failed">未能写入决策结果；本次仍处于等待，可重试。</string>
+    <string name="ui2_decision_queue_position">第 %1$d/%2$d 件待确认</string>
+    <string name="ui2_decision_resume_unavailable">执行端已不在了。这次动作是否已经发生无法确认，已转为结果未知；请先核对，不能直接重跑。</string>
+</resources>

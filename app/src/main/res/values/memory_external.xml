@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_external_title">Xiaobu Memory sources</string>
+    <string name="memory_external_consent">Import the selected data type when Xiaole is in the foreground. Root is required. Encrypted data requires the LSPosed bridge. Imported text is stored in Xiaole and sent to your configured model to extract facts for review.</string>
+    <string name="memory_external_enable">Enable source</string>
+    <string name="memory_external_records">Saved memories</string>
+    <string name="memory_external_orders">Orders and itineraries</string>
+    <string name="memory_external_places">Saved places</string>
+    <string name="memory_external_auto_accept">Automatically accept high-confidence facts from %1$s</string>
+    <string name="memory_external_sync">Sync now</string>
+    <string name="memory_external_forget">Forget source</string>
+    <string name="memory_external_forget_all">Forget all Xiaobu data</string>
+    <string name="memory_external_forget_summary">Delete this imported record and withdraw facts supported only by it. Xiaobu records are kept as they are.</string>
+    <string name="memory_external_forget_all_summary">Disable Xiaobu sync and delete all imported sources. Facts with other evidence are kept.</string>
+    <string name="memory_external_error">Could not sync Xiaobu sources. Check access and try again.</string>
+    <string name="memory_external_root_required">Root access is required for Xiaobu sync.</string>
+    <string name="memory_external_model_unavailable">Sources were imported. Configure a model to extract facts.</string>
+    <string name="memory_external_unknown_time">Time unavailable</string>
+</resources>

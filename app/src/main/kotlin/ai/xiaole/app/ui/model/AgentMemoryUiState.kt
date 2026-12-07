@@ -19,11 +19,31 @@ data class MemoryProposalUi(
 )
 
 @Immutable
+data class ExternalMemorySourceUi(
+    val id: String,
+    val text: String,
+    val occurredAt: Long?,
+)
+
+@Immutable
+data class ExternalMemoryGroupUi(
+    val type: String,
+    val enabled: Boolean,
+    val autoAccept: Boolean,
+    val lastSyncAt: Long?,
+    val status: String,
+    val errorCode: String?,
+    val sources: List<ExternalMemorySourceUi>,
+)
+
+@Immutable
 data class AgentMemoryUiState(
     val enabled: Boolean = true,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val isSummarizing: Boolean = false,
+    val externalMemoryGroups: List<ExternalMemoryGroupUi> = emptyList(),
+    val externalMemoryBusy: Boolean = false,
     val draft: String = "",
     val savedContent: String = "",
     val draftBytes: Int = 0,

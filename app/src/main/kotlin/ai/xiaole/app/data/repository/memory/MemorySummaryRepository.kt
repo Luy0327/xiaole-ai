@@ -122,7 +122,7 @@ internal class MemorySummaryRepository(
             .sourcesByIds(candidate.evidenceSourceIds)
             .firstOrNull { it.ownerKey == owner.value && it.speaker == "user" }
             ?: return
-        val occurred = LocalDate.ofInstant(Instant.ofEpochMilli(source.occurredAt), zone)
+        val occurred = LocalDate.ofInstant(Instant.ofEpochMilli(source.occurredAt ?: return), zone)
         runCatching {
             val result = repository.addAnniversary(
                 owner = owner,

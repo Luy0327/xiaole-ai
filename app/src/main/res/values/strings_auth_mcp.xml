@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="auth_err_codex_callback_start">Could not start Codex sign-in callback. Finish any other sign-in and retry.</string>
     <string name="auth_err_code_expired">Verification code expired. Please sign in again.</string>
     <string name="auth_err_access_denied">Sign-in was not authorized.</string>

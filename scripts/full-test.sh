@@ -19,8 +19,7 @@ if [ ! -x "$JDK/bin/java" ]; then
   exit 1
 fi
 
-"$REPO/scripts/proot-gradle.sh" --stop >/dev/null 2>&1 || true
 exec "$REPO/scripts/proot-gradle.sh" --no-daemon \
   -Dorg.gradle.java.home="$JDK" \
   -PfullSuite=true \
-  :app:testDebugUnitTest "$@"
+  :app:testDebugUnitTest --rerun-tasks "$@"

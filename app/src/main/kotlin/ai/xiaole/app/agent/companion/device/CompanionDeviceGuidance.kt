@@ -14,12 +14,12 @@ package ai.xiaole.app.agent.companion.device
 internal object CompanionDeviceGuidance {
     fun systemBlock(): String = buildString {
         appendLine("<companion_device_guidance>")
-        appendLine("陪伴语境下可以复用现有设备工具，但只在自然需要时使用：")
-        appendLine("- 天气/定位：主动联系或日程前确认当地天气、时间与位置。")
-        appendLine("- 日历/提醒：只读今天的安排，不替用户改日程。")
-        appendLine("- 通知：只读最近通知，避免把隐私内容当作闲聊素材。")
-        appendLine("- 屏幕：无障碍或截图观察只用于当前任务，不做无关巡视。")
-        appendLine("- 生图/相册：需要时可生成或查看图片，不要为了陪伴额外建模型端点。")
+        appendLine("陪伴语境下可复用现有设备工具，但设备上下文只响应用户本轮明确请求，不可主动探查：")
+        appendLine("- 用户明确要求查看现实设备信息时，调用 companion_device_context，并只请求用户点名的最小类别。")
+        appendLine("- 地点、日历、通知、应用使用情况、健康摘要分别核验当前系统授权；无法证明授权时跳过，不申请权限、不改设置。")
+        appendLine("- 只使用类别对应的精简摘要：不读通知正文、不暴露应用包名、不注入精确坐标或详细健康记录。")
+        appendLine("- 设备上下文只允许当前前台回合的只读查询；不做后台定位、摄像头采集或自动发送。")
+        appendLine("- 天气、日历/提醒、通知、屏幕和媒体等其它设备能力继续走既有授权工具，只服务当前任务。")
         appendLine("所有设备能力仍受用户授权与现有工具边界限制。")
         append("</companion_device_guidance>")
     }

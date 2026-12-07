@@ -27,6 +27,8 @@ internal class ImageGenToolExecutor(
     private val sessionKey: String,
     private val currentTurnUserImages: () -> List<AgentModelClient.ModelImage>,
     private val runController: AgentRunController,
+    private val characterName: String? = null,
+    private val characterAppearance: String? = null,
 ) {
     private val appContext = context.applicationContext
 
@@ -41,6 +43,14 @@ internal class ImageGenToolExecutor(
         }
         val requestedRatio = ImageGenAspectRatio.fromWireValue(args.optString("aspect_ratio"))
         val requestedCount = args.optInt("count", 1).coerceIn(1, 4)
+        // Role-only schema fields are ignored for ordinary user sessions; legacy image requests stay unchanged.
+        val requestedCharacterModeText = if (characterName.isNullOrBlank()) "" else args.optString("character_image_mode").trim()
+        val characterMode = if (requestedCharacterModeText.isEmpty()) {
+            null
+        } else {
+            CharacterImageMode.fromWireValue(requestedCharacterModeText)
+                ?: return failure("INVALID_CHARACTER_IMAGE_MODE", "角色图像模式必须是 selfie 或 portrait")
+        }
 
         val config = runBlocking { ImageGenSettingsRepository.resolveRuntimeConfig(appContext) }
         if (!config.enabled) {
@@ -59,8 +69,12 @@ internal class ImageGenToolExecutor(
         val aspectRatio = if (requestedRatio == ImageGenAspectRatio.AUTO) config.defaultAspectRatio else requestedRatio
 
         val rawRefs = args.optJSONArray("reference_images")
-        val refList = try {
-            resolveReferenceImages(rawRefs, capability)
+        val resolved = try {
+            if (characterMode != null) {
+                resolveCharacterReferenceImages(rawRefs, capability)
+            } else {
+                resolveReferenceImages(rawRefs, capability)
+            }
         } catch (error: ImageGenException) {
             return failure(
                 code = error.code,
@@ -77,17 +91,31 @@ internal class ImageGenToolExecutor(
                 ),
             )
         }
+        val referenceImages = resolved.second
+        val effectivePrompt = try {
+            characterMode?.let { mode ->
+                CharacterImagePrompt.compile(
+                    prompt = prompt,
+                    mode = mode,
+                    characterName = characterName.orEmpty(),
+                    characterAppearance = characterAppearance.orEmpty(),
+                    referenceSelected = resolved.first != null,
+                )
+            } ?: prompt
+        } catch (error: IllegalArgumentException) {
+            return failure("CHARACTER_IMAGE_MODE_UNAVAILABLE", error.message ?: "角色身份不可用")
+        }
 
         return try {
             runController.throwIfCancelled()
             val generated = ImageGenClient.generate(
                 config = config,
                 request = ImageGenRequest(
-                    prompt = prompt,
+                    prompt = effectivePrompt,
                     aspectRatio = aspectRatio,
                     resolution = resolution,
                     count = requestedCount,
-                    referenceImages = refList,
+                    referenceImages = referenceImages,
                 ),
                 runController = runController,
             )
@@ -98,7 +126,7 @@ internal class ImageGenToolExecutor(
                     GeneratedImageBatchInput(
                         bytes = output.bytes,
                         mimeType = output.mimeType,
-                        prompt = output.revisedPrompt ?: prompt,
+                        prompt = output.revisedPrompt ?: effectivePrompt,
                         model = config.model,
                         backend = config.backend.wireValue,
                     )
@@ -113,7 +141,7 @@ internal class ImageGenToolExecutor(
                 model = config.model,
                 backend = config.backend.wireValue,
                 requestedCount = requestedCount,
-                referenceCount = refList.size,
+                referenceCount = referenceImages.size,
                 images = savedRecords.map { rec ->
                     GeneratedImageActivityPayload.GeneratedImageItem(
                         id = rec.id,
@@ -158,7 +186,7 @@ internal class ImageGenToolExecutor(
                     model = config.model,
                     backend = config.backend.wireValue,
                     requestedCount = requestedCount,
-                    referenceCount = refList.size,
+                    referenceCount = referenceImages.size,
                     errorMessage = error.message,
                 ),
             )
@@ -176,7 +204,7 @@ internal class ImageGenToolExecutor(
                     model = config.model,
                     backend = config.backend.wireValue,
                     requestedCount = requestedCount,
-                    referenceCount = refList.size,
+                    referenceCount = referenceImages.size,
                     errorMessage = msg,
                 ),
             )
@@ -186,8 +214,8 @@ internal class ImageGenToolExecutor(
     private fun resolveReferenceImages(
         array: JSONArray?,
         capability: ImageGenModelCapability,
-    ): List<ImageGenInputImage> {
-        if (array == null || array.length() == 0) return emptyList()
+    ): Pair<String?, List<ImageGenInputImage>> {
+        if (array == null || array.length() == 0) return null to emptyList<ImageGenInputImage>()
         if (!capability.supportsEdit) {
             throw ImageGenException("IMAGE_GEN_EDIT_UNSUPPORTED", "当前生图模型不支持图生图编辑，无法使用参考图")
         }
@@ -232,7 +260,133 @@ internal class ImageGenToolExecutor(
         if (resolved.isEmpty()) {
             throw ImageGenException("REFERENCE_IMAGE_NOT_FOUND", "未能解析到有效的参考图片")
         }
-        return resolved
+        return null to resolved
+    }
+
+    /** Roleplay mode only resolves an explicit per-call choice; failures are returned, never filtered away. */
+    private fun resolveCharacterReferenceImages(
+        array: JSONArray?,
+        capability: ImageGenModelCapability,
+    ): Pair<String, List<ImageGenInputImage>> {
+        val values = (0 until (array?.length() ?: 0)).map { array!!.optString(it) }
+        val selected = try {
+            CharacterImageReferencePolicy.validate(values)
+        } catch (error: IllegalArgumentException) {
+            throw ImageGenException("CHARACTER_REFERENCE_REQUIRED", error.message ?: "必须明确选择角色身份参考图")
+        }
+        if (!capability.supportsEdit) {
+            throw ImageGenException("IMAGE_GEN_EDIT_UNSUPPORTED", "当前生图模型不支持参考图，角色身份一致性请求已拒绝")
+        }
+        val resolved = mutableListOf<ImageGenInputImage>()
+        selected.forEach { reference ->
+            runController.throwIfCancelled()
+            when (reference) {
+                CharacterImageReferencePolicy.LATEST_USER_IMAGE -> {
+                    val currentUserImage = currentTurnUserImages().lastOrNull { it.source == "user_attach" }
+                    val userImages = if (currentUserImage != null) {
+                        listOf(decodeAuthorizedCurrentTurnImage(currentUserImage))
+                    } else {
+                        loadLatestConversationUserImagesStrict()
+                    }
+                    if (userImages.isEmpty()) {
+                        throw ImageGenException(
+                            "REFERENCE_IMAGE_NOT_FOUND",
+                            "无法读取本会话最近用户图片作为角色身份参考；未自动改用头像或其他文件，请重新从相册选择图片",
+                        )
+                    }
+                    resolved += userImages
+                }
+                CharacterImageReferencePolicy.LATEST_GENERATED_IMAGE -> {
+                    val record = loadLatestConversationGeneratedRecord()
+                        ?: throw ImageGenException("REFERENCE_IMAGE_NOT_FOUND", "本会话没有可用的最近生成图作为角色身份参考")
+                    resolved += decodeAllowedLocalImage(record.filePath)
+                }
+            }
+        }
+        if (resolved.size > capability.maxReferenceImages) {
+            throw ImageGenException("TOO_MANY_REFERENCE_IMAGES", "当前模型最多支持 ${capability.maxReferenceImages} 张参考图，所选角色身份参考超出上限")
+        }
+        if (resolved.isEmpty()) {
+            throw ImageGenException("REFERENCE_IMAGE_NOT_FOUND", "角色身份参考图未能解析")
+        }
+        return selected.first() to resolved
+    }
+
+    private fun decodeAuthorizedCurrentTurnImage(image: AgentModelClient.ModelImage): ImageGenInputImage {
+        val reference = image.reference.trim()
+        if (reference.startsWith("data:image/", ignoreCase = true)) {
+            val (bytes, mime) = GeneratedImageStore.decodeSourceBytes(reference)
+                ?: throw ImageGenException("REFERENCE_IMAGE_UNREADABLE", "已选择的本轮用户图片数据无效")
+            return ImageGenClient.prepareReferenceImage(bytes, mime)
+        }
+        if (reference.startsWith("http://", ignoreCase = true) || reference.startsWith("https://", ignoreCase = true) ||
+            reference.startsWith("content://", ignoreCase = true)
+        ) {
+            throw ImageGenException("REFERENCE_IMAGE_NOT_MATERIALIZED", "本轮用户图片尚未安全物化，无法作为身份参考；请重新从相册选择")
+        }
+        val file = File(reference.removePrefix("file://"))
+        val canonical = runCatching { file.canonicalFile }.getOrNull()
+            ?: throw ImageGenException("REFERENCE_IMAGE_NOT_FOUND", "本轮用户图片路径不可用")
+        if (!canonical.isFile || !canonical.canRead() || canonical.length() <= 0L || canonical.length() > MAX_LOCAL_REF_BYTES) {
+            throw ImageGenException("REFERENCE_IMAGE_NOT_FOUND", "本轮用户图片不可读或超出限制")
+        }
+        if (GeneratedImageStore.isManagedGeneratedFile(appContext, canonical) || isStagedUserAttachment(canonical)) {
+            val bytes = runCatching { canonical.readBytes() }.getOrNull()
+                ?: throw ImageGenException("REFERENCE_IMAGE_UNREADABLE", "读取本轮用户图片失败")
+            return ImageGenClient.prepareReferenceImage(bytes, image.mimeType)
+        }
+        throw ImageGenException("REFERENCE_PATH_FORBIDDEN", "角色身份参考仅接受本轮明确授权并暂存的用户图片或受管生成图")
+    }
+
+    private fun decodeHistoricalUserImage(reference: String): ImageGenInputImage {
+        val trimmed = reference.trim()
+        if (trimmed.startsWith("data:image/", ignoreCase = true)) {
+            val (bytes, mime) = GeneratedImageStore.decodeSourceBytes(trimmed)
+                ?: throw ImageGenException("REFERENCE_IMAGE_UNREADABLE", "本会话用户图片数据无效")
+            return ImageGenClient.prepareReferenceImage(bytes, mime)
+        }
+        val file = File(trimmed.removePrefix("file://"))
+        val canonical = runCatching { file.canonicalFile }.getOrNull()
+            ?: throw ImageGenException("REFERENCE_IMAGE_NOT_FOUND", "本会话用户图片路径不可用")
+        if (isStagedUserAttachment(canonical)) {
+            if (!canonical.canRead() || canonical.length() <= 0L || canonical.length() > MAX_LOCAL_REF_BYTES) {
+                throw ImageGenException("REFERENCE_IMAGE_UNREADABLE", "本会话用户图片不可读或超出限制")
+            }
+            val bytes = runCatching { canonical.readBytes() }.getOrNull()
+                ?: throw ImageGenException("REFERENCE_IMAGE_UNREADABLE", "读取本会话用户图片失败")
+            return ImageGenClient.prepareReferenceImage(bytes, "image/*")
+        }
+        return decodeAllowedLocalImage(trimmed)
+    }
+
+    private fun isStagedUserAttachment(file: File): Boolean = runCatching {
+        val root = File(appContext.filesDir, "agent-attachments/images").canonicalFile
+        val canonical = file.canonicalFile
+        canonical.isFile &&
+            canonical.name.matches(Regex("att-[0-9a-fA-F-]+\\.img")) &&
+            canonical.path.startsWith(root.path + File.separator)
+    }.getOrDefault(false)
+
+    private fun loadLatestConversationUserImagesStrict(): List<ImageGenInputImage> {
+        val convId = conversationId?.takeIf { it.isNotBlank() } ?: return emptyList()
+        val latestUserWithImages = runBlocking {
+            runCatching {
+                XiaoleDatabase.get(appContext).conversationDao().latestUserMessageWithImages(convId)
+            }.getOrElse { error ->
+                throw ImageGenException("REFERENCE_IMAGE_UNREADABLE", "读取本会话最新用户图片记录失败（${error.javaClass.simpleName}）")
+            }
+        } ?: return emptyList()
+        val arr = runCatching { JSONArray(latestUserWithImages.imagesJson) }.getOrElse {
+            throw ImageGenException("REFERENCE_IMAGE_UNREADABLE", "本会话用户图片记录无法解析")
+        }
+        val out = mutableListOf<ImageGenInputImage>()
+        for (i in 0 until arr.length()) {
+            runController.throwIfCancelled()
+            val ref = arr.optString(i).trim()
+            if (ref.isEmpty()) continue
+            out += decodeHistoricalUserImage(ref)
+        }
+        return out.takeLast(1)
     }
 
     /** 优先取本轮用户主动附的图，否则定向查询当前会话 Room 中最近一条含图用户消息，不限消息条数。 */

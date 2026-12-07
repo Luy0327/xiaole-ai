@@ -37,7 +37,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import ai.xiaole.app.agent.tool.AgentToolCapabilities
 import ai.xiaole.app.agent.tool.chat.ChatImageSearchTools
-import ai.xiaole.app.agent.tool.personal.AgentColorOsMemoryTools
 import ai.xiaole.app.agent.tool.personal.AgentPersonalContextTools
 import ai.xiaole.app.agent.tool.personal.AgentPrivateDatabaseTools
 
@@ -51,7 +50,6 @@ internal class AgentStructuredDeviceTools(
     private val foregroundAction: (String, () -> JSONObject) -> JSONObject = { _, action -> action() },
 ) {
     private val chatImages = ChatImageSearchTools(root)
-    private val colorOsMemoryTools = AgentColorOsMemoryTools(context, root)
     private val personalContextTools = AgentPersonalContextTools(context)
     private val indexedPersonalContext by lazy {
         PersonalContextQueryService(
@@ -143,8 +141,6 @@ internal class AgentStructuredDeviceTools(
                                 .toString()
                         )
                     }
-                    "search_system_memories" -> colorOsMemoryTools.search(args)
-                    "search_saved_places" -> colorOsMemoryTools.searchSavedPlaces(args)
                     "search_personal_orders" -> searchPersonalOrders(args)
                     "set_alarm" -> text(setAlarm(args))
                     "set_timer" -> text(setTimer(args))
@@ -184,24 +180,6 @@ internal class AgentStructuredDeviceTools(
     private fun searchPersonalOrders(args: JSONObject): AgentModelClient.ToolResult {
         val limit = args.optInt("limit", 10).coerceIn(1, 30)
         val query = args.optString("query").trim()
-        val memoryResult =
-            if (!rootAvailable()) {
-                JSONObject()
-                    .put("ok", false)
-                    .put("code", "ROOT_REQUIRED")
-                    .put("message", "系统记忆来源需要设备 Root 权限；仍可查询已授权的通知历史")
-            } else if (!colorOs()) {
-                JSONObject()
-                    .put("ok", false)
-                    .put("code", "DEVICE_UNSUPPORTED")
-                    .put("message", "此设备不支持系统记忆来源；仍可查询已授权的通知历史")
-            } else
-                runCatching {
-                    JSONObject(colorOsMemoryTools.searchOrders(args).content)
-                }
-                    .getOrElse {
-                        JSONObject().put("ok", false).put("code", "COLOROS_MEMORY_QUERY_FAILED")
-                    }
         val notificationResult =
             if (AgentNotificationHistoryService.isEnabled(context)) {
                 runCatching {
@@ -244,9 +222,8 @@ internal class AgentStructuredDeviceTools(
         return AgentModelClient.ToolResult(
             content =
                 JSONObject()
-                    .put("ok", memoryResult.optBoolean("ok") || notificationResult.optBoolean("ok"))
+                    .put("ok", notificationResult.optBoolean("ok"))
                     .put("tool", "search_personal_orders")
-                    .put("system_memory", memoryResult)
                     .put("notification_history", notificationResult)
                     .toString(),
             sensitive = true,

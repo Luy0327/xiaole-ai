@@ -1,6 +1,8 @@
 package ai.xiaole.app.agent.terminal
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermission
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,9 +20,13 @@ class TerminalPrivateStorageTest {
         val legacy = File(files, "terminal").apply { mkdirs() }
         val oldRootfs = File(legacy, "debian/rootfs").apply { mkdirs() }
         val marker = File(oldRootfs, LinuxEnvironmentPaths.READY_MARKER).apply { writeText("existing-root-environment") }
-        assertTrue(legacy.setWritable(false, false))
+        legacy.setWritable(false, false)
+        val writableBits = Files.getPosixFilePermissions(legacy.toPath()).any {
+            it in setOf(PosixFilePermission.OWNER_WRITE, PosixFilePermission.GROUP_WRITE, PosixFilePermission.OTHERS_WRITE)
+        }
+        org.junit.Assume.assumeFalse("filesystem did not apply read-only mode", writableBits)
         try {
-            assertFalse(legacy.canWrite())
+            assertNoWriteBits(legacy)
             val workspace = TerminalPrivateStorage.workspace(files)
             val environment = TerminalPrivateStorage.prootEnvironment(files, LinuxDistribution.DEBIAN)
 
@@ -29,12 +35,21 @@ class TerminalPrivateStorageTest {
             File(workspace, "ordinary.txt").writeText("app-data")
             assertEquals("app-data", File(workspace, "ordinary.txt").readText())
             assertEquals("existing-root-environment", marker.readText())
-            assertFalse(legacy.canWrite())
+            assertNoWriteBits(legacy)
             assertFalse(File(legacy, "proot").exists())
             assertFalse(File(legacy, "workspace").exists())
         } finally {
             legacy.setWritable(true, true)
         }
+    }
+
+    private fun assertNoWriteBits(file: File) {
+        val writable = setOf(
+            PosixFilePermission.OWNER_WRITE,
+            PosixFilePermission.GROUP_WRITE,
+            PosixFilePermission.OTHERS_WRITE,
+        )
+        assertTrue(Files.getPosixFilePermissions(file.toPath()).intersect(writable).isEmpty())
     }
 
     @Test

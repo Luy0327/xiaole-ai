@@ -65,6 +65,8 @@ internal data class MemoryWriteRequest(
     val salience: Double = 0.5,
     val sensitivity: String = "private",
     val durability: String = "normal",
+    val requireProposal: Boolean = false,
+    val evidence: List<MemoryEvidence> = emptyList(),
 )
 
 internal sealed interface MemoryWriteResult {

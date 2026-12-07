@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_external_title">小布记忆来源</string>
+    <string name="memory_external_consent">Xiaole 在前台导入所选类型的数据。读取需要 Root，加密数据需要 LSPosed 查询桥。原文保存在 Xiaole，并发送给当前配置的模型，由它提取待审阅的事实。</string>
+    <string name="memory_external_enable">启用来源</string>
+    <string name="memory_external_records">收藏的记忆</string>
+    <string name="memory_external_orders">订单与行程</string>
+    <string name="memory_external_places">收藏地点</string>
+    <string name="memory_external_auto_accept">自动采纳「%1$s」的高置信事实</string>
+    <string name="memory_external_sync">立即同步</string>
+    <string name="memory_external_forget">遗忘来源</string>
+    <string name="memory_external_forget_all">遗忘全部小布数据</string>
+    <string name="memory_external_forget_summary">删除这条导入记录，撤回仅由它支撑的事实。小布内的原始记录仍保留。</string>
+    <string name="memory_external_forget_all_summary">关闭小布同步并删除全部导入来源。有其他证据的事实仍会保留。</string>
+    <string name="memory_external_error">小布来源同步失败，请检查访问条件后重试。</string>
+    <string name="memory_external_root_required">同步小布记忆需要 Root 权限。</string>
+    <string name="memory_external_model_unavailable">来源已导入。请配置模型以提取事实。</string>
+    <string name="memory_external_unknown_time">发生时间未知</string>
+</resources>

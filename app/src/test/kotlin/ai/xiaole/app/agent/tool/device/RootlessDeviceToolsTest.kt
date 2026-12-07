@@ -65,19 +65,19 @@ class RootlessDeviceToolsTest {
                 .put("namespace", "system").put("key", "xiaole_missing_setting"))!!.content)
             assertTrue(missing.isNull("value"))
             val orders = JSONObject(tools.execute("search_personal_orders", JSONObject())!!.content)
-            assertEquals("ROOT_REQUIRED", orders.getJSONObject("system_memory").getString("code"))
+            assertEquals("NOTIFICATION_HISTORY_ACCESS_REQUIRED", orders.getJSONObject("notification_history").getString("code"))
         }
     }
 
     @Test
-    fun rootedNonColorOsOrdersSkipSystemMemoryWithoutInvokingRoot() {
+    fun personalOrdersDoNotDependOnColorOsMemory() {
         rejectingRootExecutor().use { root ->
             val tools = AgentStructuredDeviceTools(
                 RuntimeEnvironment.getApplication(), NoOpLogger, root,
                 rootAvailable = { true }, colorOs = { false },
             )
             val result = JSONObject(tools.execute("search_personal_orders", JSONObject())!!.content)
-            assertEquals("DEVICE_UNSUPPORTED", result.getJSONObject("system_memory").getString("code"))
+            assertEquals("NOTIFICATION_HISTORY_ACCESS_REQUIRED", result.getJSONObject("notification_history").getString("code"))
             val personalContext = tools.execute("create_note", JSONObject().put("content", "测试"))!!
             assertEquals("DEVICE_UNSUPPORTED", JSONObject(personalContext.content).getString("code"))
             assertTrue(personalContext.sensitive)

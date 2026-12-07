@@ -33,6 +33,26 @@ class ColorOsMemoryDatabaseQueryTest {
     }
 
     @Test
+    fun exportPagesUseStableKeysAndSkipDeletedRows() {
+        createMemories()
+        insertMemory("a", "地铁出行", createdTime = 1_750_000_000)
+        insertMemory("b", "应跳过", deleted = 1)
+        insertMemory("c", "读书收藏", createdTime = 0)
+        fun page(after: String? = null) = JSONObject(ColorOsMemoryDatabaseQuery.execute(
+            database, ColorOsMemoryBridgeProtocol.OPERATION_EXPORT_PAGE,
+            JSONObject().put("source_type", "xiaobu_memory").put("limit", 1).put("cursor", after),
+        ))
+        val first = page()
+        assertTrue(first.getBoolean("ok"))
+        assertEquals("a", first.getString("next_cursor"))
+        assertEquals(1_750_000_000_000L, first.getJSONArray("records").getJSONObject(0).getLong("occurred_at"))
+        val second = page(first.getString("next_cursor"))
+        assertEquals("c", second.getJSONArray("records").getJSONObject(0).getString("source_key"))
+        assertTrue(second.getJSONArray("records").getJSONObject(0).isNull("occurred_at"))
+        assertTrue(second.isNull("next_cursor"))
+    }
+
+    @Test
     fun memoriesExcludeDeletedRowsAndIncludeActiveRelatedDetails() {
         createMemories()
         insertMemory("old", "较早的记忆", createdTime = 1)

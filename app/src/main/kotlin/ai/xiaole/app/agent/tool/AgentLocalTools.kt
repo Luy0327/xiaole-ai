@@ -20,14 +20,25 @@ import ai.xiaole.app.agent.plan.AgentPlanValidationException
 import ai.xiaole.app.agent.model.catalog.AgentFileToolCatalog
 import ai.xiaole.app.agent.model.catalog.AgentPhoneToolCatalog
 import ai.xiaole.app.agent.model.catalog.AgentTerminalToolCatalog
+import ai.xiaole.app.agent.companion.CompanionToolInvocationPolicy
 import ai.xiaole.app.agent.companion.content.CompanionToolCatalog
 import ai.xiaole.app.agent.companion.content.CompanionToolContext
 import ai.xiaole.app.agent.companion.content.CompanionToolExecutor
+import ai.xiaole.app.agent.companion.creative.CreativeToolCatalog
+import ai.xiaole.app.agent.companion.creative.CreativeToolExecutor
+import ai.xiaole.app.agent.companion.device.AndroidDeviceContextAccess
+import ai.xiaole.app.agent.companion.device.CompanionDeviceContextCatalog
+import ai.xiaole.app.agent.companion.device.CompanionDeviceContextExecutor
+import ai.xiaole.app.agent.companion.screen.CompanionScreenToolCatalog
+import ai.xiaole.app.agent.companion.together.CompanionTogetherScope
+import ai.xiaole.app.agent.companion.together.CompanionTogetherService
+import ai.xiaole.app.agent.companion.together.CompanionTogetherToolCatalog
 import ai.xiaole.app.agent.model.catalog.StructuredMemoryToolCatalog
 import ai.xiaole.app.agent.model.provider.AgentHttpClient
 import ai.xiaole.app.agent.model.provider.AgentModelClient
 import ai.xiaole.app.agent.runtime.AgentAppContext
 import ai.xiaole.app.agent.runtime.AgentRunCancelledException
+import ai.xiaole.app.ui.MainActivity
 import ai.xiaole.app.agent.runtime.GuiControlCoordinator
 import ai.xiaole.app.agent.skill.PublicGitHubSkillSource
 import ai.xiaole.app.agent.skill.SkillIndexService
@@ -93,6 +104,17 @@ internal class AgentLocalTools(
     private val memoryWritable: Boolean = true,
     private val structuredMemory: StructuredMemoryToolContext? = null,
     private val companionContent: CompanionToolContext? = null,
+    private val companionToolsEnabled: Boolean = true,
+    private val companionWritesEnabled: Boolean = true,
+    private val companionUserPrompt: String = "",
+    private val companionWritable: Boolean = false,
+    private val deviceInvocationEvidence: () -> CompanionDeviceContextExecutor.InvocationEvidence = {
+        CompanionDeviceContextExecutor.InvocationEvidence(
+            explicitUserRequest = false,
+            appForeground = false,
+            verifiedAtMillis = 0L,
+        )
+    },
     private val screenshotExcludedPackages: () -> Set<String> = { emptySet() },
     private val screenObservationProvider: (
         (AgentScreenObservationContract.Options) -> RootShellDeviceController.Observation
@@ -164,6 +186,7 @@ internal class AgentLocalTools(
         linuxSharedMountsProvider = { SharedFolderMounts.current() },
         outputDir = context.cacheDir.resolve("terminal-output"),
     )
+    private val deviceContextExecutor = CompanionDeviceContextExecutor(AndroidDeviceContextAccess(context))
     private val guiTools = GuiInteractionTools(
         context = context,
         logger = logger,
@@ -174,6 +197,9 @@ internal class AgentLocalTools(
         setActiveDisplayId = { activeDisplayId = it },
         isClosed = closed::get,
         checkCancellation = ::checkCancellation,
+        isScreenObservationGenerationCurrent = { generation ->
+            guiControl?.isCurrentGeneration(generation) == true
+        },
     )
     private val appLaunchTools = AppLaunchTools(
         logger = logger,
@@ -210,6 +236,12 @@ internal class AgentLocalTools(
 
     override fun execute(toolCall: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
         if (closed.get()) throw AgentRunCancelledException()
+        if (toolCall.name in ROLEPLAY_ONLY_TOOL_NAMES && (!companionToolsEnabled || companionContent == null)) {
+            return AgentModelClient.ToolResult(
+                content = errorResult("ROLEPLAY_REQUIRED", "此陪伴工具仅在角色会话中可用"),
+                sensitive = AgentSensitiveToolPolicy.isSensitive(toolCall.name),
+            )
+        }
         val control = guiControl
         val result = if (control != null && AgentToolRequirements.requiresGuiControl(toolCall.name)) {
             control.withAction { generation -> executeLocal(toolCall, generation) }
@@ -246,6 +278,86 @@ internal class AgentLocalTools(
             }
             deviceToolPermissionError(toolCall.name)?.let { return@runCatching it }
             memoryToolPermissionError(toolCall.name)?.let { return@runCatching it }
+            if (toolCall.name == CompanionDeviceContextCatalog.TOOL_NAME) {
+                if (!companionToolsEnabled || !companionWritesEnabled || companionContent == null || !MainActivity.isInForeground) {
+                    return@runCatching AgentModelClient.ToolResult(
+                        content = errorResult("EXPLICIT_FOREGROUND_REQUEST_REQUIRED", "设备上下文只允许前台聊天中由用户明确请求读取"),
+                        sensitive = true,
+                    )
+                }
+                val capabilityJson = args.optJSONArray("categories")
+                val requested = (0 until (capabilityJson?.length() ?: 0)).mapNotNull { index ->
+                    val wire = capabilityJson?.optString(index).orEmpty()
+                    CompanionDeviceContextExecutor.Capability.entries.firstOrNull { it.wireName == wire }
+                }.toSet()
+                val allowed = CompanionToolInvocationPolicy.explicitDeviceCapabilities(companionUserPrompt)
+                if (requested.isEmpty() || requested.any { it !in allowed }) {
+                    return@runCatching AgentModelClient.ToolResult(
+                        content = errorResult("CATEGORY_NOT_EXPLICITLY_REQUESTED", "只能读取用户本轮明确要求的设备上下文类别"),
+                        sensitive = true,
+                    )
+                }
+            }
+            if (toolCall.name in CompanionToolCatalog.TOOL_NAMES &&
+                (!companionWritesEnabled ||
+                    !CompanionToolInvocationPolicy.allowsLegacyCompanionWrite(companionUserPrompt, toolCall.name, args))
+            ) {
+                return@runCatching AgentModelClient.ToolResult(
+                    content = errorResult("EXPLICIT_REQUEST_REQUIRED", "仅在用户本轮明确要求写入或执行此陪伴操作时调用"),
+                    sensitive = true,
+                )
+            }
+            if (toolCall.name == CreativeToolCatalog.TOOL_NAME) {
+                val owner = companionContent?.owner
+                val roleOwner = owner?.let { CreativeToolCatalog.isRoleOwner(it.value) } == true
+                val write = CreativeToolCatalog.isWriteAction(args)
+                if (!roleOwner) {
+                    return@runCatching AgentModelClient.ToolResult(
+                        content = errorResult("ROLE_REQUIRED", "创作书柜只在角色会话中开放"),
+                        sensitive = true,
+                    )
+                }
+                val explicitlyRequested = !write || CompanionToolInvocationPolicy.allowsCreativeWrite(companionUserPrompt, args)
+                if (write && (!companionWritesEnabled || !explicitlyRequested || !companionWritable)) {
+                    return@runCatching AgentModelClient.ToolResult(
+                        content = errorResult("CREATIVE_WRITE_NOT_AUTHORIZED", "请在角色会话中明确要求相应写入，并确保对应创作权限已开启"),
+                        sensitive = true,
+                    )
+                }
+            }
+            if (toolCall.name == CompanionTogetherToolCatalog.TOOL_NAME) {
+                if (companionContent == null) {
+                    return@runCatching AgentModelClient.ToolResult(
+                        content = errorResult("ROLEPLAY_REQUIRED", "共同活动记录只在角色会话中可用"),
+                        sensitive = true,
+                    )
+                }
+                if (CompanionTogetherToolCatalog.isWriteAction(args) &&
+                    (!companionWritesEnabled || !CompanionToolInvocationPolicy.allowsTogetherWrite(companionUserPrompt, args))
+                ) {
+                    return@runCatching AgentModelClient.ToolResult(
+                        content = errorResult("EXPLICIT_ACTIVITY_REQUEST_REQUIRED", "共同活动记录只能由用户本轮明确要求写入"),
+                        sensitive = true,
+                    )
+                }
+            }
+            if (toolCall.name == CompanionDeviceContextCatalog.TOOL_NAME) {
+                if (companionContent == null || MainActivity.isInForeground.not()) {
+                    return@runCatching AgentModelClient.ToolResult(
+                        content = errorResult("EXPLICIT_FOREGROUND_REQUEST_REQUIRED", "设备上下文只允许角色会话处于前台时读取"),
+                        sensitive = true,
+                    )
+                }
+                val invocation = deviceInvocationEvidence()
+                val categories = CompanionToolInvocationPolicy.explicitDeviceCapabilities(companionUserPrompt)
+                val fenced = invocation.copy(
+                    explicitUserRequest = invocation.explicitUserRequest && categories.isNotEmpty(),
+                    appForeground = MainActivity.isInForeground,
+                    verifiedAtMillis = System.currentTimeMillis(),
+                    allowedCapabilities = invocation.allowedCapabilities.intersect(categories),
+                )
+                return@runCatching runBlocking { deviceContextExecutor.execute(toolCall.argumentsJson, fenced) }
+            }
             if (guiGeneration != null && !guiTools.matchesGeneration(guiGeneration)) {
                 guiTools.clearObservation()
                 if (AgentToolRequirements.requiresFreshObservation(toolCall.name)) {
@@ -386,7 +498,57 @@ internal class AgentLocalTools(
                                 growth = ai.xiaole.app.data.repository.companion.CompanionGrowthRepository.get(context),
                             ).execute(toolCall.name, args)
                         }
-                        textResult(result)
+                        AgentModelClient.ToolResult(content = result, sensitive = true)
+                    }
+                }
+                in CreativeToolCatalog.TOOL_NAMES -> {
+                    val companion = companionContent
+                    if (companion == null) {
+                        AgentModelClient.ToolResult(
+                            content = errorResult("ROLEPLAY_REQUIRED", "创作书柜只在角色会话中开放"),
+                            sensitive = true,
+                        )
+                    } else {
+                        val explicitlyRequested = CompanionToolInvocationPolicy.allowsCreativeWrite(companionUserPrompt, args)
+                        CreativeToolExecutor(
+                            context = context,
+                            owner = companion.owner,
+                            writable = companionWritable && explicitlyRequested,
+                        ).execute(toolCall.name, args).let { AgentModelClient.ToolResult(it, sensitive = true) }
+                    }
+                }
+                "companion_device_context" -> AgentModelClient.ToolResult(
+                    content = errorResult("DEVICE_CONTEXT_UNAVAILABLE", "当前入口没有有效的设备上下文读取凭据"),
+                    sensitive = true,
+                )
+                CompanionTogetherToolCatalog.TOOL_NAME -> {
+                    val companion = companionContent
+                    if (companion == null) {
+                        AgentModelClient.ToolResult(
+                            content = errorResult("ROLEPLAY_REQUIRED", "共同活动记录只在角色会话中开放"),
+                            sensitive = true,
+                        )
+                    } else {
+                        val result = runBlocking {
+                            CompanionTogetherService.get(context).execute(
+                                CompanionTogetherScope(companion.owner, companion.conversationId),
+                                args,
+                            )
+                        }
+                        AgentModelClient.ToolResult(result, sensitive = true)
+                    }
+                }
+                CompanionScreenToolCatalog.TOOL_NAME -> {
+                    if (companionContent == null) {
+                        AgentModelClient.ToolResult(
+                            content = errorResult("ROLEPLAY_REQUIRED", "屏幕协作上下文只在角色会话中可用"),
+                            sensitive = true,
+                        )
+                    } else {
+                        AgentModelClient.ToolResult(
+                            content = guiTools.screenCollaborationContext().toString(),
+                            sensitive = true,
+                        )
                     }
                 }
                 "skills_list" -> textResult(skillTools.list(args))
@@ -631,7 +793,8 @@ internal class AgentLocalTools(
             "set_volume",
         )
         val DEVICE_SENSITIVE_READ_TOOL_NAMES = PersonalSearchTools.names + AgentPhoneToolCatalog.reads + setOf(
-            "search_notes", "search_system_memories",
+            "companion_device_context",
+            "search_notes",
             "get_setting",
             "wifi_credentials",
             "recent_notifications",
@@ -658,8 +821,6 @@ internal class AgentLocalTools(
             "search_coloros_notes",
             "search_coloros_recordings",
             "search_recording_summaries",
-            "search_coloros_memories",
-            "search_saved_places",
             "search_personal_orders",
             "search_qq_chat_images",
             "search_wechat_chat_images",
@@ -674,5 +835,8 @@ internal class AgentLocalTools(
                 DEVICE_SENSITIVE_ACTION_TOOL_NAMES
         val MEMORY_TOOL_NAMES = setOf("memory_get", "memory_write") + StructuredMemoryToolCatalog.TOOL_NAMES
         val STRUCTURED_MEMORY_WRITE_TOOL_NAMES = setOf("memory_remember", "memory_forget")
+        val ROLEPLAY_ONLY_TOOL_NAMES = CompanionToolCatalog.TOOL_NAMES +
+            CreativeToolCatalog.TOOL_NAMES + setOf(CompanionTogetherToolCatalog.TOOL_NAME) +
+            CompanionScreenToolCatalog.TOOL_NAMES + setOf(CompanionDeviceContextCatalog.TOOL_NAME)
     }
 }

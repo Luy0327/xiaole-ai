@@ -74,7 +74,12 @@ class XiaoleDatabaseMigrationTest {
                 XiaoleDatabase.MIGRATION_36_37,
                 XiaoleDatabase.MIGRATION_37_38,
                 XiaoleDatabase.MIGRATION_38_39,
-                XiaoleDatabase.MIGRATION_39_40,
+                Migration(39, 40) { db ->
+                    XiaoleDatabase.MIGRATION_39_40.migrate(db)
+                    db.execSQL("INSERT INTO memory_sources VALUES ('legacy-src', 'assistant', '会话', 'm1', 'user', '原文', 'hash', 123, NULL, '{}')")
+                    db.execSQL("INSERT INTO memory_atom_evidence VALUES ('atom-1', 1, 'legacy-src', 0, 2, 'hash', 'user')")
+                },
+                XiaoleDatabase.MIGRATION_40_41,
             )
             .build()
         try {
@@ -146,6 +151,16 @@ class XiaoleDatabaseMigrationTest {
             assertEquals(false, migratedMessage.isEdited)
             assertEquals(emptyList<RuntimeInFlightRunWithEvents>(), inFlightRuns)
             assertEquals(listOf("mcp-1"), mcpServers.map { it.id })
+            runBlocking(Dispatchers.IO) {
+                val source = checkNotNull(database.memoryDao().source("legacy-src"))
+                assertEquals("assistant", source.ownerKey)
+                assertEquals("xiaole_conversation", source.sourceType)
+                assertEquals("6:会话m1", source.sourceKey)
+                assertEquals("原文", source.content)
+                assertEquals("hash", source.contentHash)
+                assertEquals(123L, source.capturedAt)
+                assertEquals("legacy-src", database.memoryDao().evidence("atom-1", 1).single().sourceId)
+            }
 
             val memoryTables = database.openHelper.readableDatabase.query(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN " +

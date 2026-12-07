@@ -99,7 +99,8 @@ internal class StructuredMemoryToolExecutor(
             snippets.put(JSONObject()
                 .put("source_id", source.sourceId)
                 .put("speaker", source.speaker)
-                .put("occurred_at", source.occurredAt)
+                .put("source_type", source.sourceType)
+                .put("occurred_at", source.occurredAt ?: JSONObject.NULL)
                 .put("text", content))
             remaining -= content.length
         }
