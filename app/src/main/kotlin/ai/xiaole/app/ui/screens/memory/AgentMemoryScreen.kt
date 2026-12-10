@@ -251,14 +251,17 @@ internal fun AgentMemoryScreen(
                     onClear = { onAction(AgentMemoryAction.ClearAudit) },
                 )
             }
-            MemoryWorkbenchCard(
-                state = state,
-                onAction = onAction,
-                onForgetSource = { sourceId ->
-                    sourceToForget = sourceId
-                    forgetAdapter = false
-                },
-            )
+            // 工作台含分层召回开关、领域授权、纠正与遗忘等写操作；角色现实记忆只读，整卡不显示。
+            if (!state.readOnly) {
+                MemoryWorkbenchCard(
+                    state = state,
+                    onAction = onAction,
+                    onForgetSource = { sourceId ->
+                        sourceToForget = sourceId
+                        forgetAdapter = false
+                    },
+                )
+            }
             if (state.scope.isAssistant) {
                 StructuredMemorySummaryCard(
                     state = state,

@@ -3,6 +3,7 @@ package ai.xiaole.app.agent.subagent
 import androidx.annotation.StringRes
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.context.PersonalSearchTools
+import ai.xiaole.app.agent.model.catalog.AgentPlanToolCatalog
 import ai.xiaole.app.agent.model.catalog.AgentFileToolCatalog
 import ai.xiaole.app.agent.model.catalog.AgentPhoneToolCatalog
 import ai.xiaole.app.agent.model.catalog.AgentTerminalToolCatalog
@@ -84,6 +85,8 @@ internal data class SubagentProfile(
         val FORBIDDEN_TOOLS = setOf(
             AgentSubagentToolCatalog.TOOL_NAME,
             AgentSubagentToolCatalog.PROFILE_TOOL_NAME,
+            // 计划属于父 run 的工作记忆，子代理不得写入，即使显式点名或用通配。
+            AgentPlanToolCatalog.TOOL_NAME,
             "observe_screen",
             "release_gui",
             "present_to_user",

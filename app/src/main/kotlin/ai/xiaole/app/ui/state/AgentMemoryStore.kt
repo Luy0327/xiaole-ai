@@ -785,8 +785,8 @@ internal class AgentMemoryStore(
                         else R.string.memory_person_save_failed,
                     ),
                 )
+                if (result.isSuccess) refreshMemory()
             }
-            if (result.isSuccess) refreshMemory()
         }
     }
 
@@ -837,8 +837,8 @@ internal class AgentMemoryStore(
                 memoryState = memoryState.copy(
                     notice = appContext.getString(R.string.memory_audit_cleared, cleared),
                 )
+                refreshMemory()
             }
-            refreshMemory()
         }
     }
 
@@ -862,8 +862,8 @@ internal class AgentMemoryStore(
                         else R.string.memory_proposal_accept_failed,
                     ),
                 )
+                refreshMemory()
             }
-            refreshMemory()
         }
     }
 
@@ -885,8 +885,8 @@ internal class AgentMemoryStore(
                         else R.string.memory_proposal_reject_failed,
                     ),
                 )
+                refreshMemory()
             }
-            refreshMemory()
         }
     }
 
@@ -948,8 +948,8 @@ internal class AgentMemoryStore(
                         },
                     ),
                 )
+                if (result.isSuccess) refreshMemory()
             }
-            if (result.isSuccess) refreshMemory()
         }
     }
 
@@ -970,8 +970,8 @@ internal class AgentMemoryStore(
                                 if (forgotten) R.string.memory_fact_forgotten else R.string.memory_fact_forget_failed,
                             ),
                         )
+                        if (forgotten) refreshMemory()
                     }
-                    if (forgotten) refreshMemory()
                 },
                 onFailure = { failure ->
                     AndroidAgentLogger.warnThrottled("memory_fact_forget_failed") {
@@ -1017,8 +1017,8 @@ internal class AgentMemoryStore(
                                 else R.string.memory_summary_done,
                             ),
                         )
+                        refreshMemory()
                     }
-                    refreshMemory()
                 },
                 onFailure = { failure ->
                     AndroidAgentLogger.warnThrottled("memory_summary_manual_failed") {
@@ -1060,8 +1060,8 @@ internal class AgentMemoryStore(
                         archived ?: 0,
                     ),
                 )
+                if (archived != null) refreshMemory()
             }
-            if (archived != null) refreshMemory()
         }
     }
 
