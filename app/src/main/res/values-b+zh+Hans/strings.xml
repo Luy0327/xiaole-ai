@@ -1831,4 +1831,8 @@
   <string name="task_report_timeline">运行记录</string>
   <string name="chat_select_text">选择文本</string>
   <string name="chat_select_done">完成选择</string>
+  <string name="tool_apply_patch_description">用一段补丁批量新增、修改、删除或移动文本文件。</string>
+  <string name="tools_group_automation">自动化</string>
+  <string name="tool_scheduled_tasks">定时任务</string>
+  <string name="tool_scheduled_tasks_description">在对话中创建、查看、修改、开关和试跑定时任务。</string>
 </resources>

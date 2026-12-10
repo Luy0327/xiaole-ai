@@ -1850,4 +1850,8 @@
   <string name="task_report_timeline">Run history</string>
   <string name="chat_select_text">Select text</string>
   <string name="chat_select_done">Done selecting</string>
+  <string name="tool_apply_patch_description">Add, update, delete or move several text files with one patch.</string>
+  <string name="tools_group_automation">Automation</string>
+  <string name="tool_scheduled_tasks">Scheduled tasks</string>
+  <string name="tool_scheduled_tasks_description">Create, view, edit, toggle and trial-run scheduled tasks from chat.</string>
 </resources>

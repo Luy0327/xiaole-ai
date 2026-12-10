@@ -149,6 +149,13 @@ internal fun buildToolsState(context: Context): AgentToolsUiState =
                 ),
             ),
             ToolGroupUi(
+                id = "automation",
+                title = context.getString(R.string.tools_group_automation),
+                tools = listOf(
+                    ToolItemUi("scheduled_tasks", context.getString(R.string.tool_scheduled_tasks), context.getString(R.string.tool_scheduled_tasks_description)),
+                ),
+            ),
+            ToolGroupUi(
                 id = "companion",
                 title = context.getString(R.string.tools_group_companion),
                 tools = listOf(
@@ -171,6 +178,7 @@ internal fun buildToolsState(context: Context): AgentToolsUiState =
                     ToolItemUi("terminal_job", context.getString(R.string.tool_terminal_job), context.getString(R.string.tool_terminal_job_description)),
                     ToolItemUi("terminal_daemon", context.getString(R.string.tool_terminal_daemon), context.getString(R.string.tool_terminal_daemon_description)),
                     ToolItemUi("edit_file", context.getString(R.string.tool_edit_file), context.getString(R.string.tool_edit_file_description)),
+                    ToolItemUi("apply_patch", context.getString(R.string.tool_apply_patch), context.getString(R.string.tool_apply_patch_description)),
                     ToolItemUi("stat_file", context.getString(R.string.tool_stat_file), context.getString(R.string.tool_stat_file_description)),
                     ToolItemUi("glob_files", context.getString(R.string.tool_glob_files), context.getString(R.string.tool_glob_files_description)),
                     ToolItemUi("grep_files", context.getString(R.string.tool_grep_files), context.getString(R.string.tool_grep_files_description)),

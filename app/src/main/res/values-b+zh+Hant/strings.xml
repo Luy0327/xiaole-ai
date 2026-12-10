@@ -1731,4 +1731,8 @@
   <string name="task_report_timeline">執行記錄</string>
   <string name="chat_select_text">選擇文字</string>
   <string name="chat_select_done">完成選擇</string>
+  <string name="tool_apply_patch_description">用一段補丁批次新增、修改、刪除或移動文字檔案。</string>
+  <string name="tools_group_automation">自動化</string>
+  <string name="tool_scheduled_tasks">定時任務</string>
+  <string name="tool_scheduled_tasks_description">在對話中建立、檢視、修改、開關和試跑定時任務。</string>
 </resources>

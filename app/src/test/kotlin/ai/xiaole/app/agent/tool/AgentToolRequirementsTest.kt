@@ -3,6 +3,7 @@ package ai.xiaole.app.agent.tool
 import ai.xiaole.app.agent.imagegen.ImageGenToolCatalog
 import ai.xiaole.app.agent.model.catalog.AgentToolCatalog
 import ai.xiaole.app.agent.roleplay.CharacterMemoryTools
+import ai.xiaole.app.agent.scheduler.ScheduledTaskToolCatalog
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -17,6 +18,7 @@ class AgentToolRequirementsTest {
         val tools = catalog(root = true)
             .also { CharacterMemoryTools.appendSchemas(it) }
             .also { ImageGenToolCatalog.appendTo(it) }
+            .also { ScheduledTaskToolCatalog.appendManageTool(it) }
         val executionOnly = setOf(
             "input_text", "replace_text", "clear_text", "paste_text",
             // Retained only for old transcripts; vendor memory is no longer exposed to new runs.

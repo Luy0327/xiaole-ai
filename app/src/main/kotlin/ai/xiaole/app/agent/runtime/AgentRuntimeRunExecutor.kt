@@ -1055,7 +1055,9 @@ internal class AgentRuntimeRunExecutor(
         ): JSONArray = JSONArray(mcpTools.toString()).also { tools ->
             if (subagentAllowed) AgentSubagentToolCatalog.appendSchemas(tools)
             if (includeHistoryTool) tools.put(AgentConversationToolCatalog.schema())
-            if (includeScheduledManageTool) ScheduledTaskToolCatalog.appendManageTool(tools)
+            if (includeScheduledManageTool && isToolEnabled(ScheduledTaskToolCatalog.TOOL_MANAGE)) {
+                ScheduledTaskToolCatalog.appendManageTool(tools)
+            }
             if (includeScheduledSelfRunTools) ScheduledTaskToolCatalog.appendSelfRunTools(tools)
             if (includeImageGenTool) {
                 ImageGenToolCatalog.appendTo(tools, includeCharacterModes = includeCharacterImageModes)

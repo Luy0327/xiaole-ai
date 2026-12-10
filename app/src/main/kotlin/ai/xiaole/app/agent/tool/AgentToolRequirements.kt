@@ -49,6 +49,7 @@ internal object AgentToolRequirements {
             "skills_inspect_github", "skills_install_from_github",
             "generate_image",
             "update_plan",
+            "scheduled_tasks",
         )
         register(
             RootRequirement.PARTIAL,
