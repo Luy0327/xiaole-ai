@@ -4,6 +4,7 @@
     <string name="ui2_decision_reject_end_run">不執行並結束本次執行</string>
     <string name="ui2_decision_reject_skip">略過此動作並繼續</string>
     <string name="ui2_decision_waiting">我會一直等到你允許</string>
+    <string name="ui2_decision_reject_reason_hint">拒絕理由（可選）</string>
     <string name="ui2_decision_rationale_alternatives">依據與替代方案</string>
     <string name="ui2_decision_modify_instruction">修改指令</string>
     <string name="ui2_decision_no_alternatives">沒有更好的替代方案</string>

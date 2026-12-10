@@ -62,6 +62,9 @@ import ai.xiaole.app.ui.state.UnknownResultAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ai.xiaole.app.agent.runtime.decision.DecisionOutcome
+import ai.xiaole.app.ui.components.decision.DecisionInlineCard
+import ai.xiaole.app.ui.components.decision.toDecisionUiState
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -85,6 +88,10 @@ internal fun TaskDetailScreen(
     detailState: TaskDetailUiState? = null,
     onRetryDetail: () -> Unit = {},
     onOpenDetailDecision: (String, String, String, String?) -> Unit = { _, _, _, _ -> },
+    /** 任务详情内联裁决：(决策, 结果, 可选拒绝理由, 会话 id)。为 null 时退回“查看决策”按钮。 */
+    onResolveDetailDecision: (
+        (ai.xiaole.app.ui.components.decision.DecisionUiState, DecisionOutcome, String?, String?) -> Unit
+    )? = null,
     onOpenConversation: (String?, String, String) -> Unit = { _, _, _ -> },
     onOpenRun: (ScheduledTaskRun, ScheduledTask, Boolean) -> Unit,
     onOpenDecision: (ScheduledTaskRun) -> Unit = {},
@@ -301,7 +308,52 @@ internal fun TaskDetailScreen(
                     }
                     detail.pendingDecision?.let { decision ->
                         item(key = "source_detail_decision") {
-                            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            val fullDecision by androidx.compose.runtime.produceState<ai.xiaole.app.ui.components.decision.DecisionUiState?>(
+                                initialValue = null,
+                                decision.decisionId,
+                                decision.runId,
+                            ) {
+                                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
+                                        .pendingDecisionCheckpoint(context, decision.runId)
+                                        ?.decision
+                                        ?.takeIf { it.decisionId == decision.decisionId }
+                                        ?.toDecisionUiState()
+                                }
+                            }
+                            var rejectReason by androidx.compose.runtime.saveable.rememberSaveable(decision.decisionId) {
+                                androidx.compose.runtime.mutableStateOf("")
+                            }
+                            val openSheet = {
+                                onOpenDetailDecision(
+                                    decision.decisionId,
+                                    decision.taskId,
+                                    decision.runId,
+                                    decision.conversationId,
+                                )
+                            }
+                            val inline = fullDecision
+                            if (inline != null && onResolveDetailDecision != null && !readOnly) {
+                                DecisionInlineCard(
+                                    decision = inline,
+                                    onAllow = {
+                                        onResolveDetailDecision(inline, DecisionOutcome.ALLOW, null, decision.conversationId)
+                                    },
+                                    onReject = {
+                                        onResolveDetailDecision(
+                                            inline,
+                                            DecisionOutcome.REJECT,
+                                            rejectReason,
+                                            decision.conversationId,
+                                        )
+                                    },
+                                    onShowRationaleAndAlternatives = openSheet,
+                                    onModifyInstruction = openSheet,
+                                    rejectReason = rejectReason,
+                                    onRejectReasonChange = { rejectReason = it },
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                            } else Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),

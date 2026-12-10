@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
+import ai.xiaole.app.ui.components.SettingsTextField
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -27,6 +28,9 @@ internal fun DecisionInlineCard(
     onShowRationaleAndAlternatives: () -> Unit,
     onModifyInstruction: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 非 null 时在按钮上方显示“可选拒绝理由”输入框；状态由调用方持有，卡片本身保持无状态。 */
+    rejectReason: String? = null,
+    onRejectReasonChange: ((String) -> Unit)? = null,
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -46,6 +50,14 @@ internal fun DecisionInlineCard(
             }
             if (decision.resolution == null) {
                 Text(stringResource(R.string.ui2_decision_waiting))
+                if (onRejectReasonChange != null) {
+                    SettingsTextField(
+                        label = stringResource(R.string.ui2_decision_reject_reason_hint),
+                        value = rejectReason.orEmpty(),
+                        singleLine = false,
+                        onChange = onRejectReasonChange,
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
                         text = stringResource(R.string.ui2_decision_allow_once),

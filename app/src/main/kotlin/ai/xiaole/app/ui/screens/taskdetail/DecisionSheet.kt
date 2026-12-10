@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.components.SettingsTextField
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.decision.DecisionOnRejectUi
 import ai.xiaole.app.ui.components.decision.DecisionResolutionUi
@@ -38,13 +39,17 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun DecisionSheet(
     decision: DecisionUiState,
     onAllow: () -> Unit,
-    onReject: () -> Unit,
+    /** 参数为可选拒绝理由（已去首尾空格，空则为 null）。 */
+    onReject: (String?) -> Unit,
     onDismiss: () -> Unit,
     position: Int = 1,
     total: Int = 1,
 ) {
     var confirmAllow by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var confirmReject by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var rejectReason by androidx.compose.runtime.saveable.rememberSaveable(decision.decisionId) {
+        androidx.compose.runtime.mutableStateOf("")
+    }
     val riskText = when (decision.riskLevel) {
         DecisionRiskLevelUi.LOW -> stringResource(R.string.ui2_decision_risk_low)
         DecisionRiskLevelUi.MEDIUM -> stringResource(R.string.ui2_decision_risk_medium)
@@ -211,15 +216,23 @@ internal fun DecisionSheet(
             backdrop = currentGlassOverlayBackdrop(),
             onDismissRequest = { confirmReject = false },
         ) {
-            DialogActions(
-                confirmText = rejectLabel,
-                destructive = decision.onReject == DecisionOnRejectUi.END_RUN,
-                onCancel = { confirmReject = false },
-                onConfirm = {
-                    confirmReject = false
-                    onReject()
-                },
-            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsTextField(
+                    label = stringResource(R.string.ui2_decision_reject_reason_hint),
+                    value = rejectReason,
+                    singleLine = false,
+                    onChange = { rejectReason = it },
+                )
+                DialogActions(
+                    confirmText = rejectLabel,
+                    destructive = decision.onReject == DecisionOnRejectUi.END_RUN,
+                    onCancel = { confirmReject = false },
+                    onConfirm = {
+                        confirmReject = false
+                        onReject(rejectReason.trim().takeIf { it.isNotEmpty() })
+                    },
+                )
+            }
         }
     }
 }

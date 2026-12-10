@@ -950,6 +950,9 @@ internal class AgentRuntimeRunExecutor(
                     .put("ok", false)
                     .put("code", "DECISION_SKIPPED")
                     .put("message", "用户跳过此动作；本次未执行")
+                    .apply {
+                        resolution.reason?.takeIf { it.isNotBlank() }?.let { put("user_reason", it.take(500)) }
+                    }
                     .toString(),
             ),
         )

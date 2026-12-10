@@ -3,6 +3,7 @@
     <string name="ui2_decision_reject_end_run">Do not execute and end this run</string>
     <string name="ui2_decision_reject_skip">Skip this action and continue</string>
     <string name="ui2_decision_waiting">I’ll keep waiting until you allow it</string>
+    <string name="ui2_decision_reject_reason_hint">Reason for rejecting (optional)</string>
     <string name="ui2_decision_rationale_alternatives">Rationale and alternatives</string>
     <string name="ui2_decision_modify_instruction">Modify instruction</string>
     <string name="ui2_decision_no_alternatives">No better alternatives</string>

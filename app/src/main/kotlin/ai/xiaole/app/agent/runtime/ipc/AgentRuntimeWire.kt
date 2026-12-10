@@ -938,6 +938,7 @@ internal object AgentRuntimeWire {
                 putString("decision_id", event.resolution.decisionId)
                 putString("outcome", event.resolution.outcome.name)
                 putLong("resolved_at", event.resolution.resolvedAt)
+                event.resolution.reason?.takeIf { it.isNotBlank() }?.let { putString("reason", it) }
             }
         }
     }
@@ -1111,6 +1112,7 @@ internal object AgentRuntimeWire {
                 outcome = DecisionOutcome.entries.firstOrNull { it.name == bundle.getString("outcome") }
                     ?: DecisionOutcome.REJECT,
                 resolvedAt = bundle.longValue("resolved_at"),
+                reason = bundle.getString("reason")?.takeIf { it.isNotBlank() },
             ),
         )
 

@@ -41,6 +41,23 @@ class AgentEventDecisionCodecTest {
     }
 
     @Test
+    fun decisionResolved_withReason_roundTrips() {
+        val event = AgentEvent.DecisionResolved(
+            DecisionResolution("dec-1", DecisionOutcome.REJECT, resolvedAt = 5L, reason = "换个联系人"),
+        )
+        assertEquals(event, AgentEventJsonCodec.decode(AgentEventJsonCodec.encode(event)))
+    }
+
+    @Test
+    fun decisionResolved_blankReason_decodesAsNull() {
+        val event = AgentEvent.DecisionResolved(
+            DecisionResolution("dec-1", DecisionOutcome.REJECT, resolvedAt = 5L, reason = "   "),
+        )
+        val decoded = AgentEventJsonCodec.decode(AgentEventJsonCodec.encode(event)) as AgentEvent.DecisionResolved
+        assertEquals(null, decoded.resolution.reason)
+    }
+
+    @Test
     fun decisionEvents_surviveRecoveryProjection() {
         // decode() 会施加 recoveryProjection()；恢复路径不得丢弃待决决策与其裁决
         assertNotNull(AgentEventJsonCodec.decode(AgentEventJsonCodec.encode(AgentEvent.DecisionRequired(pending))))

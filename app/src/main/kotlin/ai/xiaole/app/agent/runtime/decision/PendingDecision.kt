@@ -31,7 +31,12 @@ internal data class DecisionResolution(
     val decisionId: String,
     val outcome: DecisionOutcome,
     val resolvedAt: Long,
+    /** 用户填写的可选理由（P1 任务详情内联决策）；仅随拒绝回传给模型，旧记录缺省为 null。 */
+    val reason: String? = null,
 )
+
+/** 拒绝理由归一化：去首尾空格，空白视为未填写。所有裁决入口共用，避免各处规则漂移。 */
+internal fun normalizeDecisionReason(reason: String?): String? = reason?.trim()?.takeIf { it.isNotEmpty() }
 
 /**
  * resolution 幂等台账（R30）：同一 decisionId 只接受第一次裁决，

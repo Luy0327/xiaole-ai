@@ -7,7 +7,6 @@ import ai.xiaole.app.agent.runtime.archive.AgentRunCheckpointStore
 import ai.xiaole.app.agent.runtime.archive.AgentRuntimeResultStore
 import ai.xiaole.app.agent.runtime.receipt.AgentActionReceipt
 import ai.xiaole.app.agent.runtime.receipt.AgentActionReceiptStore
-import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeClient
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
 import ai.xiaole.app.autonomy.AutonomyPolicyStoreProvider
 import android.content.pm.PackageManager
@@ -63,18 +62,15 @@ import ai.xiaole.app.agent.device.RootAccess
 import ai.xiaole.app.agent.device.RootAccessState
 import ai.xiaole.app.agent.rootworker.RootWorkerRuntime
 import ai.xiaole.app.agent.runtime.decision.DecisionOutcome
-import ai.xiaole.app.agent.runtime.decision.DecisionResolution
-import ai.xiaole.app.agent.runtime.decision.OnReject
 import ai.xiaole.app.agent.runtime.PendingDecisionNotificationCenter
-import ai.xiaole.app.agent.scheduler.ScheduledDecisionFlow
-import ai.xiaole.app.ui.components.decision.DecisionOnRejectUi
 import ai.xiaole.app.ui.components.decision.DecisionUiState
 import ai.xiaole.app.ui.components.decision.toDecisionUiState
+import ai.xiaole.app.ui.components.decision.ScheduledDecisionResult
+import ai.xiaole.app.ui.components.decision.resolveScheduledDecision
 import ai.xiaole.app.ui.screens.taskdetail.DecisionSheet
 import ai.xiaole.app.ui.screens.voice.SpeechScreen
 import ai.xiaole.app.ui.screens.taskdetail.TaskDetailScreen
 import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskEditorScreen
-import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.ui.screens.settings.AppearanceSettingsScreen
@@ -1181,6 +1177,36 @@ fun AgentAppRoot(
                                 ))
                                 activeDecision = decisionQueue.single()
                             },
+                            onResolveDetailDecision = { inlineDecision, outcome, reason, conversationId ->
+                                val normalizedReason = reason?.trim()?.takeIf { it.isNotEmpty() }
+                                val isChat = agentState.homeState.decisions
+                                    .any { it.decisionId == inlineDecision.decisionId }
+                                if (isChat) {
+                                    agentState.resolveChatDecision(inlineDecision, outcome, normalizedReason)
+                                    detailRevision.intValue++
+                                } else {
+                                    uiScope.launch {
+                                        when (
+                                            resolveScheduledDecision(
+                                                context,
+                                                inlineDecision,
+                                                outcome,
+                                                conversationId,
+                                                normalizedReason,
+                                            )
+                                        ) {
+                                            ScheduledDecisionResult.WRITE_FAILED -> {
+                                                LumenToast.show(context, R.string.ui2_decision_write_failed, ToastKind.Error)
+                                                return@launch
+                                            }
+                                            ScheduledDecisionResult.RESUME_UNAVAILABLE ->
+                                                LumenToast.show(context, R.string.ui2_decision_resume_unavailable, ToastKind.Error)
+                                            ScheduledDecisionResult.OK -> Unit
+                                        }
+                                        detailRevision.intValue++
+                                    }
+                                }
+                            },
                             onOpenConversation = { source, conversationKey, runId ->
                                 uiScope.launch {
                                     val opened = when (source) {
@@ -1308,57 +1334,17 @@ fun AgentAppRoot(
                                     activeDecision = null
                                 }
                             }
-                            fun resolveScheduled(outcome: DecisionOutcome) {
-                                val onReject = when (current.onReject) {
-                                    DecisionOnRejectUi.END_RUN -> OnReject.END_RUN
-                                    DecisionOnRejectUi.SKIP_ACTION -> OnReject.SKIP_ACTION
-                                }
+                            fun resolveScheduled(outcome: DecisionOutcome, reason: String? = null) {
                                 uiScope.launch {
-                                    val accepted = withContext(Dispatchers.IO) {
-                                        val resolution = DecisionResolution(
-                                            decisionId = current.decisionId,
-                                            outcome = outcome,
-                                            resolvedAt = System.currentTimeMillis(),
-                                        )
-                                        AgentRunCheckpointStore.resolvePendingDecision(
-                                            context = context,
-                                            runId = current.runId,
-                                            resolution = resolution,
-                                        ) to ScheduledDecisionFlow.onDecisionResolved(outcome, onReject)
-                                    }
-                                    val (persisted, flowAction) = accepted
-                                    if (!persisted) {
-                                        LumenToast.show(context, R.string.ui2_decision_write_failed, ToastKind.Error)
-                                        return@launch
-                                    }
-                                    withContext(Dispatchers.IO) {
-                                        if (route.conversationId == null) {
-                                            ScheduledTaskRepository.applyDecisionResolution(
-                                                runId = current.runId,
-                                                action = flowAction,
-                                                context = context,
-                                            )
-                                            val active = AgentRuntimeClient(context, AndroidAgentLogger)
-                                                .queryActiveRuns()
-                                            val stillExecuting = active is AgentRuntimeClient.ActiveRunsQuery.Known &&
-                                                current.runId in active.runIds
-                                            if (!stillExecuting) {
-                                                // 裁决已落盘但执行端不在：不能显示“运行中”，按副作用未知处理。
-                                                ScheduledTaskRepository.markRunUnknownResult(
-                                                    runId = current.runId,
-                                                    context = context,
-                                                )
-                                            }
-                                            stillExecuting
-                                        } else {
-                                            true
+                                    when (resolveScheduledDecision(context, current, outcome, route.conversationId, reason)) {
+                                        ScheduledDecisionResult.WRITE_FAILED -> {
+                                            LumenToast.show(context, R.string.ui2_decision_write_failed, ToastKind.Error)
+                                            return@launch
                                         }
-                                    }.let { stillExecuting ->
-                                        if (!stillExecuting) {
+                                        ScheduledDecisionResult.RESUME_UNAVAILABLE ->
                                             LumenToast.show(context, R.string.ui2_decision_resume_unavailable, ToastKind.Error)
-                                        }
+                                        ScheduledDecisionResult.OK -> Unit
                                     }
-                                    PendingDecisionNotificationCenter.resolve(context, current.decisionId)
                                     advanceDecisionQueue()
                                 }
                             }
@@ -1374,12 +1360,12 @@ fun AgentAppRoot(
                                         resolveScheduled(DecisionOutcome.ALLOW)
                                     }
                                 },
-                                onReject = {
+                                onReject = { reason ->
                                     if (chatDecision != null) {
-                                        agentState.rejectChatDecision(current)
+                                        agentState.rejectChatDecision(current, reason)
                                         advanceDecisionQueue()
                                     } else {
-                                        resolveScheduled(DecisionOutcome.REJECT)
+                                        resolveScheduled(DecisionOutcome.REJECT, reason)
                                     }
                                 },
                                 onDismiss = { activeDecision = null },

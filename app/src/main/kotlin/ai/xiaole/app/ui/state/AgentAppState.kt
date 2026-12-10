@@ -2431,9 +2431,14 @@ internal class AgentAppState(
     }
 
     /** Persist the first Chat decision verdict through the shared Runtime checkpoint ledger. */
-    fun resolveChatDecision(decision: DecisionUiState, outcome: DecisionOutcome) {
+    fun resolveChatDecision(decision: DecisionUiState, outcome: DecisionOutcome, reason: String? = null) {
         if (!decisionActionGate.tryDispatch(decision.decisionId)) return
-        val resolution = DecisionResolution(decision.decisionId, outcome, System.currentTimeMillis())
+        val resolution = DecisionResolution(
+            decisionId = decision.decisionId,
+            outcome = outcome,
+            resolvedAt = System.currentTimeMillis(),
+            reason = ai.xiaole.app.agent.runtime.decision.normalizeDecisionReason(reason),
+        )
         scope.launch(Dispatchers.IO) {
             val accepted = AgentRunCheckpointStore.resolvePendingDecision(appContext, decision.runId, resolution)
             if (accepted) withContext(Dispatchers.Main) {
@@ -2446,7 +2451,8 @@ internal class AgentAppState(
 
     fun allowChatDecision(decision: DecisionUiState) = resolveChatDecision(decision, DecisionOutcome.ALLOW)
 
-    fun rejectChatDecision(decision: DecisionUiState) = resolveChatDecision(decision, DecisionOutcome.REJECT)
+    fun rejectChatDecision(decision: DecisionUiState, reason: String? = null) =
+        resolveChatDecision(decision, DecisionOutcome.REJECT, reason)
 
     private fun applyRunResult(
         runId: String,
