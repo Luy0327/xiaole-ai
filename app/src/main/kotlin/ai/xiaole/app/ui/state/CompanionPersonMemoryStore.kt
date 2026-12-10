@@ -51,6 +51,18 @@ internal class CompanionPersonMemoryStore(
     var state by mutableStateOf(CompanionPersonMemoryUiState())
         private set
 
+    /**
+     * 从记忆页进入时沿用记忆页选中的归属；为 null 时按当前会话推断（陪伴总览入口）。
+     * 归属变化时清空旧归属的人物、事实与召回结果，不把上一归属的内容留作占位。
+     */
+    private var scopeOverride: ai.xiaole.app.ui.model.MemoryScopeUi? = null
+
+    fun openWithScope(scope: ai.xiaole.app.ui.model.MemoryScopeUi?) {
+        if (scope == scopeOverride) return
+        scopeOverride = scope
+        state = CompanionPersonMemoryUiState(isLoading = true)
+    }
+
     fun refresh() {
         scope.launch(Dispatchers.IO) {
             runCatching {
@@ -434,6 +446,14 @@ internal class CompanionPersonMemoryStore(
         String.format(Locale.ROOT, "%.2f", score)
 
     private suspend fun resolveOwner(): OwnerLabel {
+        scopeOverride?.let { selected ->
+            val characterId = selected.characterId
+                ?: return OwnerLabel(MemoryOwnerKey.Assistant, appContext.getString(R.string.companion_life_default_role))
+            val name = selected.characterName?.takeIf { it.isNotBlank() }
+                ?: runCatching { CharacterRepository.get(characterId)?.card?.name }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: appContext.getString(R.string.companion_life_unknown_role)
+            return OwnerLabel(MemoryOwnerKey.character(characterId), name)
+        }
         val conversationId = currentConversationId()
         if (conversationId.isNullOrBlank()) {
             return OwnerLabel(MemoryOwnerKey.Assistant, appContext.getString(R.string.companion_life_default_role))

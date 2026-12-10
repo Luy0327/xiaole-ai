@@ -917,7 +917,10 @@ fun AgentAppRoot(
                         }
                         AgentMemoryScreen(
                             state = memory.memoryState,
-                            onOpenAllFacts = { pushRoute(AppRoute.CompanionPersonMemory) },
+                            onOpenAllFacts = {
+                                companionPersonMemory.openWithScope(memory.memoryState.scope)
+                                pushRoute(AppRoute.CompanionPersonMemory)
+                            },
                             onAction = { action ->
                                 when (action) {
                                     AgentMemoryAction.NavigateBack -> popRoute()
@@ -978,6 +981,8 @@ fun AgentAppRoot(
                         LaunchedEffect(Unit) {
                             companionLife.refresh()
                             companionRelationships.refresh()
+                            // 陪伴总览入口按当前会话推断归属，清掉记忆页带进来的归属。
+                            companionPersonMemory.openWithScope(null)
                             companionPersonMemory.refresh()
                             companionStudio.refresh()
                         }
