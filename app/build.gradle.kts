@@ -146,7 +146,7 @@ android {
             // 下列用例在类上声明了 NATIVE 图形/SQLite 模式（覆盖 robolectric.properties 的
             // LEGACY/BINARY），会 UnsatisfiedLinkError（AgentImageCodecTest）甚至 SIGSEGV
             // 拖垮整个测试进程（XiaoleWaveShaderTest）。
-            // 完整验证走 glibc proot 环境：./gradlew -PfullSuite=true …（见 docs/XIAOLE_RELEASE.md）。
+            // 完整验证走 glibc proot 环境：scripts/full-test.sh [--tests …]（内部即 proot-gradle.sh + -PfullSuite=true）。
             if (providers.gradleProperty("fullSuite").orNull == "true") {
                 // glibc 环境（proot）：NATIVE 图形类照跑；SQLite 依赖 robolectric.properties
                 // 的 sqliteMode=NATIVE（legacy 模式无 aarch64 支持）。
