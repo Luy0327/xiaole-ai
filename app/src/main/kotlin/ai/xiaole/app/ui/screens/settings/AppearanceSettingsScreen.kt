@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.AppearanceAccentColor
 import ai.xiaole.app.data.model.AppearanceDensity
+import ai.xiaole.app.data.model.AppearanceMotionLevel
 import ai.xiaole.app.data.model.AppearanceNightComfort
 import ai.xiaole.app.data.model.AppearancePaletteStyle
 import ai.xiaole.app.data.model.AppearanceSettings
@@ -219,6 +220,39 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     checked = appearance.predictiveBackEnabled,
                     onCheckedChange = { enabled ->
                         update { current -> current.copy(predictiveBackEnabled = enabled) }
+                    },
+                )
+                val motionLevels = AppearanceMotionLevel.entries
+                GlassDropdownPreference(
+                    title = stringResource(R.string.appearance_motion_level),
+                    summary = stringResource(R.string.appearance_motion_level_summary),
+                    items = listOf(
+                        stringResource(R.string.appearance_motion_full),
+                        stringResource(R.string.appearance_motion_reduced),
+                        stringResource(R.string.appearance_motion_off),
+                    ),
+                    selectedIndex = motionLevels.indexOf(appearance.motionLevel).coerceAtLeast(0),
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onSelectedIndexChange = { index ->
+                        motionLevels.getOrNull(index)?.let { level ->
+                            update { current -> current.copy(motionLevel = level) }
+                        }
+                    },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.appearance_reduce_transparency),
+                    summary = stringResource(R.string.appearance_reduce_transparency_summary),
+                    checked = appearance.reduceTransparency,
+                    onCheckedChange = { enabled ->
+                        update { current -> current.copy(reduceTransparency = enabled) }
+                    },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.appearance_tilt_light),
+                    summary = stringResource(R.string.appearance_tilt_light_summary),
+                    checked = appearance.tiltLightEnabled,
+                    onCheckedChange = { enabled ->
+                        update { current -> current.copy(tiltLightEnabled = enabled) }
                     },
                 )
                 if (isRuntimeShaderSupported()) {

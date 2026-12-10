@@ -14,6 +14,7 @@ import ai.xiaole.app.data.model.AppearanceAccentColor
 import ai.xiaole.app.data.model.AppearancePaletteStyle
 import ai.xiaole.app.data.model.AppearanceSettings
 import ai.xiaole.app.data.model.AppearanceThemeFamily
+import ai.xiaole.app.data.model.AppearanceMotionLevel
 import ai.xiaole.app.data.model.AppearanceNightComfort
 import ai.xiaole.app.data.model.AppearanceDensity
 import ai.xiaole.app.data.model.AppearanceThemeMode
@@ -180,6 +181,11 @@ internal object SettingsDataStore {
         booleanPreferencesKey("appearance_swipe_dismiss_enabled")
     private val APPEARANCE_PREDICTIVE_BACK_ENABLED =
         booleanPreferencesKey("appearance_predictive_back_enabled")
+    private val APPEARANCE_REDUCE_TRANSPARENCY =
+        booleanPreferencesKey("appearance_reduce_transparency")
+    private val APPEARANCE_MOTION_LEVEL = stringPreferencesKey("appearance_motion_level")
+    private val APPEARANCE_TILT_LIGHT_ENABLED =
+        booleanPreferencesKey("appearance_tilt_light_enabled")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = STORE_NAME)
@@ -371,6 +377,9 @@ internal object SettingsDataStore {
             progressiveBlurEnabled = this[APPEARANCE_PROGRESSIVE_BLUR_ENABLED] ?: true,
             swipeDismissEnabled = this[APPEARANCE_SWIPE_DISMISS_ENABLED] ?: true,
             predictiveBackEnabled = this[APPEARANCE_PREDICTIVE_BACK_ENABLED] ?: true,
+            reduceTransparency = this[APPEARANCE_REDUCE_TRANSPARENCY] ?: false,
+            motionLevel = AppearanceMotionLevel.fromPersistedValue(this[APPEARANCE_MOTION_LEVEL]),
+            tiltLightEnabled = this[APPEARANCE_TILT_LIGHT_ENABLED] ?: true,
         ),
     )
 
@@ -386,5 +395,8 @@ internal object SettingsDataStore {
         this[APPEARANCE_PROGRESSIVE_BLUR_ENABLED] = settings.progressiveBlurEnabled
         this[APPEARANCE_SWIPE_DISMISS_ENABLED] = settings.swipeDismissEnabled
         this[APPEARANCE_PREDICTIVE_BACK_ENABLED] = settings.predictiveBackEnabled
+        this[APPEARANCE_REDUCE_TRANSPARENCY] = settings.reduceTransparency
+        this[APPEARANCE_MOTION_LEVEL] = settings.motionLevel.persistedValue
+        this[APPEARANCE_TILT_LIGHT_ENABLED] = settings.tiltLightEnabled
     }
 }

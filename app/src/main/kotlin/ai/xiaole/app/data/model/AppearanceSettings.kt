@@ -15,6 +15,12 @@ data class AppearanceSettings(
     val progressiveBlurEnabled: Boolean = true,
     val swipeDismissEnabled: Boolean = true,
     val predictiveBackEnabled: Boolean = true,
+    /** 降低透明度：G0–G3 玻璃换为不透明底（视觉规格 §14.1）。 */
+    val reduceTransparency: Boolean = false,
+    /** 动效档：完整 / 简化 / 关闭（§14.1）。 */
+    val motionLevel: AppearanceMotionLevel = AppearanceMotionLevel.FULL,
+    /** 陀螺仪驱动光源（§3），省电模式下自动关闭。 */
+    val tiltLightEnabled: Boolean = true,
 )
 
 @Serializable
@@ -98,5 +104,17 @@ enum class AppearanceAccentColor(val persistedValue: String) {
     companion object {
         fun fromPersistedValue(value: String?): AppearanceAccentColor =
             entries.firstOrNull { it.persistedValue == value } ?: SYSTEM
+    }
+}
+
+@Serializable
+enum class AppearanceMotionLevel(val persistedValue: String) {
+    FULL("full"),
+    REDUCED("reduced"),
+    OFF("off");
+
+    companion object {
+        fun fromPersistedValue(value: String?): AppearanceMotionLevel =
+            entries.firstOrNull { it.persistedValue == value } ?: FULL
     }
 }

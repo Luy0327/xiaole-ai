@@ -24,9 +24,7 @@ import ai.xiaole.app.data.model.AppearanceDensity
 import ai.xiaole.app.ui.components.DemandSceneBackdrop
 import ai.xiaole.app.ui.components.TopLayerHost
 import ai.xiaole.app.ui.design.DynamicToastHost
-import ai.xiaole.app.ui.design.LocalMotionLevel
-import ai.xiaole.app.ui.design.MotionLevel
-import ai.xiaole.app.ui.design.rememberSystemMotionLevel
+import ai.xiaole.app.ui.design.LumenDesignProvider
 import ai.xiaole.app.ui.components.TopLayerState
 import ai.xiaole.app.ui.components.captureGlassBackdrop
 import ai.xiaole.app.ui.components.rememberGlassBackdrop
@@ -137,8 +135,8 @@ fun AgentAppTheme(
                 LocalAppearanceSettings provides appearance,
                 LocalUi2Density provides appearance.density,
                 LocalUi2ColorTokens provides tokens,
-                LocalMotionLevel provides rememberSystemMotionLevel(MotionLevel.Full),
             ) {
+              LumenDesignProvider(isDark = isDark, appearance = appearance) {
                 if (provideGlassHost) {
                     val surfaceColor = themedColors.surface
                     val delegateBackdrop = rememberGlassBackdrop(surfaceColor)
@@ -201,6 +199,7 @@ fun AgentAppTheme(
                 } else {
                     content()
                 }
+              }
             }
         }
     }

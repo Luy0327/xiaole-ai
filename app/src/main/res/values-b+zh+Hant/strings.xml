@@ -1735,4 +1735,13 @@
   <string name="tools_group_automation">自動化</string>
   <string name="tool_scheduled_tasks">定時任務</string>
   <string name="tool_scheduled_tasks_description">在對話中建立、檢視、修改、開關和試跑定時任務。</string>
+  <string name="appearance_motion_level">動效</string>
+  <string name="appearance_motion_level_summary">簡化會關閉循環動畫、粒子和視差</string>
+  <string name="appearance_motion_full">完整</string>
+  <string name="appearance_motion_reduced">簡化</string>
+  <string name="appearance_motion_off">關閉</string>
+  <string name="appearance_reduce_transparency">降低透明度</string>
+  <string name="appearance_reduce_transparency_summary">用不透明底取代玻璃效果</string>
+  <string name="appearance_tilt_light">傾斜光影</string>
+  <string name="appearance_tilt_light_summary">玻璃高光隨手機傾斜流動，省電模式下自動關閉</string>
 </resources>

@@ -1,6 +1,5 @@
 package ai.xiaole.app.ui.design
 
-import android.provider.Settings
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -11,8 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 
 /**
  * 琉光 v2 §6 动效令牌。组件只引用这里的 spring / 时长，不写字面参数。
@@ -53,15 +50,6 @@ internal enum class MotionLevel { Full, Reduced, Off }
 
 internal val LocalMotionLevel = compositionLocalOf { MotionLevel.Full }
 
-/** 读取系统「移除动画」：animator 时长缩放为 0 时强制 [MotionLevel.Off]。 */
-@Composable
-internal fun rememberSystemMotionLevel(userLevel: MotionLevel): MotionLevel {
-    val context = LocalContext.current
-    val scale = remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-    }
-    return if (scale == 0f) MotionLevel.Off else userLevel
-}
 
 internal object LumenMotion {
     private val offFade: FiniteAnimationSpec<Any?> = tween(120, easing = LinearEasing)
