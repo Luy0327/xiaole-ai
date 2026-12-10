@@ -23,6 +23,7 @@ import ai.xiaole.app.ui.components.decision.DecisionOnRejectUi
 import ai.xiaole.app.ui.components.decision.DecisionResolutionUi
 import ai.xiaole.app.ui.components.decision.DecisionRiskLevelUi
 import ai.xiaole.app.ui.components.decision.DecisionUiState
+import ai.xiaole.app.ui.components.decision.toRiskLevelKey
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -98,7 +99,20 @@ internal fun DecisionSheet(
             SmallTitle(stringResource(R.string.ui2_decision_risk))
             Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(text = riskText, style = MiuixTheme.textStyles.body1)
+                    Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        decision.riskLevel?.let { level ->
+                            ai.xiaole.app.ui.components.StatusSpecIndicator(
+                                spec = ai.xiaole.app.ui.components.StatusMatrix.of(
+                                    level.toRiskLevelKey(),
+                                ),
+                                size = 18.dp,
+                            )
+                        }
+                        Text(text = riskText, style = MiuixTheme.textStyles.body1)
+                    }
                     Text(
                         text = when (decision.reversible) {
                             true -> stringResource(R.string.ui2_decision_reversible)

@@ -36,8 +36,15 @@ internal fun DecisionInlineCard(
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(decision.actionDescription, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
             decision.impactScope?.let { Text("${stringResource(R.string.ui2_decision_impact_scope)}: $it") }
-            decision.riskLevel?.let {
-                Text("${stringResource(R.string.ui2_decision_risk)}: ${it.name.lowercase()}")
+            decision.riskLevel?.let { level ->
+                val spec = ai.xiaole.app.ui.components.StatusMatrix.of(level.toRiskLevelKey())
+                Row(
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ai.xiaole.app.ui.components.StatusSpecIndicator(spec = spec, size = 16.dp)
+                    Text(stringResource(spec.labelRes))
+                }
             }
             decision.reversible?.let { reversible ->
                 Text(

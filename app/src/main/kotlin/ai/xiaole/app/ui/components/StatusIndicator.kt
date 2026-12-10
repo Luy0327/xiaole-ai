@@ -65,6 +65,27 @@ internal fun StatusIndicator(
     }
 }
 
+/**
+ * 按任意 [StatusSpec]（证据、风险、健康）绘制形状 + 令牌色，并把常驻文字写进语义。
+ * 运行态请用 [StatusIndicator]（带旋转动画与“从未运行”文案）。
+ */
+@Composable
+internal fun StatusSpecIndicator(
+    spec: StatusSpec,
+    modifier: Modifier = Modifier,
+    size: Dp = 14.dp,
+) {
+    val color = spec.tokens.first().resolve(LocalUi2ColorTokens.current)
+    val contentDesc = stringResource(spec.labelRes)
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .semantics { contentDescription = contentDesc },
+    ) {
+        drawStatusShape(spec.shape, color, size.toPx())
+    }
+}
+
 /** 与 [StatusIndicator] 同源的状态色，用于文字/色条，保证形状、文字、颜色三重编码一致。 */
 @Composable
 internal fun statusColor(status: ScheduledTaskRunStatus?): Color =

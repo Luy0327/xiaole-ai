@@ -27,6 +27,13 @@ internal data class DecisionUiState(
 )
 
 internal enum class DecisionRiskLevelUi { LOW, MEDIUM, HIGH }
+
+/** 决策风险等级映射到 §9.4 状态矩阵的风险键，形状、令牌色与常驻文字统一由矩阵给出。 */
+internal fun DecisionRiskLevelUi.toRiskLevelKey(): ai.xiaole.app.ui.components.RiskLevelKey = when (this) {
+    DecisionRiskLevelUi.LOW -> ai.xiaole.app.ui.components.RiskLevelKey.LOW
+    DecisionRiskLevelUi.MEDIUM -> ai.xiaole.app.ui.components.RiskLevelKey.MEDIUM
+    DecisionRiskLevelUi.HIGH -> ai.xiaole.app.ui.components.RiskLevelKey.HIGH
+}
 internal enum class DecisionOnRejectUi { END_RUN, SKIP_ACTION }
 internal enum class DecisionRejectLabel { END_RUN, SKIP_ACTION }
 internal enum class DecisionResolutionUi { ALLOWED, SKIPPED, ENDED_RUN }
