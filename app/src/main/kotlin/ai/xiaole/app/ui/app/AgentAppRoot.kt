@@ -119,6 +119,7 @@ import ai.xiaole.app.ui.screens.memory.AgentMemoryScreen
 import ai.xiaole.app.ui.screens.companion.CompanionLifeScreen
 import ai.xiaole.app.ui.screens.companion.CompanionPersonMemoryScreen
 import ai.xiaole.app.ui.screens.companion.CompanionOverviewScreen
+import ai.xiaole.app.ui.screens.companion.CompanionProactiveScreen
 import ai.xiaole.app.ui.screens.companion.CompanionRelationshipScreen
 import ai.xiaole.app.ui.screens.diagnostics.SystemHealthScreen
 import ai.xiaole.app.ui.screens.settings.ModelAssignmentScreen
@@ -996,45 +997,22 @@ fun AgentAppRoot(
                             onAction = { action ->
                                 when (action) {
                                     CompanionRelationshipAction.NavigateBack -> popRoute()
-                                    is CompanionRelationshipAction.NicknameChanged ->
-                                        companionRelationships.updateNickname(action.value)
-                                    is CompanionRelationshipAction.RelationChanged ->
-                                        companionRelationships.updateRelation(action.value)
-                                    is CompanionRelationshipAction.InteractionChanged ->
-                                        companionRelationships.updateInteraction(action.value)
-                                    is CompanionRelationshipAction.BoundaryChanged ->
-                                        companionRelationships.updateBoundary(action.value)
-                                    is CompanionRelationshipAction.BirthdayChanged ->
-                                        companionRelationships.updateBirthday(action.value)
-                                    CompanionRelationshipAction.SaveProfile -> companionRelationships.saveProfile()
-                                    is CompanionRelationshipAction.AnniversaryLabelChanged ->
-                                        companionRelationships.updateAnniversaryLabel(action.value)
-                                    is CompanionRelationshipAction.AnniversaryDateChanged ->
-                                        companionRelationships.updateAnniversaryDate(action.value)
-                                    CompanionRelationshipAction.AddAnniversary ->
-                                        companionRelationships.addAnniversary()
-                                    CompanionRelationshipAction.SendProactive ->
-                                        companionRelationships.sendProactive()
-                                    is CompanionRelationshipAction.ToggleProactive ->
-                                        companionRelationships.setProactiveEnabled(action.enabled)
-                                    is CompanionRelationshipAction.ProactiveIntensityChanged ->
-                                        companionRelationships.setProactiveIntensity(action.intensity)
-                                    is CompanionRelationshipAction.QuietStartChanged ->
-                                        companionRelationships.setQuietHours(
-                                            action.hour,
-                                            companionRelationships.relationshipState.quietEndHour,
-                                        )
-                                    is CompanionRelationshipAction.QuietEndChanged ->
-                                        companionRelationships.setQuietHours(
-                                            companionRelationships.relationshipState.quietStartHour,
-                                            action.hour,
-                                        )
-                                    is CompanionRelationshipAction.ToggleInAppDelivery ->
-                                        companionRelationships.setInAppDelivery(action.enabled)
-                                    is CompanionRelationshipAction.ToggleVoiceDelivery ->
-                                        companionRelationships.setVoiceDelivery(action.enabled)
-                                    CompanionRelationshipAction.DismissNotice ->
-                                        companionRelationships.dismissNotice()
+                                    CompanionRelationshipAction.OpenProactiveSettings ->
+                                        pushRoute(AppRoute.CompanionProactive)
+                                    else -> companionRelationships.handle(action)
+                                }
+                            },
+                        )
+                    }
+                    entry<AppRoute.CompanionProactive>(swipeDismiss = activeSwipeDismiss) {
+                        CompanionProactiveScreen(
+                            state = companionRelationships.relationshipState,
+                            onRefresh = companionRelationships::refresh,
+                            onAction = { action ->
+                                when (action) {
+                                    CompanionRelationshipAction.NavigateBack -> popRoute()
+                                    CompanionRelationshipAction.OpenProactiveSettings -> Unit
+                                    else -> companionRelationships.handle(action)
                                 }
                             },
                         )

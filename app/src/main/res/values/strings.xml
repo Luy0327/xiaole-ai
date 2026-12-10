@@ -1707,7 +1707,6 @@
   <string name="companion_proactive_low">Low</string>
   <string name="companion_proactive_standard">Standard</string>
   <string name="companion_proactive_high">High</string>
-  <string name="companion_proactive_intensity_hint">Gate example: quiet hours 23:00–07:00, daily budget and cooldown still apply.</string>
   <string name="memory_person_edit">Edit person card</string>
   <string name="memory_person_saved">Person card saved.</string>
   <string name="memory_person_save_failed">Could not save the person card.</string>
@@ -1863,4 +1862,11 @@
   <string name="appearance_reduce_transparency_summary">Use solid surfaces instead of glass</string>
   <string name="appearance_tilt_light">Tilt lighting</string>
   <string name="appearance_tilt_light_summary">Glass highlights follow how you tilt the phone; off in battery saver</string>
+  <string name="companion_proactive_budget">Daily budget</string>
+  <string name="companion_proactive_budget_item">Up to %1$d a day</string>
+  <string name="companion_proactive_min_interval">Minimum gap</string>
+  <string name="companion_proactive_interval_item">%1$d h</string>
+  <string name="companion_proactive_open">Manage</string>
+  <string name="companion_proactive_off_summary">Off. The companion will not reach out on its own.</string>
+  <string name="companion_proactive_intensity_preset_hint">A preset sets the daily budget and gap together; fine-tune them below.</string>
 </resources>

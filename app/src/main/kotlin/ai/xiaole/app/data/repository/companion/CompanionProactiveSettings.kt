@@ -37,6 +37,14 @@ internal data class CompanionProactiveSettings(
                 inAppDelivery = current.inAppDelivery,
                 voiceDelivery = current.voiceDelivery,
             )
+
+        /** 单独调每日预算：只改预算（夹到 1..6），其余字段保留；强度由预算反推。 */
+        fun withDailyBudget(current: CompanionProactiveSettings, budget: Int): CompanionProactiveSettings =
+            current.copy(dailyBudget = budget.coerceIn(1, 6))
+
+        /** 单独调最小间隔：只改间隔（夹到 1..24 小时），其余字段保留。 */
+        fun withMinIntervalHours(current: CompanionProactiveSettings, hours: Int): CompanionProactiveSettings =
+            current.copy(minIntervalHours = hours.coerceIn(1, 24))
     }
 }
 

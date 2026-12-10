@@ -86,6 +86,12 @@ internal fun CompanionOverviewScreen(
                 onClick = { onNavigate(AppRoute.CompanionRelationships) },
             )
         }
+        item(key = "companion-overview-proactive") {
+            ArrowPreference(
+                title = stringResource(R.string.companion_proactive_settings),
+                onClick = { onNavigate(AppRoute.CompanionProactive) },
+            )
+        }
         item(key = "companion-overview-people") {
             ArrowPreference(
                 title = stringResource(R.string.person_memory_title),

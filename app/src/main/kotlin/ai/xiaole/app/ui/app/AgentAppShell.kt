@@ -502,6 +502,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     AppRoute.CompanionLife -> stringResource(R.string.companion_life_title)
     AppRoute.CompanionRelationships -> stringResource(R.string.companion_relationship_title)
     AppRoute.CompanionPersonMemory -> stringResource(R.string.person_memory_title)
+    AppRoute.CompanionProactive -> stringResource(R.string.companion_proactive_settings)
     AppRoute.LinuxEnvironment -> stringResource(R.string.route_linux_environment)
     AppRoute.Workspace -> stringResource(R.string.capability_workspace)
     AppRoute.SharedFolders -> stringResource(R.string.route_shared_folders)

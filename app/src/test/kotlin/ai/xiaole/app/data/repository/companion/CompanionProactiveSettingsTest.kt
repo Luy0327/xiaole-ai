@@ -77,4 +77,48 @@ class CompanionProactiveSettingsTest {
         assertEquals(6, updated.dailyBudget)
         assertEquals(2, updated.minIntervalHours)
     }
+
+    @Test
+    fun editingBudgetAloneKeepsOtherFieldsAndDerivesIntensity() {
+        val existing = CompanionProactiveSettings(
+            enabled = false,
+            dailyBudget = 3,
+            quietStartHour = 21,
+            quietEndHour = 6,
+            minIntervalHours = 5,
+            inAppDelivery = false,
+            voiceDelivery = true,
+        )
+
+        val low = CompanionProactiveSettings.withDailyBudget(existing, 1)
+        assertEquals(existing.copy(dailyBudget = 1), low)
+        assertEquals(0, low.intensity)
+
+        val high = CompanionProactiveSettings.withDailyBudget(existing, 6)
+        assertEquals(2, high.intensity)
+        assertEquals(5, high.minIntervalHours)
+
+        assertEquals(6, CompanionProactiveSettings.withDailyBudget(existing, 99).dailyBudget)
+        assertEquals(1, CompanionProactiveSettings.withDailyBudget(existing, 0).dailyBudget)
+    }
+
+    @Test
+    fun editingMinIntervalAloneKeepsOtherFieldsAndClamps() {
+        val existing = CompanionProactiveSettings(
+            enabled = true,
+            dailyBudget = 6,
+            quietStartHour = 22,
+            quietEndHour = 8,
+            minIntervalHours = 2,
+            inAppDelivery = true,
+            voiceDelivery = true,
+        )
+
+        val updated = CompanionProactiveSettings.withMinIntervalHours(existing, 12)
+        assertEquals(existing.copy(minIntervalHours = 12), updated)
+        assertEquals(2, updated.intensity)
+
+        assertEquals(24, CompanionProactiveSettings.withMinIntervalHours(existing, 48).minIntervalHours)
+        assertEquals(1, CompanionProactiveSettings.withMinIntervalHours(existing, 0).minIntervalHours)
+    }
 }

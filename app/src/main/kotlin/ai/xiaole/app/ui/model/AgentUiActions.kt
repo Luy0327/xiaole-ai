@@ -107,6 +107,9 @@ sealed interface CompanionRelationshipAction {
     data class QuietEndChanged(val hour: Int) : CompanionRelationshipAction
     data class ToggleInAppDelivery(val enabled: Boolean) : CompanionRelationshipAction
     data class ToggleVoiceDelivery(val enabled: Boolean) : CompanionRelationshipAction
+    data class DailyBudgetChanged(val budget: Int) : CompanionRelationshipAction
+    data class MinIntervalChanged(val hours: Int) : CompanionRelationshipAction
+    data object OpenProactiveSettings : CompanionRelationshipAction
     data object DismissNotice : CompanionRelationshipAction
 }
 

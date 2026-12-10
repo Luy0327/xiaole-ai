@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -27,13 +26,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.PageScaffold
-import ai.xiaole.app.ui.components.GlassSpinnerPreference
 import ai.xiaole.app.ui.components.rememberDraftTextFieldState
 import ai.xiaole.app.ui.model.CompanionRelationshipAction
 import ai.xiaole.app.ui.model.CompanionRelationshipUiState
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -57,10 +54,9 @@ internal fun CompanionRelationshipScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ProfileCard(state, onAction)
-            ProactiveSettingsCard(state, onAction)
+            ProactiveEntryCard(state, onAction)
             AnniversaryCard(state, onAction)
             RelationshipChangesCard(state)
-            ContactsCard(state, onAction)
             state.notice?.let { notice ->
                 Text(
                     text = notice,
@@ -132,121 +128,47 @@ private fun ProfileCard(
     }
 }
 
+/** 主动联系设置已拆到独立页，关系页只保留当前状态摘要和跳转入口。 */
 @Composable
-private fun ProactiveSettingsCard(
+private fun ProactiveEntryCard(
     state: CompanionRelationshipUiState,
     onAction: (CompanionRelationshipAction) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.companion_proactive_settings),
-                        style = MiuixTheme.textStyles.body1,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.companion_proactive_enabled),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                Switch(
-                    checked = state.proactiveEnabled,
-                    onCheckedChange = {
-                        onAction(CompanionRelationshipAction.ToggleProactive(it))
-                    },
-                )
-            }
-            if (state.proactiveEnabled) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.companion_proactive_intensity),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.primary,
-                    modifier = Modifier.padding(top = 10.dp),
+                    text = stringResource(R.string.companion_proactive_settings),
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurface,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(
-                        R.string.companion_proactive_low,
-                        R.string.companion_proactive_standard,
-                        R.string.companion_proactive_high,
-                    ).forEachIndexed { index, label ->
-                        TextButton(
-                            text = stringResource(label),
-                            onClick = {
-                                onAction(CompanionRelationshipAction.ProactiveIntensityChanged(index))
-                            },
-                            enabled = state.proactiveIntensity != index,
-                            minHeight = 30.dp,
+                Text(
+                    text = if (state.proactiveEnabled) {
+                        stringResource(
+                            R.string.companion_proactive_gates,
+                            state.quietStartHour,
+                            state.quietEndHour,
+                            state.dailyBudget,
+                            state.minIntervalHours,
                         )
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.companion_proactive_intensity_hint),
+                    } else {
+                        stringResource(R.string.companion_proactive_off_summary)
+                    },
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
-                Text(
-                    text = stringResource(
-                        R.string.companion_proactive_gates,
-                        state.quietStartHour,
-                        state.quietEndHour,
-                        state.dailyBudget,
-                        state.minIntervalHours,
-                    ),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.primary,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                HourSpinnerRow(
-                    state = state,
-                    onAction = onAction,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.companion_proactive_in_app),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = colors.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = state.inAppDelivery,
-                        onCheckedChange = {
-                            onAction(CompanionRelationshipAction.ToggleInAppDelivery(it))
-                        },
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.companion_proactive_voice),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = colors.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = state.voiceDelivery,
-                        onCheckedChange = {
-                            onAction(CompanionRelationshipAction.ToggleVoiceDelivery(it))
-                        },
-                    )
-                }
             }
+            TextButton(
+                text = stringResource(R.string.companion_proactive_open),
+                onClick = { onAction(CompanionRelationshipAction.OpenProactiveSettings) },
+                minHeight = 30.dp,
+            )
         }
     }
 }
@@ -331,87 +253,6 @@ private fun RelationshipChangesCard(state: CompanionRelationshipUiState) {
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun HourSpinnerRow(
-    state: CompanionRelationshipUiState,
-    onAction: (CompanionRelationshipAction) -> Unit,
-) {
-    val colors = MiuixTheme.colorScheme
-    val hourItems = remember {
-        (0..23).map { hour ->
-            top.yukonga.miuix.kmp.basic.DropdownItem(
-                text = String.format(java.util.Locale.ROOT, "%02d:00", hour),
-            )
-        }
-    }
-    Text(
-        text = stringResource(R.string.companion_proactive_quiet_hours),
-        style = MiuixTheme.textStyles.footnote2,
-        color = colors.primary,
-        modifier = Modifier.padding(top = 10.dp),
-    )
-    GlassSpinnerPreference(
-        title = stringResource(R.string.companion_proactive_quiet_start),
-        items = hourItems,
-        selectedIndex = state.quietStartHour.coerceIn(0, 23),
-        onSelectedIndexChange = { hour ->
-            onAction(CompanionRelationshipAction.QuietStartChanged(hour))
-        },
-    )
-    GlassSpinnerPreference(
-        title = stringResource(R.string.companion_proactive_quiet_end),
-        items = hourItems,
-        selectedIndex = state.quietEndHour.coerceIn(0, 23),
-        onSelectedIndexChange = { hour ->
-            onAction(CompanionRelationshipAction.QuietEndChanged(hour))
-        },
-    )
-}
-
-@Composable
-private fun ContactsCard(
-    state: CompanionRelationshipUiState,
-    onAction: (CompanionRelationshipAction) -> Unit,
-) {
-    val colors = MiuixTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.companion_relationship_recent_contacts),
-                style = MiuixTheme.textStyles.body1,
-                fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
-            )
-            if (state.recentContacts.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.companion_relationship_empty_contacts),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            } else {
-                state.recentContacts.forEach { contact ->
-                    Text(
-                        text = "• $contact",
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-            TextButton(
-                text = stringResource(
-                    if (state.isSending) R.string.companion_proactive_sending
-                    else R.string.companion_proactive_send_test,
-                ),
-                onClick = { onAction(CompanionRelationshipAction.SendProactive) },
-                enabled = !state.isSending,
-                modifier = Modifier.padding(top = 8.dp),
-            )
         }
     }
 }

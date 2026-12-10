@@ -1559,7 +1559,6 @@
   <string name="companion_proactive_low">少</string>
   <string name="companion_proactive_standard">標準</string>
   <string name="companion_proactive_high">多</string>
-  <string name="companion_proactive_intensity_hint">免打擾 23:00–07:00、每日預算與冷卻仍然生效。</string>
   <string name="memory_person_edit">編輯人物卡</string>
   <string name="memory_person_saved">人物卡已儲存。</string>
   <string name="memory_person_save_failed">儲存人物卡失敗。</string>
@@ -1744,4 +1743,11 @@
   <string name="appearance_reduce_transparency_summary">用不透明底取代玻璃效果</string>
   <string name="appearance_tilt_light">傾斜光影</string>
   <string name="appearance_tilt_light_summary">玻璃高光隨手機傾斜流動，省電模式下自動關閉</string>
+  <string name="companion_proactive_budget">每日預算</string>
+  <string name="companion_proactive_budget_item">每天最多 %1$d 次</string>
+  <string name="companion_proactive_min_interval">最小間隔</string>
+  <string name="companion_proactive_interval_item">%1$d 小時</string>
+  <string name="companion_proactive_open">管理</string>
+  <string name="companion_proactive_off_summary">已關閉，角色不會主動聯繫你。</string>
+  <string name="companion_proactive_intensity_preset_hint">預設會同時設定每日預算與間隔，可在下方單獨微調。</string>
 </resources>

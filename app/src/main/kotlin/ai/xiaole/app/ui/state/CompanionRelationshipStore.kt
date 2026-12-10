@@ -13,6 +13,7 @@ import ai.xiaole.app.R
 import ai.xiaole.app.agent.companion.proactive.ProactiveDecision
 import ai.xiaole.app.agent.companion.proactive.CompanionProactiveService
 import ai.xiaole.app.agent.companion.proactive.CompanionContactAlarmScheduler
+import ai.xiaole.app.ui.model.CompanionRelationshipAction
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.agent.memory.core.MemoryOwners
 import ai.xiaole.app.core.AndroidAgentLogger
@@ -282,6 +283,31 @@ internal class CompanionRelationshipStore(
         )
     }
 
+    /** 单独调每日预算：保留其余字段，强度由预算反推，改完立即重排闹钟。 */
+    fun setDailyBudget(budget: Int) {
+        val repository = CompanionProactiveSettingsRepository.get(appContext)
+        val next = CompanionProactiveSettings.withDailyBudget(repository.get(), budget)
+        repository.save(next)
+        CompanionContactAlarmScheduler.sync(appContext)
+        relationshipState = relationshipState.copy(
+            dailyBudget = next.dailyBudget,
+            proactiveIntensity = next.intensity,
+            notice = null,
+        )
+    }
+
+    /** 单独调最小间隔（小时）：保留其余字段，改完立即重排闹钟。 */
+    fun setMinIntervalHours(hours: Int) {
+        val repository = CompanionProactiveSettingsRepository.get(appContext)
+        val next = CompanionProactiveSettings.withMinIntervalHours(repository.get(), hours)
+        repository.save(next)
+        CompanionContactAlarmScheduler.sync(appContext)
+        relationshipState = relationshipState.copy(
+            minIntervalHours = next.minIntervalHours,
+            notice = null,
+        )
+    }
+
     fun setInAppDelivery(enabled: Boolean) {
         val repository = CompanionProactiveSettingsRepository.get(appContext)
         repository.save(repository.get().copy(inAppDelivery = enabled))
@@ -292,6 +318,37 @@ internal class CompanionRelationshipStore(
         val repository = CompanionProactiveSettingsRepository.get(appContext)
         repository.save(repository.get().copy(voiceDelivery = enabled))
         relationshipState = relationshipState.copy(voiceDelivery = enabled, notice = null)
+    }
+
+    /**
+     * 关系页与主动联系页共用的动作分发。导航类动作（返回、打开主动联系页）由调用方处理，这里忽略。
+     */
+    fun handle(action: CompanionRelationshipAction) {
+        when (action) {
+            is CompanionRelationshipAction.NicknameChanged -> updateNickname(action.value)
+            is CompanionRelationshipAction.RelationChanged -> updateRelation(action.value)
+            is CompanionRelationshipAction.InteractionChanged -> updateInteraction(action.value)
+            is CompanionRelationshipAction.BoundaryChanged -> updateBoundary(action.value)
+            is CompanionRelationshipAction.BirthdayChanged -> updateBirthday(action.value)
+            CompanionRelationshipAction.SaveProfile -> saveProfile()
+            is CompanionRelationshipAction.AnniversaryLabelChanged -> updateAnniversaryLabel(action.value)
+            is CompanionRelationshipAction.AnniversaryDateChanged -> updateAnniversaryDate(action.value)
+            CompanionRelationshipAction.AddAnniversary -> addAnniversary()
+            CompanionRelationshipAction.SendProactive -> sendProactive()
+            is CompanionRelationshipAction.ToggleProactive -> setProactiveEnabled(action.enabled)
+            is CompanionRelationshipAction.ProactiveIntensityChanged -> setProactiveIntensity(action.intensity)
+            is CompanionRelationshipAction.QuietStartChanged ->
+                setQuietHours(action.hour, relationshipState.quietEndHour)
+            is CompanionRelationshipAction.QuietEndChanged ->
+                setQuietHours(relationshipState.quietStartHour, action.hour)
+            is CompanionRelationshipAction.ToggleInAppDelivery -> setInAppDelivery(action.enabled)
+            is CompanionRelationshipAction.ToggleVoiceDelivery -> setVoiceDelivery(action.enabled)
+            is CompanionRelationshipAction.DailyBudgetChanged -> setDailyBudget(action.budget)
+            is CompanionRelationshipAction.MinIntervalChanged -> setMinIntervalHours(action.hours)
+            CompanionRelationshipAction.DismissNotice -> dismissNotice()
+            CompanionRelationshipAction.NavigateBack,
+            CompanionRelationshipAction.OpenProactiveSettings -> Unit
+        }
     }
 
     fun dismissNotice() {
