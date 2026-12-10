@@ -93,17 +93,39 @@ internal data class RecalledMemory(
     val score: Double,
     val confidence: Double = 1.0,
     val kind: String = "fact",
-)
+    val dimension: String = "",
+) {
+    val layer: MemoryLayer get() = MemoryLayer.from(kind, dimension)
+}
 
 internal data class MemoryKeywordCandidate(
     val atom: MemoryAtom,
     val keywordScore: Double,
 )
 
+internal data class MemoryRecallTraceItem(
+    val atomId: String,
+    val layer: MemoryLayer,
+    val score: Double,
+    val text: String = "",
+    val revision: Int = 0,
+)
+
+internal data class MemoryRecallTrace(
+    val intent: MemoryQueryIntent = MemoryQueryIntent.GENERAL,
+    val orderedLayers: List<MemoryLayer> = emptyList(),
+    val keywordCandidateCount: Int = 0,
+    val vectorCandidateCount: Int = 0,
+    val routingEnabled: Boolean = false,
+    val selected: List<MemoryRecallTraceItem> = emptyList(),
+    val comparisonSelected: List<MemoryRecallTraceItem> = emptyList(),
+)
+
 internal data class MemoryRecallResult(
     val core: List<RecalledMemory>,
     val relevant: List<RecalledMemory>,
     val revision: Long = 0L,
+    val trace: MemoryRecallTrace = MemoryRecallTrace(),
 )
 
 internal data class StructuredMemoryContext(

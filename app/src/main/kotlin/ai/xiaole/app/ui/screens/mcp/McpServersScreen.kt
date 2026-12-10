@@ -1,6 +1,7 @@
 package ai.xiaole.app.ui.screens.mcp
 
-import android.widget.Toast
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,8 +32,8 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.mcp.McpServerManager
 import ai.xiaole.app.agent.mcp.validateMcpEndpoint
@@ -72,6 +74,8 @@ import ai.xiaole.app.ui.markdown.StaticMarkdown
 import ai.xiaole.app.ui.navigation.AppRoute
 import ai.xiaole.app.ui.components.GroupBatchTogglePill
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -99,7 +103,19 @@ internal fun McpServersScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val servers by McpServerRepository.serversFlow().collectAsStateWithLifecycle(initialValue = emptyList())
+    var reloadRevision by remember { mutableIntStateOf(0) }
+    val serversFlow = remember(reloadRevision) {
+        McpServerRepository.serversFlow()
+            .map<List<McpServerSetting>, McpServerListState>(McpServerListState::Ready)
+            .catch { emit(McpServerListState.Unavailable) }
+    }
+    val serversState by serversFlow.collectAsStateWithLifecycle(initialValue = McpServerListState.Loading)
+    val reloadServers: () -> Unit = { reloadRevision++ }
+    val loadFailure = when (serversState) {
+        McpServerListState.Unavailable -> resources.getString(R.string.mcp_connection_failed)
+        else -> null
+    }
+    val servers = (serversState as? McpServerListState.Ready)?.servers.orEmpty()
     var showAdd by remember { mutableStateOf(false) }
     val nameState = remember { TextFieldState() }
     val urlState = remember { TextFieldState() }
@@ -120,11 +136,7 @@ internal fun McpServersScreen(
                     McpServerRepository.setAllServersToolsEnabled(target)
                 }
             }.onFailure { failure ->
-                Toast.makeText(
-                    context,
-                    failure.message ?: resources.getString(R.string.settings_write_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                LumenToast.show(failure.message ?: resources.getString(R.string.settings_write_failed), ToastKind.Error)
             }
         }
     }
@@ -170,11 +182,7 @@ internal fun McpServersScreen(
                     } else {
                         R.string.mcp_server_added
                     }
-                    Toast.makeText(
-                        context,
-                        resources.getString(messageRes, it.tools.size),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    LumenToast.show(resources.getString(messageRes, it.tools.size), ToastKind.Info)
                 }.onFailure {
                     error = it.message ?: resources.getString(R.string.mcp_connection_failed)
                 }
@@ -275,7 +283,20 @@ internal fun McpServersScreen(
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
-                if (servers.isEmpty()) {
+                when {
+                    serversState == McpServerListState.Loading -> Box(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 24.dp) }
+                    loadFailure != null -> ListEmptyState(
+                        title = stringResource(R.string.mcp_load_failed),
+                        summary = loadFailure,
+                        icon = Icons.Rounded.Hub,
+                        action = {
+                            TextButton(text = stringResource(R.string.action_retry), onClick = reloadServers)
+                        },
+                    )
+                    servers.isEmpty() -> {
                     ListEmptyState(
                         title = stringResource(R.string.mcp_empty_title),
                         summary = stringResource(R.string.mcp_empty_summary),
@@ -287,7 +308,8 @@ internal fun McpServersScreen(
                             )
                         },
                     )
-                } else {
+                    }
+                    else -> {
                     servers.forEach { server ->
                         val summaryRes = if (server.toolsTruncationReason != null) {
                             R.string.mcp_server_row_summary_truncated
@@ -304,6 +326,7 @@ internal fun McpServersScreen(
                             onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
                         )
                     }
+                    }
                 }
             }
         }
@@ -318,8 +341,15 @@ internal fun McpServerDetailScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val servers by McpServerRepository.serversFlow().collectAsStateWithLifecycle(initialValue = emptyList())
-    val server = servers.firstOrNull { it.id == serverId }
+    var loadRevision by remember { mutableIntStateOf(0) }
+    val serverListFlow = remember(serverId, loadRevision) {
+        McpServerRepository.serversFlow()
+            .map<List<McpServerSetting>, McpServerListState>(McpServerListState::Ready)
+            .catch { emit(McpServerListState.Unavailable) }
+    }
+    val serverListState by serverListFlow.collectAsStateWithLifecycle(initialValue = McpServerListState.Loading)
+    val detailState = resolveMcpServerDetail(serverListState, serverId)
+    val server = (detailState as? McpServerDetailState.Ready)?.server
     var working by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
@@ -344,11 +374,7 @@ internal fun McpServerDetailScreen(
                     }
                 }.onFailure { failure ->
                     optimisticServerEnabled = previous
-                    Toast.makeText(
-                        context,
-                        failure.message ?: resources.getString(R.string.settings_write_failed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    LumenToast.show(failure.message ?: resources.getString(R.string.settings_write_failed), ToastKind.Error)
                 }
             }
         }
@@ -366,11 +392,7 @@ internal fun McpServerDetailScreen(
                 }
             }.onFailure { failure ->
                 optimisticEnabledTools = previous
-                Toast.makeText(
-                    context,
-                    failure.message ?: resources.getString(R.string.settings_write_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                LumenToast.show(failure.message ?: resources.getString(R.string.settings_write_failed), ToastKind.Error)
             }
         }
     }
@@ -391,11 +413,7 @@ internal fun McpServerDetailScreen(
                     }
                 }.onFailure { failure ->
                     optimisticEnabledTools = previous
-                    Toast.makeText(
-                        context,
-                        failure.message ?: resources.getString(R.string.settings_write_failed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    LumenToast.show(failure.message ?: resources.getString(R.string.settings_write_failed), ToastKind.Error)
                 }
             }
         }
@@ -408,9 +426,7 @@ internal fun McpServerDetailScreen(
                 runCatching { McpServerManager.refresh(serverId) }
             }
             working = false
-            Toast.makeText(
-                context,
-                result.fold(
+            LumenToast.show(result.fold(
                     onSuccess = {
                         val messageRes = if (it.toolsTruncationReason != null) {
                             R.string.mcp_refreshed_truncated
@@ -420,9 +436,7 @@ internal fun McpServerDetailScreen(
                         resources.getString(messageRes, it.tools.size)
                     },
                     onFailure = { it.message ?: resources.getString(R.string.mcp_refresh_failed) },
-                ),
-                Toast.LENGTH_SHORT,
-            ).show()
+                ), ToastKind.Error)
         }
     }
 
@@ -503,126 +517,132 @@ internal fun McpServerDetailScreen(
             }
         },
     ) {
-        if (server == null) {
-            item(key = "missing") {
-                ListEmptyState(title = stringResource(R.string.mcp_server_missing))
-            }
-            return@ScaffoldPage
-        }
-        item(key = "server") {
-            SmallTitle(stringResource(R.string.mcp_server_settings))
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                SwitchPreference(
-                    title = stringResource(R.string.mcp_enable_server),
-                    summary = server.url,
-                    checked = optimisticServerEnabled,
-                    onCheckedChange = onToggleServerEnabled,
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.mcp_update_token),
-                    summary = stringResource(
-                        if (server.authorizationType == McpAuthorizationType.BEARER) {
-                            R.string.mcp_token_configured
-                        } else {
-                            R.string.mcp_no_authentication
-                        },
-                    ),
-                    onClick = { showToken = true },
-                )
-            }
-        }
-
-        val enabledCount = server.tools.count { it.name in optimisticEnabledTools }
-        val allEnabled = server.tools.isNotEmpty() && enabledCount == server.tools.size
-        item(key = "tools-header") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(end = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    SmallTitle(
-                        stringResource(
-                            R.string.ui_misc_mcp_tools_enabled_header,
-                            stringResource(R.string.mcp_tools_count, server.tools.size),
-                            enabledCount,
-                        ),
-                    )
-                }
-                if (server.tools.isNotEmpty()) {
-                    GroupBatchTogglePill(
-                        allEnabled = allEnabled,
-                        onToggleAll = { onToggleAllTools(!allEnabled) },
-                    )
+        when (detailState) {
+            McpServerDetailState.Loading -> {
+                item(key = "loading") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 24.dp) }
                 }
             }
-        }
-
-        server.toolsTruncationReason?.let { reason ->
-            item(key = "tools-truncated") {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
-                    BasicComponent(
-                        title = stringResource(R.string.mcp_tools_truncated_title, server.tools.size),
-                        titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
-                        summary = stringResource(reason.summaryRes()),
-                    )
-                }
-            }
-        }
-
-        if (server.tools.isEmpty()) {
-            item(key = "tools-empty") {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                ) {
+            McpServerDetailState.Unavailable -> {
+                item(key = "unavailable") {
                     ListEmptyState(
-                        title = stringResource(R.string.mcp_no_tools),
-                        summary = stringResource(R.string.mcp_refresh_tools_hint),
-                        icon = Icons.Rounded.Refresh,
+                        title = stringResource(R.string.mcp_load_failed),
+                        action = {
+                            TextButton(
+                                text = stringResource(R.string.action_retry),
+                                onClick = { loadRevision++ },
+                            )
+                        },
                     )
                 }
             }
-        } else {
-            itemsIndexed(
-                items = server.tools,
-                key = { _, tool -> "mcp-tool-${tool.name}" },
-            ) { index, tool ->
-                PreferenceGroupItem(
-                    isFirst = index == 0,
-                    isLast = index == server.tools.lastIndex,
-                ) {
-                    McpToolSwitchRow(
-                        tool = tool,
-                        checked = tool.name in optimisticEnabledTools,
-                        onCheckedChange = { enabled -> onToggleTool(tool, enabled) },
-                    )
+            McpServerDetailState.Missing -> {
+                item(key = "missing") {
+                    ListEmptyState(title = stringResource(R.string.mcp_server_missing))
                 }
             }
-        }
-
-        item(key = "delete") {
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 4.dp, bottom = 12.dp),
-            ) {
-                BasicComponent(
-                    title = stringResource(R.string.mcp_delete_server),
-                    titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
-                    summary = stringResource(R.string.mcp_delete_server_summary),
-                    onClick = { showDelete = true },
-                )
+            is McpServerDetailState.Ready -> {
+                val readyServer = detailState.server
+                item(key = "server") {
+                    SmallTitle(stringResource(R.string.mcp_server_settings))
+                    Card(
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        SwitchPreference(
+                            title = stringResource(R.string.mcp_enable_server),
+                            summary = readyServer.url,
+                            checked = optimisticServerEnabled,
+                            onCheckedChange = onToggleServerEnabled,
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.mcp_update_token),
+                            summary = stringResource(
+                                if (readyServer.authorizationType == McpAuthorizationType.BEARER) {
+                                    R.string.mcp_token_configured
+                                } else {
+                                    R.string.mcp_no_authentication
+                                },
+                            ),
+                            onClick = { showToken = true },
+                        )
+                    }
+                }
+                val enabledCount = readyServer.tools.count { it.name in optimisticEnabledTools }
+                val allEnabled = readyServer.tools.isNotEmpty() && enabledCount == readyServer.tools.size
+                item(key = "tools-header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(end = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            SmallTitle(
+                                stringResource(
+                                    R.string.ui_misc_mcp_tools_enabled_header,
+                                    stringResource(R.string.mcp_tools_count, readyServer.tools.size),
+                                    enabledCount,
+                                ),
+                            )
+                        }
+                        if (readyServer.tools.isNotEmpty()) {
+                            GroupBatchTogglePill(
+                                allEnabled = allEnabled,
+                                onToggleAll = { onToggleAllTools(!allEnabled) },
+                            )
+                        }
+                    }
+                }
+                readyServer.toolsTruncationReason?.let { reason ->
+                    item(key = "tools-truncated") {
+                        Card(
+                            modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                        ) {
+                            BasicComponent(
+                                title = stringResource(R.string.mcp_tools_truncated_title, readyServer.tools.size),
+                                titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
+                                summary = stringResource(reason.summaryRes()),
+                            )
+                        }
+                    }
+                }
+                if (readyServer.tools.isEmpty()) {
+                    item(key = "tools-empty") {
+                        Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+                            ListEmptyState(
+                                title = stringResource(R.string.mcp_no_tools),
+                                summary = stringResource(R.string.mcp_refresh_tools_hint),
+                                icon = Icons.Rounded.Refresh,
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(readyServer.tools, key = { _, tool -> "mcp-tool-${tool.name}" }) { index, tool ->
+                        PreferenceGroupItem(
+                            isFirst = index == 0,
+                            isLast = index == readyServer.tools.lastIndex,
+                        ) {
+                            McpToolSwitchRow(
+                                tool = tool,
+                                checked = tool.name in optimisticEnabledTools,
+                                onCheckedChange = { enabled -> onToggleTool(tool, enabled) },
+                            )
+                        }
+                    }
+                }
+                item(key = "delete") {
+                    Card(modifier = Modifier.padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 12.dp)) {
+                        BasicComponent(
+                            title = stringResource(R.string.mcp_delete_server),
+                            titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
+                            summary = stringResource(R.string.mcp_delete_server_summary),
+                            onClick = { showDelete = true },
+                        )
+                    }
+                }
             }
         }
     }

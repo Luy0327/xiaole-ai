@@ -12,6 +12,8 @@ internal class MemoryRecallService(
     private val repository: MemoryRepository,
     private val sources: MemorySourceRepository,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val routingEnabled: (MemoryOwnerKey) -> Boolean = { true },
+    private val beforeRecall: suspend (MemoryOwnerKey) -> Unit = {},
 ) {
     suspend fun recall(
         conversationId: String,
@@ -21,6 +23,7 @@ internal class MemoryRecallService(
         coreChars: Int = DEFAULT_CONTEXT_CHARS,
         contextItems: Int = 4,
         contextChars: Int = DEFAULT_CONTEXT_CHARS,
+        intent: MemoryQueryIntent? = null,
     ): MemoryRecallResult {
         if (conversationId.isBlank()) return MemoryRecallResult(emptyList(), emptyList())
         val actualOwner = sources.ownerForConversation(conversationId)
@@ -29,7 +32,36 @@ internal class MemoryRecallService(
 
         repository.cleanupDeletedConversations()
         sources.captureConversation(conversationId)
+        return recallForOwner(owner, query, coreItems, coreChars, contextItems, contextChars, intent)
+    }
+
+    suspend fun recallOwner(
+        owner: MemoryOwnerKey,
+        query: String,
+        coreItems: Int = 4,
+        coreChars: Int = DEFAULT_CONTEXT_CHARS,
+        contextItems: Int = 4,
+        contextChars: Int = DEFAULT_CONTEXT_CHARS,
+        intent: MemoryQueryIntent? = null,
+    ): MemoryRecallResult {
+        if (owner.value.isBlank()) return MemoryRecallResult(emptyList(), emptyList())
+        repository.cleanupDeletedConversations()
+        return recallForOwner(owner, query, coreItems, coreChars, contextItems, contextChars, intent)
+    }
+
+    private suspend fun recallForOwner(
+        owner: MemoryOwnerKey,
+        query: String,
+        coreItems: Int,
+        coreChars: Int,
+        contextItems: Int,
+        contextChars: Int,
+        intent: MemoryQueryIntent?,
+    ): MemoryRecallResult {
+        beforeRecall(owner)
         val revision = repository.revision(owner)
+        val route = MemoryRecallRouter.route(query, intent)
+        val useRoutedRanking = routingEnabled(owner)
 
         val now = clock()
         val active = repository.activeAtoms(owner)
@@ -52,6 +84,7 @@ internal class MemoryRecallService(
                         score = 1.0,
                         confidence = atom.confidence,
                         kind = atom.memoryKind,
+                        dimension = atom.dimension,
                     )
                 },
             maxItems = coreItems.coerceIn(0, MAX_CONTEXT_ITEMS),
@@ -60,7 +93,18 @@ internal class MemoryRecallService(
 
         val expression = MemoryTokenizer.queryExpression(query)
         if (expression.isBlank() || contextItems <= 0 || contextChars <= 0) {
-            return MemoryRecallResult(core, emptyList(), revision)
+            return MemoryRecallResult(
+                core,
+                emptyList(),
+                revision,
+                MemoryRecallTrace(
+                    intent = route.intent,
+                    orderedLayers = route.orderedLayers,
+                    routingEnabled = useRoutedRanking,
+                    selected = core.map { MemoryRecallTraceItem(it.atomId, it.layer, it.score, it.text, it.revision) },
+                    comparisonSelected = core.map { MemoryRecallTraceItem(it.atomId, it.layer, it.score, it.text, it.revision) },
+                ),
+            )
         }
         val coreIds = core.mapTo(mutableSetOf()) { it.atomId }
         val relevantCandidates = repository.searchCandidates(owner, expression, limit = MAX_CANDIDATES)
@@ -85,6 +129,7 @@ internal class MemoryRecallService(
                     ),
                     confidence = candidate.atom.confidence,
                     kind = candidate.atom.memoryKind,
+                    dimension = candidate.atom.dimension,
                 )
             }
             .sortedByDescending { it.score }
@@ -111,18 +156,42 @@ internal class MemoryRecallService(
                     ),
                     confidence = atom.confidence,
                     kind = atom.memoryKind,
+                    dimension = atom.dimension,
                 )
             }
             .toList()
-        val fused = (relevantCandidates + vectorCandidates)
+        val legacyFused = (relevantCandidates + vectorCandidates)
             .distinctBy { it.atomId }
             .sortedByDescending { it.score }
-        val relevant = selectWithinBudget(
-            values = MemoryReranker.rerank(query, fused, limit = MAX_CANDIDATES),
+        val routedFused = legacyFused.map { candidate ->
+            candidate.copy(score = candidate.score * route.scoreMultiplier(candidate.layer))
+        }
+        val legacyRelevant = selectWithinBudget(
+            values = MemoryReranker.rerank(query, legacyFused, limit = MAX_CANDIDATES),
             maxItems = contextItems.coerceIn(0, MAX_CONTEXT_ITEMS),
             maxChars = contextChars.coerceAtLeast(0),
         )
-        return MemoryRecallResult(core, relevant, revision)
+        val routedRelevant = selectWithinBudget(
+            values = MemoryReranker.rerank(query, routedFused, limit = MAX_CANDIDATES),
+            maxItems = contextItems.coerceIn(0, MAX_CONTEXT_ITEMS),
+            maxChars = contextChars.coerceAtLeast(0),
+        )
+        val relevant = if (useRoutedRanking) routedRelevant else legacyRelevant
+        val comparison = if (useRoutedRanking) legacyRelevant else routedRelevant
+        return MemoryRecallResult(
+            core = core,
+            relevant = relevant,
+            revision = revision,
+            trace = MemoryRecallTrace(
+                intent = route.intent,
+                orderedLayers = route.orderedLayers,
+                keywordCandidateCount = relevantCandidates.size,
+                vectorCandidateCount = vectorCandidates.size,
+                routingEnabled = useRoutedRanking,
+                selected = (core + relevant).map { MemoryRecallTraceItem(it.atomId, it.layer, it.score, it.text, it.revision) },
+                comparisonSelected = (core + comparison).map { MemoryRecallTraceItem(it.atomId, it.layer, it.score, it.text, it.revision) },
+            ),
+        )
     }
 
     private fun MemoryAtom.isValidAt(now: Long): Boolean =

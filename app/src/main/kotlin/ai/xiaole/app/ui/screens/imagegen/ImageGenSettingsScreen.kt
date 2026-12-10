@@ -1,5 +1,7 @@
 package ai.xiaole.app.ui.screens.imagegen
 
+import androidx.compose.material.icons.rounded.ErrorOutline
+import ai.xiaole.app.ui.components.ListEmptyState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -245,6 +247,16 @@ internal fun ImageGenSettingsScreen(
                 ) {
                     InfiniteProgressIndicator()
                 }
+            }
+            return@ScaffoldPage
+        }
+        if (store.loadFailed) {
+            item(key = "load_failed") {
+                ListEmptyState(
+                    title = store.errorMessage ?: stringResource(R.string.imagegen_load_failed),
+                    icon = Icons.Rounded.ErrorOutline,
+                    action = { TextButton(text = stringResource(R.string.action_retry), onClick = store::reload) },
+                )
             }
             return@ScaffoldPage
         }

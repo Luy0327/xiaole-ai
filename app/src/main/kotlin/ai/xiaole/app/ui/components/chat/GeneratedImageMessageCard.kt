@@ -1,6 +1,7 @@
 package ai.xiaole.app.ui.components.chat
 
-import android.widget.Toast
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -393,13 +394,9 @@ private fun GeneratedImagesGalleryCard(
                                 } else {
                                     resources.getString(R.string.imagegen_card_saved_multiple, okCount)
                                 }
-                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                LumenToast.show(msg, ToastKind.Info)
                             } else {
-                                Toast.makeText(
-                                    context,
-                                    resources.getString(R.string.imagegen_card_save_failed),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                                LumenToast.show(context, R.string.imagegen_card_save_failed, ToastKind.Error)
                             }
                         }
                     },
@@ -415,11 +412,7 @@ private fun GeneratedImagesGalleryCard(
                                 GeneratedImageStore.shareImage(context, firstPath)
                             }
                             if (res.isFailure) {
-                                Toast.makeText(
-                                    context,
-                                    resources.getString(R.string.imagegen_card_share_failed),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                                LumenToast.show(context, R.string.imagegen_card_share_failed, ToastKind.Error)
                             }
                         }
                     },
@@ -433,11 +426,7 @@ private fun GeneratedImagesGalleryCard(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onEditImage(toAttachableUri(firstPath))
-                            Toast.makeText(
-                                context,
-                                resources.getString(R.string.imagegen_card_edit_loaded_hint),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            LumenToast.show(context, R.string.imagegen_card_edit_loaded_hint, ToastKind.Info)
                         },
                     )
                 }

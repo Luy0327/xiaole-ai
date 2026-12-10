@@ -9,6 +9,43 @@ data class StructuredFactUi(
     val revision: Int,
     val text: String,
     val pinned: Boolean,
+    val kind: String = "",
+)
+
+@Immutable
+data class MemoryTimelineItemUi(
+    val sourceId: String,
+    val eventType: String,
+    val content: String,
+    val occurredAt: Long?,
+    val layer: String,
+)
+
+@Immutable
+data class MemoryRecallItemUi(
+    val atomId: String,
+    val revision: Int,
+    val text: String,
+    val layer: String,
+    val score: Double,
+)
+
+@Immutable
+data class MemoryRecallPreviewUi(
+    val intent: String,
+    val orderedLayers: List<String>,
+    val keywordCandidateCount: Int,
+    val vectorCandidateCount: Int,
+    val routingEnabled: Boolean,
+    val items: List<MemoryRecallItemUi>,
+    val comparisonItems: List<MemoryRecallItemUi>,
+)
+
+@Immutable
+data class MemoryDomainConsentUi(
+    val domain: String,
+    val enabled: Boolean,
+    val retentionDays: Int,
 )
 
 @Immutable
@@ -38,10 +75,13 @@ data class ExternalMemoryGroupUi(
 
 @Immutable
 data class AgentMemoryUiState(
+    val scope: MemoryScopeUi = MemoryScopeUi.Assistant,
+    val availableRoleScope: MemoryScopeUi? = null,
     val enabled: Boolean = true,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val isSummarizing: Boolean = false,
+    val isMaintaining: Boolean = false,
     val externalMemoryGroups: List<ExternalMemoryGroupUi> = emptyList(),
     val externalMemoryBusy: Boolean = false,
     val draft: String = "",
@@ -62,14 +102,23 @@ data class AgentMemoryUiState(
     val personDraftWeight: Int = 0,
     val structuredFacts: List<String> = emptyList(),
     val structuredFactItems: List<StructuredFactUi> = emptyList(),
+    val memoryTimeline: List<MemoryTimelineItemUi> = emptyList(),
+    val memorySearchQuery: String = "",
+    val isMemorySearching: Boolean = false,
+    val isCorrectingMemory: Boolean = false,
+    val isPolicyUpdating: Boolean = false,
+    val layeredRecallEnabled: Boolean = false,
+    val memoryDomainConsents: List<MemoryDomainConsentUi> = emptyList(),
+    val memoryRecallPreview: MemoryRecallPreviewUi? = null,
     val proposals: List<MemoryProposalUi> = emptyList(),
     val auditInjections: List<String> = emptyList(),
     val auditChanges: List<String> = emptyList(),
     val injectionCount7d: Int = 0,
     val notice: String? = null,
 ) {
+    val readOnly: Boolean get() = scope.isReadOnly
     val hasUnsavedChanges: Boolean get() = draft != savedContent
     val canSave: Boolean
-        get() = !isLoading && !isSaving && hasUnsavedChanges &&
+        get() = !readOnly && !isLoading && !isSaving && hasUnsavedChanges &&
             draftBytes <= maxBytes
 }

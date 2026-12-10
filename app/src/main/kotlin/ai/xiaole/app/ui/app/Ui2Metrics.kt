@@ -1,5 +1,6 @@
 package ai.xiaole.app.ui.app
 
+import ai.xiaole.app.data.model.AppearanceDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -20,8 +21,6 @@ internal object Ui2Spacing {
 }
 
 /** §9.3 密度分档（R8）：长浏览页默认舒适，P52 提供切换。 */
-internal enum class Ui2Density { COMPACT, COMFORTABLE }
-
 /** 密度令牌：一槽一值。 */
 internal data class Ui2DensityTokens(
     val cardPadding: Dp,
@@ -29,6 +28,7 @@ internal data class Ui2DensityTokens(
     val pageMargin: Dp,
     val groupGap: Dp,
     val listRowMinHeight: Dp,
+    val maxPageContentWidth: Dp,
 )
 
 internal object Ui2DensityTable {
@@ -38,6 +38,7 @@ internal object Ui2DensityTable {
         pageMargin = 16.dp,
         groupGap = 24.dp,
         listRowMinHeight = 48.dp,
+        maxPageContentWidth = 720.dp,
     )
     val Comfortable = Ui2DensityTokens(
         cardPadding = 16.dp,
@@ -45,10 +46,11 @@ internal object Ui2DensityTable {
         pageMargin = 24.dp,
         groupGap = 32.dp,
         listRowMinHeight = 56.dp,
+        maxPageContentWidth = 800.dp,
     )
 
-    fun of(density: Ui2Density): Ui2DensityTokens = when (density) {
-        Ui2Density.COMPACT -> Compact
-        Ui2Density.COMFORTABLE -> Comfortable
+    fun of(density: AppearanceDensity): Ui2DensityTokens = when (density) {
+        AppearanceDensity.COMPACT -> Compact
+        AppearanceDensity.COMFORTABLE -> Comfortable
     }
 }

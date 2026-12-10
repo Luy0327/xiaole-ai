@@ -1,10 +1,11 @@
 package ai.xiaole.app.ui.components
 
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -165,7 +166,7 @@ internal fun rememberSpeechPermission(onGranted: () -> Unit): () -> Unit {
     val deniedMessage = stringResource(R.string.speech_mic_permission)
     val action by rememberUpdatedState(onGranted)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) action() else Toast.makeText(context, deniedMessage, Toast.LENGTH_SHORT).show()
+        if (granted) action() else LumenToast.show(deniedMessage, ToastKind.Error)
     }
     return {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -826,7 +827,7 @@ internal fun SpeechPlaybackErrors(controller: SpeechPlaybackController) {
     val context = LocalContext.current
     val state by controller.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.error) {
-        state.error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        state.error?.let { LumenToast.show(it, ToastKind.Info) }
     }
 }
 

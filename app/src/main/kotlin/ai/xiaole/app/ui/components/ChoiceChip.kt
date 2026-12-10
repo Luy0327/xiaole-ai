@@ -51,7 +51,7 @@ internal fun ChoiceChip(
     )
     Text(
         text = text,
-        style = MiuixTheme.textStyles.footnote1,
+        style = Ui2TypeScale.T5,
         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
         color = content,
         maxLines = 1,

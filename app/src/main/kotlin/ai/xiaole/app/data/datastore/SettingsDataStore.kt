@@ -13,6 +13,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import ai.xiaole.app.data.model.AppearanceAccentColor
 import ai.xiaole.app.data.model.AppearancePaletteStyle
 import ai.xiaole.app.data.model.AppearanceSettings
+import ai.xiaole.app.data.model.AppearanceThemeFamily
+import ai.xiaole.app.data.model.AppearanceNightComfort
+import ai.xiaole.app.data.model.AppearanceDensity
 import ai.xiaole.app.data.model.AppearanceThemeMode
 import ai.xiaole.app.data.model.AssistantOverlaySettings
 import ai.xiaole.app.data.model.ConversationTitleSettings
@@ -164,6 +167,9 @@ internal object SettingsDataStore {
     private val MEMORY_ENABLED = booleanPreferencesKey("memory_enabled")
     private val LINUX_DISTRIBUTION = stringPreferencesKey("linux_distribution")
     private val APPEARANCE_THEME_MODE = stringPreferencesKey("appearance_theme_mode")
+    private val APPEARANCE_THEME_FAMILY = stringPreferencesKey("appearance_theme_family")
+    private val APPEARANCE_NIGHT_COMFORT = stringPreferencesKey("appearance_night_comfort")
+    private val APPEARANCE_DENSITY = stringPreferencesKey("appearance_density")
     private val APPEARANCE_MONET_ENABLED = booleanPreferencesKey("appearance_monet_enabled")
     private val APPEARANCE_PALETTE_STYLE = stringPreferencesKey("appearance_palette_style")
     private val APPEARANCE_ACCENT_COLOR = stringPreferencesKey("appearance_accent_color")
@@ -355,6 +361,9 @@ internal object SettingsDataStore {
         memoryEnabled = this[MEMORY_ENABLED] ?: true,
         appearance = AppearanceSettings(
             themeMode = AppearanceThemeMode.fromPersistedValue(this[APPEARANCE_THEME_MODE]),
+            themeFamily = AppearanceThemeFamily.fromPersistedValue(this[APPEARANCE_THEME_FAMILY]),
+            nightComfort = AppearanceNightComfort.fromPersistedValue(this[APPEARANCE_NIGHT_COMFORT]),
+            density = AppearanceDensity.fromPersistedValue(this[APPEARANCE_DENSITY]),
             monetEnabled = this[APPEARANCE_MONET_ENABLED] ?: false,
             paletteStyle = AppearancePaletteStyle.fromPersistedValue(this[APPEARANCE_PALETTE_STYLE]),
             accentColor = AppearanceAccentColor.fromPersistedValue(this[APPEARANCE_ACCENT_COLOR]),
@@ -367,6 +376,9 @@ internal object SettingsDataStore {
 
     private fun MutablePreferences.putAppearance(settings: AppearanceSettings) {
         this[APPEARANCE_THEME_MODE] = settings.themeMode.persistedValue
+        this[APPEARANCE_THEME_FAMILY] = settings.themeFamily.persistedValue
+        this[APPEARANCE_NIGHT_COMFORT] = settings.nightComfort.persistedValue
+        this[APPEARANCE_DENSITY] = settings.density.persistedValue
         this[APPEARANCE_MONET_ENABLED] = settings.monetEnabled
         this[APPEARANCE_PALETTE_STYLE] = settings.paletteStyle.persistedValue
         this[APPEARANCE_ACCENT_COLOR] = settings.accentColor.persistedValue

@@ -1,7 +1,8 @@
 package ai.xiaole.app.ui.screens.browser
 
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -71,7 +72,7 @@ internal fun AgentBrowserScreen(
         if (!addressFocused) address.setTextAndPlaceCursorAtEnd(snapshot.host.ifBlank { snapshot.displayUrl })
     }
     LaunchedEffect(snapshot.error) {
-        snapshot.error?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        snapshot.error?.let { LumenToast.show(it, ToastKind.Info) }
     }
 
     fun launchBrowserAction(action: () -> Unit) {
@@ -84,7 +85,7 @@ internal fun AgentBrowserScreen(
                 throw cancelled
             } catch (failure: Exception) {
                 AndroidAgentLogger.warn("Browser user action failed: type=${failure.safeLogType()}")
-                Toast.makeText(context, R.string.browser_user_action_failed, Toast.LENGTH_SHORT).show()
+                LumenToast.show(context, R.string.browser_user_action_failed, ToastKind.Error)
             } finally {
                 actionPending = false
             }
@@ -139,7 +140,7 @@ internal fun AgentBrowserScreen(
                     try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, snapshot.url.toUri()))
                     } catch (_: android.content.ActivityNotFoundException) {
-                        Toast.makeText(context, noExternalAppMessage, Toast.LENGTH_SHORT).show()
+                        LumenToast.show(noExternalAppMessage, ToastKind.Info)
                     }
                 }
             },

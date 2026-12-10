@@ -2,6 +2,11 @@ package ai.xiaole.app.agent.companion.creative
 
 import android.content.Context
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
+import ai.xiaole.app.data.db.XiaoleDatabase
+import ai.xiaole.app.data.repository.memory.CompanionMemoryEventRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 
 /** Executes local shelf operations for exactly one host-authorized owner. */
@@ -9,9 +14,19 @@ internal class CreativeToolExecutor(
     private val owner: MemoryOwnerKey,
     private val repository: CreativeProjectRepository,
     private val writable: Boolean = false,
+    private val memoryEventRecorder: suspend (MemoryOwnerKey, String, String, String, Long, Int) -> Unit =
+        { _, _, _, _, _, _ -> },
 ) {
     constructor(context: Context, owner: MemoryOwnerKey, writable: Boolean = false) :
-        this(owner, CreativeProjectRepository(context), writable)
+        this(
+            owner,
+            CreativeProjectRepository(context),
+            writable,
+            CompanionMemoryEventRepository.indexer(
+                XiaoleDatabase.get(context.applicationContext),
+                ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository(context.applicationContext)::allows,
+            ),
+        )
 
     fun execute(toolName: String, args: JSONObject): String {
         if (toolName != CreativeToolCatalog.TOOL_NAME) {
@@ -61,7 +76,38 @@ internal class CreativeToolExecutor(
             // Storage/JSON failures are returned without exposing local paths or exception text.
             error("STORAGE_ERROR", "本地创作书柜暂时不可用，数据未能确认保存")
         }
+        if (result is JSONObject && result.optBoolean("ok")) indexMemoryEvents(toolName, args, result)
         return result.toString()
+    }
+
+    private fun indexMemoryEvents(toolName: String, args: JSONObject, result: JSONObject) {
+        if (toolName != CreativeToolCatalog.TOOL_NAME) return
+        val project = result.optJSONObject("project") ?: return
+        val events = when (args.optString("action").trim()) {
+            "create" -> listOfNotNull(CreativeMemoryEventProjector.projectCreated(project))
+            "append" -> CreativeMemoryEventProjector.projectMilestones(project, args.optString("request_id"))
+            else -> emptyList()
+        }
+        events.forEach { event ->
+            recordMemoryEvent(event.eventId, event.eventType, event.content, event.occurredAt, event.importance)
+        }
+    }
+
+    private fun recordMemoryEvent(
+        eventId: String,
+        eventType: String,
+        content: String,
+        occurredAt: Long,
+        importance: Int,
+    ) {
+        try {
+            runBlocking(Dispatchers.IO) {
+                memoryEventRecorder(owner, eventId, eventType, content, occurredAt, importance)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+        }
     }
 
     private fun requiredProjectId(args: JSONObject): String {

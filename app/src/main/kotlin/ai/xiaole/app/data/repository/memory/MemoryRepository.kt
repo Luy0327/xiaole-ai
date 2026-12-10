@@ -376,6 +376,19 @@ internal class MemoryRepository(
         removeExternalSources(owner, dao.sourcesByIdentity(owner.value, source.sourceType, source.sourceKey))
     }
 
+    suspend fun forgetCompanionEvents(owner: MemoryOwnerKey, eventTypes: Set<String>): Int = database.withTransaction {
+        if (eventTypes.isEmpty()) return@withTransaction 0
+        val sources = dao.companionEvents(owner.value).filter { source ->
+            runCatching { JSONObject(source.metadataJson).optString("event_type") in eventTypes }
+                .getOrDefault(false)
+        }
+        if (sources.isEmpty()) return@withTransaction 0
+        val affectedAtoms = mutableSetOf<String>()
+        val removed = deleteExternalEvidence(owner, sources, affectedAtoms)
+        reviseAtomsAfterSourceRemoval(owner, affectedAtoms)
+        removed
+    }
+
     suspend fun forgetAdapter(owner: MemoryOwnerKey, types: Set<MemorySourceType>): Int = database.withTransaction {
         require(MemorySourceType.XIAOLE_CONVERSATION !in types)
         val affectedAtoms = mutableSetOf<String>()

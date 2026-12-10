@@ -15,6 +15,7 @@ internal enum class MemorySourceType(val wire: String) {
     XIAOBU_MEMORY("xiaobu_memory"),
     XIAOBU_ORDER("xiaobu_order"),
     XIAOBU_PLACE("xiaobu_place"),
+    COMPANION_EVENT("companion_event"),
 }
 
 @Entity(

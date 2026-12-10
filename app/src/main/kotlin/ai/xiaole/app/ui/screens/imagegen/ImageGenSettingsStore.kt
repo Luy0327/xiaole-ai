@@ -43,6 +43,8 @@ internal class ImageGenSettingsStore(
         private set
     var loading by mutableStateOf(true)
         private set
+    var loadFailed by mutableStateOf(false)
+        private set
     var saving by mutableStateOf(false)
         private set
     var testing by mutableStateOf(false)
@@ -68,6 +70,7 @@ internal class ImageGenSettingsStore(
     fun reload() {
         scope.launch {
             loading = true
+            loadFailed = false
             errorMessage = null
             try {
                 settings = ImageGenSettingsRepository.settings()
@@ -81,6 +84,10 @@ internal class ImageGenSettingsStore(
                     ImageGenSettingsRepository.availableLinkedProviders(backend)
                 }
                 refreshGalleryStats()
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                loadFailed = true
+                errorMessage = context.getString(R.string.imagegen_load_failed)
             } finally {
                 loading = false
             }

@@ -19,6 +19,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import ai.xiaole.app.ui.app.Ui2Spacing
+import ai.xiaole.app.ui.app.Ui2Radius
 
 /**
  * 列表空态：有说明时标题用正文色作为主信息、说明退为次级；只有一句话时整体弱化，
@@ -34,15 +36,15 @@ internal fun ListEmptyState(
 ) {
     val colors = MiuixTheme.colorScheme
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Ui2Spacing.Md, vertical = Ui2Spacing.Xl),
+        verticalArrangement = Arrangement.spacedBy(Ui2Spacing.Xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         icon?.let {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .squircleBackground(colors.surfaceContainerHigh, 16.dp),
+                    .size(Ui2Spacing.Xl)
+                    .squircleBackground(colors.surfaceContainerHigh, Ui2Radius.Medium),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -56,7 +58,7 @@ internal fun ListEmptyState(
         }
         Text(
             text = title,
-            style = if (summary != null) MiuixTheme.textStyles.body1 else MiuixTheme.textStyles.body2,
+            style = if (summary != null) Ui2TypeScale.T3 else Ui2TypeScale.T4,
             fontWeight = if (summary != null) FontWeight.Medium else null,
             color = if (summary != null) colors.onSurface else colors.onSurfaceVariantSummary,
             textAlign = TextAlign.Center,
@@ -64,7 +66,7 @@ internal fun ListEmptyState(
         summary?.let {
             Text(
                 text = it,
-                style = MiuixTheme.textStyles.body2,
+                style = Ui2TypeScale.T4,
                 color = colors.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
             )

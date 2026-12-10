@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ai.xiaole.app.ui.app.LocalUi2Density
+import ai.xiaole.app.ui.app.Ui2DensityTable
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -23,6 +25,7 @@ internal fun PreferenceGroupItem(
 ) {
     val colors = MiuixTheme.colorScheme
     val radius = CardDefaults.CornerRadius
+    val metrics = Ui2DensityTable.of(LocalUi2Density.current)
     val surface = if (isFirst || isLast) {
         Modifier.squircleSurface(
             color = colors.surfaceContainer,
@@ -38,8 +41,8 @@ internal fun PreferenceGroupItem(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .padding(bottom = if (isLast) 12.dp else 0.dp)
+                .padding(horizontal = metrics.pageMargin / 2)
+                .padding(bottom = if (isLast) metrics.cardGap else 0.dp)
                 .then(surface),
         ) {
             content()

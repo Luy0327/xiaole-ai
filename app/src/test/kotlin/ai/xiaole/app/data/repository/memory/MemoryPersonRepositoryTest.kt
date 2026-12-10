@@ -115,6 +115,21 @@ class MemoryPersonRepositoryTest {
     }
 
     @Test
+    fun returningWeightToAutoRecomputesManualValueAndRemoveDeletesOnlyPersonCard(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = MemoryOwnerKey.Assistant
+        val manual = repository.upsert(
+            repository.ensureDefault(owner).copy(weight = 95, weightSource = "manual"),
+        )
+
+        val reset = repository.returnWeightToAuto(owner, manual.userId, now = 1_000L)
+
+        assertEquals("auto", reset?.weightSource)
+        assertEquals(0, reset?.weight)
+        assertTrue(repository.remove(owner, manual.userId))
+        assertEquals(null, repository.get(owner, manual.userId))
+    }
+
+    @Test
     fun mergeKeepsTargetFieldsAndDeletesSource(): Unit = runBlocking(Dispatchers.IO) {
         val owner = MemoryOwnerKey.Assistant
         repository.upsert(

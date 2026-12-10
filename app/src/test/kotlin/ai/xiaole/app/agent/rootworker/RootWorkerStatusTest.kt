@@ -5,6 +5,23 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RootWorkerStatusTest {
+    @Test
+    fun snapshotDistinguishesUnavailableAndReadyWorkerHealth() {
+        assertEquals(null, rootWorkerStatusSnapshot(false, null))
+        assertEquals(
+            RootWorkerConnectionState.UNAVAILABLE,
+            rootWorkerStatusSnapshot(true, null, nowElapsedRealtimeMs = 5L)?.state,
+        )
+        val ready = rootWorkerStatusSnapshot(
+            rootGranted = true,
+            protocolVersion = RootWorkerContract.CURRENT_PROTOCOL_VERSION,
+            nowElapsedRealtimeMs = 100L,
+        )
+        assertEquals(RootWorkerConnectionState.READY, ready?.state)
+        assertEquals(RootWorkerContract.CURRENT_PROTOCOL_VERSION, ready?.protocolVersion)
+        assertEquals(100L, ready?.lastTransitionAt)
+    }
+
 
     @Test fun handshakeOutcomesMapToDistinctStatesAndCodes() {
         val unavailable = workerStatusAfterHandshake(1, null, nowElapsedRealtimeMs = 7L)

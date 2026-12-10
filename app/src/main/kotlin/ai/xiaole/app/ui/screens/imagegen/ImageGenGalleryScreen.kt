@@ -1,6 +1,7 @@
 package ai.xiaole.app.ui.screens.imagegen
 
-import android.widget.Toast
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,7 +59,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Delete
@@ -76,6 +79,8 @@ internal fun ImageGenGalleryScreen(
     val previewer = LocalChatImagePreviewer.current
     var records by remember { mutableStateOf<List<GeneratedImageRecord>>(emptyList()) }
     var totalBytes by remember { mutableStateOf(0L) }
+    var loading by remember { mutableStateOf(true) }
+    var loadFailure by remember { mutableStateOf<String?>(null) }
     var confirmClearAll by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<GeneratedImageRecord?>(null) }
     var retainedDelete by remember { mutableStateOf<GeneratedImageRecord?>(null) }
@@ -84,11 +89,23 @@ internal fun ImageGenGalleryScreen(
 
     fun reload() {
         scope.launch {
-            val (list, bytes) = withContext(Dispatchers.IO) {
-                GeneratedImageStore.listRecords(context) to GeneratedImageStore.totalStorageBytes(context)
-            }
-            records = list
-            totalBytes = bytes
+            loading = true
+            loadFailure = null
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    GeneratedImageStore.listRecords(context) to GeneratedImageStore.totalStorageBytes(context)
+                }
+            }.fold(
+                onSuccess = { (list, bytes) ->
+                    records = list
+                    totalBytes = bytes
+                    loading = false
+                },
+                onFailure = {
+                    loading = false
+                    loadFailure = resources.getString(R.string.imagegen_gallery_load_failed)
+                },
+            )
         }
     }
 
@@ -113,7 +130,7 @@ internal fun ImageGenGalleryScreen(
             val msg = resources.getString(
                 if (ok) R.string.imagegen_gallery_deleted else R.string.imagegen_gallery_delete_failed,
             )
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            LumenToast.show(msg, ToastKind.Info)
         }
     }
 
@@ -127,7 +144,7 @@ internal fun ImageGenGalleryScreen(
             } else {
                 resources.getString(R.string.imagegen_gallery_nothing_to_clear)
             }
-            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            LumenToast.show(msg, ToastKind.Info)
         }
     }
 
@@ -187,48 +204,69 @@ internal fun ImageGenGalleryScreen(
             }
         },
     ) {
-        if (records.isEmpty()) {
-            item(key = "empty") {
+        when (imageGalleryPresentation(loading, loadFailure, records.size)) {
+            ImageGalleryPresentation.LOADING -> item(key = "loading") {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    InfiniteProgressIndicator(size = 24.dp)
+                }
+            }
+            ImageGalleryPresentation.ERROR -> item(key = "error") {
+                ListEmptyState(
+                    icon = Icons.Rounded.PhotoLibrary,
+                    title = loadFailure.orEmpty(),
+                    action = {
+                        TextButton(
+                            text = stringResource(R.string.action_retry),
+                            onClick = ::reload,
+                        )
+                    },
+                )
+            }
+            ImageGalleryPresentation.EMPTY -> item(key = "empty") {
                 ListEmptyState(
                     icon = Icons.Rounded.PhotoLibrary,
                     title = stringResource(R.string.imagegen_gallery_empty_title),
                     summary = stringResource(R.string.imagegen_gallery_empty_summary),
                 )
             }
-        } else {
-            item(key = "summary") {
-                Text(
-                    text = pluralStringResource(
-                        R.plurals.imagegen_gallery_header_summary,
-                        records.size,
-                        records.size,
-                        formatImageStorageSize(totalBytes),
-                    ),
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            items(rows.size, key = { idx -> rows[idx].first().id }) { rowIdx ->
-                val rowItems = rows[rowIdx]
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    rowItems.forEachIndexed { colIdx, item ->
-                        val globalIdx = rowIdx * 2 + colIdx
-                        GalleryImageTile(
-                            record = item,
-                            index = globalIdx,
-                            modifier = Modifier.weight(1f),
-                            onBoundsChanged = { itemBounds[globalIdx] = it },
-                            onClick = { openAt(globalIdx) },
-                            onDelete = { pendingDelete = item },
-                        )
+            ImageGalleryPresentation.CONTENT -> {
+                item(key = "summary") {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.imagegen_gallery_header_summary,
+                            records.size,
+                            records.size,
+                            formatImageStorageSize(totalBytes),
+                        ),
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+                items(rows.size, key = { idx -> rows[idx].first().id }) { rowIdx ->
+                    val rowItems = rows[rowIdx]
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowItems.forEachIndexed { colIdx, item ->
+                            val globalIdx = rowIdx * 2 + colIdx
+                            GalleryImageTile(
+                                record = item,
+                                index = globalIdx,
+                                modifier = Modifier.weight(1f),
+                                onBoundsChanged = { itemBounds[globalIdx] = it },
+                                onClick = { openAt(globalIdx) },
+                                onDelete = { pendingDelete = item },
+                            )
+                        }
+                        if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
                     }
-                    if (rowItems.size == 1) Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }

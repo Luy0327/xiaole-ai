@@ -1,17 +1,22 @@
 package ai.xiaole.app.ui.screens.taskdetail
 
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskUiFormatting
 
-import android.widget.Toast
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -32,10 +37,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
+import ai.xiaole.app.autonomy.AutonomyDomain
 import ai.xiaole.app.agent.runtime.receipt.AgentActionReceipt
 import ai.xiaole.app.agent.runtime.receipt.AgentActionReceiptStore
 import ai.xiaole.app.agent.scheduler.ScheduledTaskRunner
 import ai.xiaole.app.agent.scheduler.ScheduledTaskScheduleCalculator
+import ai.xiaole.app.core.AppStrings
 import ai.xiaole.app.data.model.ScheduledTask
 import ai.xiaole.app.data.model.ScheduledTaskRun
 import ai.xiaole.app.data.model.ScheduledTaskRunStatus
@@ -43,10 +50,14 @@ import ai.xiaole.app.data.model.enabledModel
 import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.components.ListEmptyState
 import ai.xiaole.app.ui.components.ScaffoldPage
+import ai.xiaole.app.ui.components.StatusIndicator
 import ai.xiaole.app.ui.components.TopBarActionButton
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.navigation.AppRoute
+import ai.xiaole.app.ui.model.TaskDetailUiState
+import ai.xiaole.app.ui.state.TaskInboxSource
 import ai.xiaole.app.ui.state.UnknownResultAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,6 +65,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -65,8 +77,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun TaskDetailScreen(
+    sourceType: String = TaskInboxSource.SCHEDULED.sourceType,
     taskId: String,
+    runId: String? = null,
+    readOnly: Boolean = false,
     onNavigate: (AppRoute) -> Unit,
+    detailState: TaskDetailUiState? = null,
+    onRetryDetail: () -> Unit = {},
+    onOpenDetailDecision: (String, String, String, String?) -> Unit = { _, _, _, _ -> },
+    onOpenConversation: (String?, String, String) -> Unit = { _, _, _ -> },
     onOpenRun: (ScheduledTaskRun, ScheduledTask, Boolean) -> Unit,
     onOpenDecision: (ScheduledTaskRun) -> Unit = {},
     onBack: () -> Unit,
@@ -74,12 +93,22 @@ internal fun TaskDetailScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val task by remember(context, taskId) { ScheduledTaskRepository.observeTask(taskId, context) }
-        .collectAsStateWithLifecycle(initialValue = null)
-    val runs by remember(context, taskId) { ScheduledTaskRepository.observeRuns(taskId, limit = 50, context = context) }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val selectedDetailState = detailState ?: TaskDetailUiState.Loading
+    val isScheduledTask = sourceType == TaskInboxSource.SCHEDULED.sourceType
+    val showScheduledControls = isScheduledTask && !readOnly
+    val task by remember(context, taskId, showScheduledControls) {
+        if (showScheduledControls) ScheduledTaskRepository.observeTask(taskId, context)
+        else kotlinx.coroutines.flow.flowOf(null)
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val runs by remember(context, taskId, showScheduledControls) {
+        if (showScheduledControls) ScheduledTaskRepository.observeRuns(taskId, limit = 50, context = context)
+        else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeTaskIds by ScheduledTaskRunner.activeTaskIds.collectAsStateWithLifecycle()
-    val providers by ProviderRepository.providersFlow().collectAsStateWithLifecycle(initialValue = emptyList())
+    val providers by remember(showScheduledControls) {
+        if (showScheduledControls) ProviderRepository.providersFlow()
+        else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val receipts by androidx.compose.runtime.produceState(
         initialValue = emptyList<AgentActionReceipt>(),
         taskId,
@@ -106,7 +135,7 @@ internal fun TaskDetailScreen(
                 ScheduledTaskRepository.resolveUnknownResult(runId, action, context = context)
             }
             if (action == UnknownResultAction.STILL_UNKNOWN) {
-                Toast.makeText(context, resources.getString(R.string.ui2_unknown_still_waiting), Toast.LENGTH_LONG).show()
+                LumenToast.show(context, R.string.ui2_unknown_still_waiting, ToastKind.Info)
             }
         }
     }
@@ -128,29 +157,13 @@ internal fun TaskDetailScreen(
             }
             when (res) {
                 ScheduledTaskRunner.ManualTriggerResult.Started ->
-                    Toast.makeText(
-                        context,
-                        resources.getString(R.string.scheduled_toast_manual_started),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    LumenToast.show(context, R.string.scheduled_toast_manual_started, ToastKind.Info)
                 ScheduledTaskRunner.ManualTriggerResult.AlreadyRunning ->
-                    Toast.makeText(
-                        context,
-                        resources.getString(R.string.scheduled_toast_already_running),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    LumenToast.show(context, R.string.scheduled_toast_already_running, ToastKind.Info)
                 ScheduledTaskRunner.ManualTriggerResult.RequiresReview ->
-                    Toast.makeText(
-                        context,
-                        resources.getString(R.string.ui2_unknown_title),
-                        Toast.LENGTH_LONG,
-                    ).show()
+                    LumenToast.show(context, R.string.ui2_unknown_title, ToastKind.Info)
                 ScheduledTaskRunner.ManualTriggerResult.NotFound ->
-                    Toast.makeText(
-                        context,
-                        resources.getString(R.string.scheduled_toast_task_not_found),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    LumenToast.show(context, R.string.scheduled_toast_task_not_found, ToastKind.Error)
             }
         }
     }
@@ -159,11 +172,7 @@ internal fun TaskDetailScreen(
         if (isRunning) {
             stopRequested = true
             ScheduledTaskRunner.cancelRunningTask(context, taskId)
-            Toast.makeText(
-                context,
-                resources.getString(R.string.scheduled_toast_stopping),
-                Toast.LENGTH_SHORT,
-            ).show()
+            LumenToast.show(context, R.string.scheduled_toast_stopping, ToastKind.Info)
         } else {
             scope.launch {
                 val receipts = withContext(Dispatchers.IO) {
@@ -204,22 +213,24 @@ internal fun TaskDetailScreen(
             withContext(Dispatchers.IO) {
                 ScheduledTaskRepository.updateMemo(taskId, "", context = context)
             }
-            Toast.makeText(
-                context,
-                resources.getString(R.string.scheduled_toast_memo_cleared),
-                Toast.LENGTH_SHORT,
-            ).show()
+            LumenToast.show(context, R.string.scheduled_toast_memo_cleared, ToastKind.Info)
         }
     }
 
     val title = currentTask?.name?.ifBlank { stringResource(R.string.route_scheduled_task_detail) }
         ?: stringResource(R.string.route_scheduled_task_detail)
 
+    val pageTitle = if (isScheduledTask) {
+        title
+    } else {
+        (selectedDetailState as? TaskDetailUiState.Ready)?.detail?.title?.ifBlank { taskId } ?: taskId
+    }
+
     ScaffoldPage(
-        title = title,
+        title = pageTitle,
         onBack = onBack,
         actions = {
-            if (currentTask != null) {
+            if (showScheduledControls && currentTask != null) {
                 TopBarActionButton(
                     icon = MiuixIcons.Glass.Edit,
                     contentDescription = stringResource(R.string.route_scheduled_task_edit),
@@ -228,6 +239,158 @@ internal fun TaskDetailScreen(
             }
         },
     ) {
+        if (!showScheduledControls) {
+            item(key = "source_detail_header") {
+                SmallTitle(text = pageTitle)
+            }
+            when (selectedDetailState) {
+                TaskDetailUiState.Loading -> item(key = "source_detail_loading") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(size = 24.dp)
+                        Text(
+                            text = stringResource(R.string.ui2_taskdetail_loading),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+                TaskDetailUiState.Missing -> item(key = "source_detail_missing") {
+                    ListEmptyState(
+                        title = stringResource(R.string.scheduled_detail_missing),
+                        action = { TextButton(text = stringResource(R.string.action_retry), onClick = onRetryDetail) },
+                    )
+                }
+                TaskDetailUiState.Unavailable -> item(key = "source_detail_unavailable") {
+                    ListEmptyState(
+                        title = stringResource(R.string.ui2_taskdetail_source_unavailable),
+                        action = { TextButton(text = stringResource(R.string.action_retry), onClick = onRetryDetail) },
+                    )
+                }
+                is TaskDetailUiState.Ready -> {
+                    val detail = selectedDetailState.detail
+                    item(key = "source_detail_status") {
+                        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    StatusIndicator(status = detail.status, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = ScheduledTaskUiFormatting.statusLabel(detail.status, runningNow = false),
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                Text(
+                                    text = ScheduledTaskUiFormatting.formatTimestamp(detail.createdAt, System.currentTimeMillis()),
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    fontSize = 12.sp,
+                                )
+                                if (detail.summary.isNotBlank()) {
+                                    Text(text = detail.summary, color = MiuixTheme.colorScheme.onSurface)
+                                }
+                            }
+                        }
+                    }
+                    detail.pendingDecision?.let { decision ->
+                        item(key = "source_detail_decision") {
+                            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(decision.actionScope, color = MiuixTheme.colorScheme.onSurface)
+                                    TextButton(
+                                        text = stringResource(R.string.ui2_taskdetail_review_decision),
+                                        onClick = {
+                                            onOpenDetailDecision(
+                                                decision.decisionId,
+                                                decision.taskId,
+                                                decision.runId,
+                                                decision.conversationId,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (detail.timeline.isNotEmpty()) {
+                        item(key = "source_detail_timeline_title") {
+                            SmallTitle(text = stringResource(R.string.ui2_taskdetail_timeline))
+                        }
+                        itemsIndexed(detail.timeline, key = { _, entry -> entry.runId }) { _, entry ->
+                            BasicComponent(
+                                modifier = Modifier.animateItem(),
+                                startAction = {
+                                    StatusIndicator(
+                                        status = entry.status,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                title = ScheduledTaskUiFormatting.statusLabel(entry.status, runningNow = false),
+                                summary = buildString {
+                                    append(ScheduledTaskUiFormatting.formatTimestamp(entry.createdAt, System.currentTimeMillis()))
+                                    if (entry.summary.isNotBlank()) append(" · ").append(entry.summary)
+                                },
+                            )
+                        }
+                    }
+                    if (detail.receipts.isNotEmpty()) {
+                        item(key = "source_detail_receipts_title") {
+                            SmallTitle(text = stringResource(R.string.ui2_receipts_title))
+                        }
+                        itemsIndexed(detail.receipts, key = { _, receipt -> receipt.id }) { _, receipt ->
+                            BasicComponent(
+                                modifier = Modifier.animateItem(),
+                                title = receipt.summary.ifBlank { receipt.toolName },
+                                summary = buildString {
+                                    append(ScheduledTaskUiFormatting.formatTimestamp(receipt.createdAt, System.currentTimeMillis()))
+                                    append(" · ")
+                                    append(stringResource(receipt.domain.labelResource()))
+                                    append(" · ")
+                                    append(stringResource(receipt.risk.labelResource()))
+                                    receipt.target?.let { append(" · ").append(it) }
+                                    if (!receipt.reversible) {
+                                        append(" · ").append(stringResource(R.string.ui2_receipts_irreversible))
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    if (detail.acknowledgeRuntimeResult) {
+                        item(key = "result_ack_note") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.ui2_taskdetail_result_saved),
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                if (detail.archiveSource != null && detail.conversationId != null) {
+                                    TextButton(
+                                        text = stringResource(R.string.ui2_taskdetail_open_conversation),
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        onClick = {
+                                            onOpenConversation(detail.archiveSource, detail.conversationId, detail.runId)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return@ScaffoldPage
+        }
         if (currentTask == null) {
             item(key = "missing") {
                 Text(
@@ -245,8 +408,12 @@ internal fun TaskDetailScreen(
                     stopping = stopRequested && isRunning,
                     nowMs = nowMs,
                     resultUnknown = latestUnknownRun != null,
+                    latestRun = runs.firstOrNull(),
                     onRunOrStop = onRunOrStop,
                     onToggleEnabled = onToggleEnabled,
+                    onShareReport = {
+                        shareTaskReport(context, buildTaskReportMarkdown(currentTask, runs, nowMs))
+                    },
                 )
             }
             runs.firstOrNull { it.pendingDecisionId != null }?.let { waitingRun ->
@@ -512,6 +679,23 @@ internal fun TaskDetailScreen(
     }
 }
 
+@androidx.compose.runtime.Composable
+private fun AutonomyDomain.labelResource(): Int = when (this) {
+    AutonomyDomain.NETWORK -> R.string.ui2_autonomy_domain_network
+    AutonomyDomain.LOCAL_FILES -> R.string.ui2_autonomy_domain_files
+    AutonomyDomain.SYSTEM_SETTINGS -> R.string.ui2_autonomy_domain_settings
+    AutonomyDomain.EXTERNAL_ACTIONS -> R.string.ui2_autonomy_domain_external
+    AutonomyDomain.PAYMENTS -> R.string.ui2_autonomy_domain_payments
+    AutonomyDomain.BACKGROUND_CONTROL -> R.string.ui2_autonomy_domain_background
+}
+
+@androidx.compose.runtime.Composable
+private fun ai.xiaole.app.autonomy.ActionRisk.labelResource(): Int = when (this) {
+    ai.xiaole.app.autonomy.ActionRisk.LOW -> R.string.risk_level_low
+    ai.xiaole.app.autonomy.ActionRisk.MEDIUM -> R.string.risk_level_medium
+    ai.xiaole.app.autonomy.ActionRisk.HIGH -> R.string.risk_level_high
+}
+
 @Composable
 private fun UnknownResultCard(
     run: ScheduledTaskRun,
@@ -568,8 +752,10 @@ private fun TaskControlCard(
     stopping: Boolean,
     nowMs: Long,
     resultUnknown: Boolean,
+    latestRun: ScheduledTaskRun?,
     onRunOrStop: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
+    onShareReport: () -> Unit,
 ) {
     val scheduleText = ScheduledTaskScheduleCalculator.describeSchedule(task.schedule)
     val nextText = if (task.enabled && task.nextRunAt != null) {
@@ -595,6 +781,38 @@ private fun TaskControlCard(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val heroStatus = if (isRunning) ScheduledTaskRunStatus.RUNNING else latestRun?.status
+            Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StatusIndicator(status = heroStatus, size = 18.dp)
+                Text(
+                    text = ScheduledTaskUiFormatting.statusLabel(heroStatus, runningNow = isRunning),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+            latestRun?.takeIf { !isRunning }?.let { run ->
+                val meta = listOf(
+                    ScheduledTaskUiFormatting.formatTimestamp(run.finishedAt ?: run.startedAt, nowMs),
+                    ScheduledTaskUiFormatting.formatDuration(run.durationMs),
+                ).filter { it.isNotBlank() }.joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Text(text = meta, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
+                if (run.summary.isNotBlank()) {
+                    Text(
+                        text = run.summary,
+                        fontSize = 14.sp,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = scheduleText,
                 fontSize = 16.sp,
@@ -622,6 +840,13 @@ private fun TaskControlCard(
                         ButtonDefaults.textButtonColorsPrimary()
                     },
                     onClick = onRunOrStop,
+                )
+            }
+            if (!isRunning && latestRun != null && latestRun.status != ScheduledTaskRunStatus.RUNNING) {
+                TextButton(
+                    text = stringResource(R.string.task_share_report),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onShareReport,
                 )
             }
         }
@@ -710,4 +935,41 @@ private fun buildCapabilitiesSummary(task: ScheduledTask): String {
         if (caps.guiTools) add(stringResource(R.string.scheduled_cap_short_gui))
     }
     return if (list.isEmpty()) stringResource(R.string.scheduled_cap_none) else list.joinToString(" · ")
+}
+
+internal fun buildTaskReportMarkdown(
+    task: ScheduledTask,
+    runs: List<ScheduledTaskRun>,
+    nowMs: Long,
+): String = buildString {
+    append("# ").append(task.name.ifBlank { task.id }).append("\n\n")
+    append(ScheduledTaskScheduleCalculator.describeSchedule(task.schedule)).append("\n\n")
+    runs.firstOrNull()?.let { latest ->
+        append("## ").append(AppStrings.get(R.string.task_report_latest_run, "最近一次运行")).append("\n\n")
+        append("- ").append(ScheduledTaskUiFormatting.statusLabel(latest.status, runningNow = false))
+        append(" · ").append(ScheduledTaskUiFormatting.formatTimestamp(latest.finishedAt ?: latest.startedAt, nowMs))
+        ScheduledTaskUiFormatting.formatDuration(latest.durationMs).takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+        append("\n\n")
+        if (latest.summary.isNotBlank()) append(latest.summary.trim()).append("\n\n")
+    }
+    val history = runs.drop(1).take(10)
+    if (history.isNotEmpty()) {
+        append("## ").append(AppStrings.get(R.string.task_report_timeline, "运行记录")).append("\n\n")
+        history.forEach { run ->
+            append("- ").append(ScheduledTaskUiFormatting.formatTimestamp(run.startedAt, nowMs))
+            append(" · ").append(ScheduledTaskUiFormatting.statusLabel(run.status, runningNow = false))
+            run.summary.lineSequence().firstOrNull { it.isNotBlank() }?.let { append(" — ").append(it.trim().take(80)) }
+            append("\n")
+        }
+    }
+}.trimEnd()
+
+private fun shareTaskReport(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    val chooser = Intent.createChooser(send, context.getString(R.string.task_share_report))
+        .apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    runCatching { context.startActivity(chooser) }
 }

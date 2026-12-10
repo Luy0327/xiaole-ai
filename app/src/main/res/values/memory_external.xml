@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="memory_external_title">Xiaobu Memory sources</string>
+    <string name="memory_scope_assistant">Default assistant</string>
+    <string name="memory_scope_character">Current character</string>
+    <string name="memory_scope_assistant_editable">Manage the default assistant’s long-term memory.</string>
+    <string name="memory_scope_character_read_only">Roleplay memory is shown read-only here; edit story memory from the character details page.</string>
+    <string name="memory_scope_role_unavailable">A current character session is required to view roleplay memory.</string>
     <string name="memory_external_consent">Import the selected data type when Xiaole is in the foreground. Root is required. Encrypted data requires the LSPosed bridge. Imported text is stored in Xiaole and sent to your configured model to extract facts for review.</string>
     <string name="memory_external_enable">Enable source</string>
     <string name="memory_external_records">Saved memories</string>

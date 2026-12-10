@@ -8,12 +8,16 @@ package ai.xiaole.app.data.repository.companion
 import android.content.Context
 import androidx.room.Room
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
+import ai.xiaole.app.data.repository.memory.CompanionMemoryEventRepository
+import ai.xiaole.app.data.repository.memory.MemoryRepository
+import ai.xiaole.app.data.repository.memory.MemorySourceRepository
 import ai.xiaole.app.data.db.XiaoleDatabase
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,5 +75,59 @@ class CompanionLifeRepositoryTest {
 
         assertEquals(10, repository.state(MemoryOwnerKey.Assistant)?.energy)
         assertEquals(90, repository.state(MemoryOwnerKey.character("c1"))?.energy)
+    }
+
+    @Test
+    fun diaryAndDreamBecomeDistinctOwnerScopedExperienceMemories(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = MemoryOwnerKey.character("c1")
+        val eventIndexer = CompanionMemoryEventRepository.indexer(database)
+        val indexedEvents = mutableListOf<Triple<String, Long, Int>>()
+        val indexingRepository = CompanionLifeRepository(
+            database = database,
+            clock = { 1_000L },
+            memoryEventIndexer = { eventOwner, eventId, eventType, content, occurredAt, importance ->
+                indexedEvents += Triple(eventType, occurredAt, importance)
+                eventIndexer(eventOwner, eventId, eventType, content, occurredAt, importance)
+            },
+        )
+        val diary = indexingRepository.addJournal(owner, "diary", "今天整理了书架", occurredAt = 10L)
+        val dream = indexingRepository.addJournal(owner, "dream", "梦见了海边", occurredAt = 20L)
+        val sources = MemorySourceRepository(database)
+        val memory = MemoryRepository(database, sources)
+        val atoms = memory.activeAtoms(owner)
+
+        assertEquals(2, indexedEvents.size)
+        assertEquals(listOf("diary", "dream"), indexedEvents.map { it.first })
+        assertEquals(listOf(10L, 20L), indexedEvents.map { it.second })
+        assertEquals(listOf(30, 30), indexedEvents.map { it.third })
+        assertEquals(2, indexingRepository.journals(owner, "diary").size + indexingRepository.journals(owner, "dream").size)
+        assertEquals(setOf("diary", "dream"), atoms.map { it.predicate }.toSet())
+        assertTrue(atoms.all { it.memoryKind == "experience" && it.subject != "user" && it.owner == owner })
+
+        listOf(diary, dream).forEach { journal ->
+            val atom = atoms.single { it.predicate == journal.kind }
+            assertEquals(30, atom.importance)
+            val evidence = memory.evidence(owner, atom.atomId, atom.revision).single()
+            val source = requireNotNull(sources.readSource(owner, evidence.sourceId))
+            assertEquals(MemorySourceRepository.sha256(journal.journalId), source.sourceKey)
+            assertEquals(journal.content, source.content)
+            assertEquals(journal.occurredAt, source.occurredAt ?: -1L)
+            assertEquals(0, evidence.start)
+            assertEquals(source.content.length, evidence.end)
+        }
+    }
+
+    @Test
+    fun indexingFailureDoesNotRollBackJournal(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = MemoryOwnerKey.character("c1")
+        val failingRepository = CompanionLifeRepository(
+            database = database,
+            clock = { 1_000L },
+            memoryEventIndexer = { _, _, _, _, _, _ -> throw IllegalStateException("index failed") },
+        )
+
+        val journal = failingRepository.addJournal(owner, "diary", "保存到领域库", occurredAt = 10L)
+
+        assertEquals(journal, failingRepository.journals(owner, "diary").single())
     }
 }

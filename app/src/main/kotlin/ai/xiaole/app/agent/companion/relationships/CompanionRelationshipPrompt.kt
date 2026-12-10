@@ -36,6 +36,9 @@ internal object CompanionRelationshipPrompt {
             profile.interaction.takeIf(String::isNotBlank)?.let {
                 builder.append("相处方式: ").append(escape(it)).append('\n')
             }
+            profile.boundary.takeIf(String::isNotBlank)?.let {
+                builder.append("关系边界: ").append(escape(it)).append('\n')
+            }
             profile.extra.takeIf(String::isNotBlank)?.let {
                 builder.append("补充: ").append(escape(it)).append('\n')
             }

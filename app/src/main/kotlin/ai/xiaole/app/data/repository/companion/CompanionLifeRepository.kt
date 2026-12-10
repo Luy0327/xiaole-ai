@@ -5,14 +5,18 @@
  */
 package ai.xiaole.app.data.repository.companion
 
+import android.util.Log
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.db.companion.CompanionDayPlanEntity
 import ai.xiaole.app.data.db.companion.CompanionJournalEntity
 import ai.xiaole.app.data.db.companion.CompanionLifeStateEntity
+import ai.xiaole.app.data.repository.memory.CompanionMemoryEventRepository
+import ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository
 import androidx.room.withTransaction
 import java.time.LocalDate
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 
 internal data class CompanionLifeState(
     val owner: MemoryOwnerKey,
@@ -46,6 +50,9 @@ internal data class CompanionJournal(
 internal class CompanionLifeRepository(
     private val database: XiaoleDatabase,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** 默认不写记忆（fail-closed）；需经用户开关的索引请通过 [get] 构造。 */
+    private val memoryEventIndexer: suspend (MemoryOwnerKey, String, String, String, Long, Int) -> Unit =
+        CompanionMemoryEventRepository.NO_INDEXING,
 ) {
     private val dao = database.companionLifeDao()
 
@@ -146,7 +153,28 @@ internal class CompanionLifeRepository(
                 createdAt = now,
             ),
         )
+        when (kind) {
+            KIND_DIARY -> indexJournalBestEffort(journal, KIND_DIARY)
+            KIND_DREAM -> indexJournalBestEffort(journal, KIND_DREAM)
+        }
         return journal
+    }
+
+    private suspend fun indexJournalBestEffort(journal: CompanionJournal, eventType: String) {
+        try {
+            memoryEventIndexer(
+                journal.owner,
+                journal.journalId,
+                eventType,
+                journal.content.take(MAX_MEMORY_EVENT_CONTENT_LENGTH),
+                journal.occurredAt,
+                JOURNAL_MEMORY_IMPORTANCE,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w(TAG, "Failed to index companion journal event", failure)
+        }
     }
 
     suspend fun journals(owner: MemoryOwnerKey, kind: String, limit: Int = 20): List<CompanionJournal> =
@@ -192,7 +220,20 @@ internal class CompanionLifeRepository(
     )
 
     companion object {
-        fun get(context: android.content.Context): CompanionLifeRepository =
-            CompanionLifeRepository(XiaoleDatabase.get(context.applicationContext))
+        private const val TAG = "CompanionLifeRepository"
+        private const val KIND_DIARY = "diary"
+        private const val KIND_DREAM = "dream"
+        private const val MAX_MEMORY_EVENT_CONTENT_LENGTH = 4_000
+        private const val JOURNAL_MEMORY_IMPORTANCE = 30
+
+        fun get(context: android.content.Context): CompanionLifeRepository {
+            val app = context.applicationContext
+            val database = XiaoleDatabase.get(app)
+            val policy = CompanionMemoryPolicyRepository(app)
+            return CompanionLifeRepository(
+                database = database,
+                memoryEventIndexer = CompanionMemoryEventRepository.indexer(database, policy::allows),
+            )
+        }
     }
 }

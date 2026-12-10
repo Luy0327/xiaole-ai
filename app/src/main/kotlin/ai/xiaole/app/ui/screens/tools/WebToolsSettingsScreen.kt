@@ -66,7 +66,7 @@ internal fun WebToolsSettingsScreen(onBack: () -> Unit) {
         modifier = Modifier.imePadding(),
     ) {
         if (!store.loaded) {
-            item(key = "loading") { WebToolsLoadingState(store.message) }
+            item(key = "loading") { WebToolsLoadingState(store.message, onRetry = store::reload) }
             return@ScaffoldPage
         }
         item(key = "service") {
@@ -412,9 +412,13 @@ private fun WebToolsNote(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun WebToolsLoadingState(failure: String?) {
+private fun WebToolsLoadingState(failure: String?, onRetry: () -> Unit) {
     if (failure != null) {
-        ListEmptyState(title = failure, icon = Icons.Rounded.ErrorOutline)
+        ListEmptyState(
+            title = failure,
+            icon = Icons.Rounded.ErrorOutline,
+            action = { TextButton(text = stringResource(R.string.action_retry), onClick = onRetry) },
+        )
     } else {
         Box(
             modifier = Modifier

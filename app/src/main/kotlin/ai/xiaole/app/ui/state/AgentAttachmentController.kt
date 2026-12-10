@@ -1,10 +1,11 @@
 package ai.xiaole.app.ui.state
 
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.device.AgentFileReferenceGateway
 import ai.xiaole.app.agent.media.AgentImageCodec
@@ -56,21 +57,13 @@ internal class AgentAttachmentController(
                     is AgentImageCodec.StageResult.Success -> staged.image
                     AgentImageCodec.StageResult.InsufficientStorage -> {
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                appContext,
-                                appContext.getString(R.string.capability_import_insufficient_storage),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            LumenToast.show(appContext, R.string.capability_import_insufficient_storage, ToastKind.Error)
                         }
                         return@launch
                     }
                     AgentImageCodec.StageResult.InvalidImage -> {
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                appContext,
-                                appContext.getString(R.string.state_ui_unable_to_read_this_image_please_try_again_or_us_d94978),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            LumenToast.show(appContext, R.string.state_ui_unable_to_read_this_image_please_try_again_or_us_d94978, ToastKind.Error)
                         }
                         return@launch
                     }
@@ -79,11 +72,7 @@ internal class AgentAttachmentController(
                 if (preview == null) {
                     deleteStagedAttachmentIfLocal(image.reference)
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            appContext,
-                            appContext.getString(R.string.state_ui_unable_to_read_this_image_please_try_again_or_us_d94978),
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        LumenToast.show(appContext, R.string.state_ui_unable_to_read_this_image_please_try_again_or_us_d94978, ToastKind.Error)
                     }
                     return@launch
                 }
@@ -235,11 +224,7 @@ internal class AgentAttachmentController(
             }
             withContext(Dispatchers.Main) {
                 if (capturedVersion != ownerVersion) {
-                    Toast.makeText(
-                        appContext,
-                        appContext.getString(R.string.state_ui_conversation_switched_selected_path_not_added_5bf91e),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    LumenToast.show(appContext, R.string.state_ui_conversation_switched_selected_path_not_added_5bf91e, ToastKind.Info)
                     return@withContext
                 }
                 val current = currentHomeState()
@@ -277,7 +262,7 @@ internal class AgentAttachmentController(
                     else -> null
                 }
                 if (message != null) {
-                    Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+                    LumenToast.show(message, ToastKind.Info)
                 }
             }
         }
@@ -336,11 +321,7 @@ internal class AgentAttachmentController(
             }
             withContext(Dispatchers.Main) {
                 if (capturedVersion != ownerVersion) {
-                    Toast.makeText(
-                        appContext,
-                        appContext.getString(R.string.state_ui_conversation_switched_selected_path_not_added_5bf91e),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    LumenToast.show(appContext, R.string.state_ui_conversation_switched_selected_path_not_added_5bf91e, ToastKind.Info)
                     return@withContext
                 }
                 val current = currentHomeState()
@@ -375,7 +356,7 @@ internal class AgentAttachmentController(
                     else -> null
                 }
                 if (message != null) {
-                    Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+                    LumenToast.show(message, ToastKind.Info)
                 }
             }
         }

@@ -1,5 +1,15 @@
 package ai.xiaole.app.ui.components.chat
 
+import android.content.Context
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import ai.xiaole.app.ui.components.TopLayer
+import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.util.LruCache
@@ -42,6 +52,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
@@ -845,6 +857,7 @@ private fun AgentMessageBlock(
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
     var copied by remember(message.id) { mutableStateOf(false) }
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
     DisposableEffect(retainedStreamingState) {
@@ -885,6 +898,29 @@ private fun AgentMessageBlock(
                 bottom = 6.dp,
             ),
     ) {
+        // 与「⋯」按钮的可见/可用条件对齐：按钮禁用时长按也不弹菜单，避免绕过禁用态执行删除/分支。
+        val longPressMenuEnabled = showCopyAction && showMessageActions && messageActionsEnabled &&
+            !message.isStreaming && message.content.isNotBlank() && revealComplete
+        var moreMenuExpanded by remember(message.id) { mutableStateOf(false) }
+        var selectingText by remember(message.id) { mutableStateOf(false) }
+        // 微信式：长按先弹菜单，从菜单进入「选择文本」；不支持菜单时保留原生长按选字。
+        val textSelectable = !longPressMenuEnabled || selectingText
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (longPressMenuEnabled && !selectingText) {
+                        Modifier.pointerInput(message.id) {
+                            detectTapGestures(onLongPress = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                moreMenuExpanded = true
+                            })
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
         when {
             message.content.isBlank() && message.isStreaming -> {
                 AITypingIndicator(
@@ -902,7 +938,7 @@ private fun AgentMessageBlock(
                 )
             }
             message.renderMarkdown -> {
-                SelectionContainer {
+                OptionalSelection(enabled = textSelectable) {
                     StaticMarkdown(
                         content = message.content,
                         tone = MarkdownTone.Answer,
@@ -912,7 +948,7 @@ private fun AgentMessageBlock(
                 }
             }
             message.content.isNotBlank() -> {
-                SelectionContainer {
+                OptionalSelection(enabled = textSelectable) {
                     Text(
                         text = message.content,
                         style = MiuixTheme.textStyles.body1.copy(
@@ -923,6 +959,18 @@ private fun AgentMessageBlock(
                     )
                 }
             }
+        }
+        }
+        if (selectingText) {
+            Text(
+                text = stringResource(R.string.chat_select_done),
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .clickable { selectingText = false }
+                    .padding(vertical = 4.dp),
+            )
         }
 
         AnimatedVisibility(
@@ -971,6 +1019,13 @@ private fun AgentMessageBlock(
                     tint = if (copied) MiuixTheme.colorScheme.primary else null,
                 )
                 if (allowSpeech) SpeechReadAloudButton(message.id, message.content)
+                TooltipBox(text = stringResource(R.string.chat_share_answer)) {
+                    AnswerActionButton(
+                        icon = ChatActionIcons.Share,
+                        contentDescription = stringResource(R.string.chat_share_answer),
+                        onClick = { shareMessageText(context, message.content) },
+                    )
+                }
                 if (showMessageActions) {
                     if (message.characterEditable) {
                         TooltipBox(
@@ -993,24 +1048,15 @@ private fun AgentMessageBlock(
                             enabled = messageActionsEnabled,
                         )
                     }
-                    TooltipBox(text = stringResource(R.string.ui_delete_3755f5), enabled = messageActionsEnabled) {
-                        AnswerActionButton(
-                            icon = ChatActionIcons.Trash,
-                            contentDescription = stringResource(R.string.ui_delete_this_conversation_3f351b),
-                            onClick = onDelete,
-                            enabled = messageActionsEnabled,
-                        )
-                    }
-                    if (showBranchAction) {
-                        TooltipBox(text = stringResource(R.string.conversation_branch)) {
-                            AnswerActionButton(
-                                icon = ChatActionIcons.Branch,
-                                contentDescription = stringResource(R.string.conversation_branch),
-                                onClick = onBranch,
-                                enabled = messageActionsEnabled,
-                            )
-                        }
-                    }
+                    MessageMoreMenu(
+                        expanded = moreMenuExpanded,
+                        onExpandedChange = { moreMenuExpanded = it },
+                        onSelectText = { selectingText = true },
+                        enabled = messageActionsEnabled,
+                        showBranch = showBranchAction,
+                        onBranch = onBranch,
+                        onDelete = onDelete,
+                    )
                     if (!assistantOverlay && message.usage != null && message.usage.hasPerformanceStats) {
                         TurnStatsPill(
                             usage = message.usage,
@@ -1048,10 +1094,12 @@ internal fun AnswerActionButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     tint: Color? = null,
+    modifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(AnswerActionSize)
             .clip(RoundedCornerShape(8.dp))
             .clickable(
@@ -1065,7 +1113,7 @@ internal fun AnswerActionButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            modifier = Modifier.size(16.dp),
+            modifier = iconModifier.size(16.dp),
             tint = when {
                 !enabled -> MiuixTheme.colorScheme.disabledOnSurface
                 tint != null -> tint
@@ -1461,4 +1509,85 @@ private fun SuggestionChipsRow(
             }
         }
     }
+}
+
+/** 回答「⋯」菜单：低频或破坏性操作（分支、删除）收进菜单，避免误触（改造方案 P1 消息分享与更多菜单）。 */
+@Composable
+private fun MessageMoreMenu(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelectText: () -> Unit,
+    enabled: Boolean,
+    showBranch: Boolean,
+    onBranch: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val anchor = rememberGlassPopupAnchor()
+    val overlayBackdrop = currentGlassOverlayBackdrop()
+    Box {
+        AnswerActionButton(
+            icon = ChatActionIcons.More,
+            contentDescription = stringResource(R.string.action_more),
+            onClick = { onExpandedChange(true) },
+            enabled = enabled,
+            modifier = Modifier.glassPopupAnchor(anchor = anchor, cornerRadius = 8.dp),
+            iconModifier = Modifier.glassPopupAnchorContent(anchor),
+        )
+        TopLayer {
+            GlassTransformPopup(
+                show = expanded,
+                onDismissRequest = { onExpandedChange(false) },
+                anchor = anchor,
+                backdrop = overlayBackdrop,
+                anchorContent = {
+                    Icon(
+                        imageVector = ChatActionIcons.More,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                },
+            ) {
+                GlassPopupItem(
+                    text = stringResource(R.string.chat_select_text),
+                    onClick = {
+                        onExpandedChange(false)
+                        onSelectText()
+                    },
+                )
+                if (showBranch) {
+                    GlassPopupItem(
+                        text = stringResource(R.string.conversation_branch),
+                        onClick = {
+                            onExpandedChange(false)
+                            onBranch()
+                        },
+                    )
+                }
+                GlassPopupItem(
+                    text = stringResource(R.string.ui_delete_3755f5),
+                    onClick = {
+                        onExpandedChange(false)
+                        onDelete()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionalSelection(enabled: Boolean, content: @Composable () -> Unit) {
+    if (enabled) SelectionContainer { content() } else content()
+}
+
+/** 以纯文本（保留 Markdown 原文）调起系统分享。 */
+private fun shareMessageText(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    val chooser = Intent.createChooser(send, context.getString(R.string.chat_share_answer))
+        .apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    runCatching { context.startActivity(chooser) }
 }

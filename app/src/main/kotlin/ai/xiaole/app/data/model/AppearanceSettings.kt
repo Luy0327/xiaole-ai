@@ -7,6 +7,7 @@ data class AppearanceSettings(
     val themeMode: AppearanceThemeMode = AppearanceThemeMode.SYSTEM,
     val themeFamily: AppearanceThemeFamily = AppearanceThemeFamily.WARM,
     val nightComfort: AppearanceNightComfort = AppearanceNightComfort.OFF,
+    val density: AppearanceDensity = AppearanceDensity.COMFORTABLE,
     val monetEnabled: Boolean = false,
     val paletteStyle: AppearancePaletteStyle = AppearancePaletteStyle.TONAL_SPOT,
     val accentColor: AppearanceAccentColor = AppearanceAccentColor.SYSTEM,
@@ -15,6 +16,17 @@ data class AppearanceSettings(
     val swipeDismissEnabled: Boolean = true,
     val predictiveBackEnabled: Boolean = true,
 )
+
+@Serializable
+enum class AppearanceDensity(val persistedValue: String) {
+    COMPACT("compact"),
+    COMFORTABLE("comfortable");
+
+    companion object {
+        fun fromPersistedValue(value: String?): AppearanceDensity =
+            entries.firstOrNull { it.persistedValue == value } ?: COMFORTABLE
+    }
+}
 
 @Serializable
 enum class AppearanceThemeFamily(val persistedValue: String) {

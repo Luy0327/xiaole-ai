@@ -477,10 +477,17 @@ internal class AgentLocalTools(
                             append(MemorySourceRepository.sha256(toolCall.argumentsJson))
                         }
                         val result = runBlocking {
+                            val memoryRepository = MemoryRepository.get(context)
+                            val memorySources = MemorySourceRepository.get(context)
+                            val memoryPolicy = ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository(context)
                             StructuredMemoryToolExecutor(
-                                MemoryRepository.get(context),
-                                MemorySourceRepository.get(context),
-                                memoryContext,
+                                repository = memoryRepository,
+                                sources = memorySources,
+                                contextInfo = memoryContext,
+                                routingEnabled = memoryPolicy::isLayeredRecallEnabled,
+                                beforeRecall = { owner ->
+                                    memoryPolicy.maintain(owner, memorySources, memoryRepository)
+                                },
                             ).execute(toolCall.name, args, operationKey = stableOperationKey)
                         }
                         AgentModelClient.ToolResult(content = result, sensitive = true)

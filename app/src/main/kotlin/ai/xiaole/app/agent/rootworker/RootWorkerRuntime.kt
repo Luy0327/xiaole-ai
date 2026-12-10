@@ -63,6 +63,16 @@ internal class RootWorkerRuntime(
         return newClient
     }
 
+    fun diagnosticsStatus(): RootWorkerStatus? {
+        val rootGranted = RootAccess.isGranted
+        if (!rootGranted) return rootWorkerStatusSnapshot(rootGranted = false, protocolVersion = null)
+        val liveClient = client?.takeIf { it.isAlive() } ?: return rootWorkerStatusSnapshot(
+            rootGranted = true,
+            protocolVersion = null,
+        )
+        return rootWorkerStatusFromHealth(rootGranted = true, health = liveClient.health())
+    }
+
     fun shutdown() {
         client?.close()
         client = null

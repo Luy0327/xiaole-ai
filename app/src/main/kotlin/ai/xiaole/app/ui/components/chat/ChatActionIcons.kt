@@ -300,6 +300,48 @@ internal object ChatActionIcons {
         }
     }
 
+    /** 分享：开口方框 + 向上箭头。 */
+    val Share: ImageVector by lazy {
+        icon("ChatShare") {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = STROKE,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(8.0f, 10.2f)
+                verticalLineTo(1.9f)
+                moveTo(5.2f, 4.6f)
+                lineTo(8.0f, 1.9f)
+                lineTo(10.8f, 4.6f)
+                moveTo(5.4f, 7.0f)
+                horizontalLineTo(4.2f)
+                quadTo(2.6f, 7.0f, 2.6f, 8.6f)
+                verticalLineTo(12.4f)
+                quadTo(2.6f, 14.1f, 4.2f, 14.1f)
+                horizontalLineTo(11.8f)
+                quadTo(13.4f, 14.1f, 13.4f, 12.4f)
+                verticalLineTo(8.6f)
+                quadTo(13.4f, 7.0f, 11.8f, 7.0f)
+                horizontalLineTo(10.6f)
+            }
+        }
+    }
+
+    /** 更多：水平三点。 */
+    val More: ImageVector by lazy {
+        icon("ChatMore") {
+            path(fill = SolidColor(Color.Black)) {
+                for (cx in floatArrayOf(2.9f, 8.0f, 13.1f)) {
+                    moveTo(cx + 1.15f, 8.0f)
+                    arcTo(1.15f, 1.15f, 0f, isMoreThanHalf = true, isPositiveArc = true, cx - 1.15f, 8.0f)
+                    arcTo(1.15f, 1.15f, 0f, isMoreThanHalf = true, isPositiveArc = true, cx + 1.15f, 8.0f)
+                    close()
+                }
+            }
+        }
+    }
+
     private inline fun icon(
         name: String,
         block: ImageVector.Builder.() -> Unit,

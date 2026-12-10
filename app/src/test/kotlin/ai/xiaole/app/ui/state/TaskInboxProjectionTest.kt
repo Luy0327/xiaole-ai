@@ -1,10 +1,11 @@
 package ai.xiaole.app.ui.state
 
 import ai.xiaole.app.data.model.ScheduledTask
-import ai.xiaole.app.data.model.ScheduledTaskRunStatus
 import ai.xiaole.app.data.model.ScheduledTaskUnattendedPolicy
 import ai.xiaole.app.data.model.ScheduledTaskSessionMode
 import ai.xiaole.app.agent.scheduler.ScheduledTaskRunContext
+import ai.xiaole.app.ui.navigation.AppRoute
+import ai.xiaole.app.data.model.ScheduledTaskRunStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,6 +14,105 @@ import org.junit.Test
 
 /** R30/P35：统一任务收件箱分组与顺序——需要处理不是终态历史。 */
 class TaskInboxProjectionTest {
+    @Test
+    fun chatTaskDetailRoutesByStableTaskIdentityAndSystemByRunIdentity() {
+        val chatTask = task("task-1", ScheduledTaskRunStatus.DELIVERED).copy(
+            source = TaskInboxSource.CHAT,
+            runId = "chat-run",
+        )
+        val systemTask = chatTask.copy(source = TaskInboxSource.SYSTEM, runId = "system-run")
+
+        assertEquals(AppRoute.TaskDetail("chat", "task-1"), chatTask.toTaskDetailRoute())
+        assertEquals(AppRoute.TaskDetail("system", "task-1", "system-run"), systemTask.toTaskDetailRoute())
+    }
+
+    @Test
+    fun scheduledTaskDetailRouteKeepsTaskIdentityWithoutRunOverride() {
+        val scheduledTask = task("schedule-1", ScheduledTaskRunStatus.DELIVERED).copy(
+            source = TaskInboxSource.SCHEDULED,
+            runId = "scheduled-run",
+        )
+
+        assertEquals(AppRoute.TaskDetail("scheduled_task", "schedule-1"), scheduledTask.toTaskDetailRoute())
+    }
+
+    @Test
+    fun isolatedScheduledRunRoutesToItsReadOnlyRunDetail() {
+        val isolatedRun = task("run-1", ScheduledTaskRunStatus.DELIVERED).copy(
+            source = TaskInboxSource.SCHEDULED,
+            runId = "run-1",
+            isolatedScheduledRun = true,
+        )
+
+        assertEquals(AppRoute.TaskDetail("scheduled_task", "run-1", "run-1", readOnly = true), isolatedRun.toTaskDetailRoute())
+    }
+
+    @Test
+    fun externalCompletedAndArchivedRunsShareConversationKeyForTaskDetail() {
+        val result = TaskInboxTask.fromCompletedRun(
+            ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.CompletedRun(
+                handoff = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.EntryHandoff(
+                    id = "handoff-system",
+                    source = "test_system_source",
+                    payload = ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload(
+                        userText = "request",
+                        conversationKey = "system-task",
+                        title = "系统入口任务",
+                    ).toJson(),
+                ),
+                result = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.RunResult(
+                    runId = "system-run",
+                    ok = true,
+                    content = "done",
+                ),
+                createdAt = 200L,
+            ),
+        )
+        val archive = TaskInboxTask.fromArchivedRun(
+            ai.xiaole.app.agent.runtime.archive.AgentRunArchiveStore.ArchivedRun(
+                handoff = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.EntryHandoff(
+                    id = "handoff-system",
+                    source = "test_system_source",
+                    payload = ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload(
+                        userText = "request",
+                        conversationKey = "system-task",
+                        title = "系统入口任务",
+                    ).toJson(),
+                ),
+                events = emptyList(),
+                result = ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire.RunResult(
+                    runId = "system-run",
+                    ok = true,
+                    content = "done",
+                ),
+                createdAt = 200L,
+            ),
+        )
+
+        assertEquals("system-task", result.id)
+        assertEquals("system-task", archive.id)
+        assertEquals(result.id, archive.id)
+    }
+
+    @Test
+    fun chatTaskMergeGroupsRunsAndKeepsTheLatestResult() {
+        val active = task("origin-message", ScheduledTaskRunStatus.RUNNING).copy(
+            source = TaskInboxSource.CHAT,
+            runId = "active-run",
+        )
+        val completed = active.copy(
+            runId = "completed-run",
+            lastStatus = ScheduledTaskRunStatus.DELIVERED,
+            acknowledgeRuntimeResult = true,
+        )
+
+        val merged = mergeTaskInboxTasks(listOf(active, completed))
+
+        assertEquals(1, merged.size)
+        assertEquals("completed-run", merged.single().runId)
+        assertTrue(merged.single().acknowledgeRuntimeResult)
+    }
+
 
     private fun task(
         id: String,
@@ -275,7 +375,6 @@ class TaskInboxProjectionTest {
         val active = task("chat-task", ScheduledTaskRunStatus.RUNNING).copy(
             source = TaskInboxSource.CHAT,
             runId = "run-1",
-            conversationSource = true,
         )
         val waiting = active.copy(
             lastStatus = ScheduledTaskRunStatus.WAITING_FOR_DECISION,

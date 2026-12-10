@@ -100,6 +100,28 @@ class CompanionLifeServiceTest {
     }
 
     @Test
+    fun ensureTodayPersistsTheAdvancedLifeState(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = MemoryOwnerKey.character("persisted-state")
+        var now = 1_000L
+        val stateRepository = CompanionLifeRepository(database, clock = { now })
+        val existing = stateRepository.ensureState(owner)
+        stateRepository.saveState(existing.copy(energy = 40, mood = 55, fatigue = 20))
+        now = 61L * 60_000L
+        val service = CompanionLifeService(
+            repository = stateRepository,
+            clock = { now },
+            zone = ZoneId.of("UTC"),
+        )
+
+        val advanced = service.ensureToday(owner).state
+        val stored = stateRepository.state(owner)
+
+        assertEquals(advanced, stored)
+        assertNotEquals(40, advanced.energy)
+        assertEquals(now, advanced.updatedAt)
+    }
+
+    @Test
     fun completingPlanRecordsGrowthEventOnce(): Unit = runBlocking(Dispatchers.IO) {
         val owner = MemoryOwnerKey.character("c1")
         val snapshot = service.ensureToday(owner, now = 1_000L)

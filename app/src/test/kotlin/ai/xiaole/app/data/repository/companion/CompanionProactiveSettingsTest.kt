@@ -39,4 +39,42 @@ class CompanionProactiveSettingsTest {
         assertEquals(2, stored.intensity)
         assertEquals(6, stored.dailyBudget)
     }
+
+    @Test
+    fun repositoryPersistsEditedQuietHoursAndClampsInvalidHours() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val repository = CompanionProactiveSettingsRepository(
+            context.getSharedPreferences("test_proactive_quiet_hours", Context.MODE_PRIVATE),
+        )
+
+        repository.save(repository.get().copy(quietStartHour = 22, quietEndHour = 6))
+        assertEquals(22, repository.get().quietStartHour)
+        assertEquals(6, repository.get().quietEndHour)
+
+        repository.save(repository.get().copy(quietStartHour = 30, quietEndHour = -1))
+        assertEquals(23, repository.get().quietStartHour)
+        assertEquals(0, repository.get().quietEndHour)
+    }
+
+    @Test
+    fun changingIntensityPreservesQuietHoursAndDeliveryChoices() {
+        val existing = CompanionProactiveSettings(
+            enabled = false,
+            dailyBudget = 3,
+            quietStartHour = 21,
+            quietEndHour = 6,
+            minIntervalHours = 4,
+            inAppDelivery = false,
+            voiceDelivery = true,
+        )
+        val updated = CompanionProactiveSettings.withIntensity(existing, 2)
+
+        assertFalse(updated.enabled)
+        assertEquals(21, updated.quietStartHour)
+        assertEquals(6, updated.quietEndHour)
+        assertEquals(false, updated.inAppDelivery)
+        assertEquals(true, updated.voiceDelivery)
+        assertEquals(6, updated.dailyBudget)
+        assertEquals(2, updated.minIntervalHours)
+    }
 }

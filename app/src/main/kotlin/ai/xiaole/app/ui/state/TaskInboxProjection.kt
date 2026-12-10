@@ -4,6 +4,7 @@ import ai.xiaole.app.agent.runtime.archive.AgentExternalArchivePayload
 import ai.xiaole.app.agent.runtime.archive.AgentRunArchiveStore
 import ai.xiaole.app.agent.runtime.ipc.AgentRuntimeWire
 import ai.xiaole.app.agent.runtime.ipc.AgentUiHandoffPayload
+import ai.xiaole.app.ui.navigation.AppRoute
 import ai.xiaole.app.agent.scheduler.ScheduledTaskRunContext
 import ai.xiaole.app.data.model.ScheduledTask
 import ai.xiaole.app.data.model.ScheduledTaskSessionMode
@@ -14,6 +15,16 @@ internal enum class TaskInboxSource(val sourceType: String) {
     CHAT("chat"),
     SCHEDULED("scheduled_task"),
     SYSTEM("system"),
+}
+
+internal fun TaskInboxTask.toTaskDetailRoute(): AppRoute.TaskDetail = when (source) {
+    TaskInboxSource.CHAT -> AppRoute.TaskDetail(source.sourceType, id)
+    TaskInboxSource.SYSTEM -> AppRoute.TaskDetail(source.sourceType, id, runId)
+    TaskInboxSource.SCHEDULED -> if (isolatedScheduledRun && runId != null) {
+        AppRoute.TaskDetail(source.sourceType, id, runId, readOnly = true)
+    } else {
+        AppRoute.TaskDetail(source.sourceType, id)
+    }
 }
 
 /**
@@ -31,9 +42,7 @@ internal data class TaskInboxTask(
     val pendingDecisionId: String?,
     val runId: String? = null,
     val conversationId: String? = null,
-    val archiveSource: String? = null,
     val acknowledgeRuntimeResult: Boolean = false,
-    val conversationSource: Boolean = false,
     val isolatedScheduledRun: Boolean = false,
 ) {
     companion object {
@@ -79,10 +88,13 @@ internal data class TaskInboxTask(
             }
             val scheduledTaskId = scheduled?.takeIf { it.sessionMode == ScheduledTaskSessionMode.DEDICATED }
                 ?.taskId
+            val isolatedScheduledRun = isScheduled && scheduled?.sessionMode == ScheduledTaskSessionMode.ISOLATED
             return TaskInboxTask(
                 id = when {
                     isChat -> payload.taskIdOrFallback(run.result.runId)
                     scheduledTaskId != null -> scheduledTaskId
+                    isScheduled -> run.result.runId.ifBlank { run.handoff.id }
+                    external != null -> external.conversationKey
                     else -> run.result.runId.ifBlank { run.handoff.id }
                 },
                 title = external?.title.orEmpty().ifBlank { payload.conversationId },
@@ -98,10 +110,8 @@ internal data class TaskInboxTask(
                 pendingDecisionId = null,
                 runId = run.result.runId.ifBlank { run.handoff.id },
                 conversationId = if (isChat) payload.conversationId.ifBlank { null } else external?.conversationKey,
-                archiveSource = run.handoff.source,
                 acknowledgeRuntimeResult = !isScheduled,
-                conversationSource = isChat,
-                isolatedScheduledRun = isScheduled && scheduled?.sessionMode == ScheduledTaskSessionMode.ISOLATED,
+                isolatedScheduledRun = isolatedScheduledRun,
             )
         }
 
@@ -113,13 +123,11 @@ internal data class TaskInboxTask(
             val payload = AgentUiHandoffPayload.from(run.handoff.payload)
             val scheduled = external?.let { ScheduledTaskRunContext.fromAdapterPayload(it.adapterPayload) }
             val taskId = if (isChat) {
-                DeviceTaskProjectionSources.chatTaskKey(
-                    DeviceTaskProjectionSources.RunRecord(
-                        runId = run.result.runId,
-                        conversationId = payload.conversationId,
-                        handoffPayload = run.handoff.payload,
-                    ),
-                ).sourceTaskId
+                chatTaskKey(
+                    runId = run.result.runId,
+                    conversationId = payload.conversationId,
+                    handoffPayload = run.handoff.payload,
+                )
             } else if (isScheduled && scheduled?.sessionMode == ScheduledTaskSessionMode.DEDICATED) {
                 scheduled.taskId
             } else if (isScheduled) {
@@ -142,8 +150,6 @@ internal data class TaskInboxTask(
                 pendingDecisionId = null,
                 runId = run.result.runId,
                 conversationId = if (isChat) payload.conversationId.ifBlank { null } else external?.conversationKey,
-                archiveSource = run.handoff.source,
-                conversationSource = isChat,
                 isolatedScheduledRun = isScheduled && scheduled?.sessionMode == ScheduledTaskSessionMode.ISOLATED,
             )
         }

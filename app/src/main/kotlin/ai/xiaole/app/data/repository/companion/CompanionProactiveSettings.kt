@@ -28,6 +28,15 @@ internal data class CompanionProactiveSettings(
             2 -> CompanionProactiveSettings(dailyBudget = 6, minIntervalHours = 2)
             else -> CompanionProactiveSettings()
         }
+
+        fun withIntensity(current: CompanionProactiveSettings, intensity: Int): CompanionProactiveSettings =
+            forIntensity(intensity).copy(
+                enabled = current.enabled,
+                quietStartHour = current.quietStartHour,
+                quietEndHour = current.quietEndHour,
+                inAppDelivery = current.inAppDelivery,
+                voiceDelivery = current.voiceDelivery,
+            )
     }
 }
 

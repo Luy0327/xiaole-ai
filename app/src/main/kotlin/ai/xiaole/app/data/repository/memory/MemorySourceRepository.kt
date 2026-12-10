@@ -76,6 +76,80 @@ internal class MemorySourceRepository(
         }
     }
 
+    suspend fun captureCompanionEvent(
+        owner: MemoryOwnerKey,
+        eventId: String,
+        eventType: String,
+        content: String,
+        occurredAt: Long,
+    ): String? {
+        val ownerKey = MemoryOwners.storageKey(owner)
+        if (ownerKey != MemoryOwnerKey.Assistant.value && !ownerKey.startsWith("character:")) return null
+        if (ownerKey.startsWith("character:") && ownerKey.removePrefix("character:").isBlank()) return null
+        if (eventId.isBlank() || eventType !in COMPANION_EVENT_TYPES) {
+            return null
+        }
+        val normalizedContent = content.trim()
+        if (
+            normalizedContent.isBlank() ||
+            normalizedContent.length > MAX_COMPANION_EVENT_CONTENT_LENGTH ||
+            MemorySensitiveContent.contains(normalizedContent) ||
+            containsDisallowedCompanionEventPayload(normalizedContent)
+        ) {
+            return null
+        }
+
+        val sourceType = MemorySourceType.COMPANION_EVENT.wire
+        val sourceKey = sha256(eventId)
+        val sourceId = "src-" + sha256("$ownerKey\u0000$sourceType\u0000$sourceKey")
+        val contentHash = sha256(normalizedContent)
+        val metadataJson = """{"event_type":"$eventType"}"""
+        val dao = database.memoryDao()
+
+        return database.withTransaction {
+            if (dao.isSourceForgotten(ownerKey, sourceType, sourceKey)) return@withTransaction null
+
+            val existingSources = dao.sourcesByIdentity(ownerKey, sourceType, sourceKey)
+            if (existingSources.isNotEmpty()) {
+                val existing = existingSources.singleOrNull() ?: return@withTransaction null
+                val isIdentical =
+                    existing.sourceId == sourceId &&
+                        existing.speaker == COMPANION_EVENT_SPEAKER &&
+                        existing.content == normalizedContent &&
+                        existing.contentHash == contentHash &&
+                        existing.occurredAt == occurredAt &&
+                        existing.metadataJson == metadataJson
+                return@withTransaction existing.sourceId.takeIf { isIdentical && existing.supersededAt == null }
+            }
+
+            dao.insertSource(
+                MemorySourceEntity(
+                    sourceId = sourceId,
+                    ownerKey = ownerKey,
+                    sourceType = sourceType,
+                    sourceKey = sourceKey,
+                    conversationId = null,
+                    messageId = null,
+                    speaker = COMPANION_EVENT_SPEAKER,
+                    content = normalizedContent,
+                    contentHash = contentHash,
+                    occurredAt = occurredAt,
+                    capturedAt = clock(),
+                    metadataJson = metadataJson,
+                ),
+            )
+            sourceId
+        }
+    }
+
+    suspend fun recentCompanionEvents(owner: MemoryOwnerKey, limit: Int = 100): List<MemorySourceEntity> {
+        if (owner.value.isBlank()) return emptyList()
+        return database.memoryDao().recentCompanionEvents(owner.value, limit.coerceIn(1, 500))
+    }
+
+    suspend fun companionEvents(owner: MemoryOwnerKey): List<MemorySourceEntity> =
+        if (owner.value.isBlank()) emptyList() else database.memoryDao().companionEvents(owner.value)
+
     suspend fun ownerForConversation(conversationId: String): MemoryOwnerKey? =
         database.conversationDao().roleplayJson(conversationId)
             ?.let(MemoryOwners::forRoleplayJson)
@@ -184,6 +258,46 @@ internal class MemorySourceRepository(
     }
 
     companion object {
+        private const val MAX_COMPANION_EVENT_CONTENT_LENGTH = 4_000
+        private const val COMPANION_EVENT_SPEAKER = "companion_event"
+        private val COMPANION_EVENT_DISALLOWED_PAYLOAD_PATTERNS = listOf(
+            Regex(
+                """(?is)(?:\{\s*(?:["'][^"']+["']\s*:|[A-Za-z_][\w-]*\s*:|\})|\[\s*(?:\]|["']|\{|\[|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?\s*(?:,|\])|(?:true|false|null)\s*(?:,|\])))""",
+            ),
+            Regex(
+                """(?i)\b(?:exact|precise|specific)[\s_-]*(?:location|address)\b|\b(?:latitude|longitude|coordinates?|gps)\b|(?:精确位置|详细位置|当前位置|地址|门牌号|经纬度|坐标)""",
+            ),
+            Regex(
+                """(?i)(?<![0-9.])[+-]?\d{1,3}\.\d{3,}\s*[,，]\s*[+-]?\d{1,3}\.\d{3,}(?![0-9.])""",
+            ),
+            Regex(
+                """(?i)\b\d{1,6}\s+(?:[\w.'-]+\s+){0,5}(?:street|st\.?|avenue|ave\.?|road|rd\.?|boulevard|blvd\.?|lane|ln\.?|drive|dr\.?|court|ct\.?|way|highway|hwy\.?)\b|[\u4e00-\u9fff]{2,}(?:省|市|区|县|镇|乡|街道|路|街|巷|弄)[\u4e00-\u9fff0-9A-Za-z -]{0,24}\d{1,6}(?:号|栋|幢|单元|室)?""",
+            ),
+            Regex(
+                """(?i)["']?(?:latitude|longitude|lat|lon|gps|coordinates?|location|address|device[_ -]?(?:id|name|model|serial)|android[_ -]?id|imei|battery[_ -]?(?:percent|level)|sensor[_ -]?data|health[_ -]?(?:data|payload)|heart[_ -]?rate(?:[_ -]?bpm)?|blood[_ -]?(?:pressure|glucose|oxygen)|spo2|body[_ -]?temperature|screen(?:shot)?|window[_ -]?(?:title|text)|notification[_ -]?(?:title|body)|clipboard|image(?:[_ -]?(?:uri|url|bytes|data|base64|payload))?|audio(?:[_ -]?(?:uri|url|bytes|data|base64|payload|transcript))?|精确位置|详细位置|当前位置|地址|门牌号|经纬度|坐标|心率|血压|血糖|血氧|体温)["']?\s*:\s*""",
+            ),
+            Regex("""(?i)data:(?:image|audio|video)/[a-z0-9.+-]+"""),
+            Regex("""(?i)\bbase64\s*[:=]"""),
+        )
+        private val COMPANION_EVENT_TYPES = setOf(
+            "plan_completed",
+            "journal",
+            "diary",
+            "dream",
+            "anniversary",
+            "relationship_change",
+            "together",
+            "game",
+            "milestone",
+            "creative_progress",
+            "creative_project_created",
+            "creative_milestone",
+            "memory_correction",
+        )
+
+        private fun containsDisallowedCompanionEventPayload(content: String): Boolean =
+            COMPANION_EVENT_DISALLOWED_PAYLOAD_PATTERNS.any { it.containsMatchIn(content) }
+
         private fun conversationSourceKey(conversationId: String, messageId: String): String =
             "${conversationId.toByteArray(Charsets.UTF_8).size}:$conversationId$messageId"
 

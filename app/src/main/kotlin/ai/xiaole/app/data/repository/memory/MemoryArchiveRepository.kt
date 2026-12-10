@@ -206,13 +206,8 @@ internal class MemoryArchiveRepository(
             relationLabel = item.optString("relation_label", current?.relationLabel.orEmpty()).take(240),
             note = item.optString("note", current?.note.orEmpty()).take(2_000),
             weight = weight,
-            weightBand = when {
-                weight >= 80 -> "intimate"
-                weight >= 60 -> "close"
-                weight >= 40 -> "familiar"
-                weight >= 20 -> "acquaintance"
-                else -> "stranger"
-            },
+            // 与人物仓库、注入块共用同一档位函数，导入后不会出现两套档位。
+            weightBand = ai.xiaole.app.agent.memory.people.MemoryWeightCalculator.band(weight),
             weightSource = "manual",
             createdAt = current?.createdAt ?: now,
             updatedAt = now,

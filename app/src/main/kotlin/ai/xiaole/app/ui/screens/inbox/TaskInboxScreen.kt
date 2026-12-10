@@ -1,16 +1,32 @@
 package ai.xiaole.app.ui.screens.inbox
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import ai.xiaole.app.ui.components.statusColor
+import ai.xiaole.app.ui.design.LocalMotionLevel
+import ai.xiaole.app.ui.design.MotionLevel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,7 +44,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.ScheduledTaskRunStatus
+import ai.xiaole.app.ui.components.ListEmptyState
 import ai.xiaole.app.ui.components.ScaffoldPage
+import ai.xiaole.app.ui.components.StatusIndicator
+import ai.xiaole.app.ui.components.TopBarActionButton
+import ai.xiaole.app.ui.design.LumenSegmented
+import ai.xiaole.app.ui.navigation.AppRoute
+import ai.xiaole.app.ui.screens.scheduled.rememberScheduledTasksSection
+import ai.xiaole.app.ui.screens.scheduled.scheduledTaskItems
+import ai.xiaole.app.ui.components.rememberDraftTextFieldState
 import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskUiFormatting
 import ai.xiaole.app.ui.state.TaskInboxProjection
 import ai.xiaole.app.ui.state.TaskInboxSource
@@ -37,84 +60,80 @@ import ai.xiaole.app.ui.state.TaskInboxTask
 import ai.xiaole.app.ui.state.taskInboxVisible
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.glass.Add
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private enum class InboxSegment { ATTENTION, RUNNING, HISTORY }
-
-/** P35 统一任务收件箱；输入只读展示投影，动作全部回源。 */
+/** 任务枢纽：收件箱三段 + 计划分段（改造方案 §2.1）；输入只读展示投影，动作全部回源。 */
 @Composable
 internal fun TaskInboxScreen(
     tasks: List<TaskInboxTask>,
     onBack: () -> Unit,
     onOpenTask: (TaskInboxTask) -> Unit,
     onOpenDecision: (TaskInboxTask) -> Unit,
-    onOpenScheduled: () -> Unit,
+    initialSegment: AppRoute.Tasks.Segment,
+    onNavigate: (AppRoute) -> Unit,
     onCreateScheduled: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val projection = TaskInboxProjection.build(tasks)
-    var segment by rememberSaveable { mutableIntStateOf(InboxSegment.ATTENTION.ordinal) }
+    var segment by rememberSaveable(initialSegment) { mutableIntStateOf(initialSegment.ordinal) }
+    val scheduled = rememberScheduledTasksSection()
     var query by rememberSaveable { mutableStateOf("") }
-    val selected = InboxSegment.entries.getOrElse(segment) { InboxSegment.ATTENTION }
+    val selected = AppRoute.Tasks.Segment.entries.getOrElse(segment) { AppRoute.Tasks.Segment.ATTENTION }
+    val openPrimaryTask: (TaskInboxTask) -> Unit = { task ->
+        if (task.pendingDecisionId != null) onOpenDecision(task) else onOpenTask(task)
+    }
     val source = when (selected) {
-        InboxSegment.ATTENTION -> projection.needsAttention
-        InboxSegment.RUNNING -> projection.inProgress
-        InboxSegment.HISTORY -> projection.history
+        AppRoute.Tasks.Segment.ATTENTION -> projection.needsAttention
+        AppRoute.Tasks.Segment.RUNNING -> projection.inProgress
+        AppRoute.Tasks.Segment.SCHEDULED -> emptyList()
+        AppRoute.Tasks.Segment.HISTORY -> projection.history
     }
     val visible = taskInboxVisible(source, query)
 
     ScaffoldPage(
-        title = stringResource(R.string.ui2_inbox_title),
+        title = stringResource(R.string.route_tasks),
         onBack = onBack,
         modifier = modifier,
+        actions = {
+            TopBarActionButton(
+                icon = MiuixIcons.Glass.Add,
+                contentDescription = stringResource(R.string.ui2_inbox_new_scheduled),
+                onClick = onCreateScheduled,
+            )
+        },
     ) {
-        item(key = "schedule_actions") {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TextButton(
-                    text = stringResource(R.string.ui2_inbox_scheduled),
-                    onClick = onOpenScheduled,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = stringResource(R.string.ui2_inbox_new_scheduled),
-                    onClick = onCreateScheduled,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
         item(key = "segments") {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                InboxSegment.entries.forEach { item ->
-                    val label = when (item) {
-                        InboxSegment.ATTENTION -> stringResource(R.string.ui2_inbox_needs_attention)
-                        InboxSegment.RUNNING -> stringResource(R.string.ui2_inbox_in_progress)
-                        InboxSegment.HISTORY -> stringResource(R.string.ui2_inbox_history)
-                    }
-                    TextButton(
-                        text = (if (selected == item) "● " else "") + label,
-                        onClick = { segment = item.ordinal },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+            val labels = listOf(
+                stringResource(R.string.ui2_inbox_needs_attention),
+                stringResource(R.string.ui2_inbox_in_progress),
+                stringResource(R.string.ui2_inbox_scheduled),
+                stringResource(R.string.ui2_inbox_history),
+            )
+            LumenSegmented(
+                items = labels,
+                selectedIndex = selected.ordinal,
+                onSelect = { segment = it },
+                badges = listOf(projection.needsAttention.size, projection.inProgress.size, null, null),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+        if (selected == AppRoute.Tasks.Segment.SCHEDULED) {
+            scheduledTaskItems(scheduled, onNavigate)
+            return@ScaffoldPage
         }
         item(key = "search") {
+            val searchState = rememberDraftTextFieldState(query) { query = it }
             TextField(
-                value = query,
-                onValueChange = { query = it },
+                state = searchState,
                 label = stringResource(R.string.ui2_inbox_search),
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
-        if (selected == InboxSegment.ATTENTION && query.isBlank() && projection.decisionQueue.isNotEmpty()) {
+        if (selected == AppRoute.Tasks.Segment.ATTENTION && query.isBlank() && projection.decisionQueue.isNotEmpty()) {
             item(key = "decision_queue_title") {
                 Text(
                     text = stringResource(R.string.ui2_inbox_decision_queue, projection.decisionQueue.size),
@@ -131,8 +150,8 @@ internal fun TaskInboxScreen(
                 TaskInboxRow(
                     task = projection.decisionQueue[index],
                     highlighted = true,
-                    onOpenTask = { onOpenTask(projection.decisionQueue[index]) },
-                    onOpenDecision = { onOpenDecision(projection.decisionQueue[index]) },
+                    modifier = Modifier.animateItem(),
+                    onOpenTask = { openPrimaryTask(projection.decisionQueue[index]) },
                 )
             }
         }
@@ -140,15 +159,11 @@ internal fun TaskInboxScreen(
             item(key = "empty") {
                 val emptyRes = when {
                     query.isNotBlank() -> R.string.ui2_inbox_empty_search
-                    selected == InboxSegment.ATTENTION -> R.string.ui2_inbox_empty_attention
-                    selected == InboxSegment.RUNNING -> R.string.ui2_inbox_empty_running
+                    selected == AppRoute.Tasks.Segment.ATTENTION -> R.string.ui2_inbox_empty_attention
+                    selected == AppRoute.Tasks.Segment.RUNNING -> R.string.ui2_inbox_empty_running
                     else -> R.string.ui2_inbox_empty_history
                 }
-                Text(
-                    text = stringResource(emptyRes),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.fillMaxWidth().padding(32.dp),
-                )
+                ListEmptyState(title = stringResource(emptyRes))
             }
         } else {
             items(
@@ -157,14 +172,14 @@ internal fun TaskInboxScreen(
             ) { index ->
                 val task = visible[index]
                 // 队头已在独立待确认队列区展示，避免同一 Decision 一行两入口。
-                val isQueuedDuplicate = selected == InboxSegment.ATTENTION && query.isBlank() &&
+                val isQueuedDuplicate = selected == AppRoute.Tasks.Segment.ATTENTION && query.isBlank() &&
                     projection.decisionQueue.any { it.id == task.id && it.source == task.source }
                 if (!isQueuedDuplicate) {
                     TaskInboxRow(
                         task = task,
                         highlighted = task.lastStatus == ScheduledTaskRunStatus.WAITING_FOR_DECISION,
-                        onOpenTask = { onOpenTask(task) },
-                        onOpenDecision = { onOpenDecision(task) },
+                        modifier = Modifier.animateItem(),
+                        onOpenTask = { openPrimaryTask(task) },
                     )
                 }
             }
@@ -172,65 +187,109 @@ internal fun TaskInboxScreen(
     }
 }
 
+/**
+ * 收件箱任务行（改造方案 §3.4）：状态用形状图标 + 文字 + 颜色三重编码；
+ * 待决定行左侧显示色条，运行中行底部显示流动进度光带。
+ */
 @Composable
 private fun TaskInboxRow(
     task: TaskInboxTask,
     highlighted: Boolean,
+    modifier: Modifier = Modifier,
     onOpenTask: () -> Unit,
-    onOpenDecision: () -> Unit,
 ) {
-    val borderColor = if (highlighted) MiuixTheme.colorScheme.primary else Color.Transparent
+    val accent = statusColor(task.lastStatus)
+    val running = task.lastStatus == ScheduledTaskRunStatus.RUNNING
+    val shape = RoundedCornerShape(16.dp)
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(shape)
             .clickable(onClick = onOpenTask),
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatusDot(status = task.lastStatus)
-                Text(
-                    text = task.title.ifBlank { stringResource(taskInboxSourceLabel(task.source)) },
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = taskInboxStatusLabel(task.lastStatus),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 12.sp,
+        Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            if (highlighted) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .width(4.dp)
+                        .background(accent),
                 )
             }
-            Text(
-                text = stringResource(taskInboxSourceLabel(task.source)) + " · " + task.summary,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (task.lastStatus == ScheduledTaskRunStatus.WAITING_FOR_DECISION) {
-                TextButton(text = stringResource(R.string.ui2_inbox_go_decision), onClick = onOpenDecision)
-            } else {
-                TextButton(text = stringResource(R.string.ui2_inbox_open_task), onClick = onOpenTask)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = if (highlighted) 20.dp else 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatusIndicator(status = task.lastStatus, modifier = Modifier.size(16.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = task.title.ifBlank { stringResource(taskInboxSourceLabel(task.source)) },
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(taskInboxSourceLabel(task.source)) + " · " + task.summary.take(120),
+                            modifier = Modifier.weight(1f),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = ScheduledTaskUiFormatting.formatTimestamp(task.updatedAt),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Text(
+                    text = taskInboxStatusLabel(task.lastStatus),
+                    color = accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            if (running) {
+                RunningBand(accent, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
 }
 
+/** 运行中光带：不确定进度，光段来回流动（v2 §9.15）；动效关闭时为静态细线。 */
 @Composable
-private fun StatusDot(status: ScheduledTaskRunStatus?) {
-    val color = when (status) {
-        ScheduledTaskRunStatus.RUNNING -> MiuixTheme.colorScheme.primary
-        ScheduledTaskRunStatus.WAITING_FOR_DECISION,
-        ScheduledTaskRunStatus.UNKNOWN_RESULT,
-        -> Color(0xFFE0A21A)
-        ScheduledTaskRunStatus.FAILED,
-        ScheduledTaskRunStatus.TIMEOUT,
-        ScheduledTaskRunStatus.INTERRUPTED,
-        -> Color(0xFFD9534F)
-        else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+private fun RunningBand(color: Color, modifier: Modifier = Modifier) {
+    val animate = LocalMotionLevel.current != MotionLevel.Off
+    val offset = if (animate) {
+        val transition = rememberInfiniteTransition(label = "runningBand")
+        val v by transition.animateFloat(
+            initialValue = -0.3f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse),
+            label = "runningBandOffset",
+        )
+        v
+    } else null
+    Canvas(modifier.fillMaxWidth().height(2.dp)) {
+        drawRect(color.copy(alpha = 0.18f))
+        if (offset == null) {
+            drawRect(color.copy(alpha = 0.6f))
+        } else {
+            val w = size.width * 0.3f
+            drawRect(color, topLeft = Offset(size.width * offset, 0f), size = Size(w, size.height))
+        }
     }
-    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(color))
 }
 
 private fun taskInboxSourceLabel(source: TaskInboxSource): Int = when (source) {

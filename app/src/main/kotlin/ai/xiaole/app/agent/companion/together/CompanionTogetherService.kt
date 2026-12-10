@@ -9,6 +9,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -19,6 +20,8 @@ internal class CompanionTogetherService(
     private val growthRecorder: suspend (MemoryOwnerKey, String, String, Int, Long) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
     private val idFactory: () -> String = { UUID.randomUUID().toString() },
+    private val memoryEventRecorder: suspend (MemoryOwnerKey, String, String, String, Long, Int) -> Unit =
+        { _, _, _, _, _, _ -> },
 ) {
     suspend fun execute(scope: CompanionTogetherScope, args: JSONObject): String {
         val action = args.optString("action").trim().lowercase()
@@ -125,7 +128,10 @@ internal class CompanionTogetherService(
 
     private suspend fun end(scope: CompanionTogetherScope, args: JSONObject): String {
         val session = findSession(scope, args) ?: return error("SESSION_NOT_FOUND", "当前会话中找不到该共同活动记录")
-        if (session.state == CompanionTogetherSessionState.ENDED) return success("end", session, reused = true)
+        if (session.state == CompanionTogetherSessionState.ENDED) {
+            recordMemoryEvent(scope, session, session.endedAt ?: session.updatedAt)
+            return success("end", session, reused = true)
+        }
         val now = clock()
         if (session.state == CompanionTogetherSessionState.ACTIVE) validateSessionModeFields(session, args)
         val ending = if (session.state == CompanionTogetherSessionState.ACTIVE) {
@@ -142,12 +148,29 @@ internal class CompanionTogetherService(
             eventId(scope, ending.sessionId),
             activitySummary(ending),
             END_IMPORTANCE,
-            now,
+            ending.updatedAt,
         )
-        val endedAt = ending.endedAt ?: now
+        recordMemoryEvent(scope, ending, ending.updatedAt)
+        val endedAt = ending.endedAt ?: ending.updatedAt
         val ended = ending.copy(state = CompanionTogetherSessionState.ENDED, updatedAt = now, endedAt = endedAt)
         store.write(scope, ended)
         return success("end", ended, reused = session.state != CompanionTogetherSessionState.ACTIVE)
+    }
+
+    private suspend fun recordMemoryEvent(scope: CompanionTogetherScope, session: CompanionTogetherSession, occurredAt: Long) {
+        try {
+            memoryEventRecorder(
+                scope.owner,
+                eventId(scope, session.sessionId),
+                "together",
+                activitySummary(session),
+                occurredAt,
+                END_IMPORTANCE,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+        }
     }
 
     private fun findSession(scope: CompanionTogetherScope, args: JSONObject): CompanionTogetherSession? {
@@ -280,6 +303,10 @@ internal class CompanionTogetherService(
                         ),
                     )
                 },
+                memoryEventRecorder = ai.xiaole.app.data.repository.memory.CompanionMemoryEventRepository.indexer(
+                    database,
+                    ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository(app)::allows,
+                ),
             )
         }
     }

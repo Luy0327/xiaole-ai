@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.PageScaffold
+import ai.xiaole.app.ui.components.GlassSpinnerPreference
 import ai.xiaole.app.ui.components.rememberDraftTextFieldState
 import ai.xiaole.app.ui.model.CompanionRelationshipAction
 import ai.xiaole.app.ui.model.CompanionRelationshipUiState
@@ -194,6 +196,22 @@ private fun ProactiveSettingsCard(
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )
+                Text(
+                    text = stringResource(
+                        R.string.companion_proactive_gates,
+                        state.quietStartHour,
+                        state.quietEndHour,
+                        state.dailyBudget,
+                        state.minIntervalHours,
+                    ),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.primary,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                HourSpinnerRow(
+                    state = state,
+                    onAction = onAction,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -315,6 +333,43 @@ private fun RelationshipChangesCard(state: CompanionRelationshipUiState) {
             }
         }
     }
+}
+
+@Composable
+private fun HourSpinnerRow(
+    state: CompanionRelationshipUiState,
+    onAction: (CompanionRelationshipAction) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val hourItems = remember {
+        (0..23).map { hour ->
+            top.yukonga.miuix.kmp.basic.DropdownItem(
+                text = String.format(java.util.Locale.ROOT, "%02d:00", hour),
+            )
+        }
+    }
+    Text(
+        text = stringResource(R.string.companion_proactive_quiet_hours),
+        style = MiuixTheme.textStyles.footnote2,
+        color = colors.primary,
+        modifier = Modifier.padding(top = 10.dp),
+    )
+    GlassSpinnerPreference(
+        title = stringResource(R.string.companion_proactive_quiet_start),
+        items = hourItems,
+        selectedIndex = state.quietStartHour.coerceIn(0, 23),
+        onSelectedIndexChange = { hour ->
+            onAction(CompanionRelationshipAction.QuietStartChanged(hour))
+        },
+    )
+    GlassSpinnerPreference(
+        title = stringResource(R.string.companion_proactive_quiet_end),
+        items = hourItems,
+        selectedIndex = state.quietEndHour.coerceIn(0, 23),
+        onSelectedIndexChange = { hour ->
+            onAction(CompanionRelationshipAction.QuietEndChanged(hour))
+        },
+    )
 }
 
 @Composable

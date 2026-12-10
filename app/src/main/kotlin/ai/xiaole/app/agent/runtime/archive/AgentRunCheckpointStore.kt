@@ -44,6 +44,7 @@ internal object AgentRunCheckpointStore {
         val operation: String = AgentRuntimeWire.OP_CHAT,
         val transcript: List<AgentModelClient.ConversationMessage> = emptyList(),
         val rewriteTargetMessageId: String? = null,
+        val eventsCorrupt: Boolean = false,
     )
 
     /**
@@ -154,6 +155,9 @@ internal object AgentRunCheckpointStore {
                 .inFlightRuns()
                 .asSequence()
                 .map { stored ->
+                    val decodedEvents = stored.events
+                        .sortedBy { it.sortIndex }
+                        .map { AgentEventJsonCodec.decode(it.eventJson) }
                     Checkpoint(
                         runId = stored.run.runId,
                         ownerInstanceId = stored.run.ownerInstanceId,
@@ -168,11 +172,10 @@ internal object AgentRunCheckpointStore {
                             dismissEntrySurfaceOnForegroundOperation =
                                 stored.run.dismissEntrySurface,
                         ),
-                        events = stored.events
-                            .sortedBy { it.sortIndex }
-                            .mapNotNull { AgentEventJsonCodec.decode(it.eventJson) },
+                        events = decodedEvents.filterNotNull(),
                         createdAt = stored.run.createdAt,
                         updatedAt = stored.run.updatedAt,
+                        eventsCorrupt = decodedEvents.any { it == null },
                     )
                 }
                 .toList()

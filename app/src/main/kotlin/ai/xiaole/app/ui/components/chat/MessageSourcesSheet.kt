@@ -1,10 +1,11 @@
 package ai.xiaole.app.ui.components.chat
 
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -259,8 +260,8 @@ private fun openSourceUrl(context: Context, url: String) {
             },
         )
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, context.getString(R.string.chat_sources_open_failed), Toast.LENGTH_SHORT).show()
+        LumenToast.show(context, R.string.chat_sources_open_failed, ToastKind.Error)
     } catch (_: SecurityException) {
-        Toast.makeText(context, context.getString(R.string.chat_sources_open_failed), Toast.LENGTH_SHORT).show()
+        LumenToast.show(context, R.string.chat_sources_open_failed, ToastKind.Error)
     }
 }

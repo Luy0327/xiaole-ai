@@ -77,6 +77,75 @@ class CreativeToolExecutorTest {
     }
 
     @Test
+    fun createIndexesOnlySafeProjectMetadataAndKeepsDomainWriteOnIndexFailure() {
+        val events = mutableListOf<List<Any>>()
+        val indexingExecutor = CreativeToolExecutor(
+            owner = owner,
+            repository = repository,
+            writable = true,
+            memoryEventRecorder = { eventOwner, id, type, content, occurredAt, importance ->
+                events += listOf(eventOwner, id, type, content, occurredAt, importance)
+                error("memory index unavailable")
+            },
+        )
+        val create = JSONObject()
+            .put("action", "create")
+            .put("request_id", "create-request-1")
+            .put("title", "海边的信")
+            .put("premise", "never copy this premise into memory")
+            .put("target_chars", 100)
+
+        val first = JSONObject(indexingExecutor.execute("companion_creative", create))
+        val retry = JSONObject(indexingExecutor.execute("companion_creative", JSONObject(create.toString())))
+
+        assertTrue(first.getBoolean("ok"))
+        assertTrue(retry.getBoolean("ok"))
+        assertEquals(2, events.size)
+        assertEquals(events[0][1], events[1][1])
+        assertEquals(events[0][4], events[1][4])
+        assertEquals("creative_project_created", events[0][2])
+        assertTrue(events[0][3].toString().contains("海边的信"))
+        assertFalse(events[0][3].toString().contains("never copy this premise"))
+        assertEquals(1, repository.list(owner).getInt("total"))
+    }
+
+    @Test
+    fun appendIndexesStableMilestonesWithoutCopyingDraftText() {
+        val events = mutableListOf<List<Any>>()
+        val indexingExecutor = CreativeToolExecutor(
+            owner = owner,
+            repository = repository,
+            writable = true,
+            memoryEventRecorder = { eventOwner, id, type, content, occurredAt, importance ->
+                events += listOf(eventOwner, id, type, content, occurredAt, importance)
+            },
+        )
+        val project = JSONObject(indexingExecutor.execute("companion_creative", JSONObject()
+            .put("action", "create")
+            .put("request_id", "milestone-project")
+            .put("title", "进度测试")
+            .put("target_chars", 100))).getJSONObject("project")
+        events.clear()
+        val args = JSONObject()
+            .put("action", "append")
+            .put("project_id", project.getString("id"))
+            .put("expected_version", project.getInt("version"))
+            .put("request_id", "milestone-chunk-1")
+            .put("text", "private draft body that must never be copied")
+
+        val first = JSONObject(indexingExecutor.execute("companion_creative", args))
+        val retry = JSONObject(indexingExecutor.execute("companion_creative", JSONObject(args.toString())))
+
+        assertTrue(first.getBoolean("ok"))
+        assertTrue(retry.getBoolean("duplicate"))
+        assertEquals(2, events.size)
+        assertEquals(events[0][1], events[1][1])
+        assertEquals("creative_milestone", events[0][2])
+        assertTrue(events[0][3].toString().contains("25%"))
+        assertFalse(events[0][3].toString().contains("private draft body"))
+    }
+
+    @Test
     fun appendIsIdempotentAndRejectsVersionConflict() {
         val project = call("create", "title" to "片段测试").getJSONObject("project")
         val id = project.getString("id")

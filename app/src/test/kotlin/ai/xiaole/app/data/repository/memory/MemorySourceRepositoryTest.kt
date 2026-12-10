@@ -9,6 +9,7 @@ import ai.xiaole.app.data.db.memory.MemorySourceEntity
 import ai.xiaole.app.data.db.memory.MemorySourceType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -200,6 +201,189 @@ class MemorySourceRepositoryTest {
                 .map { it.sourceId },
         )
         assertTrue(database.memoryDao().orphanSources().isEmpty())
+    }
+
+    @Test
+    fun companionEventCaptureIsIdempotentAndRejectsMutatingAnEventId(): Unit = runBlocking(Dispatchers.IO) {
+        val first = repository.captureCompanionEvent(
+            owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.character("c1"),
+            eventId = "life-event-1",
+            eventType = "plan_completed",
+            content = "完成了整理书架",
+            occurredAt = 10L,
+        )
+        val replay = repository.captureCompanionEvent(
+            owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.character("c1"),
+            eventId = "life-event-1",
+            eventType = "plan_completed",
+            content = "完成了整理书架",
+            occurredAt = 10L,
+        )
+        val changed = repository.captureCompanionEvent(
+            owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.character("c1"),
+            eventId = "life-event-1",
+            eventType = "plan_completed",
+            content = "完成了整理房间",
+            occurredAt = 10L,
+        )
+        val otherOwner = repository.captureCompanionEvent(
+            owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.character("c2"),
+            eventId = "life-event-1",
+            eventType = "plan_completed",
+            content = "完成了整理书架",
+            occurredAt = 10L,
+        )
+
+        assertNotNull(first)
+        assertEquals(first, replay)
+        assertNull(changed)
+        assertNotNull(otherOwner)
+        assertTrue(first != otherOwner)
+        val rows = database.memoryDao().sourcesByIdentity(
+            "character:c1",
+            "companion_event",
+            MemorySourceRepository.sha256("life-event-1"),
+        )
+        assertEquals(1, rows.size)
+        assertEquals("companion_event", rows.single().speaker)
+        assertEquals("companion_event", rows.single().sourceType)
+        assertEquals("完成了整理书架", rows.single().content)
+    }
+
+    @Test
+    fun companionEventCaptureRejectsInvalidTypeAndSensitiveOrOversizedContent(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.Assistant
+
+        assertNull(
+            repository.captureCompanionEvent(
+                owner = owner,
+                eventId = "unknown-1",
+                eventType = "unknown",
+                content = "A valid short event",
+                occurredAt = 10L,
+            ),
+        )
+        assertNull(
+            repository.captureCompanionEvent(
+                owner = owner,
+                eventId = "secret-1",
+                eventType = "journal",
+                content = "验证码是 123456",
+                occurredAt = 10L,
+            ),
+        )
+        assertNull(
+            repository.captureCompanionEvent(
+                owner = owner,
+                eventId = "large-1",
+                eventType = "journal",
+                content = "x".repeat(4_001),
+                occurredAt = 10L,
+            ),
+        )
+        assertTrue(database.memoryDao().sourcesByIdentity(
+            "assistant",
+            "companion_event",
+            MemorySourceRepository.sha256("secret-1"),
+        ).isEmpty())
+    }
+
+    @Test
+    fun companionEventCaptureRejectsExplicitLocationAndStructuredSensitivePayloads(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.Assistant
+        val prohibitedPayloads = listOf(
+            "Exact location: 37.421998, -122.084000",
+            "Address: 1 Infinite Loop, Cupertino, CA 95014",
+            "123 Main Street, Springfield, IL 62704",
+            "北京市朝阳区建国路 88 号",
+            """{"latitude":37.421998,"longitude":-122.084000}""",
+            """{"device":{"device_id":"watch-1","battery_percent":82}}""",
+            """{"health":{"heart_rate_bpm":72,"blood_oxygen_percent":98}}""",
+            """{"screen":{"window_title":"Private message"}}""",
+            """{"image":{"image_uri":"content://private/photo"}}""",
+            """{"audio":{"audio_transcript":"Private recording"}}""",
+            """{"device":{"name":"Pixel"}}""",
+            """{"health":{"steps":1000}}""",
+            """{"media":{"uri":"..."}}""",
+            """["screen","audio"]""",
+            "data:image/png;base64,AAECAwQFBgcICQ==",
+            "data:audio/wav;base64,AAECAwQFBgcICQ==",
+        )
+
+        prohibitedPayloads.forEachIndexed { index, content ->
+            assertNull(
+                "Sensitive payload $index must not be captured",
+                repository.captureCompanionEvent(
+                    owner = owner,
+                    eventId = "sensitive-payload-$index",
+                    eventType = "journal",
+                    content = content,
+                    occurredAt = 10L,
+                ),
+            )
+            assertTrue(
+                database.memoryDao().sourcesByIdentity(
+                    "assistant",
+                    "companion_event",
+                    MemorySourceRepository.sha256("sensitive-payload-$index"),
+                ).isEmpty(),
+            )
+        }
+    }
+
+    @Test
+    fun companionEventCaptureKeepsOrdinaryNarrativeJournalContent(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceId = repository.captureCompanionEvent(
+            owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.Assistant,
+            eventId = "ordinary-narrative-1",
+            eventType = "journal",
+            content = "After my clinic appointment, I called my friend and felt relieved.",
+            occurredAt = 10L,
+        )
+
+        assertNotNull(sourceId)
+
+        val bracketedSourceId = repository.captureCompanionEvent(
+            owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.Assistant,
+            eventId = "bracketed-note-1",
+            eventType = "journal",
+            content = "My [1st] choice was a walk.",
+            occurredAt = 11L,
+        )
+
+        assertNotNull(bracketedSourceId)
+    }
+
+    @Test
+    fun companionEventCaptureRejectsBlankContent(): Unit = runBlocking(Dispatchers.IO) {
+        val owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.Assistant
+
+        assertNull(
+            repository.captureCompanionEvent(
+                owner = owner,
+                eventId = "blank-content-1",
+                eventType = "journal",
+                content = " \n\t ",
+                occurredAt = 10L,
+            ),
+        )
+    }
+
+    @Test
+    fun companionEventCaptureTrimsContentAndStoresEventMetadata(): Unit = runBlocking(Dispatchers.IO) {
+        val eventId = "trimmed-event-1"
+        val sourceId = repository.captureCompanionEvent(
+            owner = ai.xiaole.app.agent.memory.core.MemoryOwnerKey.Assistant,
+            eventId = eventId,
+            eventType = "diary",
+            content = "  Finished the garden today.  ",
+            occurredAt = 10L,
+        )
+        val source = database.memoryDao().source(requireNotNull(sourceId))
+
+        assertEquals("Finished the garden today.", source?.content)
+        assertEquals(MemorySourceRepository.sha256(eventId), source?.sourceKey)
+        assertEquals("diary", JSONObject(requireNotNull(source?.metadataJson)).getString("event_type"))
     }
 
     @Test

@@ -21,6 +21,7 @@ import ai.xiaole.app.data.repository.CharacterRepository
 import ai.xiaole.app.data.repository.companion.CompanionGrowthRepository
 import ai.xiaole.app.data.repository.companion.CompanionLifeRepository
 import ai.xiaole.app.ui.model.CompanionLifePlanUi
+import ai.xiaole.app.ui.model.CompanionJournalEntryUi
 import ai.xiaole.app.ui.model.CompanionLifeUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,10 +44,12 @@ internal class CompanionLifeStore(
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val owner = resolveOwner()
-                val snapshot = CompanionLifeService(CompanionLifeRepository.get(appContext))
-                    .ensureToday(owner.key)
+                val repository = CompanionLifeRepository.get(appContext)
+                val snapshot = CompanionLifeService(repository).ensureToday(owner.key)
                 val growth = CompanionGrowthRepository.get(appContext).recent(owner.key, 10)
-                Loaded(owner.label, snapshot, growth)
+                val diaryHistory = repository.journals(owner.key, CompanionLifeService.KIND_DIARY, 10)
+                val dreamHistory = repository.journals(owner.key, CompanionLifeService.KIND_DREAM, 10)
+                Loaded(owner.label, snapshot, growth, diaryHistory, dreamHistory)
             }.fold(
                 onSuccess = { loaded ->
                     val snapshot = loaded.snapshot
@@ -63,6 +66,12 @@ internal class CompanionLifeStore(
                             },
                             diary = snapshot.diary?.content.orEmpty(),
                             dream = snapshot.dream?.content.orEmpty(),
+                            diaryHistory = loaded.diaryHistory.map {
+                                CompanionJournalEntryUi(it.journalId, it.content, it.occurredAt)
+                            },
+                            dreamHistory = loaded.dreamHistory.map {
+                                CompanionJournalEntryUi(it.journalId, it.content, it.occurredAt)
+                            },
                             growth = loaded.growth.map {
                                 "${java.text.SimpleDateFormat("MM-dd", java.util.Locale.getDefault()).format(java.util.Date(it.occurredAt))} · ${it.summary}"
                             },
@@ -165,5 +174,7 @@ internal class CompanionLifeStore(
         val label: String,
         val snapshot: CompanionLifeService.Snapshot,
         val growth: List<ai.xiaole.app.data.repository.companion.CompanionLifeEvent>,
+        val diaryHistory: List<ai.xiaole.app.data.repository.companion.CompanionJournal>,
+        val dreamHistory: List<ai.xiaole.app.data.repository.companion.CompanionJournal>,
     )
 }

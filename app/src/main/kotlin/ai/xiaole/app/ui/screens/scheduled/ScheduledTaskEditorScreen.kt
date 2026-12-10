@@ -1,6 +1,7 @@
 package ai.xiaole.app.ui.screens.scheduled
 
-import android.widget.Toast
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -290,11 +291,7 @@ internal fun ScheduledTaskEditorScreen(
                 result.fold(
                     onSuccess = { saved -> onSaved(saved.id) },
                     onFailure = { failure ->
-                        Toast.makeText(
-                            context,
-                            failure.message ?: resources.getString(R.string.scheduled_toast_save_failed),
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        LumenToast.show(failure.message ?: resources.getString(R.string.scheduled_toast_save_failed), ToastKind.Error)
                     },
                 )
             }

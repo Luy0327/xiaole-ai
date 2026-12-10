@@ -17,6 +17,16 @@
     <string name="ui2_capability_what_it_does">What it can do</string>
     <string name="ui2_capability_permissions">Required access</string>
     <string name="ui2_capability_permission_system">System permissions depend on each tool and are checked before use.</string>
+    <string name="ui2_capability_available">Available now</string>
+    <string name="ui2_capability_root_optional">Root can enable additional operations</string>
+    <string name="ui2_capability_accessibility_required">Accessibility service required</string>
+    <string name="ui2_capability_notification_access_required">Notification access required</string>
+    <string name="ui2_capability_usage_access_required">App usage access required</string>
+    <string name="ui2_capability_location_permission_required">Location permission required</string>
+    <string name="ui2_capability_calendar_permission_required">Calendar permission required</string>
+    <string name="ui2_capability_device_unsupported">Not supported on this device</string>
+    <string name="ui2_capability_lsposed_required">Xposed service required</string>
+    <string name="ui2_capability_needs_check">Availability needs checking</string>
     <string name="ui2_capability_risks">Risks</string>
     <string name="ui2_capability_risk_advanced">Advanced tools can change files, settings or other apps. Enable only when needed.</string>
     <string name="ui2_capability_risk_common">Each action is still constrained by its tools, system permissions and autonomy policy.</string>

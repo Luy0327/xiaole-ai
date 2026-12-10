@@ -81,9 +81,15 @@ internal fun SpeechNote(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun SpeechLoadingState(failure: String?) {
+internal fun SpeechLoadingState(failure: String?, onRetry: (() -> Unit)? = null) {
     if (failure != null) {
-        ListEmptyState(title = failure, icon = Icons.Rounded.ErrorOutline)
+        ListEmptyState(
+            title = failure,
+            icon = Icons.Rounded.ErrorOutline,
+            action = onRetry?.let { retry ->
+                { TextButton(text = stringResource(R.string.action_retry), onClick = retry) }
+            },
+        )
     } else {
         Box(
             modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),

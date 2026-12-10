@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
+import ai.xiaole.app.agent.tool.AgentToolCapabilities
 import ai.xiaole.app.ui.components.DialogActions
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -33,6 +34,7 @@ internal fun CapabilityDetailScreen(
     card: CapabilityCardUi,
     grants: CapabilityGrantStore,
     onBack: () -> Unit,
+    runtimeCapabilities: AgentToolCapabilities,
     modifier: Modifier = Modifier,
     activeTaskCount: Int = 0,
     returnToWaitingTask: (() -> Unit)? = null,
@@ -121,7 +123,9 @@ internal fun CapabilityDetailScreen(
                                 grantRevision++
                             },
                             title = tool.title,
-                            summary = tool.summary,
+                            summary = tool.summary + " · " + stringResource(
+                                toolAvailabilityLabel(toolAvailability(tool.id, runtimeCapabilities)),
+                            ),
                         )
                     }
                 }
@@ -200,6 +204,20 @@ internal fun CapabilityDetailScreen(
             )
         }
     }
+}
+
+private fun toolAvailabilityLabel(availability: CapabilityAvailability): Int = when (availability) {
+    CapabilityAvailability.AVAILABLE -> R.string.ui2_capability_available
+    CapabilityAvailability.ROOT_REQUIRED -> R.string.ui2_capability_root_required
+    CapabilityAvailability.ROOT_OPTIONAL -> R.string.ui2_capability_root_optional
+    CapabilityAvailability.ACCESSIBILITY_REQUIRED -> R.string.ui2_capability_accessibility_required
+    CapabilityAvailability.NOTIFICATION_ACCESS_REQUIRED -> R.string.ui2_capability_notification_access_required
+    CapabilityAvailability.USAGE_ACCESS_REQUIRED -> R.string.ui2_capability_usage_access_required
+    CapabilityAvailability.LOCATION_PERMISSION_REQUIRED -> R.string.ui2_capability_location_permission_required
+    CapabilityAvailability.CALENDAR_PERMISSION_REQUIRED -> R.string.ui2_capability_calendar_permission_required
+    CapabilityAvailability.DEVICE_UNSUPPORTED -> R.string.ui2_capability_device_unsupported
+    CapabilityAvailability.LSPOSED_REQUIRED -> R.string.ui2_capability_lsposed_required
+    CapabilityAvailability.NEEDS_CHECK -> R.string.ui2_capability_needs_check
 }
 
 @Composable

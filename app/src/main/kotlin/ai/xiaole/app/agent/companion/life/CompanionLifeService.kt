@@ -40,6 +40,11 @@ internal class CompanionLifeService(
     suspend fun ensureToday(owner: MemoryOwnerKey, now: Long = clock()): Snapshot {
         val today = LocalDate.ofInstant(Instant.ofEpochMilli(now), zone)
         val advanced = advance(repository.ensureState(owner), now)
+        val persisted = if (advanced != repository.state(owner)) {
+            repository.saveState(advanced)
+        } else {
+            advanced
+        }
         val existing = repository.plans(owner, today)
         val plans = if (existing.isEmpty()) {
             repository.replacePlans(owner, today, seedPlans(owner, today).map { it to "planned" })
@@ -47,7 +52,7 @@ internal class CompanionLifeService(
             existing
         }
         return Snapshot(
-            state = advanced,
+            state = persisted,
             plans = plans,
             diary = repository.journals(owner, KIND_DIARY, 1).firstOrNull(),
             dream = repository.journals(owner, KIND_DREAM, 1).firstOrNull(),

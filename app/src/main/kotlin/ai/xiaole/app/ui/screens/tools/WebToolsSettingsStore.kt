@@ -1,5 +1,6 @@
 package ai.xiaole.app.ui.screens.tools
 
+import kotlinx.coroutines.Job
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,8 +39,18 @@ internal class WebToolsSettingsStore(
     var messageIsError by mutableStateOf(false)
         private set
 
+    private var loadJob: Job? = null
+
     init {
-        scope.launch {
+        reload()
+    }
+
+    /** 加载失败后可重试；已加载或正在加载时忽略。 */
+    fun reload() {
+        if (loaded || loadJob?.isActive == true) return
+        message = null
+        messageIsError = false
+        loadJob = scope.launch {
             try {
                 settings = WebToolsSettingsRepository.settings()
                 hasProviderDeepSeekKey = WebToolsSettingsRepository.deepSeekProviderCredentials() != null

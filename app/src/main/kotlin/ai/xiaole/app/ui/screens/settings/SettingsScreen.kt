@@ -1,12 +1,15 @@
 package ai.xiaole.app.ui.screens.settings
 
+import ai.xiaole.app.ui.screens.onboarding.OnboardingPrefs
+
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.Settings
-import android.widget.Toast
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -16,11 +19,9 @@ import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Compress
-import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.ImportContacts
@@ -78,6 +79,8 @@ import ai.xiaole.app.ui.state.EnhancementSettingsHistory
 import ai.xiaole.app.ui.components.DialogActions
 import ai.xiaole.app.ui.components.LanguagePreference
 import ai.xiaole.app.ui.components.ScaffoldPage
+import ai.xiaole.app.ui.app.LocalUi2Density
+import ai.xiaole.app.ui.app.Ui2DensityTable
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.model.AgentModelPickerProjector
 import ai.xiaole.app.ui.navigation.AppRoute
@@ -99,10 +102,18 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.setValue
 
 @Composable
-private fun SettingsGroupCard(content: @Composable () -> Unit) {
+private fun SettingsGroupCard(
+    densityAware: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val horizontalPadding = if (densityAware) {
+        Ui2DensityTable.of(LocalUi2Density.current).pageMargin / 2
+    } else {
+        12.dp
+    }
     Card(
         modifier = Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = horizontalPadding)
             .padding(bottom = 12.dp),
     ) {
         content()
@@ -188,17 +199,9 @@ private fun SettingsPageContent(
                 }.getOrNull()
                 checkingUpdate = false
                 when {
-                    release == null -> Toast.makeText(
-                        context.applicationContext,
-                        context.getString(R.string.ui_update_check_failed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    release == null -> LumenToast.show(context.applicationContext, R.string.ui_update_check_failed, ToastKind.Error)
                     AppUpdateChecker.isNewer(release.version, appVersionName) -> availableUpdate = release
-                    else -> Toast.makeText(
-                        context.applicationContext,
-                        context.getString(R.string.ui_update_already_latest),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    else -> LumenToast.show(context.applicationContext, R.string.ui_update_already_latest, ToastKind.Info)
                 }
             }
         }
@@ -294,11 +297,7 @@ private fun SettingsPageContent(
             if (putStringSync(targetPrefs, Prefs.Keys.AGENT_DEFAULT_REASONING_EFFORT, chosen.wireValue)) {
                 savedDefaultEffort = chosen
             } else {
-                Toast.makeText(
-                    context.applicationContext,
-                    context.getString(R.string.settings_write_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                LumenToast.show(context.applicationContext, R.string.settings_write_failed, ToastKind.Error)
             }
         }
     }
@@ -310,7 +309,7 @@ private fun SettingsPageContent(
     }
     val openAssistantSettings: () -> Unit = {
         if (!AssistantRoleHelper.openSystemSettings(context)) {
-            Toast.makeText(context, context.getString(R.string.settings_open_assistant_failed), Toast.LENGTH_SHORT).show()
+            LumenToast.show(context, R.string.settings_open_assistant_failed, ToastKind.Error)
         }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -394,11 +393,7 @@ private fun SettingsPageContent(
                 powerAssistantTarget = target
                 enhancementHistory.recordCommittedTarget(target)
             } else {
-                Toast.makeText(
-                    context.applicationContext,
-                    context.getString(R.string.settings_write_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                LumenToast.show(context.applicationContext, R.string.settings_write_failed, ToastKind.Error)
             }
         }
     }
@@ -424,11 +419,7 @@ private fun SettingsPageContent(
                         context.getString(R.string.accessibility_protection_rejected)
                 }
                 if (failureMessage != null) {
-                    Toast.makeText(
-                        context.applicationContext,
-                        failureMessage,
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    LumenToast.show(failureMessage, ToastKind.Error)
                 }
             }
         }
@@ -462,16 +453,36 @@ private fun SettingsPageContent(
             }
         },
     ) {
-        item(key = "section_agent_title") {
-            SmallTitle(stringResource(R.string.settings_llm_providers))
+        item(key = "section_diagnostics_title") {
+            SmallTitle(stringResource(R.string.ui2_settings_system_diagnostics))
         }
-        item(key = "section_agent") {
+        item(key = "section_diagnostics") {
             SettingsGroupCard {
                 ArrowPreference(
-                    title = stringResource(R.string.ui_model_provider_e8c7f5),
-                    summary = providerSummary,
-                    startAction = { SettingsIcon(Icons.Rounded.Cloud) },
-                    onClick = { onNavigate(AppRoute.ModelProviders) },
+                    title = stringResource(R.string.system_health_title),
+                    summary = stringResource(R.string.system_health_summary),
+                    startAction = { SettingsIcon(MiuixIcons.Glass.SecurityStatus) },
+                    onClick = { onNavigate(AppRoute.SystemHealth) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.onboarding_replay_title),
+                    summary = stringResource(R.string.onboarding_replay_summary),
+                    onClick = { OnboardingPrefs.requestReplay() },
+                )
+            }
+        }
+        item(key = "section_conversation_memory_title") {
+            SmallTitle(stringResource(R.string.settings_conversation_memory))
+        }
+        item(key = "section_conversation_memory") {
+            SettingsGroupCard(densityAware = true) {
+                SwitchPref(
+                    context = context,
+                    prefs = agentPrefs,
+                    title = stringResource(R.string.settings_auto_compaction),
+                    key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
+                    icon = Icons.Rounded.Compress,
+                    history = enhancementHistory,
                 )
                 SwitchPref(
                     context = context,
@@ -489,46 +500,21 @@ private fun SettingsPageContent(
                         backdrop = currentGlassOverlayBackdrop(),
                         enabled = defaultEffortEnabled,
                         onSelectedIndexChange = onDefaultEffortSelect,
-                        startAction = {
-                            SettingsIcon(
-                                icon = Icons.Rounded.Tune,
-                                enabled = defaultEffortEnabled,
-                            )
-                        },
+                        startAction = { SettingsIcon(icon = Icons.Rounded.Tune, enabled = defaultEffortEnabled) },
                     )
                 } else {
                     BasicComponent(
                         title = defaultEffortTitle,
                         summary = defaultEffortUnsupported,
-                        startAction = {
-                            SettingsIcon(
-                                icon = Icons.Rounded.Tune,
-                                enabled = false,
-                            )
-                        },
+                        startAction = { SettingsIcon(icon = Icons.Rounded.Tune, enabled = false) },
                         enabled = false,
                     )
                 }
-            }
-        }
-
-        item(key = "section_conversation_memory_title") {
-            SmallTitle(stringResource(R.string.settings_conversation_memory))
-        }
-        item(key = "section_conversation_memory") {
-            SettingsGroupCard {
-                SwitchPref(
-                    context = context,
-                    prefs = agentPrefs,
-                    title = stringResource(R.string.settings_auto_compaction),
-                    key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
-                    icon = Icons.Rounded.Compress,
-                    history = enhancementHistory,
-                )
                 ArrowPreference(
-                    title = stringResource(R.string.conversation_title_settings_title),
+                    title = stringResource(R.string.model_assignment_title),
+                    summary = stringResource(R.string.model_assignment_summary),
                     startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
-                    onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
+                    onClick = { onNavigate(AppRoute.ModelAssignment) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.ui_memory_b55ff5),
@@ -536,32 +522,23 @@ private fun SettingsPageContent(
                     onClick = { onNavigate(AppRoute.Memory) },
                 )
                 ArrowPreference(
-                    title = stringResource(R.string.companion_life_title),
+                    title = stringResource(R.string.ui2_companion_overview),
                     startAction = { SettingsIcon(Icons.Rounded.BrightnessHigh) },
-                    onClick = { onNavigate(AppRoute.CompanionLife) },
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.companion_relationship_title),
-                    startAction = { SettingsIcon(Icons.Rounded.SupportAgent) },
-                    onClick = { onNavigate(AppRoute.CompanionRelationships) },
+                    onClick = { onNavigate(AppRoute.CompanionOverview) },
                 )
             }
         }
 
         item(key = "section_extensions_title") {
-            SmallTitle(stringResource(R.string.settings_extensions))
+            SmallTitle(stringResource(R.string.ui2_settings_model_and_extensions))
         }
         item(key = "section_extensions") {
-            SettingsGroupCard {
+            SettingsGroupCard(densityAware = true) {
                 ArrowPreference(
-                    title = stringResource(R.string.ui2_inbox_title),
-                    startAction = { SettingsIcon(Icons.Rounded.Schedule) },
-                    onClick = { onNavigate(AppRoute.TaskInbox) },
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.ui2_autonomy_title),
-                    startAction = { SettingsIcon(Icons.Rounded.Security) },
-                    onClick = { onNavigate(AppRoute.Autonomy) },
+                    title = stringResource(R.string.ui_model_provider_e8c7f5),
+                    summary = providerSummary,
+                    startAction = { SettingsIcon(Icons.Rounded.Cloud) },
+                    onClick = { onNavigate(AppRoute.ModelProviders) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.route_skills),
@@ -583,19 +560,32 @@ private fun SettingsPageContent(
                     startAction = { SettingsIcon(Icons.Rounded.SportsBar) },
                     onClick = { onNavigate(AppRoute.Characters) },
                 )
+            }
+        }
+
+        item(key = "section_tasks_title") {
+            SmallTitle(stringResource(R.string.ui2_settings_tasks_and_automation))
+        }
+        item(key = "section_tasks") {
+            SettingsGroupCard(densityAware = true) {
                 ArrowPreference(
-                    title = stringResource(R.string.route_scheduled_tasks),
+                    title = stringResource(R.string.route_tasks),
                     startAction = { SettingsIcon(Icons.Rounded.Schedule) },
-                    onClick = { onNavigate(AppRoute.ScheduledTasks) },
+                    onClick = { onNavigate(AppRoute.Tasks()) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.ui2_autonomy_title),
+                    startAction = { SettingsIcon(Icons.Rounded.Security) },
+                    onClick = { onNavigate(AppRoute.Autonomy) },
                 )
             }
         }
 
         item(key = "section_tools_title") {
-            SmallTitle(stringResource(R.string.ui_tool_a72ef1))
+            SmallTitle(stringResource(R.string.ui2_settings_capabilities_and_tools))
         }
         item(key = "section_tools") {
-            SettingsGroupCard {
+            SettingsGroupCard(densityAware = true) {
                 ArrowPreference(
                     title = stringResource(R.string.ui2_capability_title),
                     startAction = { SettingsIcon(Icons.Rounded.Tune) },
@@ -628,10 +618,10 @@ private fun SettingsPageContent(
         }
 
         item(key = "section_general_title") {
-            SmallTitle(stringResource(R.string.settings_general))
+            SmallTitle(stringResource(R.string.ui2_settings_appearance_and_voice))
         }
         item(key = "section_general") {
-            SettingsGroupCard {
+            SettingsGroupCard(densityAware = true) {
                 ArrowPreference(
                     title = stringResource(R.string.appearance_title),
                     startAction = { SettingsIcon(Icons.Rounded.Palette) },
@@ -653,28 +643,18 @@ private fun SettingsPageContent(
                     icon = Icons.Rounded.BrightnessHigh,
                     history = enhancementHistory,
                 )
-                ArrowPreference(
-                    title = stringResource(R.string.data_backup_title),
-                    startAction = { SettingsIcon(Icons.Rounded.Description) },
-                    onClick = { onNavigate(AppRoute.DataBackup) },
-                )
             }
         }
 
         item(key = "section_assistant_takeover_title") {
-            SmallTitle(stringResource(R.string.ui_system_assistant_takes_over_f46043))
+            SmallTitle(stringResource(R.string.ui2_settings_system_assistant))
         }
         item(key = "section_assistant_takeover") {
-            SettingsGroupCard {
+            SettingsGroupCard(densityAware = true) {
                 ArrowPreference(
                     title = stringResource(R.string.ui_xiaole_system_assistant_003e9b),
                     startAction = { SettingsIcon(Icons.Rounded.SupportAgent) },
                     onClick = openAssistantSettings,
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.assistant_overlay_settings_title),
-                    startAction = { SettingsIcon(Icons.Rounded.ChatBubble) },
-                    onClick = { onNavigate(AppRoute.AssistantOverlaySettings) },
                 )
                 if (prefs != null || hasConnectedFramework) {
                     GlassDropdownPreference(
@@ -698,16 +678,6 @@ private fun SettingsPageContent(
                         key = Prefs.Keys.ASSISTANT_AUTO_CONFIG,
                         icon = Icons.Rounded.Settings,
                     )
-                }
-            }
-        }
-
-        if (prefs != null || hasConnectedFramework) {
-            item(key = "section_circle_to_search_title") {
-                SmallTitle(stringResource(R.string.ui_search_in_one_turn_179584))
-            }
-            item(key = "section_circle_to_search") {
-                SettingsGroupCard {
                     SwitchPref(
                         context = context,
                         prefs = prefs,
@@ -727,15 +697,10 @@ private fun SettingsPageContent(
         }
 
         item(key = "section_permissions_title") {
-            SmallTitle(stringResource(R.string.settings_permissions_enhancements))
+            SmallTitle(stringResource(R.string.ui2_settings_permissions))
         }
         item(key = "section_permissions") {
-            SettingsGroupCard {
-                ArrowPreference(
-                    title = stringResource(R.string.ui_permission_health_3048bb),
-                    startAction = { SettingsIcon(MiuixIcons.Glass.SecurityStatus) },
-                    onClick = { onNavigate(AppRoute.Permissions) },
-                )
+            SettingsGroupCard(densityAware = true) {
                 ArrowPreference(
                     title = stringResource(R.string.ui_accessibility_enhancement_tools_8fd257),
                     startAction = { SettingsIcon(Icons.Rounded.AccessibilityNew) },
@@ -775,16 +740,11 @@ private fun SettingsPageContent(
                         enabled = prefs != null && !accessibilityProtectionPending,
                     )
                 }
-                ArrowPreference(
-                    title = stringResource(R.string.capability_enhancements),
-                    startAction = { SettingsIcon(Icons.Rounded.Security) },
-                    onClick = { onNavigate(AppRoute.SystemEnhance) },
-                )
             }
         }
 
         item(key = "section_about_title") {
-            SmallTitle(stringResource(R.string.ui_about_bed172))
+            SmallTitle(stringResource(R.string.ui2_settings_data_and_about))
         }
         item(key = "section_about") {
             SettingsGroupCard {
@@ -792,6 +752,11 @@ private fun SettingsPageContent(
                     title = stringResource(R.string.ui_about_version_title),
                     summary = appVersionSummary,
                     startAction = { SettingsIcon(Icons.Rounded.Info) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.data_backup_title),
+                    startAction = { SettingsIcon(Icons.Rounded.Description) },
+                    onClick = { onNavigate(AppRoute.DataBackup) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.ui_about_update_title),
@@ -862,11 +827,7 @@ private fun SwitchPref(
                     Prefs.reconcileAgentPreferences(XiaoleApp.serviceInstance)
                 }
             } else {
-                Toast.makeText(
-                    context.applicationContext,
-                    context.getString(R.string.settings_write_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                LumenToast.show(context.applicationContext, R.string.settings_write_failed, ToastKind.Error)
             }
         }
     }

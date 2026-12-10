@@ -24,6 +24,8 @@ internal object StructuredMemoryToolCatalog {
                         .put("query", JSONObject().put("type", "string").put("maxLength", 500))
                         .put("limit", JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 20))
                         .put("kind", JSONObject().put("type", "string").put("enum", JSONArray().put("any").put("fact").put("assertion").put("note").put("experience")))
+                        .put("layer", JSONObject().put("type", "string").put("enum", JSONArray().put("any").put("fact").put("experience").put("relationship").put("goal").put("skill").put("note")))
+                        .put("intent", JSONObject().put("type", "string").put("enum", JSONArray().put("current_state").put("relationship").put("experience").put("fact").put("goal").put("skill").put("general")))
                         .put("cursor", JSONObject().put("type", "string").put("maxLength", 128)))
                     .put("required", JSONArray().put("query"))
                     .put("additionalProperties", false),

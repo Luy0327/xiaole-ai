@@ -11,8 +11,12 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object Autonomy : AppRoute
 
+    /** 任务：进行中 · 待决定 · 计划 · 历史（改造方案 §2.1，取代 TaskInbox / ScheduledTasks）。 */
     @Serializable
-    data object TaskInbox : AppRoute
+    data class Tasks(val segment: Segment = Segment.ATTENTION) : AppRoute {
+        @Serializable
+        enum class Segment { ATTENTION, RUNNING, SCHEDULED, HISTORY }
+    }
 
     @Serializable
     data object Capabilities : AppRoute
@@ -35,20 +39,14 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class CapabilityDetail(val capabilityId: String) : AppRoute
 
-    /** P32 决策详情；聊天来源带 conversationId，其他来源只按 runId 读 checkpoint。 */
+
     @Serializable
-    data class DecisionDetail(
-        val decisionId: String,
-        val taskId: String,
-        val runId: String,
-        val conversationId: String? = null,
+    data class TaskDetail(
+        val sourceType: String,
+        val sourceTaskId: String,
+        val runId: String? = null,
+        val readOnly: Boolean = false,
     ) : AppRoute
-
-    @Serializable
-    data object ScheduledTasks : AppRoute
-
-    @Serializable
-    data class TaskDetail(val sourceType: String, val sourceTaskId: String) : AppRoute
 
     @Serializable
     data class ScheduledTaskEditor(
@@ -60,10 +58,8 @@ sealed interface AppRoute : NavKey {
     data object Subagents : AppRoute
 
     @Serializable
-    data object ConversationTitleSettings : AppRoute
+    data object ModelAssignment : AppRoute
 
-    @Serializable
-    data object AssistantOverlaySettings : AppRoute
 
     @Serializable
     data object Characters : AppRoute
@@ -81,10 +77,9 @@ sealed interface AppRoute : NavKey {
     data class CharacterMemory(val characterId: String) : AppRoute
 
     @Serializable
-    data object Permissions : AppRoute
+    data object SystemHealth : AppRoute
 
-    @Serializable
-    data object SystemEnhance : AppRoute
+
 
     @Serializable
     data object Settings : AppRoute
@@ -95,20 +90,17 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object SpeechSettings : AppRoute
 
-    @Serializable
-    data object SpeechRecognition : AppRoute
 
-    @Serializable
-    data object SpeechSynthesis : AppRoute
 
-    @Serializable
-    data object SpeechOss : AppRoute
 
     @Serializable
     data object DataBackup : AppRoute
 
     @Serializable
     data object Memory : AppRoute
+
+    @Serializable
+    data object CompanionOverview : AppRoute
 
     @Serializable
     data object CompanionLife : AppRoute

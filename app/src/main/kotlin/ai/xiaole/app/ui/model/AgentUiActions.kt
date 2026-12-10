@@ -36,11 +36,6 @@ sealed interface AgentHomeAction {
     data object ExpandRunTrace : AgentHomeAction
 }
 
-sealed interface PermissionHealthAction {
-    data class OpenItemAction(val itemId: String) : PermissionHealthAction
-    data object NavigateBack : PermissionHealthAction
-}
-
 sealed interface AgentSkillsAction {
     data object NavigateBack : AgentSkillsAction
     data class ImportZip(val uri: String) : AgentSkillsAction
@@ -52,19 +47,15 @@ sealed interface AgentSkillsAction {
     data class ReinstallBuiltin(val skillId: String) : AgentSkillsAction
 }
 
-sealed interface AgentSystemEnhanceAction {
-    data object NavigateBack : AgentSystemEnhanceAction
-    data object RequestRoot : AgentSystemEnhanceAction
-    data object RefreshRoot : AgentSystemEnhanceAction
-}
-
 sealed interface AgentMemoryAction {
     data object NavigateBack : AgentMemoryAction
+    data class SelectScope(val scope: MemoryScopeUi) : AgentMemoryAction
     data class ToggleEnabled(val enabled: Boolean) : AgentMemoryAction
     data class DraftChanged(val content: String) : AgentMemoryAction
     data object Save : AgentMemoryAction
     data object Clear : AgentMemoryAction
     data object Summarize : AgentMemoryAction
+    data object MaintainMemory : AgentMemoryAction
     data object EditPerson : AgentMemoryAction
     data object CancelPersonEdit : AgentMemoryAction
     data class PersonNameChanged(val value: String) : AgentMemoryAction
@@ -80,6 +71,10 @@ sealed interface AgentMemoryAction {
     data class AcceptProposal(val proposalId: String) : AgentMemoryAction
     data class RejectProposal(val proposalId: String) : AgentMemoryAction
     data class ForgetStructuredFact(val atomId: String, val revision: Int) : AgentMemoryAction
+    data class SearchMemory(val query: String) : AgentMemoryAction
+    data class SetMemoryDomainEnabled(val domain: String, val enabled: Boolean) : AgentMemoryAction
+    data class ToggleLayeredRecall(val enabled: Boolean) : AgentMemoryAction
+    data class CorrectStructuredFact(val atomId: String, val revision: Int, val text: String) : AgentMemoryAction
     data class ConfigureExternalSource(val type: String, val enabled: Boolean? = null, val autoAccept: Boolean? = null) : AgentMemoryAction
     data object SyncExternalSources : AgentMemoryAction
     data class ForgetExternalSource(val sourceId: String) : AgentMemoryAction
@@ -108,6 +103,8 @@ sealed interface CompanionRelationshipAction {
     data object SendProactive : CompanionRelationshipAction
     data class ToggleProactive(val enabled: Boolean) : CompanionRelationshipAction
     data class ProactiveIntensityChanged(val intensity: Int) : CompanionRelationshipAction
+    data class QuietStartChanged(val hour: Int) : CompanionRelationshipAction
+    data class QuietEndChanged(val hour: Int) : CompanionRelationshipAction
     data class ToggleInAppDelivery(val enabled: Boolean) : CompanionRelationshipAction
     data class ToggleVoiceDelivery(val enabled: Boolean) : CompanionRelationshipAction
     data object DismissNotice : CompanionRelationshipAction
@@ -119,5 +116,17 @@ sealed interface CompanionPersonMemoryAction {
     data class RecallQueryChanged(val value: String) : CompanionPersonMemoryAction
     data object RunRecall : CompanionPersonMemoryAction
     data class Forget(val atomId: String, val revision: Int) : CompanionPersonMemoryAction
+    data class QueryChanged(val value: String) : CompanionPersonMemoryAction
+    data class SortChanged(val sort: PersonSortUi) : CompanionPersonMemoryAction
+    data class SelectPerson(val userId: String) : CompanionPersonMemoryAction
+    data object ClosePerson : CompanionPersonMemoryAction
+    data class NameChanged(val value: String) : CompanionPersonMemoryAction
+    data class AddressChanged(val value: String) : CompanionPersonMemoryAction
+    data class RelationChanged(val value: String) : CompanionPersonMemoryAction
+    data class NoteChanged(val value: String) : CompanionPersonMemoryAction
+    data class WeightChanged(val weight: Int) : CompanionPersonMemoryAction
+    data object SavePerson : CompanionPersonMemoryAction
+    data object ReturnWeightToAuto : CompanionPersonMemoryAction
+    data object RemoveCard : CompanionPersonMemoryAction
     data object DismissNotice : CompanionPersonMemoryAction
 }

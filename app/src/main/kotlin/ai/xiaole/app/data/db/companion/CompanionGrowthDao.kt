@@ -27,6 +27,9 @@ internal interface CompanionGrowthDao {
     )
     suspend fun recentEventsByKind(ownerKey: String, kind: String, limit: Int): List<CompanionLifeEventEntity>
 
+    @Query("SELECT * FROM companion_life_events WHERE owner_key = :ownerKey ORDER BY occurred_at ASC")
+    suspend fun eventsForOwner(ownerKey: String): List<CompanionLifeEventEntity>
+
     @Query("SELECT COUNT(*) FROM companion_life_events WHERE owner_key = :ownerKey")
     suspend fun eventCount(ownerKey: String): Int
 }

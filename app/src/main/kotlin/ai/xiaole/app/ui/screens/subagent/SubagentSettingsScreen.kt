@@ -108,11 +108,24 @@ internal fun SubagentSettingsScreen(
     val subagentSettings by RuntimeConfigRepository.subagentSettingsFlow().collectAsStateWithLifecycle(initialValue = SubagentSettings())
 
     var customProfiles by remember { mutableStateOf<List<SubagentProfile>>(emptyList()) }
+    var profilesLoading by remember { mutableStateOf(true) }
+    var profilesLoadFailure by remember { mutableStateOf<String?>(null) }
     fun reloadCustomProfiles() {
         scope.launch {
-            customProfiles = withContext(Dispatchers.IO) {
-                SubagentProfileCatalog.listCustom()
-            }
+            profilesLoading = true
+            profilesLoadFailure = null
+            runCatching {
+                withContext(Dispatchers.IO) { SubagentProfileCatalog.listCustom() }
+            }.fold(
+                onSuccess = { profiles ->
+                    customProfiles = profiles
+                    profilesLoading = false
+                },
+                onFailure = { failure ->
+                    profilesLoadFailure = failure.message ?: resources.getString(R.string.subagent_settings_load_failed)
+                    profilesLoading = false
+                },
+            )
         }
     }
     LaunchedEffect(Unit) {
@@ -521,8 +534,25 @@ internal fun SubagentSettingsScreen(
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
-                if (customProfiles.isEmpty()) {
-                    ListEmptyState(
+                when (subagentProfilesPresentation(profilesLoading, profilesLoadFailure, customProfiles)) {
+                    SubagentProfilesPresentation.LOADING -> Box(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) {
+                        top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 24.dp)
+                    }
+                    SubagentProfilesPresentation.ERROR -> ListEmptyState(
+                        title = stringResource(R.string.subagent_settings_load_failed),
+                        summary = profilesLoadFailure,
+                        icon = Icons.Rounded.JoinLeft,
+                        action = {
+                            TextButton(
+                                text = stringResource(R.string.action_retry),
+                                onClick = ::reloadCustomProfiles,
+                            )
+                        },
+                    )
+                    SubagentProfilesPresentation.EMPTY -> ListEmptyState(
                         title = stringResource(R.string.subagent_settings_empty_title),
                         summary = stringResource(R.string.subagent_settings_empty_summary),
                         icon = Icons.Rounded.JoinLeft,
@@ -536,8 +566,7 @@ internal fun SubagentSettingsScreen(
                             )
                         },
                     )
-                } else {
-                    customProfiles.forEach { profile ->
+                    SubagentProfilesPresentation.CONTENT -> customProfiles.forEach { profile ->
                         ArrowPreference(
                             title = profile.name,
                             summary = profile.summaryRes?.let { stringResource(it) } ?: profile.summary,

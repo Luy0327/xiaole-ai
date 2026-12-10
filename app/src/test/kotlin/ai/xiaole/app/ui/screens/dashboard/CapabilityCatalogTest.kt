@@ -2,6 +2,7 @@ package ai.xiaole.app.ui.screens.dashboard
 
 import ai.xiaole.app.ui.model.ToolGroupUi
 import ai.xiaole.app.ui.model.ToolItemUi
+import ai.xiaole.app.agent.tool.AgentToolCapabilities
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,6 +18,32 @@ class CapabilityCatalogTest {
             listOf(ToolItemUi("search_media", "Search media", "Find photos")),
         ),
     )
+
+    @Test
+    fun toolAvailabilityUsesTheCurrentRuntimeRequirements() {
+        val unavailable = AgentToolCapabilities(
+            rootAvailable = false,
+            accessibilityAvailable = false,
+            notificationsAllowed = false,
+            usageAllowed = false,
+            locationAllowed = false,
+            calendarReadable = false,
+            colorOs = false,
+        )
+
+        assertEquals(CapabilityAvailability.ROOT_REQUIRED, toolAvailability("search_files", unavailable))
+        assertEquals(CapabilityAvailability.ACCESSIBILITY_REQUIRED, toolAvailability("observe_screen", unavailable))
+        assertEquals(CapabilityAvailability.NOTIFICATION_ACCESS_REQUIRED, toolAvailability("recent_notifications", unavailable))
+        assertEquals(CapabilityAvailability.USAGE_ACCESS_REQUIRED, toolAvailability("app_usage_summary", unavailable))
+        assertEquals(CapabilityAvailability.LOCATION_PERMISSION_REQUIRED, toolAvailability("get_current_location", unavailable))
+        assertEquals(CapabilityAvailability.CALENDAR_PERMISSION_REQUIRED, toolAvailability("search_calendar_events", unavailable))
+        assertEquals(
+            CapabilityAvailability.DEVICE_UNSUPPORTED,
+            toolAvailability("search_notes", unavailable.copy(rootAvailable = true)),
+        )
+        assertEquals(CapabilityAvailability.AVAILABLE, toolAvailability("web_search", unavailable))
+        assertEquals(CapabilityAvailability.NEEDS_CHECK, toolAvailability("unknown_tool", unavailable))
+    }
 
     @Test
     fun searchMatchesGoalsAndGroupsCommonBeforeAdvanced() {

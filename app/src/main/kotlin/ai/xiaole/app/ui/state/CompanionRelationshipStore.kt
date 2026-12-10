@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.companion.proactive.ProactiveDecision
 import ai.xiaole.app.agent.companion.proactive.CompanionProactiveService
+import ai.xiaole.app.agent.companion.proactive.CompanionContactAlarmScheduler
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.agent.memory.core.MemoryOwners
 import ai.xiaole.app.core.AndroidAgentLogger
@@ -69,10 +70,27 @@ internal class CompanionRelationshipStore(
                                 CompanionAnniversaryUi(it.label, it.month, it.day)
                             },
                             recentContacts = loaded.logs.map {
-                                if (it.status == "delivered") it.text else "（跳过：${it.reason}）${it.text}"
+                                if (it.status == "delivered") {
+                                    appContext.getString(
+                                        R.string.companion_contact_delivered_explanation,
+                                        it.reason,
+                                        it.source,
+                                        it.text,
+                                    )
+                                } else {
+                                    appContext.getString(
+                                        R.string.companion_contact_skipped_explanation,
+                                        skipReasonLabel(it.reason),
+                                        it.text,
+                                    )
+                                }
                             },
                             proactiveEnabled = loaded.settings.enabled,
                             proactiveIntensity = loaded.settings.intensity,
+                            quietStartHour = loaded.settings.quietStartHour,
+                            quietEndHour = loaded.settings.quietEndHour,
+                            dailyBudget = loaded.settings.dailyBudget,
+                            minIntervalHours = loaded.settings.minIntervalHours,
                             inAppDelivery = loaded.settings.inAppDelivery,
                             voiceDelivery = loaded.settings.voiceDelivery,
                             relationshipChanges = loaded.changes.map { it.summary },
@@ -231,15 +249,35 @@ internal class CompanionRelationshipStore(
     fun setProactiveEnabled(enabled: Boolean) {
         val repository = CompanionProactiveSettingsRepository.get(appContext)
         repository.save(repository.get().copy(enabled = enabled))
+        CompanionContactAlarmScheduler.sync(appContext)
         relationshipState = relationshipState.copy(proactiveEnabled = enabled, notice = null)
     }
 
     fun setProactiveIntensity(intensity: Int) {
         val repository = CompanionProactiveSettingsRepository.get(appContext)
-        val next = CompanionProactiveSettings.forIntensity(intensity)
-        repository.save(next.copy(enabled = repository.get().enabled))
+        val next = CompanionProactiveSettings.withIntensity(repository.get(), intensity)
+        repository.save(next)
+        CompanionContactAlarmScheduler.sync(appContext)
         relationshipState = relationshipState.copy(
             proactiveIntensity = next.intensity,
+            dailyBudget = next.dailyBudget,
+            minIntervalHours = next.minIntervalHours,
+            notice = null,
+        )
+    }
+
+    /** 免打扰时段直接写进主动联系设置；引擎按同一份配置判断 quiet_hours 闸门。 */
+    fun setQuietHours(startHour: Int, endHour: Int) {
+        val repository = CompanionProactiveSettingsRepository.get(appContext)
+        val next = repository.get().copy(
+            quietStartHour = startHour.coerceIn(0, 23),
+            quietEndHour = endHour.coerceIn(0, 23),
+        )
+        repository.save(next)
+        CompanionContactAlarmScheduler.sync(appContext)
+        relationshipState = relationshipState.copy(
+            quietStartHour = next.quietStartHour,
+            quietEndHour = next.quietEndHour,
             notice = null,
         )
     }
@@ -268,6 +306,21 @@ internal class CompanionRelationshipStore(
         if (month !in 1..12 || day !in 1..31) return null
         return month to day
     }
+
+    private fun skipReasonLabel(reason: String): String = appContext.getString(
+        when (reason) {
+            "disabled" -> R.string.companion_contact_gate_disabled
+            "sleeping" -> R.string.companion_contact_gate_sleeping
+            "wake_grace" -> R.string.companion_contact_gate_wake_grace
+            "quiet_hours" -> R.string.companion_contact_gate_quiet_hours
+            "cooldown" -> R.string.companion_contact_gate_cooldown
+            "budget" -> R.string.companion_contact_gate_budget
+            "no_candidate" -> R.string.companion_contact_gate_no_candidate
+            "self_check" -> R.string.companion_contact_gate_self_check
+            "notifications_unavailable", "delivery_unavailable" -> R.string.companion_contact_gate_delivery
+            else -> R.string.companion_contact_gate_other
+        },
+    )
 
     private suspend fun resolveOwner(): OwnerLabel {
         val conversationId = currentConversationId()

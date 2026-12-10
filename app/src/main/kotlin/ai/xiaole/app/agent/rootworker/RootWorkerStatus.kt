@@ -25,6 +25,32 @@ internal data class RootWorkerStatus(
     val lastTransitionAt: Long = 0L,
 )
 
+internal fun expectedRootWorkerProtocolVersion(): Int = RootWorkerContract.CURRENT_PROTOCOL_VERSION
+
+internal fun rootWorkerStatusSnapshot(
+    rootGranted: Boolean,
+    protocolVersion: Int?,
+    nowElapsedRealtimeMs: Long = 0L,
+): RootWorkerStatus? {
+    if (!rootGranted) return null
+    protocolVersion ?: return RootWorkerStatus(
+            state = RootWorkerConnectionState.UNAVAILABLE,
+            reasonCode = RootWorkerReasonCodes.WORKER_UNAVAILABLE,
+        )
+    return workerStatusAfterHandshake(
+        expectedProtocolVersion = expectedRootWorkerProtocolVersion(),
+        workerProtocolVersion = protocolVersion,
+        nowElapsedRealtimeMs = nowElapsedRealtimeMs,
+    )
+}
+
+internal fun rootWorkerStatusFromHealth(rootGranted: Boolean, health: android.os.Bundle?): RootWorkerStatus? =
+    rootWorkerStatusSnapshot(
+        rootGranted = rootGranted,
+        protocolVersion = health?.takeIf { it.containsKey("protocol_version") }?.getInt("protocol_version"),
+        nowElapsedRealtimeMs = android.os.SystemClock.elapsedRealtime(),
+    )
+
 internal fun workerStatusAfterHandshake(
     expectedProtocolVersion: Int,
     workerProtocolVersion: Int?,

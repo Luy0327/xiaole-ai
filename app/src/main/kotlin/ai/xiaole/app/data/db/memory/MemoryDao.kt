@@ -32,6 +32,12 @@ internal interface MemoryDao {
     @Query("SELECT * FROM memory_sources WHERE owner_key = :ownerKey AND source_type = :sourceType AND superseded_at IS NULL ORDER BY captured_at DESC, source_id LIMIT :limit")
     suspend fun recentExternalSources(ownerKey: String, sourceType: String, limit: Int): List<MemorySourceEntity>
 
+    @Query("SELECT * FROM memory_sources WHERE owner_key = :ownerKey AND source_type = 'companion_event' AND superseded_at IS NULL ORDER BY occurred_at DESC, captured_at DESC LIMIT :limit")
+    suspend fun recentCompanionEvents(ownerKey: String, limit: Int): List<MemorySourceEntity>
+
+    @Query("SELECT * FROM memory_sources WHERE owner_key = :ownerKey AND source_type = 'companion_event' AND superseded_at IS NULL")
+    suspend fun companionEvents(ownerKey: String): List<MemorySourceEntity>
+
     @Query("SELECT * FROM memory_sources WHERE owner_key = :ownerKey AND source_type = :sourceType AND superseded_at IS NULL AND extracted_at IS NULL ORDER BY captured_at, source_id LIMIT :limit")
     suspend fun pendingExternalSources(ownerKey: String, sourceType: String, limit: Int): List<MemorySourceEntity>
 

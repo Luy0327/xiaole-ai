@@ -124,14 +124,25 @@ internal fun buildToolsState(context: Context): AgentToolsUiState =
                 ),
             ),
             ToolGroupUi(
+                id = "skills_github",
+                title = context.getString(R.string.tools_group_skills_github),
+                tools = listOf(
+                    ToolItemUi("skills_list_curated", context.getString(R.string.tool_skills_list_curated), context.getString(R.string.tool_skills_list_curated_description)),
+                    ToolItemUi("skills_inspect_github", context.getString(R.string.tool_skills_inspect_github), context.getString(R.string.tool_skills_inspect_github_description)),
+                    ToolItemUi("skills_install_from_github", context.getString(R.string.tool_skills_install_from_github), context.getString(R.string.tool_skills_install_from_github_description)),
+                ),
+            ),
+            ToolGroupUi(
                 id = "memory",
                 title = context.getString(R.string.state_memory_b55ff5),
                 tools = listOf(
                     ToolItemUi("memory_get", context.getString(R.string.tool_ui_read_memory_979135), context.getString(R.string.tool_ui_paged_to_read_or_retrieve_long_term_memory_in_me_88afc4)),
                     ToolItemUi("memory_write", context.getString(R.string.tool_ui_organize_memory_2b08eb), context.getString(R.string.tool_ui_partially_update_append_or_clear_long_term_memor_c1bab6)),
                     ToolItemUi("memory_search", context.getString(R.string.tool_memory_search), context.getString(R.string.tool_memory_search_description)),
+                    ToolItemUi("memory_navigate", context.getString(R.string.tool_memory_navigate), context.getString(R.string.tool_memory_navigate_description)),
                     ToolItemUi("memory_source", context.getString(R.string.tool_memory_source), context.getString(R.string.tool_memory_source_description)),
                     ToolItemUi("memory_remember", context.getString(R.string.tool_memory_remember), context.getString(R.string.tool_memory_remember_description)),
+                    ToolItemUi("memory_note", context.getString(R.string.tool_memory_note), context.getString(R.string.tool_memory_note_description)),
                     ToolItemUi("memory_forget", context.getString(R.string.tool_memory_forget), context.getString(R.string.tool_memory_forget_description)),
                     ToolItemUi("character_memory_get", context.getString(R.string.ui_misc_tool_character_memory_get), context.getString(R.string.ui_misc_tool_character_memory_get_desc)),
                     ToolItemUi("character_memory_write", context.getString(R.string.ui_misc_tool_character_memory_write), context.getString(R.string.ui_misc_tool_character_memory_write_desc)),

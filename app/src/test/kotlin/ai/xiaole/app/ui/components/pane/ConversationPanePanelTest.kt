@@ -122,6 +122,7 @@ class ConversationPanePanelTest {
         var selectedConversation: String? = null
         var modelsClicks = 0
         var charactersClicks = 0
+        var companionClicks = 0
         var toolsClicks = 0
         var skillsClicks = 0
         var permissionsClicks = 0
@@ -152,6 +153,7 @@ class ConversationPanePanelTest {
                         onOpenCapabilities = { toolsClicks++ },
                         onOpenSkills = { skillsClicks++ },
                         onOpenCharacters = { charactersClicks++ },
+                        onOpenCompanion = { companionClicks++ },
                         onOpenPermissions = { permissionsClicks++ },
                         activeModelLabel = "claude-sonnet-4",
                         hasPermissionAttention = hasPermissionAttention,
@@ -183,6 +185,7 @@ class ConversationPanePanelTest {
             clickByLabel(activity, activity.getString(R.string.action_new_conversation))
             clickByLabel(activity, activity.getString(R.string.conversation_dock_models))
             clickByLabel(activity, activity.getString(R.string.conversation_dock_characters))
+            clickByLabel(activity, activity.getString(R.string.conversation_dock_companion))
             clickByLabel(activity, activity.getString(R.string.ui2_capability_title))
             clickByLabel(activity, activity.getString(R.string.route_skills))
             clickByLabel(activity, activity.getString(R.string.conversation_permission_attention))
@@ -192,6 +195,7 @@ class ConversationPanePanelTest {
             assertEquals(1, newChatCount)
             assertEquals(1, modelsClicks)
             assertEquals(1, charactersClicks)
+            assertEquals(1, companionClicks)
             assertEquals(1, toolsClicks)
             assertEquals(1, skillsClicks)
             assertEquals(1, permissionsClicks)
@@ -232,6 +236,7 @@ class ConversationPanePanelTest {
             clickByLabel(activity, activity.getString(R.string.action_new_conversation))
             clickByLabel(activity, activity.getString(R.string.conversation_dock_models))
             clickByLabel(activity, activity.getString(R.string.conversation_dock_characters))
+            clickByLabel(activity, activity.getString(R.string.conversation_dock_companion))
             clickByLabel(activity, activity.getString(R.string.ui2_capability_title))
             clickByLabel(activity, activity.getString(R.string.route_skills))
             clickByLabel(activity, activity.getString(R.string.route_permissions))
@@ -239,6 +244,7 @@ class ConversationPanePanelTest {
             assertEquals(2, newChatCount)
             assertEquals(2, modelsClicks)
             assertEquals(2, charactersClicks)
+            assertEquals(2, companionClicks)
             assertEquals(2, toolsClicks)
             assertEquals(2, skillsClicks)
             assertEquals(2, permissionsClicks)

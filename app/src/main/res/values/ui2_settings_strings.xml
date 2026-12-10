@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="ui2_settings_model_and_extensions">Models &amp; extensions</string>
+    <string name="ui2_settings_capabilities_and_tools">Capabilities &amp; tools</string>
+    <string name="ui2_settings_tasks_and_automation">Tasks &amp; automation</string>
+    <string name="ui2_settings_appearance_and_voice">Appearance &amp; voice</string>
+    <string name="ui2_settings_system_assistant">System assistant &amp; gestures</string>
+    <string name="ui2_settings_permissions">Permissions &amp; enhancements</string>
+    <string name="ui2_settings_data_and_about">Data &amp; about</string>
+    <string name="ui2_settings_system_diagnostics">System status &amp; diagnostics</string>
+    <string name="ui2_diagnostics_permissions">Permissions &amp; accessibility</string>
+    <string name="ui2_diagnostics_root_worker">Root &amp; worker</string>
+    <string name="ui2_diagnostics_app">Application</string>
+    <string name="ui2_diagnostics_refresh">Refresh status</string>
+    <string name="ui2_diagnostics_ready">Ready</string>
+    <string name="ui2_diagnostics_missing">Needs authorization</string>
+    <string name="ui2_diagnostics_warning">Needs attention</string>
+    <string name="ui2_diagnostics_disabled">Disabled</string>
+    <string name="ui2_diagnostics_checking">Checking</string>
+    <string name="ui2_diagnostics_unknown">Unknown</string>
+    <string name="ui2_diagnostics_worker_unknown">Worker connection status is not available in the app process.</string>
+    <string name="ui2_diagnostics_protocol_versions">Worker / expected protocol: %1$d / %2$d</string>
+    <string name="ui2_diagnostics_root">Root access</string>
+    <string name="ui2_diagnostics_root_granted">Root access granted</string>
+    <string name="ui2_diagnostics_root_denied">Root access denied</string>
+    <string name="ui2_diagnostics_root_unavailable">Root access unavailable</string>
+    <string name="ui2_diagnostics_root_timed_out">Root check timed out</string>
+    <string name="ui2_diagnostics_worker_starting">Worker starting</string>
+    <string name="ui2_diagnostics_worker_ready">Worker ready</string>
+    <string name="ui2_diagnostics_worker_title">Root worker</string>
+    <string name="ui2_diagnostics_worker_incompatible">Worker protocol is incompatible</string>
+    <string name="ui2_companion_overview">Companion overview</string>
+    <string name="ui2_companion_overview_life_summary">Plans: %1$d · diary: %2$s</string>
+    <string name="ui2_companion_overview_relationship_summary">%1$s · anniversaries: %2$d</string>
+    <string name="ui2_companion_overview_people_summary">Remembered people: %1$d</string>
+    <string name="ui2_companion_overview_unavailable">Summary unavailable until this section is loaded.</string>
+</resources>

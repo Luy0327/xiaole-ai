@@ -46,6 +46,7 @@ private val capabilityGoals: Map<String, Set<String>> = mapOf(
     "personal_data" to setOf("整理照片", "整理文件", "找照片", "查订单", "organize photos", "find files"),
     "file_vision" to setOf("生成图片", "读图片", "generate image", "read image"),
     "memory" to setOf("记事情", "记忆", "remember", "memory"),
+    "skills_github" to setOf("装技能", "找技能", "安装技能", "install skill", "find skills", "github"),
     "terminal" to setOf("终端", "写代码", "跑命令", "root", "terminal", "shell"),
 )
 
@@ -56,6 +57,7 @@ private val advancedGroupIds: Set<String> = setOf(
     "device_direct",
     "terminal",
     "file_vision",
+    "skills_github",
 )
 
 private val rootRequiredGroupIds: Set<String> = setOf("screen", "text", "app", "device_direct", "terminal")

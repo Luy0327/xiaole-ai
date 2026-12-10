@@ -18,6 +18,13 @@ import java.util.UUID
 internal class CreativeProjectRepository(private val rootDirectory: File) {
     constructor(context: Context) : this(File(context.applicationContext.filesDir, ROOT_DIRECTORY))
 
+    fun memoryEvents(owner: MemoryOwnerKey): List<CreativeMemoryEvent> = withOwnerLock(owner) {
+        val projects = readStore(owner).getJSONArray(KEY_PROJECTS)
+        (0 until projects.length()).flatMap { index ->
+            CreativeMemoryEventProjector.all(projects.getJSONObject(index))
+        }
+    }
+
     fun list(owner: MemoryOwnerKey, offset: Int = 0, limit: Int = DEFAULT_PAGE_SIZE): JSONObject =
         withOwnerLock(owner) {
             val projects = readStore(owner).getJSONArray(KEY_PROJECTS)
@@ -211,9 +218,17 @@ internal class CreativeProjectRepository(private val rootDirectory: File) {
                 return@withOwnerLock failure("CHUNK_LIMIT", "项目已达到片段上限，请先整理或创建新项目")
             }
             val now = System.currentTimeMillis()
-            chunks.put(JSONObject().put("text", cleanText).put("created_at", now).put("request_id", cleanRequestId))
+            val nextChars = project.optInt("current_chars") + cleanText.length
+            chunks.put(
+                JSONObject()
+                    .put("text", cleanText)
+                    .put("created_at", now)
+                    .put("request_id", cleanRequestId)
+                    .put("target_chars", project.optInt("target_chars", DEFAULT_TARGET_CHARS))
+                    .put("current_chars", nextChars),
+            )
             requests.put(cleanRequestId, JSONObject().put("fingerprint", bodyFingerprint))
-            project.put("current_chars", project.optInt("current_chars") + cleanText.length)
+            project.put("current_chars", nextChars)
             project.put("version", currentVersion + 1)
             project.put("updated_at", now)
             val saved = writeStore(owner, store)

@@ -13,10 +13,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -26,6 +31,7 @@ import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.PageScaffold
 import ai.xiaole.app.ui.model.CompanionLifeAction
 import ai.xiaole.app.ui.model.CompanionLifeUiState
+import ai.xiaole.app.ui.model.CompanionJournalEntryUi
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -62,6 +68,18 @@ internal fun CompanionLifeScreen(
                     title = stringResource(R.string.companion_life_dream),
                     content = state.dream,
                     empty = "",
+                )
+            }
+            if (state.diaryHistory.isNotEmpty()) {
+                JournalHistoryCard(
+                    title = stringResource(R.string.companion_life_diary_history),
+                    entries = state.diaryHistory,
+                )
+            }
+            if (state.dreamHistory.isNotEmpty()) {
+                JournalHistoryCard(
+                    title = stringResource(R.string.companion_life_dream_history),
+                    entries = state.dreamHistory,
                 )
             }
             GrowthCard(state)
@@ -211,6 +229,59 @@ private fun GrowthCard(state: CompanionLifeUiState) {
                         color = colors.onSurfaceVariantSummary,
                         modifier = Modifier.padding(top = 4.dp),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JournalHistoryCard(
+    title: String,
+    entries: List<CompanionJournalEntryUi>,
+) {
+    val colors = MiuixTheme.colorScheme
+    val locale = java.util.Locale.getDefault()
+    var expandedId by remember(title) { mutableStateOf<String?>(entries.firstOrNull()?.journalId) }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.companion_life_history_hint),
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            entries.forEach { entry ->
+                val date = java.text.SimpleDateFormat("MM-dd HH:mm", locale)
+                    .format(java.util.Date(entry.at))
+                val expanded = expandedId == entry.journalId
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            expandedId = if (expanded) null else entry.journalId
+                        }
+                        .padding(top = 10.dp),
+                ) {
+                    Text(
+                        text = "$date${if (expanded) "  ▾" else "  ▸"}",
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = colors.primary,
+                    )
+                    if (expanded) {
+                        Text(
+                            text = entry.content,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = colors.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
             }
         }

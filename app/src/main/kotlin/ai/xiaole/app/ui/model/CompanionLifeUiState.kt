@@ -10,6 +10,13 @@ data class CompanionLifePlanUi(
 )
 
 @Immutable
+data class CompanionJournalEntryUi(
+    val journalId: String,
+    val content: String,
+    val at: Long,
+)
+
+@Immutable
 data class CompanionLifeUiState(
     val isLoading: Boolean = true,
     val isWritingJournal: Boolean = false,
@@ -21,6 +28,8 @@ data class CompanionLifeUiState(
     val plans: List<CompanionLifePlanUi> = emptyList(),
     val diary: String = "",
     val dream: String = "",
+    val diaryHistory: List<CompanionJournalEntryUi> = emptyList(),
+    val dreamHistory: List<CompanionJournalEntryUi> = emptyList(),
     val growth: List<String> = emptyList(),
     val notice: String? = null,
 )
@@ -50,6 +59,10 @@ data class CompanionRelationshipUiState(
     val draftDate: String = "",
     val proactiveEnabled: Boolean = true,
     val proactiveIntensity: Int = 1,
+    val quietStartHour: Int = 23,
+    val quietEndHour: Int = 7,
+    val dailyBudget: Int = 3,
+    val minIntervalHours: Int = 4,
     val inAppDelivery: Boolean = true,
     val voiceDelivery: Boolean = false,
     val notice: String? = null,

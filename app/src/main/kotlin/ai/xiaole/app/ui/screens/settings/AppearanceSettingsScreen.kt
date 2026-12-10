@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.AppearanceAccentColor
+import ai.xiaole.app.data.model.AppearanceDensity
 import ai.xiaole.app.data.model.AppearanceNightComfort
 import ai.xiaole.app.data.model.AppearancePaletteStyle
 import ai.xiaole.app.data.model.AppearanceSettings
@@ -22,6 +23,7 @@ import ai.xiaole.app.data.model.AppearanceThemeFamily
 import ai.xiaole.app.data.model.AppearanceThemeMode
 import ai.xiaole.app.data.repository.AppearanceSettingsRepository
 import ai.xiaole.app.ui.app.LocalAppearanceSettings
+import ai.xiaole.app.ui.app.LocalUi2Density
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import kotlinx.coroutines.launch
@@ -83,6 +85,11 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         stringResource(R.string.appearance_accent_yellow),
         stringResource(R.string.appearance_accent_green),
         stringResource(R.string.appearance_accent_teal),
+    )
+    val densityOptions = AppearanceDensity.entries
+    val densityLabels = listOf(
+        stringResource(R.string.appearance_density_compact),
+        stringResource(R.string.appearance_density_comfortable),
     )
 
     ScaffoldPage(
@@ -178,12 +185,28 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         }
 
         item(key = "appearance_interface") {
+            val density = LocalUi2Density.current
             SmallTitle(text = stringResource(R.string.appearance_group_interface))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
+                GlassDropdownPreference(
+                    title = stringResource(R.string.appearance_density),
+                    summary = stringResource(
+                        if (density == AppearanceDensity.COMPACT) R.string.appearance_density_compact_summary
+                        else R.string.appearance_density_comfortable_summary,
+                    ),
+                    items = densityLabels,
+                    selectedIndex = densityOptions.indexOf(appearance.density).coerceAtLeast(0),
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onSelectedIndexChange = { index ->
+                        densityOptions.getOrNull(index)?.let { density ->
+                            update { current -> current.copy(density = density) }
+                        }
+                    },
+                )
                 SwitchPreference(
                     title = stringResource(R.string.appearance_swipe_dismiss),
                     checked = appearance.swipeDismissEnabled,

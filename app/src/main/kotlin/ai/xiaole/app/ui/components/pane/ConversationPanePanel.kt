@@ -83,6 +83,7 @@ import top.yukonga.miuix.kmp.icon.glass.Contacts
 import top.yukonga.miuix.kmp.icon.glass.Delete
 import top.yukonga.miuix.kmp.icon.glass.Download
 import top.yukonga.miuix.kmp.icon.glass.Edit
+import top.yukonga.miuix.kmp.icon.glass.FavoriteOutline
 import top.yukonga.miuix.kmp.icon.glass.GridView
 import top.yukonga.miuix.kmp.icon.glass.More
 import top.yukonga.miuix.kmp.icon.glass.Pin
@@ -127,11 +128,11 @@ internal fun ConversationPanePanel(
     onOpenModelProviders: () -> Unit,
     onOpenCapabilities: () -> Unit,
     onOpenSkills: () -> Unit,
-    onOpenScheduledTasks: () -> Unit = {},
     onOpenTaskInbox: () -> Unit = {},
     taskAttentionCount: Int = 0,
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
+    onOpenCompanion: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
@@ -196,9 +197,9 @@ internal fun ConversationPanePanel(
                                         activeModelLabel = activeModelLabel,
                                         onOpenModelProviders = onOpenModelProviders,
                                         onOpenCharacters = onOpenCharacters,
+                                        onOpenCompanion = onOpenCompanion,
                                         onOpenCapabilities = onOpenCapabilities,
                                         onOpenSkills = onOpenSkills,
-                                        onOpenScheduledTasks = onOpenScheduledTasks,
                                         onOpenTaskInbox = onOpenTaskInbox,
                                         taskAttentionCount = taskAttentionCount,
                                     )
@@ -293,9 +294,9 @@ private fun PaneWorkbenchSection(
     activeModelLabel: String?,
     onOpenModelProviders: () -> Unit,
     onOpenCharacters: () -> Unit,
+    onOpenCompanion: () -> Unit,
     onOpenCapabilities: () -> Unit,
     onOpenSkills: () -> Unit,
-    onOpenScheduledTasks: () -> Unit,
     onOpenTaskInbox: () -> Unit,
     taskAttentionCount: Int,
 ) {
@@ -314,6 +315,11 @@ private fun PaneWorkbenchSection(
             onClick = onOpenCharacters,
         ),
         WorkbenchEntry(
+            icon = MiuixIcons.Glass.FavoriteOutline,
+            title = stringResource(R.string.conversation_dock_companion),
+            onClick = onOpenCompanion,
+        ),
+        WorkbenchEntry(
             icon = MiuixIcons.Glass.GridView,
             title = stringResource(R.string.ui2_capability_title),
             onClick = onOpenCapabilities,
@@ -325,16 +331,11 @@ private fun PaneWorkbenchSection(
         ),
         WorkbenchEntry(
             icon = MiuixIcons.Glass.ClockOutline,
-            title = stringResource(R.string.ui2_inbox_title),
+            title = stringResource(R.string.route_tasks),
             trailingValue = taskAttentionCount.takeIf { it > 0 }?.let {
                 stringResource(R.string.ui2_inbox_attention_count, it)
             },
             onClick = onOpenTaskInbox,
-        ),
-        WorkbenchEntry(
-            icon = MiuixIcons.Glass.ClockOutline,
-            title = stringResource(R.string.route_scheduled_tasks),
-            onClick = onOpenScheduledTasks,
         ),
     )
 

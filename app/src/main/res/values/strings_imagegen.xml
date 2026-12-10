@@ -148,6 +148,7 @@
     <string name="imagegen_gallery_nothing_to_clear">No images to clear</string>
     <string name="imagegen_gallery_empty_title">No generated images yet</string>
     <string name="imagegen_gallery_empty_summary">Enable AI image generation and ask Xiaole AI to draw in chat to automatically save images here.</string>
+    <string name="imagegen_gallery_load_failed">Could not load generated images.</string>
     <plurals name="imagegen_gallery_header_summary">
         <item quantity="one">%1$d image · %2$s used (tap to view, save, or share)</item>
         <item quantity="other">%1$d images · %2$s used (tap to view, save, or share)</item>
@@ -231,4 +232,5 @@
     <string name="imagegen_http_error_summary">%1$s request failed (HTTP %2$d): %3$s</string>
     <string name="imagegen_http_error_summary_with_code">%1$s request failed (HTTP %2$d / %3$s): %4$s</string>
     <string name="imagegen_deprecation_gpt_image_1">OpenAI has retired gpt-image-1. Switch to gpt-image-2.6-flare, gpt-image-2.5-flare, or gpt-image-1.5 instead.</string>
+    <string name="imagegen_load_failed">Couldn’t load image generation settings</string>
 </resources>

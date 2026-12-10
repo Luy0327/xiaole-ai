@@ -38,4 +38,7 @@ internal interface CompanionLifeDao {
             "ORDER BY occurred_at DESC LIMIT :limit"
     )
     suspend fun journals(ownerKey: String, kind: String, limit: Int): List<CompanionJournalEntity>
+
+    @Query("SELECT * FROM companion_journal WHERE owner_key = :ownerKey ORDER BY occurred_at ASC")
+    suspend fun journalsForOwner(ownerKey: String): List<CompanionJournalEntity>
 }

@@ -17,6 +17,16 @@
     <string name="ui2_capability_what_it_does">能做什麼</string>
     <string name="ui2_capability_permissions">需要什麼權限</string>
     <string name="ui2_capability_permission_system">系統權限按工具逐項檢查，使用前必須就緒。</string>
+    <string name="ui2_capability_available">目前可用</string>
+    <string name="ui2_capability_root_optional">Root 可啟用更多操作</string>
+    <string name="ui2_capability_accessibility_required">需要無障礙服務</string>
+    <string name="ui2_capability_notification_access_required">需要通知存取權限</string>
+    <string name="ui2_capability_usage_access_required">需要應用程式使用情況存取權限</string>
+    <string name="ui2_capability_location_permission_required">需要定位權限</string>
+    <string name="ui2_capability_calendar_permission_required">需要行事曆權限</string>
+    <string name="ui2_capability_device_unsupported">此裝置不支援</string>
+    <string name="ui2_capability_lsposed_required">需要 Xposed 服務</string>
+    <string name="ui2_capability_needs_check">可用狀態需要檢查</string>
     <string name="ui2_capability_risks">風險說明</string>
     <string name="ui2_capability_risk_advanced">進階工具可修改檔案、系統設定或其他應用程式，請僅在需要時啟用。</string>
     <string name="ui2_capability_risk_common">每個動作仍受工具、系統權限與自主策略約束。</string>

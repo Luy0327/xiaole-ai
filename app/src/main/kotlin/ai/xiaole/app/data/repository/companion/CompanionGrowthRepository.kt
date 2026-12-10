@@ -5,9 +5,13 @@
  */
 package ai.xiaole.app.data.repository.companion
 
+import android.util.Log
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.data.db.XiaoleDatabase
 import ai.xiaole.app.data.db.companion.CompanionLifeEventEntity
+import ai.xiaole.app.data.repository.memory.CompanionMemoryEventRepository
+import ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository
+import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 internal data class CompanionLifeEvent(
@@ -22,6 +26,9 @@ internal data class CompanionLifeEvent(
 internal class CompanionGrowthRepository(
     private val database: XiaoleDatabase,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** 默认不写记忆（fail-closed）；需经用户开关的索引请通过 [get] 构造。 */
+    private val memoryEventIndexer: suspend (MemoryOwnerKey, String, String, String, Long, Int) -> Unit =
+        CompanionMemoryEventRepository.NO_INDEXING,
 ) {
     suspend fun add(
         owner: MemoryOwnerKey,
@@ -50,7 +57,25 @@ internal class CompanionGrowthRepository(
                 occurredAt = event.occurredAt,
             ),
         )
+        indexEventBestEffort(event)
         return event
+    }
+
+    private suspend fun indexEventBestEffort(event: CompanionLifeEvent) {
+        try {
+            memoryEventIndexer(
+                event.owner,
+                event.eventId,
+                event.kind,
+                event.summary,
+                event.occurredAt,
+                event.importance,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w(TAG, "Failed to index companion growth event", failure)
+        }
     }
 
     suspend fun recentByKind(
@@ -92,6 +117,7 @@ internal class CompanionGrowthRepository(
         add(owner, KIND_ANNIVERSARY, "纪念日：${label.take(80)}", importance = 50)
 
     companion object {
+        private const val TAG = "CompanionGrowthRepository"
         const val KIND_PLAN = "plan_completed"
         const val KIND_JOURNAL = "journal"
         const val KIND_ANNIVERSARY = "anniversary"
@@ -100,7 +126,14 @@ internal class CompanionGrowthRepository(
         const val KIND_TOGETHER = "together"
         const val KIND_GAME = "game"
 
-        fun get(context: android.content.Context): CompanionGrowthRepository =
-            CompanionGrowthRepository(XiaoleDatabase.get(context.applicationContext))
+        fun get(context: android.content.Context): CompanionGrowthRepository {
+            val app = context.applicationContext
+            val database = XiaoleDatabase.get(app)
+            val policy = CompanionMemoryPolicyRepository(app)
+            return CompanionGrowthRepository(
+                database = database,
+                memoryEventIndexer = CompanionMemoryEventRepository.indexer(database, policy::allows),
+            )
+        }
     }
 }

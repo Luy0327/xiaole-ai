@@ -1,5 +1,6 @@
 package ai.xiaole.app.ui.screens.voice
 
+import kotlinx.coroutines.Job
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import ai.xiaole.app.R
@@ -45,8 +46,18 @@ internal class SpeechSettingsStore(
     })
     val playback = SpeechPlaybackController(context, scope)
 
+    private var loadJob: Job? = null
+
     init {
-        scope.launch {
+        reload()
+    }
+
+    /** 加载失败后可重试；已加载或正在加载时忽略。 */
+    fun reload() {
+        if (loaded || loadJob?.isActive == true) return
+        message = null
+        messageIsError = false
+        loadJob = scope.launch {
             try {
                 settings = SpeechSettingsRepository.settings()
                 hasProviderDeepSeekKey = SpeechSettingsRepository.deepSeekProviderCredentials() != null

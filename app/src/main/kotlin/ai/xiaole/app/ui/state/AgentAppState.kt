@@ -1,10 +1,11 @@
 package ai.xiaole.app.ui.state
 
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import ai.xiaole.app.agent.model.AgentContextSnapshot
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -1081,7 +1082,7 @@ internal class AgentAppState(
                 throw cancelled
             } catch (_: Throwable) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(appContext, appContext.getString(R.string.state_ui_model_switching_failed_please_try_again_later_4af439), Toast.LENGTH_SHORT).show()
+                    LumenToast.show(appContext, R.string.state_ui_model_switching_failed_please_try_again_later_4af439, ToastKind.Error)
                 }
             } finally {
                 withContext(Dispatchers.Main) {
@@ -1138,9 +1139,9 @@ internal class AgentAppState(
                 if (homeState.roleplayMessages.pendingRewrites.isNotEmpty()) refreshRuntimeResults()
                 if (homeState.modelId != null && providers.enabledModel(homeState.modelId) == null) {
                     modelPickerState.selectedModel?.let { fallback ->
-                        Toast.makeText(appContext, appContext.getString(
+                        LumenToast.show(appContext.getString(
                             R.string.conversation_model_unavailable, fallback.displayName,
-                        ), Toast.LENGTH_SHORT).show()
+                        ), ToastKind.Error)
                     }
                 }
                 persistConversations()
@@ -1152,6 +1153,16 @@ internal class AgentAppState(
             } finally {
                 if (conversationSelectionVersion == selectionVersion) isLoadingConversation = false
             }
+        }
+    }
+
+    /** Selects a conversation for a completed result only when its persisted body can be opened. */
+    suspend fun openConversationForResult(conversationId: String): Boolean {
+        if (withContext(Dispatchers.Main.immediate) { conversationsById[conversationId] == null }) return false
+        if (!ensureConversationLoaded(conversationId)) return false
+        return withContext(Dispatchers.Main.immediate) {
+            selectConversation(conversationId)
+            selectedConversationId == conversationId && conversationsById[conversationId]?.isConversationLoaded == true
         }
     }
 
@@ -1391,10 +1402,10 @@ internal class AgentAppState(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: ConversationBranchUnavailable) {
-                Toast.makeText(appContext, R.string.conversation_branch_unavailable, Toast.LENGTH_LONG).show()
+                LumenToast.show(appContext, R.string.conversation_branch_unavailable, ToastKind.Error)
             } catch (failure: Exception) {
                 AndroidAgentLogger.error("Conversation branch failed: type=${failure.safeLogType()}")
-                Toast.makeText(appContext, R.string.conversation_branch_failed, Toast.LENGTH_LONG).show()
+                LumenToast.show(appContext, R.string.conversation_branch_failed, ToastKind.Error)
             } finally {
                 branchingConversationId = null
             }
@@ -1487,7 +1498,7 @@ internal class AgentAppState(
 
     private fun abortPendingConversationDelete(conversationId: String) {
         if (pendingConversationDeletes.remove(conversationId)) {
-            Toast.makeText(appContext, R.string.conversation_delete_save_failed, Toast.LENGTH_LONG).show()
+            LumenToast.show(appContext, R.string.conversation_delete_save_failed, ToastKind.Error)
         }
     }
 
@@ -1575,11 +1586,7 @@ internal class AgentAppState(
                 if (headState !== homeState) {
                     updateCurrentConversation(headState, updateTimestamp = false)
                 }
-                Toast.makeText(
-                    appContext,
-                    appContext.getString(R.string.chat_queue_steer_images_deferred),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                LumenToast.show(appContext, R.string.chat_queue_steer_images_deferred, ToastKind.Info)
                 return
             }
             val fileReferences = target.pendingFileReferences.map { it.reference }
@@ -1590,11 +1597,7 @@ internal class AgentAppState(
                         (Prefs.isToolEnabled("read_file") || Prefs.isToolEnabled("terminal")),
                 )
             ) {
-                Toast.makeText(
-                    appContext,
-                    appContext.getString(R.string.state_ui_file_path_reference_requires_opening_the_termina_deca4c),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                LumenToast.show(appContext, R.string.state_ui_file_path_reference_requires_opening_the_termina_deca4c, ToastKind.Info)
                 return
             }
             val (nextState, promoted) = AgentMessageQueueReducer.promoteToInterrupt(homeState, id)
@@ -1661,11 +1664,7 @@ internal class AgentAppState(
                     (Prefs.isToolEnabled("read_file") || Prefs.isToolEnabled("terminal")),
             )
         ) {
-            Toast.makeText(
-                appContext,
-                appContext.getString(R.string.state_ui_file_path_reference_requires_opening_the_termina_deca4c),
-                Toast.LENGTH_SHORT,
-            ).show()
+            LumenToast.show(appContext, R.string.state_ui_file_path_reference_requires_opening_the_termina_deca4c, ToastKind.Info)
             return
         }
 
@@ -1682,11 +1681,7 @@ internal class AgentAppState(
                     state = AgentMessageQueueReducer.enqueueAtHead(homeState, queued),
                     updateTimestamp = false,
                 )
-                Toast.makeText(
-                    appContext,
-                    appContext.getString(R.string.chat_queue_steer_images_deferred),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                LumenToast.show(appContext, R.string.chat_queue_steer_images_deferred, ToastKind.Info)
                 return
             }
             updateCurrentConversation(
@@ -1790,11 +1785,7 @@ internal class AgentAppState(
                     (Prefs.isToolEnabled("read_file") || Prefs.isToolEnabled("terminal")),
             )
         ) {
-            Toast.makeText(
-                appContext,
-                appContext.getString(R.string.state_ui_file_path_reference_requires_opening_the_termina_deca4c),
-                Toast.LENGTH_SHORT,
-            ).show()
+            LumenToast.show(appContext, R.string.state_ui_file_path_reference_requires_opening_the_termina_deca4c, ToastKind.Info)
             return
         }
         dispatchMessageToConversation(
@@ -1979,7 +1970,7 @@ internal class AgentAppState(
     private fun revisionBoundary(messageId: String): AgentConversationRevisionReducer.Boundary? =
         AgentConversationRevisionReducer.boundary(homeState, messageId).also { boundary ->
             if (boundary == null && homeState.hasEarlierMessages) {
-                Toast.makeText(appContext, R.string.conversation_load_turn_start, Toast.LENGTH_SHORT).show()
+                LumenToast.show(appContext, R.string.conversation_load_turn_start, ToastKind.Info)
             }
         }
 
@@ -2315,11 +2306,7 @@ internal class AgentAppState(
     }
 
     private fun showCompactedRevisionNotice() {
-        Toast.makeText(
-            appContext,
-            appContext.getString(R.string.state_ui_the_earlier_context_has_been_compressed_and_will_cf6c86),
-            Toast.LENGTH_LONG,
-        ).show()
+        LumenToast.show(appContext, R.string.state_ui_the_earlier_context_has_been_compressed_and_will_cf6c86, ToastKind.Info)
     }
 
     fun attachImage(uri: String) = attachmentController.attachImage(uri)

@@ -76,4 +76,18 @@ internal object AgentToolCatalog {
                 }
             }
         }
+
+    const val SKILL_LIST_CURATED = "skills_list_curated"
+    const val SKILL_INSPECT_GITHUB = "skills_inspect_github"
+    const val SKILL_INSTALL_FROM_GITHUB = "skills_install_from_github"
+
+    /** GitHub 技能发现：任一发现工具未被单工具开关禁用即暴露发现工具组（组内再由禁用集合逐个过滤）。 */
+    fun gitHubSkillDiscoveryEnabled(disabledTools: Set<String>): Boolean =
+        Prefs.isToolEnabledInSet(SKILL_LIST_CURATED, disabledTools) ||
+            Prefs.isToolEnabledInSet(SKILL_INSPECT_GITHUB, disabledTools)
+
+    /** GitHub 技能安装：安装路径必须来自 inspect，因此要求安装与查看两个开关同时开启。 */
+    fun gitHubSkillInstallEnabled(disabledTools: Set<String>): Boolean =
+        Prefs.isToolEnabledInSet(SKILL_INSTALL_FROM_GITHUB, disabledTools) &&
+            Prefs.isToolEnabledInSet(SKILL_INSPECT_GITHUB, disabledTools)
 }

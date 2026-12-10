@@ -20,8 +20,13 @@ import ai.xiaole.app.data.model.AppearancePaletteStyle
 import ai.xiaole.app.data.model.AppearanceSettings
 import ai.xiaole.app.data.model.AppearanceThemeFamily
 import ai.xiaole.app.data.model.AppearanceThemeMode
+import ai.xiaole.app.data.model.AppearanceDensity
 import ai.xiaole.app.ui.components.DemandSceneBackdrop
 import ai.xiaole.app.ui.components.TopLayerHost
+import ai.xiaole.app.ui.design.DynamicToastHost
+import ai.xiaole.app.ui.design.LocalMotionLevel
+import ai.xiaole.app.ui.design.MotionLevel
+import ai.xiaole.app.ui.design.rememberSystemMotionLevel
 import ai.xiaole.app.ui.components.TopLayerState
 import ai.xiaole.app.ui.components.captureGlassBackdrop
 import ai.xiaole.app.ui.components.rememberGlassBackdrop
@@ -130,7 +135,9 @@ fun AgentAppTheme(
             CompositionLocalProvider(
                 LocalContentColor provides themedColors.onBackground,
                 LocalAppearanceSettings provides appearance,
+                LocalUi2Density provides appearance.density,
                 LocalUi2ColorTokens provides tokens,
+                LocalMotionLevel provides rememberSystemMotionLevel(MotionLevel.Full),
             ) {
                 if (provideGlassHost) {
                     val surfaceColor = themedColors.surface
@@ -187,6 +194,7 @@ fun AgentAppTheme(
                                     state = topLayer,
                                     onActiveOverlayChanged = { hasActiveTopLayerOverlay = it },
                                 )
+                                DynamicToastHost()
                             }
                         }
                     }

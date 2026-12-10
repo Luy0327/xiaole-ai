@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +98,53 @@ class MemoryRecallServiceTest {
 
         assertEquals(listOf("角色的北京偏好"), characterResult.relevant.map { it.text })
         assertEquals(emptyList<Any>(), wrongOwnerResult.relevant)
+    }
+
+    @Test
+    fun routedRecallReturnsExplainableTraceWithoutInjectingTraceMetadata(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "我和小明的关系是朋友")
+        repository.write(
+            MemoryWriteRequest(
+                owner = MemoryOwnerKey.Assistant,
+                subject = "user",
+                predicate = "relationship",
+                objectText = "朋友",
+                representation = "我和小明的关系是朋友",
+                confidence = 0.9,
+                sourceIds = listOf(sourceIds.getValue("m1")),
+                memoryKind = "experience",
+                dimension = "relationship_change",
+            ),
+        )
+
+        val result = recall.recall("c1", MemoryOwnerKey.Assistant, "我和小明的关系")
+        val prompt = StructuredMemoryPrompt.build(MemoryOwnerKey.Assistant, writable = true, recall = result)
+
+        assertEquals(MemoryQueryIntent.RELATIONSHIP, result.trace.intent)
+        assertEquals(MemoryLayer.RELATIONSHIP, result.trace.orderedLayers.first())
+        assertEquals(MemoryLayer.RELATIONSHIP, result.trace.selected.single().layer)
+        assertTrue((prompt.systemBlock + prompt.userMessageBlock).contains("我和小明的关系是朋友"))
+        assertTrue(!(prompt.systemBlock + prompt.userMessageBlock).contains("RELATIONSHIP"))
+    }
+
+    @Test
+    fun ownerSearchUsesOnlyTheRequestedRoleAndDoesNotNeedAConversation(): Unit = runBlocking(Dispatchers.IO) {
+        val assistantSources = seedConversation("c1", "a1" to "喜欢上海")
+        writeFact(assistantSources.getValue("a1"), "用户喜欢上海的生煎")
+        val characterSources = seedConversation(
+            "c2",
+            "c1" to "角色会话",
+            roleplayJson = """{"characterId":"char-1"}""",
+        )
+        writeFact(
+            characterSources.getValue("c1"),
+            "角色喜欢北京的烤鸭",
+            owner = MemoryOwnerKey.character("char-1"),
+        )
+
+        val result = recall.recallOwner(MemoryOwnerKey.character("char-1"), "喜欢")
+
+        assertEquals(listOf("角色喜欢北京的烤鸭"), result.relevant.map { it.text })
     }
 
     @Test

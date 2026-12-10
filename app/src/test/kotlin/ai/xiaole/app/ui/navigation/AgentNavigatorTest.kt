@@ -42,12 +42,12 @@ class AgentNavigatorTest {
 
     @Test
     fun replacingChildOrReturningToChatPreservesTheRoot() {
-        val stack = navBackStackOf(AppRoute.Chat, AppRoute.TaskInbox, AppRoute.ScheduledTaskEditor())
+        val stack = navBackStackOf(AppRoute.Chat, AppRoute.Tasks(), AppRoute.ScheduledTaskEditor())
         val navigator = AgentNavigator(stack)
         val detail = AppRoute.TaskDetail("scheduled_task", "task-2")
 
         navigator.replace(detail)
-        assertEquals(listOf(AppRoute.Chat, AppRoute.TaskInbox, detail), stack.toList())
+        assertEquals(listOf(AppRoute.Chat, AppRoute.Tasks(), detail), stack.toList())
         navigator.popToChat()
         assertEquals(listOf(AppRoute.Chat), stack.toList())
     }

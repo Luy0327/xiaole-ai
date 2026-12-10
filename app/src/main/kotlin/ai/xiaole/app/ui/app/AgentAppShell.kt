@@ -75,7 +75,6 @@ import top.yukonga.miuix.kmp.icon.glass.More
 import top.yukonga.miuix.kmp.icon.glass.NewMessage
 import top.yukonga.miuix.kmp.icon.glass.SettingsFill
 import ai.xiaole.app.ui.navigation.AppRoute.Capabilities
-import ai.xiaole.app.ui.navigation.AppRoute.TaskInbox
 import top.yukonga.miuix.kmp.icon.glass.Sidebar
 import top.yukonga.miuix.kmp.icon.glass.VolumeOff
 import top.yukonga.miuix.kmp.icon.glass.VolumeUp
@@ -112,11 +111,11 @@ internal fun AgentAppShell(
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onOpenCapabilities: () -> Unit,
     onOpenSkills: () -> Unit,
-    onOpenScheduledTasks: () -> Unit = {},
     onOpenTaskInbox: () -> Unit,
     taskAttentionCount: Int,
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
+    onOpenCompanion: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenModelProviders: () -> Unit,
     modifier: Modifier = Modifier,
@@ -196,10 +195,10 @@ internal fun AgentAppShell(
                 onOpenModelProviders = onOpenModelProviders,
                 onOpenCapabilities = onOpenCapabilities,
                 onOpenSkills = onOpenSkills,
-                onOpenScheduledTasks = onOpenScheduledTasks,
                 onOpenTaskInbox = onOpenTaskInbox,
                 taskAttentionCount = taskAttentionCount,
                 onOpenCharacters = onOpenCharacters,
+                onOpenCompanion = onOpenCompanion,
                 onOpenPermissions = onOpenPermissions,
                 activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
                 hasPermissionAttention = hasPermissionAttention,
@@ -474,38 +473,32 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     null -> stringResource(R.string.app_name)
     AppRoute.Chat -> ""
     AppRoute.Autonomy -> stringResource(R.string.ui2_autonomy_title)
-    TaskInbox -> stringResource(R.string.ui2_inbox_title)
+    is AppRoute.Tasks -> stringResource(R.string.route_tasks)
     Capabilities -> stringResource(R.string.ui2_capability_title)
     AppRoute.Terminal -> stringResource(R.string.route_terminal)
     AppRoute.WebToolsSettings -> stringResource(R.string.web_tools_settings_title)
     AppRoute.ImageGenSettings -> stringResource(R.string.image_gen_settings_title)
     AppRoute.ImageGenGallery -> stringResource(R.string.image_gen_gallery_title)
     AppRoute.Skills -> stringResource(R.string.route_skills)
-    AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
     is AppRoute.CapabilityDetail -> stringResource(R.string.ui2_capability_detail_title)
-    is AppRoute.DecisionDetail -> stringResource(R.string.ui2_decision_detail_title)
     is AppRoute.TaskDetail -> stringResource(R.string.route_scheduled_task_detail)
     is AppRoute.ScheduledTaskEditor -> stringResource(
         if (route.taskId.isNullOrBlank()) R.string.route_scheduled_task_new else R.string.route_scheduled_task_edit,
     )
     AppRoute.Subagents -> stringResource(R.string.ui_misc_route_subagents)
-    AppRoute.ConversationTitleSettings -> stringResource(R.string.conversation_title_settings_title)
-    AppRoute.AssistantOverlaySettings -> stringResource(R.string.assistant_overlay_settings_title)
+    AppRoute.ModelAssignment -> stringResource(R.string.model_assignment_title)
     AppRoute.Characters -> stringResource(R.string.conversation_dock_characters)
     is AppRoute.CharacterDetail -> stringResource(R.string.ui_misc_route_character_detail)
     is AppRoute.CharacterEditor -> stringResource(R.string.ui_misc_route_character_editor)
     AppRoute.CharacterPersona -> stringResource(R.string.ui_misc_route_character_persona)
     is AppRoute.CharacterMemory -> stringResource(R.string.ui_misc_route_character_memory)
-    AppRoute.Permissions -> stringResource(R.string.route_permissions)
-    AppRoute.SystemEnhance -> stringResource(R.string.route_system_enhancements)
+    AppRoute.SystemHealth -> stringResource(R.string.system_health_title)
     AppRoute.Settings -> stringResource(R.string.route_settings)
     AppRoute.SpeechSettings -> stringResource(R.string.speech_settings_title)
-    AppRoute.SpeechRecognition -> stringResource(R.string.speech_recognition_title)
-    AppRoute.SpeechSynthesis -> stringResource(R.string.speech_synthesis_title)
-    AppRoute.SpeechOss -> stringResource(R.string.speech_oss_title)
     AppRoute.AppearanceSettings -> stringResource(R.string.appearance_title)
     AppRoute.DataBackup -> stringResource(R.string.data_backup_title)
     AppRoute.Memory -> stringResource(R.string.route_memory)
+    AppRoute.CompanionOverview -> stringResource(R.string.ui2_companion_overview)
     AppRoute.CompanionLife -> stringResource(R.string.companion_life_title)
     AppRoute.CompanionRelationships -> stringResource(R.string.companion_relationship_title)
     AppRoute.CompanionPersonMemory -> stringResource(R.string.person_memory_title)

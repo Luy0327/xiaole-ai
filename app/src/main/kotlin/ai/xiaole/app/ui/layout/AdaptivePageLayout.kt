@@ -25,10 +25,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import ai.xiaole.app.ui.app.LocalUi2Density
+import ai.xiaole.app.ui.app.Ui2DensityTable
 import kotlin.math.roundToInt
 
 private val WideScreenMinWidth = 600.dp
-private val MaxPageContentWidth = 800.dp
 private const val FLOATING_BOTTOM_CORNER_LIFT_RATIO = 0.42f
 private val FloatingBottomMinTotalPadding = 12.dp
 private val FloatingBottomMaxCornerTotalPadding = 26.dp
@@ -52,11 +53,12 @@ fun WidePageContent(
     content: @Composable (sidePadding: Dp) -> Unit,
 ) {
     val isWideScreen = rememberIsWideScreen()
+    val densityTokens = Ui2DensityTable.of(LocalUi2Density.current)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val sidePadding = if (isWideScreen) {
-            ((maxWidth - MaxPageContentWidth) / 2).coerceAtLeast(0.dp)
+            ((maxWidth - densityTokens.maxPageContentWidth).takeIf { it > 0.dp }?.div(2) ?: 0.dp)
         } else {
-            0.dp
+            densityTokens.pageMargin / 2
         }
         content(sidePadding)
     }

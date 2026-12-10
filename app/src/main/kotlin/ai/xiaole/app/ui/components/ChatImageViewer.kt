@@ -1,5 +1,7 @@
 package ai.xiaole.app.ui.components
 
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -66,7 +68,6 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import ai.xiaole.app.R
 import kotlin.math.abs
 import kotlinx.coroutines.launch
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -364,17 +365,9 @@ private fun ChatImageViewerOverlay(
                             saving = false
                             if (result.isSuccess) {
                                 viewerHaptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                Toast.makeText(
-                                    viewerContext,
-                                    viewerResources.getString(R.string.ui_misc_image_saved_gallery),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                                LumenToast.show(viewerContext, R.string.ui_misc_image_saved_gallery, ToastKind.Info)
                             } else {
-                                Toast.makeText(
-                                    viewerContext,
-                                    viewerResources.getString(R.string.ui_misc_save_failed_retry),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                                LumenToast.show(viewerContext, R.string.ui_misc_save_failed_retry, ToastKind.Error)
                             }
                         }
                     },
@@ -388,11 +381,7 @@ private fun ChatImageViewerOverlay(
                                 GeneratedImageStore.shareImage(viewerContext, currentSource)
                             }
                             if (result.isFailure) {
-                                Toast.makeText(
-                                    viewerContext,
-                                    viewerResources.getString(R.string.ui_misc_share_failed),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
+                                LumenToast.show(viewerContext, R.string.ui_misc_share_failed, ToastKind.Error)
                             }
                         }
                     },

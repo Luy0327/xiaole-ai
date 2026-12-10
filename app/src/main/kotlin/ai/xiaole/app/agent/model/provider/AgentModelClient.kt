@@ -174,21 +174,22 @@ internal object AgentModelClient {
         ).length()
         fun toolsFor(capabilities: AgentToolCapabilities): JSONArray {
             if (rewriteReply) return JSONArray()
+            val disabledTools = Prefs.disabledTools()
             val tools = AgentToolCatalog.build(
                 terminalTools = config.terminalTools,
                 browserTools = config.browserTools,
                 deviceDirectTools = config.deviceDirectTools,
                 deviceSensitiveReadTools = config.deviceSensitiveReadTools,
                 deviceSensitiveActionTools = config.deviceSensitiveActionTools,
-                skillGitHubDiscovery = true,
-                skillGitHubInstall = true,
+                skillGitHubDiscovery = AgentToolCatalog.gitHubSkillDiscoveryEnabled(disabledTools),
+                skillGitHubInstall = AgentToolCatalog.gitHubSkillInstallEnabled(disabledTools),
                 memoryTools = memoryContext.enabled,
                 structuredMemoryTools = structuredMemoryTools,
                 companionTools = companionTools,
                 memoryWritable = roleplayContext == null,
                 capabilities = capabilities,
                 localWebSearch = !config.usesHostedWebSearch,
-                disabledTools = Prefs.disabledTools(),
+                disabledTools = disabledTools,
             )
             for (index in 0 until additionalTools.length()) {
                 tools.put(additionalTools.opt(index))

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.components.ChoiceChip
 import ai.xiaole.app.ui.components.PageScaffold
 import ai.xiaole.app.ui.components.TopBarActionButton
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -62,6 +64,7 @@ import ai.xiaole.app.ui.markdown.LazyStaticMarkdown
 import ai.xiaole.app.ui.markdown.MarkdownTone
 import ai.xiaole.app.ui.model.AgentMemoryAction
 import ai.xiaole.app.ui.model.AgentMemoryUiState
+import ai.xiaole.app.ui.model.MemoryScopeUi
 import java.text.NumberFormat
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -118,7 +121,7 @@ internal fun AgentMemoryScreen(
     val auditExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri -> uri?.let { onAction(AgentMemoryAction.ExportAuditTo(it.toString())) } }
-    val canClear = !state.isLoading && !state.isSaving && state.draft.isNotEmpty()
+    val canClear = !state.readOnly && !state.isLoading && !state.isSaving && state.draft.isNotEmpty()
 
     PageScaffold(
         title = stringResource(R.string.ui_memory_b55ff5),
@@ -219,14 +222,20 @@ internal fun AgentMemoryScreen(
                 .imePadding()
                 .navigationBarsPadding(),
         ) {
-            AnimatedVisibility(
-                visible = !imeVisible,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                MemorySettingsGroup(state = state, onAction = onAction)
+            MemoryScopeSelector(
+                state = state,
+                onSelect = { onAction(AgentMemoryAction.SelectScope(it)) },
+            )
+            if (!state.readOnly) {
+                AnimatedVisibility(
+                    visible = !imeVisible,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    MemorySettingsGroup(state = state, onAction = onAction)
+                }
             }
-            if (!imeVisible && state.externalMemoryGroups.isNotEmpty()) {
+            if (state.scope.isAssistant && !imeVisible && state.externalMemoryGroups.isNotEmpty()) {
                 ExternalMemorySourcesCard(
                     state, onAction,
                     onEnable = { sourceToEnable = it },
@@ -234,37 +243,122 @@ internal fun AgentMemoryScreen(
                     onForgetAll = { forgetAdapter = true },
                 )
             }
-            MemoryProposalCard(state = state, onAction = onAction)
-            MemoryAuditCard(
+            if (state.scope.isAssistant) {
+                MemoryProposalCard(state = state, onAction = onAction)
+                MemoryAuditCard(
+                    state = state,
+                    onExport = { auditExportLauncher.launch("xiaole-memory-audit.json") },
+                    onClear = { onAction(AgentMemoryAction.ClearAudit) },
+                )
+            }
+            MemoryWorkbenchCard(
                 state = state,
-                onExport = { auditExportLauncher.launch("xiaole-memory-audit.json") },
-                onClear = { onAction(AgentMemoryAction.ClearAudit) },
-            )
-            StructuredMemorySummaryCard(
-                state = state,
-                onSummarize = { onAction(AgentMemoryAction.Summarize) },
-                onForget = { atomId, revision -> onAction(AgentMemoryAction.ForgetStructuredFact(atomId, revision)) },
                 onAction = onAction,
-                onExport = { exportLauncher.launch("xiaole-memory.json") },
-                onImport = { importLauncher.launch(arrayOf("application/json", "text/*")) },
-                onOpenAllFacts = onOpenAllFacts,
+                onForgetSource = { sourceId ->
+                    sourceToForget = sourceId
+                    forgetAdapter = false
+                },
             )
-            MemoryDocumentCard(
-                state = state,
-                mode = currentMode,
-                onModeChange = { mode = it },
-                onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
-            )
-            MemorySaveBar(
-                state = state,
-                onDiscard = { onAction(AgentMemoryAction.DraftChanged(state.savedContent)) },
-                onSave = { onAction(AgentMemoryAction.Save) },
-            )
+            if (state.scope.isAssistant) {
+                StructuredMemorySummaryCard(
+                    state = state,
+                    onSummarize = { onAction(AgentMemoryAction.Summarize) },
+                    onForget = { atomId, revision -> onAction(AgentMemoryAction.ForgetStructuredFact(atomId, revision)) },
+                    onAction = onAction,
+                    onExport = { exportLauncher.launch("xiaole-memory.json") },
+                    onImport = { importLauncher.launch(arrayOf("application/json", "text/*")) },
+                    onOpenAllFacts = onOpenAllFacts,
+                )
+            } else {
+                CharacterMemoryFactsCard(state)
+            }
+            if (!state.readOnly) {
+                MemoryDocumentCard(
+                    state = state,
+                    mode = currentMode,
+                    onModeChange = { mode = it },
+                    onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+                )
+                MemorySaveBar(
+                    state = state,
+                    onDiscard = { onAction(AgentMemoryAction.DraftChanged(state.savedContent)) },
+                    onSave = { onAction(AgentMemoryAction.Save) },
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             Spacer(Modifier.height(12.dp))
         }
+    }
+}
+
+@Composable
+private fun CharacterMemoryFactsCard(state: AgentMemoryUiState) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.ui_structured_memory_title),
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Medium,
+            )
+            if (state.structuredFactItems.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.ui_structured_memory_empty),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            } else {
+                state.structuredFactItems.take(8).forEach { fact ->
+                    Text(
+                        text = "• ${fact.text}",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemoryScopeSelector(
+    state: AgentMemoryUiState,
+    onSelect: (MemoryScopeUi) -> Unit,
+) {
+    val assistantLabel = stringResource(R.string.memory_scope_assistant)
+    val roleScope = state.availableRoleScope
+    val colors = MiuixTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChip(
+                text = assistantLabel,
+                selected = state.scope.isAssistant,
+                onClick = { onSelect(MemoryScopeUi.Assistant) },
+            )
+            ChoiceChip(
+                text = roleScope?.characterName ?: stringResource(R.string.memory_scope_character),
+                selected = state.scope.isReadOnly,
+                enabled = roleScope != null,
+                onClick = { roleScope?.let(onSelect) },
+            )
+        }
+        Text(
+            text = stringResource(
+                if (state.scope.isReadOnly) R.string.memory_scope_character_read_only
+                else if (roleScope == null) R.string.memory_scope_role_unavailable
+                else R.string.memory_scope_assistant_editable,
+            ),
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurfaceVariantSummary,
+        )
     }
 }
 
@@ -351,6 +445,314 @@ private fun MemorySettingsGroup(
             summary = stringResource(R.string.memory_budget_summary, formatNumber(state.coreBudgetChars)),
         )
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MemoryWorkbenchCard(
+    state: AgentMemoryUiState,
+    onAction: (AgentMemoryAction) -> Unit,
+    onForgetSource: (String) -> Unit,
+) {
+    var searchText by rememberSaveable { mutableStateOf("") }
+    var selectedLayer by rememberSaveable { mutableStateOf("any") }
+    var editingAtomId by rememberSaveable { mutableStateOf<String?>(null) }
+    var correctionText by rememberSaveable { mutableStateOf("") }
+    val colors = MiuixTheme.colorScheme
+    val layers = listOf("any", "fact", "experience", "relationship", "goal", "skill", "note")
+    val filteredTimeline = state.memoryTimeline.filter { item ->
+        (selectedLayer == "any" || item.layer == selectedLayer) &&
+            (searchText.isBlank() || item.content.contains(searchText, ignoreCase = true))
+    }
+    val preview = state.memoryRecallPreview
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 12.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.memory_workbench_domain_intro),
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+            )
+            state.memoryDomainConsents.forEach { consent ->
+                SwitchPreference(
+                    title = memoryDomainTitle(consent.domain),
+                    summary = memoryDomainSummary(consent.domain, consent.retentionDays),
+                    checked = consent.enabled,
+                    enabled = !state.isPolicyUpdating,
+                    onCheckedChange = { onAction(AgentMemoryAction.SetMemoryDomainEnabled(consent.domain, it)) },
+                )
+            }
+            SwitchPreference(
+                title = stringResource(R.string.memory_workbench_routing_enable),
+                summary = stringResource(R.string.memory_workbench_routing_summary),
+                checked = state.layeredRecallEnabled,
+                enabled = !state.isPolicyUpdating,
+                onCheckedChange = { onAction(AgentMemoryAction.ToggleLayeredRecall(it)) },
+            )
+            Text(
+                text = stringResource(R.string.memory_workbench_title),
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurface,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it.take(500) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    singleLine = true,
+                    textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (searchText.isBlank()) {
+                                Text(
+                                    text = stringResource(R.string.memory_workbench_search_hint),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = colors.onSurfaceVariantSummary,
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                )
+                TextButton(
+                    text = stringResource(R.string.memory_workbench_search),
+                    enabled = !state.isMemorySearching && searchText.isNotBlank(),
+                    onClick = { onAction(AgentMemoryAction.SearchMemory(searchText)) },
+                )
+            }
+            if (state.isMemorySearching) {
+                Text(
+                    text = stringResource(R.string.memory_workbench_searching),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+            preview?.let { recall ->
+                val layerText = when (recall.orderedLayers.size) {
+                    0 -> stringResource(R.string.memory_workbench_all_layers)
+                    1 -> memoryLayerLabel(recall.orderedLayers[0])
+                    2 -> memoryLayerLabel(recall.orderedLayers[0]) + " · " + memoryLayerLabel(recall.orderedLayers[1])
+                    else -> memoryLayerLabel(recall.orderedLayers[0]) + " · " +
+                        memoryLayerLabel(recall.orderedLayers[1]) + " · " + memoryLayerLabel(recall.orderedLayers[2])
+                }
+                Text(
+                    text = stringResource(
+                        R.string.memory_workbench_route,
+                        memoryIntentLabel(recall.intent),
+                        layerText,
+                        recall.keywordCandidateCount,
+                        recall.vectorCandidateCount,
+                    ),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+                if (!recall.routingEnabled) {
+                    Text(
+                        text = stringResource(R.string.memory_workbench_shadow_mode),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                    if (recall.comparisonItems.isNotEmpty()) {
+                        Text(
+                            text = stringResource(
+                                R.string.memory_workbench_shadow_preview,
+                                recall.comparisonItems.take(3).joinToString(" · ") { it.text },
+                            ),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.memory_workbench_results),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.primary,
+                )
+                if (recall.items.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.memory_workbench_no_results),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                } else {
+                    recall.items.forEach { item ->
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = item.text,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = colors.onSurface,
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = memoryLayerLabel(item.layer),
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = colors.primary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (!state.readOnly) {
+                                    TextButton(
+                                        text = stringResource(R.string.memory_workbench_correct),
+                                        enabled = !state.isCorrectingMemory,
+                                        onClick = {
+                                            editingAtomId = item.atomId
+                                            correctionText = item.text
+                                        },
+                                    )
+                                    TextButton(
+                                        text = stringResource(R.string.memory_workbench_forget_memory),
+                                        onClick = { onAction(AgentMemoryAction.ForgetStructuredFact(item.atomId, item.revision)) },
+                                    )
+                                }
+                            }
+                            if (editingAtomId == item.atomId) {
+                                BasicTextField(
+                                    value = correctionText,
+                                    onValueChange = { correctionText = it.take(8_192) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp),
+                                    minLines = 2,
+                                    textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
+                                    cursorBrush = SolidColor(colors.primary),
+                                    decorationBox = { innerTextField ->
+                                        Box {
+                                            if (correctionText.isBlank()) {
+                                                Text(
+                                                    text = stringResource(R.string.memory_workbench_correction_hint),
+                                                    style = MiuixTheme.textStyles.footnote1,
+                                                    color = colors.onSurfaceVariantSummary,
+                                                )
+                                            }
+                                            innerTextField()
+                                        }
+                                    },
+                                )
+                                Row {
+                                    TextButton(
+                                        text = stringResource(R.string.memory_workbench_cancel),
+                                        onClick = { editingAtomId = null; correctionText = "" },
+                                    )
+                                    TextButton(
+                                        text = stringResource(R.string.memory_workbench_save),
+                                        enabled = correctionText.isNotBlank() && !state.isCorrectingMemory,
+                                        onClick = {
+                                            onAction(AgentMemoryAction.CorrectStructuredFact(item.atomId, item.revision, correctionText))
+                                            editingAtomId = null
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Text(
+                text = stringResource(R.string.memory_workbench_timeline),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.primary,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                layers.forEach { layer ->
+                    ChoiceChip(
+                        text = if (layer == "any") stringResource(R.string.memory_workbench_all_layers) else memoryLayerLabel(layer),
+                        selected = selectedLayer == layer,
+                        onClick = { selectedLayer = layer },
+                    )
+                }
+            }
+            if (filteredTimeline.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.memory_workbench_timeline_empty),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            } else {
+                filteredTimeline.forEach { item ->
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = memoryLayerLabel(item.layer),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = colors.primary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = item.occurredAt?.let {
+                                    java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))
+                                } ?: stringResource(R.string.memory_workbench_unknown_date),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = colors.onSurfaceVariantSummary,
+                            )
+                            TextButton(
+                                text = stringResource(R.string.memory_workbench_forget_source),
+                                onClick = { onForgetSource(item.sourceId) },
+                            )
+                        }
+                        Text(
+                            text = item.content,
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun memoryDomainTitle(domain: String): String = when (domain) {
+    "life" -> stringResource(R.string.memory_domain_life)
+    "journal" -> stringResource(R.string.memory_domain_journal)
+    "together" -> stringResource(R.string.memory_domain_together)
+    "creative" -> stringResource(R.string.memory_domain_creative)
+    else -> domain
+}
+
+@Composable
+private fun memoryDomainSummary(domain: String, retentionDays: Int): String = when (domain) {
+    "life" -> stringResource(R.string.memory_domain_life_summary, retentionDays)
+    "journal" -> stringResource(R.string.memory_domain_journal_summary, retentionDays)
+    "together" -> stringResource(R.string.memory_domain_together_summary, retentionDays)
+    "creative" -> stringResource(R.string.memory_domain_creative_summary, retentionDays)
+    else -> ""
+}
+
+@Composable
+private fun memoryLayerLabel(layer: String): String = when (layer) {
+    "fact" -> stringResource(R.string.memory_layer_fact)
+    "experience" -> stringResource(R.string.memory_layer_experience)
+    "relationship" -> stringResource(R.string.memory_layer_relationship)
+    "goal" -> stringResource(R.string.memory_layer_goal)
+    "skill" -> stringResource(R.string.memory_layer_skill)
+    "note" -> stringResource(R.string.memory_layer_note)
+    else -> layer
+}
+
+@Composable
+private fun memoryIntentLabel(intent: String): String = when (intent) {
+    "current_state" -> stringResource(R.string.memory_intent_current_state)
+    "relationship" -> stringResource(R.string.memory_intent_relationship)
+    "experience" -> stringResource(R.string.memory_intent_experience)
+    "fact" -> stringResource(R.string.memory_intent_fact)
+    "goal" -> stringResource(R.string.memory_intent_goal)
+    "skill" -> stringResource(R.string.memory_intent_skill)
+    else -> stringResource(R.string.memory_intent_general)
 }
 
 @Composable
@@ -468,12 +870,14 @@ private fun MemoryProposalCard(
                     Row {
                         TextButton(
                             text = stringResource(R.string.memory_proposal_accept),
+                            enabled = !state.readOnly,
                             onClick = { onAction(AgentMemoryAction.AcceptProposal(proposal.proposalId)) },
                             minHeight = 28.dp,
                             insideMargin = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                         )
                         TextButton(
                             text = stringResource(R.string.memory_proposal_reject),
+                            enabled = !state.readOnly,
                             onClick = { onAction(AgentMemoryAction.RejectProposal(proposal.proposalId)) },
                             minHeight = 28.dp,
                             insideMargin = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
@@ -508,7 +912,7 @@ private fun StructuredMemorySummaryCard(
                 fontWeight = FontWeight.Medium,
                 color = colors.onSurface,
             )
-            if (state.isEditingPerson) {
+            if (state.isEditingPerson && !state.readOnly) {
                 EditablePersonRow(
                     label = stringResource(R.string.memory_person_name),
                     value = state.personDraftName,
@@ -585,11 +989,14 @@ private fun StructuredMemorySummaryCard(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                TextButton(
-                    text = stringResource(R.string.memory_person_edit),
-                    onClick = { onAction(AgentMemoryAction.EditPerson) },
-                    minHeight = 30.dp,
-                )
+                if (!state.readOnly) {
+                    TextButton(
+                        text = stringResource(R.string.memory_person_edit),
+                        enabled = !state.isLoading,
+                        onClick = { onAction(AgentMemoryAction.EditPerson) },
+                        minHeight = 30.dp,
+                    )
+                }
             }
             if (state.structuredFacts.isEmpty()) {
                 Text(
@@ -610,19 +1017,30 @@ private fun StructuredMemorySummaryCard(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "• ${fact.text}",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = colors.onSurfaceVariantSummary,
-                            modifier = Modifier.weight(1f).padding(vertical = 1.dp),
-                        )
-                        TextButton(
-                            text = stringResource(R.string.ui_memory_forget_fact),
-                            onClick = { onForget(fact.atomId, fact.revision) },
-                            enabled = !state.isSummarizing,
-                            minHeight = 28.dp,
-                            insideMargin = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "• ${fact.text}",
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = colors.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(vertical = 1.dp),
+                            )
+                            factKindLabel(fact.kind)?.let { label ->
+                                Text(
+                                    text = label,
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = colors.primary,
+                                )
+                            }
+                        }
+                        if (!state.readOnly) {
+                            TextButton(
+                                text = stringResource(R.string.ui_memory_forget_fact),
+                                onClick = { onForget(fact.atomId, fact.revision) },
+                                enabled = !state.isSummarizing && !state.isMaintaining,
+                                minHeight = 28.dp,
+                                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -632,7 +1050,15 @@ private fun StructuredMemorySummaryCard(
                         if (state.isSummarizing) R.string.ui_memory_summarizing else R.string.ui_memory_summarize_now,
                     ),
                     onClick = onSummarize,
-                    enabled = !state.isSummarizing,
+                    enabled = !state.readOnly && !state.isSummarizing,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                TextButton(
+                    text = stringResource(
+                        if (state.isMaintaining) R.string.memory_maintaining else R.string.memory_maintain,
+                    ),
+                    onClick = { onAction(AgentMemoryAction.MaintainMemory) },
+                    enabled = !state.readOnly && !state.isMaintaining,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 TextButton(
@@ -641,12 +1067,14 @@ private fun StructuredMemorySummaryCard(
                     enabled = !state.isLoading,
                     modifier = Modifier.padding(top = 8.dp),
                 )
-                TextButton(
-                    text = stringResource(R.string.memory_import),
-                    onClick = onImport,
-                    enabled = !state.isLoading,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+                if (!state.readOnly) {
+                    TextButton(
+                        text = stringResource(R.string.memory_import),
+                        onClick = onImport,
+                        enabled = !state.isLoading,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
                 TextButton(
                     text = stringResource(R.string.person_memory_open),
                     onClick = onOpenAllFacts,
@@ -906,6 +1334,14 @@ private fun MemorySaveBar(
             )
         }
     }
+}
+
+@Composable
+private fun factKindLabel(kind: String): String? = when (kind) {
+    "note" -> stringResource(R.string.memory_fact_kind_note)
+    "experience" -> stringResource(R.string.memory_fact_kind_experience)
+    "assertion" -> stringResource(R.string.memory_fact_kind_assertion)
+    else -> null
 }
 
 private fun formatBytes(bytes: Int): String = when {

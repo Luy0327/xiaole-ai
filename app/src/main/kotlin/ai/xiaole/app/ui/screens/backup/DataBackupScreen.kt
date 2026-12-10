@@ -1,8 +1,9 @@
 package ai.xiaole.app.ui.screens.backup
 
+import ai.xiaole.app.ui.design.ToastKind
+import ai.xiaole.app.ui.design.LumenToast
 import android.content.Context
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
@@ -52,11 +53,7 @@ internal fun DataBackupScreen(
     fun showFailure(throwable: Throwable) {
         if (throwable is CancellationException) throw throwable
         AndroidAgentLogger.error("Agent backup UI failed: type=${throwable.safeLogType()}\n${throwable.safeStackTrace()}")
-        Toast.makeText(
-            context,
-            throwable.message ?: context.getString(R.string.data_backup_failed),
-            Toast.LENGTH_LONG,
-        ).show()
+        LumenToast.show(throwable.message ?: context.getString(R.string.data_backup_failed), ToastKind.Error)
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -69,15 +66,11 @@ internal fun DataBackupScreen(
                 val output = context.contentResolver.openOutputStream(uri)
                     ?: error(context.getString(R.string.data_backup_file_open_failed))
                 val summary = output.use { onExport(it) }
-                Toast.makeText(
-                    context,
-                    context.getString(
+                LumenToast.show(context.getString(
                         R.string.data_backup_exported,
                         summary.conversationCount,
                         summary.providerCount,
-                    ),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                    ), ToastKind.Info)
             } catch (throwable: Throwable) {
                 showFailure(throwable)
             } finally {
@@ -116,15 +109,11 @@ internal fun DataBackupScreen(
                     val input = context.contentResolver.openInputStream(uri)
                         ?: error(context.getString(R.string.data_backup_file_open_failed))
                     val summary = input.use { onImport(it) }
-                    Toast.makeText(
-                        context,
-                        context.getString(
+                    LumenToast.show(context.getString(
                             R.string.data_backup_imported,
                             summary.conversationCount,
                             summary.providerCount,
-                        ),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                        ), ToastKind.Info)
                 } catch (throwable: Throwable) {
                     showFailure(throwable)
                 } finally {

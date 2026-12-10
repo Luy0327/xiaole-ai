@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="memory_external_title">小布記憶來源</string>
+    <string name="memory_scope_assistant">預設助理</string>
+    <string name="memory_scope_character">目前角色</string>
+    <string name="memory_scope_assistant_editable">管理預設助理的長期記憶。</string>
+    <string name="memory_scope_character_read_only">此處的角色記憶為唯讀；請前往角色詳情頁編輯劇情記憶。</string>
+    <string name="memory_scope_role_unavailable">需要目前角色對話才能查看角色記憶。</string>
     <string name="memory_external_consent">Xiaole 在前景匯入所選類型的資料。讀取需要 Root，加密資料需要 LSPosed 查詢橋接。原文儲存在 Xiaole，並交給目前設定的模型提取待審閱的事實。</string>
     <string name="memory_external_enable">啟用來源</string>
     <string name="memory_external_records">收藏的記憶</string>

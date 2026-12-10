@@ -2,6 +2,11 @@
 <resources>
     <string name="ui2_taskdetail_decision_count">需要你决定 · 共 %1$d 件</string>
     <string name="ui2_taskdetail_review_decision">去处理</string>
+    <string name="ui2_taskdetail_loading">正在加载任务详情…</string>
+    <string name="ui2_taskdetail_result_saved">结果仍保留在原记录中；打开对应会话后才会确认。</string>
+    <string name="ui2_taskdetail_source_unavailable">任务详情暂时不可用。可重试并重新读取来源。</string>
+    <string name="ui2_taskdetail_timeline">运行时间线</string>
+    <string name="ui2_taskdetail_open_conversation">打开原会话查看结果</string>
     <string name="ui2_unknown_title">结果未知，先核对现状</string>
     <string name="ui2_unknown_explanation">最后动作已派发，但外部结果未确认。重跑可能造成重复副作用，请先人工核对；这里不会把人工判断伪装成系统验证。</string>
     <string name="ui2_unknown_last_action">最后已知动作</string>

@@ -10,6 +10,7 @@ import ai.xiaole.app.agent.memory.people.MemoryPersonCard
 import ai.xiaole.app.data.repository.memory.MemoryPersonRepository
 import ai.xiaole.app.data.repository.memory.MemoryRepository
 import ai.xiaole.app.data.repository.memory.MemorySourceRepository
+import ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository
 
 internal object StructuredMemoryRuntime {
     data class RunContext(
@@ -32,7 +33,15 @@ internal object StructuredMemoryRuntime {
         if (conversationId.isBlank()) return disabled
         val repository = MemoryRepository.get(context.applicationContext)
         val sources = MemorySourceRepository.get(context.applicationContext)
-        val result = MemoryRecallService(repository, sources).recall(
+        val policy = CompanionMemoryPolicyRepository(context.applicationContext)
+        val result = MemoryRecallService(
+            repository = repository,
+            sources = sources,
+            routingEnabled = policy::isLayeredRecallEnabled,
+            beforeRecall = { recallOwner ->
+                policy.maintain(recallOwner, sources, repository)
+            },
+        ).recall(
             conversationId = conversationId,
             owner = owner,
             query = query,

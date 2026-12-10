@@ -1,10 +1,10 @@
 package ai.xiaole.app.ui.components
 
 import androidx.compose.ui.text.font.FontWeight
-import ai.xiaole.app.ui.app.Ui2Density
 import ai.xiaole.app.ui.app.Ui2DensityTable
 import ai.xiaole.app.ui.app.Ui2Radius
 import ai.xiaole.app.ui.app.Ui2Spacing
+import ai.xiaole.app.data.model.AppearanceDensity
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -50,24 +50,26 @@ class Ui2TypeAndDensityTest {
 
     @Test
     fun densityTable_isOneValuePerSlot() {
-        val compact = Ui2DensityTable.of(Ui2Density.COMPACT)
+        val compact = Ui2DensityTable.of(AppearanceDensity.COMPACT)
         assertEquals(16f, compact.cardPadding.value, 0.01f)
         assertEquals(8f, compact.cardGap.value, 0.01f)
         assertEquals(16f, compact.pageMargin.value, 0.01f)
         assertEquals(24f, compact.groupGap.value, 0.01f)
         assertEquals(48f, compact.listRowMinHeight.value, 0.01f)
+        assertEquals(720f, compact.maxPageContentWidth.value, 0.01f)
 
-        val comfortable = Ui2DensityTable.of(Ui2Density.COMFORTABLE)
+        val comfortable = Ui2DensityTable.of(AppearanceDensity.COMFORTABLE)
         assertEquals(16f, comfortable.cardPadding.value, 0.01f)
         assertEquals(16f, comfortable.cardGap.value, 0.01f)
         assertEquals(24f, comfortable.pageMargin.value, 0.01f)
         assertEquals(32f, comfortable.groupGap.value, 0.01f)
         assertEquals(56f, comfortable.listRowMinHeight.value, 0.01f)
+        assertEquals(800f, comfortable.maxPageContentWidth.value, 0.01f)
     }
 
     @Test
     fun densitySlots_stayOnEightDpGrid() {
-        for (density in Ui2Density.entries) {
+        for (density in AppearanceDensity.entries) {
             val t = Ui2DensityTable.of(density)
             for ((slot, v) in listOf(
                 "cardPadding" to t.cardPadding,

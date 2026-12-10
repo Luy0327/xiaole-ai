@@ -52,6 +52,24 @@ class AgentAppStateConversationLoadingTest {
     }
 
     @Test
+    fun openingConversationForResultReturnsFalseWhenConversationDoesNotExist() = runBlocking {
+        val state = AgentAppState(context, scope)
+
+        assertFalse(state.openConversationForResult("missing-conversation"))
+        assertEquals(null, state.conversationPaneState.selectedConversationId)
+    }
+
+    @Test
+    fun openingConversationForResultReturnsTrueAfterPersistedBodyLoads() = runBlocking {
+        seed("result-conversation" to conversation("result-conversation"))
+        val state = AgentAppState(context, scope)
+
+        assertTrue(state.openConversationForResult("result-conversation"))
+        assertEquals("result-conversation", state.currentConversationId)
+        assertEquals(3, state.homeState.messages.size)
+    }
+
+    @Test
     fun fastConversationSwitchesKeepTheLastSelectionAndRestoreEveryBody() {
         seed("first" to conversation("first"), "second" to conversation("second"), "third" to conversation("third"))
         val state = AgentAppState(context, scope)

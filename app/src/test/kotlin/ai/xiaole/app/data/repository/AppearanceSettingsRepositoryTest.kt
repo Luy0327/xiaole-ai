@@ -4,7 +4,10 @@ import ai.xiaole.app.XiaoleApp
 import ai.xiaole.app.data.datastore.SettingsDataStore
 import ai.xiaole.app.data.model.AppearanceAccentColor
 import ai.xiaole.app.data.model.AppearanceSettings
+import ai.xiaole.app.data.model.AppearanceNightComfort
+import ai.xiaole.app.data.model.AppearanceThemeFamily
 import ai.xiaole.app.data.model.AppearanceThemeMode
+import ai.xiaole.app.data.model.AppearanceDensity
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -24,6 +27,9 @@ class AppearanceSettingsRepositoryTest {
         val modelId = "model-${UUID.randomUUID()}"
         val appearance = AppearanceSettings(
             themeMode = AppearanceThemeMode.DARK,
+            themeFamily = AppearanceThemeFamily.PROFESSIONAL,
+            nightComfort = AppearanceNightComfort.AUTO,
+            density = AppearanceDensity.COMPACT,
             monetEnabled = true,
             accentColor = AppearanceAccentColor.TEAL,
         )
@@ -60,6 +66,22 @@ class AppearanceSettingsRepositoryTest {
             assertEquals(true, actual.monetEnabled)
             assertEquals(true, actual.pureBlackEnabled)
             assertEquals(false, actual.progressiveBlurEnabled)
+        } finally {
+            AppearanceSettingsRepository.update(before)
+        }
+    }
+
+    @Test
+    fun densityUpdatesArePersistedAndPreserveOtherAppearanceFields() = runBlocking {
+        val before = AppearanceSettingsRepository.settings()
+        try {
+            AppearanceSettingsRepository.update {
+                it.copy(themeFamily = AppearanceThemeFamily.PROFESSIONAL, density = AppearanceDensity.COMPACT)
+            }
+
+            val actual = AppearanceSettingsRepository.settings()
+            assertEquals(AppearanceDensity.COMPACT, actual.density)
+            assertEquals(AppearanceThemeFamily.PROFESSIONAL, actual.themeFamily)
         } finally {
             AppearanceSettingsRepository.update(before)
         }

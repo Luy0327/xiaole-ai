@@ -5,7 +5,10 @@
  */
 package ai.xiaole.app.agent.tool
 
+import ai.xiaole.app.agent.memory.core.MemoryLayer
+import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.agent.memory.core.MemoryOperation
+import ai.xiaole.app.agent.memory.core.MemoryQueryIntent
 import ai.xiaole.app.agent.memory.core.MemoryRecallService
 import ai.xiaole.app.agent.memory.core.MemoryWriteRequest
 import ai.xiaole.app.agent.memory.core.MemoryWriteResult
@@ -18,8 +21,10 @@ internal class StructuredMemoryToolExecutor(
     private val repository: MemoryRepository,
     private val sources: MemorySourceRepository,
     private val contextInfo: StructuredMemoryToolContext,
+    routingEnabled: (MemoryOwnerKey) -> Boolean = { true },
+    beforeRecall: suspend (MemoryOwnerKey) -> Unit = {},
 ) {
-    private val recall = MemoryRecallService(repository, sources)
+    private val recall = MemoryRecallService(repository, sources, routingEnabled = routingEnabled, beforeRecall = beforeRecall)
 
     suspend fun execute(toolName: String, args: JSONObject, operationKey: String = ""): String {
         if (toolName in WRITE_TOOLS && !contextInfo.writable) {
@@ -40,18 +45,28 @@ internal class StructuredMemoryToolExecutor(
         val query = args.optString("query").trim()
         if (query.isEmpty() || query.length > 500) return error("MEMORY_QUERY_INVALID", "查询线索为空或过长")
         val limit = args.optInt("limit", 8).coerceIn(1, 20)
+        val intentValue = args.optString("intent").trim().lowercase()
+        val intent = if (intentValue.isEmpty()) null else MemoryQueryIntent.fromWire(intentValue)
+            ?: return error("MEMORY_INTENT_INVALID", "记忆召回意图无效")
+        val layerFilter = args.optString("layer").trim().lowercase()
+            .takeIf { it.isNotEmpty() && it != "any" }
+            ?.let { value -> MemoryLayer.entries.firstOrNull { it.wireName == value } }
+            ?: if (args.optString("layer").isBlank() || args.optString("layer") == "any") null
+            else return error("MEMORY_LAYER_INVALID", "记忆层级无效")
         // 游标分页需要比单页更大的候选窗口，否则第一页之后就没有内容可翻。
         val result = recall.recall(
             contextInfo.conversationId,
             contextInfo.owner,
             query,
             contextItems = SEARCH_WINDOW,
+            intent = intent,
         )
         val kindFilter = args.optString("kind").trim().lowercase().takeIf { it.isNotEmpty() && it != "any" }
         val cursor = args.optString("cursor").trim().takeIf { it.isNotEmpty() }
         val all = (result.core + result.relevant)
             .distinctBy { it.atomId }
             .filter { kindFilter == null || it.kind == kindFilter }
+            .filter { layerFilter == null || it.layer == layerFilter }
         val windowed = if (cursor == null) {
             all
         } else {
@@ -71,10 +86,22 @@ internal class StructuredMemoryToolExecutor(
                         .put("text", item.text)
                         .put("occurred_at", item.occurredAt ?: JSONObject.NULL)
                         .put("kind", item.kind)
+                        .put("layer", item.layer.wireName)
                         .put("score", item.score))
                 }
             })
             .put("next_cursor", nextCursor ?: JSONObject.NULL)
+            .put("recall_trace", JSONObject()
+                .put("intent", result.trace.intent.wireName)
+                .put("ordered_layers", JSONArray().apply { result.trace.orderedLayers.forEach { put(it.wireName) } })
+                .put("keyword_candidate_count", result.trace.keywordCandidateCount)
+                .put("vector_candidate_count", result.trace.vectorCandidateCount)
+                .put("routing_enabled", result.trace.routingEnabled)
+                .put("comparison_selected", JSONArray().apply {
+                    result.trace.comparisonSelected.forEach { item ->
+                        put(JSONObject().put("atom_id", item.atomId).put("layer", item.layer.wireName).put("score", item.score))
+                    }
+                }))
             .toString()
     }
 

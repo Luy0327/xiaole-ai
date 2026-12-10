@@ -453,6 +453,30 @@ class SubagentTest {
     }
 
     @Test
+    fun updatePlanIsNeverExposedToWildcardExplicitOrDefaultSubagents() {
+        val wildcard = SubagentProfile.resolve(name = "wildcard", customTools = listOf("*"))
+        val explicit = SubagentProfile.resolve(name = "explicit", customTools = listOf("update_plan"))
+        val defaultTools = SubagentProfile.resolve(name = "default-tools")
+        val missingTools = SubagentProfile.resolve(name = "missing-tools", customTools = emptyList())
+
+        listOf(wildcard, explicit, defaultTools, missingTools).forEach { profile ->
+            assertFalse("${profile.name} must not write the parent run plan", profile.isToolAllowed("update_plan"))
+        }
+
+        val fullCatalog = AgentToolCatalog.build(
+            terminalTools = true,
+            browserTools = true,
+            deviceDirectTools = true,
+            deviceSensitiveReadTools = true,
+            deviceSensitiveActionTools = true,
+            memoryTools = true,
+            capabilities = AgentToolCapabilities(rootAvailable = true),
+        )
+        assertFalse("update_plan must not appear in a subagent model tool catalog", "update_plan" in wildcard.filterTools(fullCatalog).toolNames())
+        assertFalse("update_plan must not appear in a subagent model tool catalog", "update_plan" in explicit.filterTools(fullCatalog).toolNames())
+    }
+
+    @Test
     fun customProfileYamlQuotesAndBackslashesRoundTripWithoutDuplication() {
         val tempDir = java.nio.file.Files.createTempDirectory("xiaole-subagent-yaml-test").toFile()
         try {

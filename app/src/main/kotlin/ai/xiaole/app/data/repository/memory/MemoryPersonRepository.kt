@@ -61,12 +61,25 @@ internal class MemoryPersonRepository(
     }
 
     /** 按活跃事实、证据量、时间跨度与纪念日自动刷新分量；手动改过的保持不动。 */
-    suspend fun refreshWeight(owner: MemoryOwnerKey, now: Long = clock()): MemoryPerson? {
-        val person = get(owner) ?: ensureDefault(owner)
+    suspend fun refreshWeight(
+        owner: MemoryOwnerKey,
+        userId: String = "local",
+        now: Long = clock(),
+    ): MemoryPerson? {
+        val person = get(owner, userId) ?: ensureDefault(owner, userId)
         if (person.weightSource == "manual") return person
         val dao = database.memoryDao()
         val atoms = dao.activeAtoms(owner.value)
-        if (atoms.isEmpty()) return person
+        if (atoms.isEmpty()) {
+            if (person.weight == 0) return person
+            return upsert(
+                person.copy(
+                    weight = 0,
+                    weightBand = MemoryWeightCalculator.band(0),
+                    weightSource = "auto",
+                ),
+            )
+        }
         var evidenceCount = 0
         atoms.forEach { evidenceCount += dao.evidenceCount(it.atomId) }
         val firstSeen = atoms.minOf { it.createdAt }
@@ -90,6 +103,23 @@ internal class MemoryPersonRepository(
             ),
         )
     }
+
+    /**
+     * 把分量交还给她自己算：清掉手动标记后按当前事实重算。
+     * 人物面板的「交还」按钮走这里，用户不需要知道内部有 auto/manual 两种来源。
+     */
+    suspend fun returnWeightToAuto(
+        owner: MemoryOwnerKey,
+        userId: String = "local",
+        now: Long = clock(),
+    ): MemoryPerson? {
+        val person = get(owner, userId) ?: ensureDefault(owner, userId)
+        upsert(person.copy(weightSource = "auto"))
+        return refreshWeight(owner, userId, now)
+    }
+
+    suspend fun remove(owner: MemoryOwnerKey, userId: String = "local"): Boolean =
+        database.memoryDao().deletePerson(owner.value, userId) > 0
 
     suspend fun upsert(person: MemoryPerson): MemoryPerson {
         val now = clock()

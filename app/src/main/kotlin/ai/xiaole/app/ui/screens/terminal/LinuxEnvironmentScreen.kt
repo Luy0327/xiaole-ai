@@ -274,7 +274,7 @@ internal fun LinuxEnvironmentScreen(
                 },
                 actionEnabled = busyTarget == null,
                 onAction = {
-                    if (requiresRoot) onNavigate(AppRoute.SystemEnhance)
+                    if (requiresRoot) onNavigate(AppRoute.SystemHealth)
                     else if (selectedBaseReady) installTools() else installBase()
                 },
             )

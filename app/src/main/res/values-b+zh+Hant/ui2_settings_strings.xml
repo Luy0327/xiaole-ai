@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui2_settings_model_and_extensions">模型與擴充功能</string>
+    <string name="ui2_settings_capabilities_and_tools">能力與工具</string>
+    <string name="ui2_settings_tasks_and_automation">任務與自動化</string>
+    <string name="ui2_settings_appearance_and_voice">外觀與語音</string>
+    <string name="ui2_settings_system_assistant">系統助理與手勢</string>
+    <string name="ui2_settings_permissions">權限與增強</string>
+    <string name="ui2_settings_data_and_about">資料與關於</string>
+    <string name="ui2_settings_system_diagnostics">系統狀態與診斷</string>
+    <string name="ui2_diagnostics_permissions">權限與無障礙</string>
+    <string name="ui2_diagnostics_root_worker">Root 與 Worker</string>
+    <string name="ui2_diagnostics_app">應用程式資訊</string>
+    <string name="ui2_diagnostics_refresh">重新整理狀態</string>
+    <string name="ui2_diagnostics_ready">就緒</string>
+    <string name="ui2_diagnostics_missing">需要授權</string>
+    <string name="ui2_diagnostics_warning">需要注意</string>
+    <string name="ui2_diagnostics_disabled">已關閉</string>
+    <string name="ui2_diagnostics_checking">檢查中</string>
+    <string name="ui2_diagnostics_unknown">未知</string>
+    <string name="ui2_diagnostics_worker_unknown">應用程式程序無法確認 Worker 連線狀態。</string>
+    <string name="ui2_diagnostics_protocol_versions">Worker / 預期協議：%1$d / %2$d</string>
+    <string name="ui2_diagnostics_root">Root 授權</string>
+    <string name="ui2_diagnostics_root_granted">Root 已授權</string>
+    <string name="ui2_diagnostics_root_denied">Root 未授權</string>
+    <string name="ui2_diagnostics_root_unavailable">Root 無法使用</string>
+    <string name="ui2_diagnostics_root_timed_out">Root 檢查逾時</string>
+    <string name="ui2_diagnostics_worker_starting">Worker 啟動中</string>
+    <string name="ui2_diagnostics_worker_ready">Worker 就緒</string>
+    <string name="ui2_diagnostics_worker_title">Root Worker</string>
+    <string name="ui2_diagnostics_worker_incompatible">Worker 協議不相容</string>
+    <string name="ui2_companion_overview">陪伴總覽</string>
+    <string name="ui2_companion_overview_life_summary">日程：%1$d 項 · 日記：%2$s</string>
+    <string name="ui2_companion_overview_relationship_summary">%1$s · 紀念日：%2$d 項</string>
+    <string name="ui2_companion_overview_people_summary">記得的人：%1$d 位</string>
+    <string name="ui2_companion_overview_unavailable">此分區尚未載入，暫不顯示摘要。</string>
+</resources>

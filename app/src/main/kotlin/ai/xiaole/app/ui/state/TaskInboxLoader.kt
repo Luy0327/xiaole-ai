@@ -60,10 +60,17 @@ internal suspend fun loadTaskInbox(
 internal fun mergeTaskInboxTasks(tasks: List<TaskInboxTask>): List<TaskInboxTask> {
     val merged = LinkedHashMap<Pair<TaskInboxSource, String>, TaskInboxTask>()
     tasks.forEach { candidate ->
-        val key = candidate.source to candidate.id
+        val sourceId = if (candidate.source == TaskInboxSource.SYSTEM) {
+            candidate.runId ?: candidate.id
+        } else {
+            candidate.id
+        }
+        val key = candidate.source to sourceId
         val current = merged[key]
         if (current == null || candidate.precedence() > current.precedence() ||
-            candidate.precedence() == current.precedence() && candidate.updatedAt > current.updatedAt
+            candidate.precedence() == current.precedence() && candidate.updatedAt > current.updatedAt ||
+            candidate.precedence() == current.precedence() && candidate.updatedAt == current.updatedAt &&
+            candidate.source == TaskInboxSource.CHAT && candidate.lastRunAt > current.lastRunAt
         ) {
             merged[key] = candidate
         }
@@ -72,7 +79,8 @@ internal fun mergeTaskInboxTasks(tasks: List<TaskInboxTask>): List<TaskInboxTask
 }
 
 private fun TaskInboxTask.precedence(): Int = when {
-    lastStatus == ScheduledTaskRunStatus.WAITING_FOR_DECISION -> 4
+    lastStatus == ScheduledTaskRunStatus.WAITING_FOR_DECISION -> 5
+    pendingDecisionId != null -> 4
     acknowledgeRuntimeResult -> 3
     lastStatus == ScheduledTaskRunStatus.RUNNING -> 2
     else -> 1

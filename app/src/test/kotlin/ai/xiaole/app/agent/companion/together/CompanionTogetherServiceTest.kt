@@ -22,9 +22,17 @@ class CompanionTogetherServiceTest {
     private fun service(
         growthRecorder: suspend (MemoryOwnerKey, String, String, Int, Long) -> Unit = { _, _, _, _, _ -> },
         clock: () -> Long = { 1_000L },
+        memoryEventRecorder: suspend (MemoryOwnerKey, String, String, String, Long, Int) -> Unit =
+            { _, _, _, _, _, _ -> },
     ): CompanionTogetherService {
         root.deleteRecursively()
-        return CompanionTogetherService(CompanionTogetherSessionStore(root), growthRecorder, clock) { "session-1" }
+        return CompanionTogetherService(
+            store = CompanionTogetherSessionStore(root),
+            growthRecorder = growthRecorder,
+            clock = clock,
+            idFactory = { "session-1" },
+            memoryEventRecorder = memoryEventRecorder,
+        )
     }
 
     private val scope = CompanionTogetherScope(MemoryOwnerKey.character("character-1"), "conversation-1")
@@ -137,5 +145,51 @@ class CompanionTogetherServiceTest {
         assertEquals("ended", ended.getString("state"))
         assertEquals(2, eventIds.size)
         assertEquals(eventIds[0], eventIds[1])
+    }
+
+    @Test
+    fun endIndexesOnlyAfterGrowthCommitAndIndexFailureDoesNotBlockEnding(): Unit = runBlocking {
+        var growthCommitted = false
+        val indexed = mutableListOf<List<Any>>()
+        val service = service(
+            growthRecorder = { _, _, _, _, _ -> growthCommitted = true },
+            memoryEventRecorder = { owner, id, type, content, occurredAt, importance ->
+                assertTrue(growthCommitted)
+                indexed += listOf(owner, id, type, content, occurredAt, importance)
+                error("memory index unavailable")
+            },
+        )
+        val begun = JSONObject(service.execute(scope, JSONObject().put("action", "begin").put("mode", "work")))
+
+        val ended = JSONObject(service.execute(scope, JSONObject()
+            .put("action", "end")
+            .put("session_id", begun.getString("session_id"))))
+
+        assertEquals("ended", ended.getString("state"))
+        assertEquals(1, indexed.size)
+        assertEquals(scope.owner, indexed.single()[0])
+        assertEquals("together", indexed.single()[2])
+        assertTrue(indexed.single()[3].toString().contains("共同活动记录"))
+    }
+
+    @Test
+    fun repeatedEndRetriesMemoryIndexWithStableEventIdentityAndTime(): Unit = runBlocking {
+        var now = 1_000L
+        val indexed = mutableListOf<Pair<String, Long>>()
+        val service = service(
+            clock = { now++ },
+            memoryEventRecorder = { _, id, _, _, occurredAt, _ ->
+                indexed += id to occurredAt
+                if (indexed.size == 1) error("temporary index failure")
+            },
+        )
+        val begun = JSONObject(service.execute(scope, JSONObject().put("action", "begin").put("mode", "watch")))
+        val endArgs = JSONObject().put("action", "end").put("session_id", begun.getString("session_id"))
+
+        assertEquals("ended", JSONObject(service.execute(scope, endArgs)).getString("state"))
+        service.execute(scope, endArgs)
+
+        assertEquals(2, indexed.size)
+        assertEquals(indexed[0], indexed[1])
     }
 }
