@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="onboarding_skip">跳过</string>
+  <string name="onboarding_step">%1$d / %2$d</string>
+  <string name="onboarding_next">下一步</string>
+  <string name="onboarding_intro_title">我能帮你做这些</string>
+  <string name="onboarding_intro_screen_title">看懂屏幕</string>
+  <string name="onboarding_intro_screen_summary">读取当前界面内容，回答和它有关的问题。</string>
+  <string name="onboarding_intro_act_title">代你操作</string>
+  <string name="onboarding_intro_act_summary">在你允许的范围内点按、输入、执行任务。</string>
+  <string name="onboarding_intro_memory_title">记住你</string>
+  <string name="onboarding_intro_memory_summary">记住偏好和重要的事，下次不用重复说。</string>
+  <string name="onboarding_model_title">先接入一个模型</string>
+  <string name="onboarding_model_body">至少需要一个模型才能开始对话。支持 OpenAI 兼容、Anthropic 和 Gemini。</string>
+  <string name="onboarding_model_action">添加模型</string>
+  <string name="onboarding_later">稍后再说</string>
+  <string name="onboarding_permission_title">看看权限状态</string>
+  <string name="onboarding_permission_body">部分能力需要无障碍、通知等权限。这里只显示状态，不会替你开启，之后也能在设置里查看。</string>
+  <string name="onboarding_permission_action">查看权限</string>
+  <string name="onboarding_enter_home">进入首页</string>
+  <string name="onboarding_replay_title">重看新手引导</string>
+  <string name="onboarding_replay_summary">再看一遍首次启动时的介绍</string>
+</resources>

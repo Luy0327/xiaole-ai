@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="onboarding_skip">Skip</string>
+  <string name="onboarding_step">%1$d / %2$d</string>
+  <string name="onboarding_next">Next</string>
+  <string name="onboarding_intro_title">What I can do</string>
+  <string name="onboarding_intro_screen_title">Understand the screen</string>
+  <string name="onboarding_intro_screen_summary">Read what is on screen and answer questions about it.</string>
+  <string name="onboarding_intro_act_title">Act for you</string>
+  <string name="onboarding_intro_act_summary">Tap, type and run tasks within the limits you allow.</string>
+  <string name="onboarding_intro_memory_title">Remember you</string>
+  <string name="onboarding_intro_memory_summary">Keep your preferences and important details so you do not repeat yourself.</string>
+  <string name="onboarding_model_title">Connect a model first</string>
+  <string name="onboarding_model_body">At least one model is needed before you can chat. OpenAI-compatible, Anthropic and Gemini are supported.</string>
+  <string name="onboarding_model_action">Add a model</string>
+  <string name="onboarding_later">Later</string>
+  <string name="onboarding_permission_title">Check permissions</string>
+  <string name="onboarding_permission_body">Some features need Accessibility, notifications and other permissions. This only shows their status and turns nothing on. You can check again in Settings.</string>
+  <string name="onboarding_permission_action">View permissions</string>
+  <string name="onboarding_enter_home">Go to home</string>
+  <string name="onboarding_replay_title">Replay welcome guide</string>
+  <string name="onboarding_replay_summary">See the first-launch introduction again</string>
+</resources>
