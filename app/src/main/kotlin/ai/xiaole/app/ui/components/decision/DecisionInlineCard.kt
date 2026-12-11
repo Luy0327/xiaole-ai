@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.SettingsTextField
+import ai.xiaole.app.ui.design.Lumen
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -28,10 +29,11 @@ internal fun DecisionInlineCard(
     onShowRationaleAndAlternatives: () -> Unit,
     onModifyInstruction: () -> Unit,
     modifier: Modifier = Modifier,
-    /** 非 null 时在按钮上方显示“可选拒绝理由”输入框；状态由调用方持有，卡片本身保持无状态。 */
+    /** 非 null 时在按钮上方显示”可选拒绝理由”输入框；状态由调用方持有，卡片本身保持无状态。 */
     rejectReason: String? = null,
     onRejectReasonChange: ((String) -> Unit)? = null,
 ) {
+    val lumenIdentity = Lumen.identity
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(decision.actionDescription, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
@@ -80,12 +82,12 @@ internal fun DecisionInlineCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(
                         stringResource(R.string.ui2_decision_rationale_alternatives),
-                        color = MiuixTheme.colorScheme.primary,
+                        color = lumenIdentity.solid,
                         modifier = Modifier.weight(1f).then(Modifier).clickableRole(onShowRationaleAndAlternatives),
                     )
                     Text(
                         stringResource(R.string.ui2_decision_modify_instruction),
-                        color = MiuixTheme.colorScheme.primary,
+                        color = lumenIdentity.solid,
                         modifier = Modifier.weight(1f).then(Modifier).clickableRole(onModifyInstruction),
                     )
                 }
