@@ -79,6 +79,9 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object SystemHealth : AppRoute
 
+    /** 临时：P2 组件预览页（测试用）*/
+    @Serializable
+    data object P2Showcase : AppRoute
 
 
     @Serializable

@@ -81,9 +81,9 @@ import ai.xiaole.app.data.provider.GeminiModelCapabilities
 import ai.xiaole.app.data.repository.ModelRepository
 import ai.xiaole.app.data.repository.catalog.RemoteModelFetcher
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
-import ai.xiaole.app.ui.components.ChoiceChip
+import ai.xiaole.app.ui.design.LumenChip
 import ai.xiaole.app.ui.components.DecimalDigits
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.PreferenceGroupItem
 import ai.xiaole.app.ui.components.StatusError
 import ai.xiaole.app.ui.components.StatusSuccess
@@ -629,7 +629,7 @@ internal fun ProviderModelsTab(
         onDismissRequest = { if (!isMutatingModel) modelPendingDelete = null },
         onDismissFinished = { if (modelPendingDelete == null) retainedModelPendingDelete = null },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = deleteConfirmText,
             cancelEnabled = !isMutatingModel,
             confirmEnabled = !isMutatingModel && activeDeleteModel != null,
@@ -645,7 +645,7 @@ internal fun ProviderModelsTab(
         summary = batchSummary,
         onDismissRequest = { if (!isMutatingModel) showBatchDeleteDialog = false },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = batchConfirmText,
             cancelEnabled = !isMutatingModel,
             confirmEnabled = !isMutatingModel,
@@ -1024,7 +1024,7 @@ private fun ModelEditDialog(
                     modifier = Modifier.padding(top = 10.dp),
                 ) {
                     contextWindowPresets.forEach { preset ->
-                        ChoiceChip(
+                        LumenChip(
                             text = formatCompactTokenCount(preset),
                             selected = contextValue == preset,
                             onClick = { contextWindowOverrideTextState.setTextAndPlaceCursorAtEnd(preset.toString()) },
@@ -1093,7 +1093,7 @@ private fun ModelEditDialog(
                     ) {
                         availableEfforts.forEach { effort ->
                             val checked = effort in selectedReasoningEfforts
-                            ChoiceChip(
+                            LumenChip(
                                 text = effort.displayName,
                                 selected = checked,
                                 onClick = {
@@ -1157,7 +1157,7 @@ private fun ModelEditDialog(
                     }
                 }
             }
-            DialogActions(
+            LumenDialogActions(
                 confirmText = confirmText,
                 confirmEnabled = confirmEnabled,
                 cancelEnabled = !isSaving,

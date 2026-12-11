@@ -67,7 +67,7 @@ import ai.xiaole.app.data.model.enabledModel
 import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.OptionalModelPickerContent
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.TopBarActionButton
@@ -429,7 +429,7 @@ internal fun ScheduledTaskEditorScreen(
                     )
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                DialogActions(
+                LumenDialogActions(
                     confirmText = stringResource(R.string.action_confirm),
                     onCancel = { showTimePicker = false },
                     onConfirm = {

@@ -49,8 +49,8 @@ import ai.xiaole.app.data.model.ScheduledTaskRunStatus
 import ai.xiaole.app.data.model.enabledModel
 import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
-import ai.xiaole.app.ui.components.DialogActions
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.StatusIndicator
 import ai.xiaole.app.ui.components.TopBarActionButton
@@ -265,13 +265,13 @@ internal fun TaskDetailScreen(
                     }
                 }
                 TaskDetailUiState.Missing -> item(key = "source_detail_missing") {
-                    ListEmptyState(
+                    LumenEmptyCard(
                         title = stringResource(R.string.scheduled_detail_missing),
                         action = { TextButton(text = stringResource(R.string.action_retry), onClick = onRetryDetail) },
                     )
                 }
                 TaskDetailUiState.Unavailable -> item(key = "source_detail_unavailable") {
-                    ListEmptyState(
+                    LumenEmptyCard(
                         title = stringResource(R.string.ui2_taskdetail_source_unavailable),
                         action = { TextButton(text = stringResource(R.string.action_retry), onClick = onRetryDetail) },
                     )
@@ -675,7 +675,7 @@ internal fun TaskDetailScreen(
             backdrop = currentGlassOverlayBackdrop(),
             onDismissRequest = { showDeleteConfirm = false },
         ) {
-            DialogActions(
+            LumenDialogActions(
                 confirmText = stringResource(R.string.action_delete),
                 destructive = true,
                 onCancel = { showDeleteConfirm = false },
@@ -691,7 +691,7 @@ internal fun TaskDetailScreen(
             backdrop = currentGlassOverlayBackdrop(),
             onDismissRequest = { showClearMemoConfirm = false },
         ) {
-            DialogActions(
+            LumenDialogActions(
                 confirmText = stringResource(R.string.scheduled_action_clear),
                 destructive = true,
                 onCancel = { showClearMemoConfirm = false },
@@ -718,7 +718,7 @@ internal fun TaskDetailScreen(
             backdrop = currentGlassOverlayBackdrop(),
             onDismissRequest = { rerunReceipts = null },
         ) {
-            DialogActions(
+            LumenDialogActions(
                 confirmText = stringResource(R.string.ui2_rerun_receipts_confirm),
                 destructive = true,
                 onCancel = { rerunReceipts = null },

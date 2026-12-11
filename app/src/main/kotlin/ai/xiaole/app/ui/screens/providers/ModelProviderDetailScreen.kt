@@ -52,7 +52,7 @@ import ai.xiaole.app.data.provider.OfficialModelCatalog
 import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.catalog.RemoteModelFetcher
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.PageBottomSpacer
 import ai.xiaole.app.ui.components.PageScaffold
 import ai.xiaole.app.ui.components.ScaffoldPage
@@ -582,7 +582,7 @@ private fun ProviderConfigTab(
         summary = stringResource(R.string.provider_delete_summary, providerDisplayName),
         onDismissRequest = { if (!isWorking) showDeleteDialog = false },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = deleteConfirmText,
             cancelEnabled = !isWorking,
             confirmEnabled = !isWorking,
@@ -598,7 +598,7 @@ private fun ProviderConfigTab(
         summary = stringResource(R.string.provider_reset_summary, providerDisplayName),
         onDismissRequest = { if (!isWorking) showResetDialog = false },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = resetConfirmText,
             cancelEnabled = !isWorking,
             confirmEnabled = !isWorking,

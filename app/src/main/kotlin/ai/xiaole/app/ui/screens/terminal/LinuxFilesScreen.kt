@@ -36,7 +36,7 @@ import ai.xiaole.app.agent.terminal.linux.LinuxEnvironmentPaths
 import ai.xiaole.app.agent.terminal.linux.LinuxFileExplorer
 import ai.xiaole.app.agent.terminal.ShellProcessSupervisor
 import ai.xiaole.app.ui.components.XiaoleMonospace
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.PreferenceGroupItem
 import ai.xiaole.app.ui.components.ScaffoldPage
 import kotlinx.coroutines.Dispatchers
@@ -256,7 +256,7 @@ private fun PathBar(path: String) {
 
 @Composable
 private fun StateMessage(message: String, icon: ImageVector) {
-    ListEmptyState(title = message, icon = icon)
+    LumenEmptyCard(title = message, icon = icon)
 }
 
 @Composable

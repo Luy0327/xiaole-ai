@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.state.WorkspaceEntry
 import ai.xiaole.app.ui.state.WorkspaceFileStore
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.PreferenceGroupItem
 import ai.xiaole.app.ui.components.ScaffoldPage
 import kotlinx.coroutines.CancellationException
@@ -240,7 +240,7 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                 }
             }
             currentEntries.isEmpty() -> item(key = "empty") {
-                ListEmptyState(
+                LumenEmptyCard(
                     title = stringResource(R.string.capability_workspace_empty),
                     summary = stringResource(R.string.capability_workspace_empty_summary),
                     icon = Icons.Rounded.FolderOpen,

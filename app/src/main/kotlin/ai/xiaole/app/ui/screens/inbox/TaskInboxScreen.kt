@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.ScheduledTaskRunStatus
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.StatusIndicator
 import ai.xiaole.app.ui.components.TopBarActionButton
@@ -163,7 +163,7 @@ internal fun TaskInboxScreen(
                     selected == AppRoute.Tasks.Segment.RUNNING -> R.string.ui2_inbox_empty_running
                     else -> R.string.ui2_inbox_empty_history
                 }
-                ListEmptyState(title = stringResource(emptyRes))
+                LumenEmptyCard(title = stringResource(emptyRes))
             }
         } else {
             items(

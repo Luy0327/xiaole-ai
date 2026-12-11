@@ -45,8 +45,8 @@ import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.imagegen.GeneratedImageRecord
 import ai.xiaole.app.agent.imagegen.GeneratedImageStore
-import ai.xiaole.app.ui.components.DialogActions
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.TopBarActionButton
@@ -176,7 +176,7 @@ internal fun ImageGenGalleryScreen(
                 backdrop = backdrop,
                 onDismissRequest = { confirmClearAll = false },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     cancelText = stringResource(R.string.action_cancel),
                     confirmText = stringResource(R.string.imagegen_action_clear),
                     destructive = true,
@@ -193,7 +193,7 @@ internal fun ImageGenGalleryScreen(
                 onDismissRequest = { pendingDelete = null },
                 onDismissFinished = { if (pendingDelete == null) retainedDelete = null },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     cancelText = stringResource(R.string.action_cancel),
                     confirmText = stringResource(R.string.action_delete),
                     destructive = true,
@@ -214,7 +214,7 @@ internal fun ImageGenGalleryScreen(
                 }
             }
             ImageGalleryPresentation.ERROR -> item(key = "error") {
-                ListEmptyState(
+                LumenEmptyCard(
                     icon = Icons.Rounded.PhotoLibrary,
                     title = loadFailure.orEmpty(),
                     action = {
@@ -226,7 +226,7 @@ internal fun ImageGenGalleryScreen(
                 )
             }
             ImageGalleryPresentation.EMPTY -> item(key = "empty") {
-                ListEmptyState(
+                LumenEmptyCard(
                     icon = Icons.Rounded.PhotoLibrary,
                     title = stringResource(R.string.imagegen_gallery_empty_title),
                     summary = stringResource(R.string.imagegen_gallery_empty_summary),

@@ -73,6 +73,7 @@ import ai.xiaole.app.ui.model.AgentModelOptionUi
 import ai.xiaole.app.ui.model.AgentModelPickerUiState
 import ai.xiaole.app.ui.model.filterGroups
 import ai.xiaole.app.ui.model.modelCount
+import ai.xiaole.app.ui.design.LumenChip
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -720,14 +721,14 @@ internal fun ModelPickerSheetContent(
                 modifier = Modifier.padding(bottom = 8.dp),
             ) {
                 item(key = "all") {
-                    ChoiceChip(
+                    LumenChip(
                         text = stringResource(R.string.model_picker_filter_all),
                         selected = providerFilter == null,
                         onClick = { providerFilter = null },
                     )
                 }
                 items(pickerState.providerGroups, key = { it.providerId }) { group ->
-                    ChoiceChip(
+                    LumenChip(
                         text = group.providerName,
                         selected = providerFilter == group.providerId,
                         onClick = {

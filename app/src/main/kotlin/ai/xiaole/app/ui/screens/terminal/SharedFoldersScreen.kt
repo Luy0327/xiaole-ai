@@ -56,7 +56,7 @@ import ai.xiaole.app.agent.terminal.TerminalEnvironment
 import ai.xiaole.app.agent.terminal.TerminalRuntime
 import ai.xiaole.app.agent.terminal.runOneShotShell
 import ai.xiaole.app.agent.terminal.shellQuote
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.XiaoleMonospace
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -198,7 +198,7 @@ internal fun SharedFoldersScreen(
                 onDismissRequest = { removeTarget = null },
                 onDismissFinished = { if (removeTarget == null) retainedRemoveTarget = null },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = stringResource(R.string.action_delete),
                     destructive = true,
                     confirmEnabled = activeRemoveTarget != null,
@@ -503,7 +503,7 @@ private fun SharedFolderPickerBody(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        DialogActions(
+        LumenDialogActions(
             confirmText = stringResource(R.string.shared_folders_add),
             onCancel = onDismiss,
             onConfirm = onValidateAndConfirm,

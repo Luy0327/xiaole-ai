@@ -21,7 +21,7 @@ import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.core.safeLogType
 import ai.xiaole.app.core.safeStackTrace
 import ai.xiaole.app.data.repository.backup.XiaoleBackupSummary
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import java.io.InputStream
@@ -135,7 +135,7 @@ internal fun DataBackupScreen(
                 summary = stringResource(R.string.data_backup_import_confirm_summary),
                 onDismissRequest = onDismissImport,
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = confirmImportText,
                     destructive = true,
                     cancelEnabled = !busy,

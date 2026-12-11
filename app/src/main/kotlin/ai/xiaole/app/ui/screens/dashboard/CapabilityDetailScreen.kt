@@ -14,7 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.tool.AgentToolCapabilities
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import top.yukonga.miuix.kmp.basic.Card
@@ -167,7 +167,7 @@ internal fun CapabilityDetailScreen(
             backdrop = currentGlassOverlayBackdrop(),
             onDismissRequest = { showEnableDialog = false },
         ) {
-            DialogActions(
+            LumenDialogActions(
                 confirmText = stringResource(R.string.ui2_capability_confirm),
                 onCancel = { showEnableDialog = false },
                 onConfirm = {
@@ -192,7 +192,7 @@ internal fun CapabilityDetailScreen(
             backdrop = currentGlassOverlayBackdrop(),
             onDismissRequest = { showRevokeDialog = false },
         ) {
-            DialogActions(
+            LumenDialogActions(
                 confirmText = stringResource(R.string.ui2_capability_confirm),
                 destructive = true,
                 onCancel = { showRevokeDialog = false },

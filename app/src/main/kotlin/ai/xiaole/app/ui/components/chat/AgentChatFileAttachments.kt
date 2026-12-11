@@ -90,7 +90,7 @@ import top.yukonga.miuix.kmp.icon.glass.ImageOutline
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.TopLayer
 import ai.xiaole.app.ui.components.color
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -332,7 +332,7 @@ internal fun AgentAttachmentPickerButton(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
-            DialogActions(
+            LumenDialogActions(
                 confirmText = stringResource(R.string.attachment_add),
                 confirmEnabled = pathInputState.text.toString().trim().startsWith('/'),
                 onCancel = { showPathDialog = false },

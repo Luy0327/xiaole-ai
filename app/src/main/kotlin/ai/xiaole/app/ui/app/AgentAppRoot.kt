@@ -77,8 +77,9 @@ import ai.xiaole.app.ui.screens.settings.AppearanceSettingsScreen
 import ai.xiaole.app.ui.IncomingShareRequest
 import ai.xiaole.app.ui.DecisionLaunchRequest
 import ai.xiaole.app.ui.screens.settings.SettingsScreen
+import ai.xiaole.app.ui.design.P2ComponentShowcase
 import ai.xiaole.app.ui.components.ChatImagePreviewHost
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.model.AgentHomeAction
@@ -1273,6 +1274,9 @@ fun AgentAppRoot(
                             onBack = ::popRoute
                         )
                     }
+                    entry<AppRoute.P2Showcase>(swipeDismiss = activeSwipeDismiss) {
+                        P2ComponentShowcase()
+                    }
             }
         }
     }
@@ -1401,7 +1405,7 @@ fun AgentAppRoot(
                 label = stringResource(R.string.conversation_rename_hint),
                 modifier = Modifier.fillMaxWidth(),
             )
-            DialogActions(
+            LumenDialogActions(
                 confirmText = stringResource(R.string.action_save),
                 confirmEnabled = renameInputState.text.isNotBlank() && retainedRename != null,
                 onCancel = { conversationRenameTarget = null },
@@ -1440,7 +1444,7 @@ fun AgentAppRoot(
         onDismissRequest = { conversationDeleteTarget = null },
         onDismissFinished = { if (conversationDeleteTarget == null) retainedDelete = null },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = deleteConfirmText,
             destructive = true,
             onCancel = { conversationDeleteTarget = null },
@@ -1474,7 +1478,7 @@ fun AgentAppRoot(
         onDismissRequest = { messageDeleteTarget = null },
         onDismissFinished = { if (messageDeleteTarget == null) retainedDeleteMessage = null },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = stringResource(R.string.action_delete),
             destructive = true,
             onCancel = { messageDeleteTarget = null },
@@ -1523,7 +1527,7 @@ fun AgentAppRoot(
         onDismissRequest = { messageRegenerateTarget = null },
         onDismissFinished = { if (messageRegenerateTarget == null) retainedRegenerate = null },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = stringResource(R.string.action_regenerate),
             destructive = true,
             onCancel = { messageRegenerateTarget = null },

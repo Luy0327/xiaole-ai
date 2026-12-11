@@ -30,7 +30,7 @@ import ai.xiaole.app.R
 import ai.xiaole.app.data.model.WebHttpMethod
 import ai.xiaole.app.data.model.WebToolBackend
 import ai.xiaole.app.ui.components.FooterHint
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.SettingsTextField
 import ai.xiaole.app.ui.components.StatusError
@@ -414,7 +414,7 @@ private fun WebToolsNote(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun WebToolsLoadingState(failure: String?, onRetry: () -> Unit) {
     if (failure != null) {
-        ListEmptyState(
+        LumenEmptyCard(
             title = failure,
             icon = Icons.Rounded.ErrorOutline,
             action = { TextButton(text = stringResource(R.string.action_retry), onClick = onRetry) },

@@ -76,7 +76,7 @@ import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.data.update.AppLatestRelease
 import ai.xiaole.app.data.update.AppUpdateChecker
 import ai.xiaole.app.ui.state.EnhancementSettingsHistory
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.LanguagePreference
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.app.LocalUi2Density
@@ -440,7 +440,7 @@ private fun SettingsPageContent(
                 onDismissRequest = { availableUpdate = null },
                 onDismissFinished = { if (availableUpdate == null) retainedUpdate = null },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = stringResource(R.string.ui_update_go_download),
                     confirmEnabled = activeUpdate != null,
                     onCancel = { availableUpdate = null },
@@ -785,6 +785,19 @@ private fun SettingsPageContent(
                     startAction = { SettingsIcon(Icons.Rounded.Code) },
                     onClick = { openUrl("https://github.com/Luy0327/xiaole-ai") },
                 )
+            }
+        }
+
+        if (BuildConfig.DEBUG) {
+            item(key = "section_p2_showcase") {
+                SettingsGroupCard {
+                    ArrowPreference(
+                        title = "P2 组件预览",
+                        summary = "琉光设计系统组件测试",
+                        startAction = { SettingsIcon(Icons.Rounded.Palette) },
+                        onClick = { onNavigate(AppRoute.P2Showcase) },
+                    )
+                }
             }
         }
     }

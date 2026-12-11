@@ -31,7 +31,7 @@ import ai.xiaole.app.data.provider.CommunityCatalog
 import ai.xiaole.app.data.provider.CommunityCatalogProvider
 import ai.xiaole.app.data.provider.CommunityCatalogSource
 import ai.xiaole.app.ui.state.CommunityCatalogStore
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.PreferenceGroupItem
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.TopBarActionButton
@@ -148,7 +148,7 @@ internal fun CommunityCatalogScreen(
             item(key = "loading") { CatalogLoadingState() }
         } else if (providers.isEmpty()) {
             item(key = "empty") {
-                ListEmptyState(
+                LumenEmptyCard(
                     title = stringResource(
                         if (catalog == null) R.string.catalog_i18n_empty_no_catalog else R.string.catalog_i18n_empty_no_match,
                     ),
@@ -250,7 +250,7 @@ internal fun CommunityCatalogProviderScreen(
                 if (store.loading) {
                     CatalogLoadingState()
                 } else {
-                    ListEmptyState(
+                    LumenEmptyCard(
                         title = stringResource(R.string.catalog_i18n_provider_not_found),
                         summary = stringResource(R.string.catalog_i18n_provider_not_found_summary),
                     )
@@ -348,7 +348,7 @@ internal fun CommunityCatalogProviderScreen(
         }
         if (filteredModels.isEmpty()) {
             item(key = "empty_models") {
-                ListEmptyState(title = stringResource(R.string.catalog_i18n_no_matching_models))
+                LumenEmptyCard(title = stringResource(R.string.catalog_i18n_no_matching_models))
             }
         } else {
             itemsIndexed(filteredModels, key = { _, model -> "model:${model.modelId}" }, contentType = { _, _ -> "model" }) { index, model ->

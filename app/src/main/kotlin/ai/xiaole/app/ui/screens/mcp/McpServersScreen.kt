@@ -61,8 +61,8 @@ import ai.xiaole.app.data.model.McpProtocolMode
 import ai.xiaole.app.data.model.McpServerSetting
 import ai.xiaole.app.data.model.McpToolDefinition
 import ai.xiaole.app.data.repository.McpServerRepository
-import ai.xiaole.app.ui.components.DialogActions
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.PreferenceGroupItem
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.SecureTextField
@@ -246,7 +246,7 @@ internal fun McpServersScreen(
                             )
                         }
                     }
-                    DialogActions(
+                    LumenDialogActions(
                         modifier = Modifier.padding(top = 16.dp),
                         confirmText = if (working) {
                             stringResource(R.string.mcp_connecting)
@@ -288,7 +288,7 @@ internal fun McpServersScreen(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                         contentAlignment = Alignment.Center,
                     ) { top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 24.dp) }
-                    loadFailure != null -> ListEmptyState(
+                    loadFailure != null -> LumenEmptyCard(
                         title = stringResource(R.string.mcp_load_failed),
                         summary = loadFailure,
                         icon = Icons.Rounded.Hub,
@@ -297,7 +297,7 @@ internal fun McpServersScreen(
                         },
                     )
                     servers.isEmpty() -> {
-                    ListEmptyState(
+                    LumenEmptyCard(
                         title = stringResource(R.string.mcp_empty_title),
                         summary = stringResource(R.string.mcp_empty_summary),
                         icon = Icons.Rounded.Hub,
@@ -488,7 +488,7 @@ internal fun McpServerDetailScreen(
                         visible = false,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    DialogActions(
+                    LumenDialogActions(
                         confirmText = stringResource(R.string.action_save),
                         onCancel = { showToken = false },
                         onConfirm = saveToken,
@@ -503,7 +503,7 @@ internal fun McpServerDetailScreen(
                 summary = stringResource(R.string.mcp_delete_confirm, server?.name.orEmpty()),
                 onDismissRequest = { showDelete = false },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = stringResource(R.string.ui_delete_3755f5),
                     destructive = true,
                     onCancel = { showDelete = false },
@@ -528,7 +528,7 @@ internal fun McpServerDetailScreen(
             }
             McpServerDetailState.Unavailable -> {
                 item(key = "unavailable") {
-                    ListEmptyState(
+                    LumenEmptyCard(
                         title = stringResource(R.string.mcp_load_failed),
                         action = {
                             TextButton(
@@ -541,7 +541,7 @@ internal fun McpServerDetailScreen(
             }
             McpServerDetailState.Missing -> {
                 item(key = "missing") {
-                    ListEmptyState(title = stringResource(R.string.mcp_server_missing))
+                    LumenEmptyCard(title = stringResource(R.string.mcp_server_missing))
                 }
             }
             is McpServerDetailState.Ready -> {
@@ -612,7 +612,7 @@ internal fun McpServerDetailScreen(
                 if (readyServer.tools.isEmpty()) {
                     item(key = "tools-empty") {
                         Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                            ListEmptyState(
+                            LumenEmptyCard(
                                 title = stringResource(R.string.mcp_no_tools),
                                 summary = stringResource(R.string.mcp_refresh_tools_hint),
                                 icon = Icons.Rounded.Refresh,

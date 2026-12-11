@@ -19,7 +19,7 @@ import ai.xiaole.app.autonomy.AutonomyDomain
 import ai.xiaole.app.autonomy.AutonomyMode
 import ai.xiaole.app.autonomy.AutonomyPolicy
 import ai.xiaole.app.autonomy.AutonomyRule
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.rememberDraftTextFieldState
@@ -188,7 +188,7 @@ internal fun AutonomyPolicyScreen(
             backdrop = currentGlassOverlayBackdrop(),
             onDismissRequest = { showAutoAllDialog = false },
         ) {
-            DialogActions(
+            LumenDialogActions(
                 confirmText = stringResource(R.string.ui2_capability_confirm),
                 onCancel = { showAutoAllDialog = false },
                 onConfirm = {
@@ -254,7 +254,7 @@ private fun AutonomyScopeEditorDialog(
             ExpiryOption(now + 7 * DAY_MILLIS, R.string.ui2_autonomy_expiry_week, expiry) { expiry = now + 7 * DAY_MILLIS }
             ExpiryOption(now + 30 * DAY_MILLIS, R.string.ui2_autonomy_expiry_month, expiry) { expiry = now + 30 * DAY_MILLIS }
         }
-        DialogActions(
+        LumenDialogActions(
             confirmText = stringResource(R.string.ui2_autonomy_save),
             onCancel = onDismiss,
             onConfirm = { onSave(scope.trim(), expiry) },

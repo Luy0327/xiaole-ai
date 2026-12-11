@@ -35,7 +35,7 @@ import ai.xiaole.app.agent.browser.AgentBrowserSession
 import ai.xiaole.app.agent.browser.BrowserSessionRegistry
 import ai.xiaole.app.core.AndroidAgentLogger
 import ai.xiaole.app.core.safeLogType
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -161,7 +161,7 @@ internal fun AgentBrowserScreen(
         summary = stringResource(R.string.browser_clear_shared_data_message),
         onDismissRequest = { showClearDataDialog = false },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = stringResource(R.string.browser_clear_shared_data),
             confirmEnabled = !actionPending,
             destructive = true,

@@ -53,8 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
-import ai.xiaole.app.ui.components.DialogActions
-import ai.xiaole.app.ui.components.ChoiceChip
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.PageScaffold
 import ai.xiaole.app.ui.components.TopBarActionButton
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -65,6 +64,7 @@ import ai.xiaole.app.ui.markdown.MarkdownTone
 import ai.xiaole.app.ui.model.AgentMemoryAction
 import ai.xiaole.app.ui.model.AgentMemoryUiState
 import ai.xiaole.app.ui.model.MemoryScopeUi
+import ai.xiaole.app.ui.design.LumenChip
 import java.text.NumberFormat
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -143,7 +143,7 @@ internal fun AgentMemoryScreen(
                 summary = stringResource(R.string.memory_external_consent),
                 onDismissRequest = { sourceToEnable = null },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = stringResource(R.string.memory_external_enable),
                     onCancel = { sourceToEnable = null },
                     onConfirm = {
@@ -159,7 +159,7 @@ internal fun AgentMemoryScreen(
                 summary = stringResource(if (forgetAdapter) R.string.memory_external_forget_all_summary else R.string.memory_external_forget_summary),
                 onDismissRequest = { sourceToForget = null; forgetAdapter = false },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = stringResource(R.string.memory_external_forget),
                     destructive = true,
                     onCancel = { sourceToForget = null; forgetAdapter = false },
@@ -178,7 +178,7 @@ internal fun AgentMemoryScreen(
                 summary = stringResource(R.string.ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac),
                 onDismissRequest = { showClearDialog = false },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = stringResource(R.string.memory_clear),
                     destructive = true,
                     confirmEnabled = !state.isSaving,
@@ -341,12 +341,12 @@ private fun MemoryScopeSelector(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChoiceChip(
+            LumenChip(
                 text = assistantLabel,
                 selected = state.scope.isAssistant,
                 onClick = { onSelect(MemoryScopeUi.Assistant) },
             )
-            ChoiceChip(
+            LumenChip(
                 text = roleScope?.characterName ?: stringResource(R.string.memory_scope_character),
                 selected = state.scope.isReadOnly,
                 enabled = roleScope != null,
@@ -671,7 +671,7 @@ private fun MemoryWorkbenchCard(
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 layers.forEach { layer ->
-                    ChoiceChip(
+                    LumenChip(
                         text = if (layer == "any") stringResource(R.string.memory_workbench_all_layers) else memoryLayerLabel(layer),
                         selected = selectedLayer == layer,
                         onClick = { selectedLayer = layer },

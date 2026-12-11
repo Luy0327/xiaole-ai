@@ -18,8 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
-import ai.xiaole.app.ui.components.DialogActions
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.model.AgentSkillsAction
@@ -89,7 +89,7 @@ fun AgentSkillsScreen(
                 onDismissRequest = { onAction(AgentSkillsAction.CancelZipReplacement) },
                 onDismissFinished = { if (state.replacement == null) retainedReplacement = null },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = stringResource(R.string.skills_replace),
                     confirmEnabled = !operationPending && activeReplacement != null,
                     onCancel = { onAction(AgentSkillsAction.CancelZipReplacement) },
@@ -108,7 +108,7 @@ fun AgentSkillsScreen(
                 onDismissRequest = { deleteTarget = null },
                 onDismissFinished = { if (deleteTarget == null) retainedDeleteTarget = null },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = stringResource(R.string.ui_delete_3755f5),
                     destructive = true,
                     confirmEnabled = !operationPending && activeDeleteSkill != null,
@@ -255,7 +255,7 @@ fun AgentSkillsScreen(
         }
         if (state.skills.isEmpty() && !state.isLoading) {
             item(key = "empty") {
-                ListEmptyState(
+                LumenEmptyCard(
                     title = stringResource(R.string.ui_no_skills_installed_yet_4e960f),
                     summary = stringResource(R.string.skills_choose_package),
                     icon = Icons.Rounded.FolderZip,

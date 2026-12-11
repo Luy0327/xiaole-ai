@@ -46,8 +46,8 @@ import ai.xiaole.app.data.provider.BuiltinProviders
 import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.ui.app.LocalAppearanceSettings
-import ai.xiaole.app.ui.components.DialogActions
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.OptionalModelPickerContent
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.StatusError
@@ -439,7 +439,7 @@ internal fun SubagentSettingsScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(16.dp))
-                        DialogActions(
+                        LumenDialogActions(
                             confirmText = stringResource(R.string.action_save),
                             onCancel = { editorDraft = null },
                             onConfirm = { editorDraft?.let(onSaveDraft) },
@@ -467,7 +467,7 @@ internal fun SubagentSettingsScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         Spacer(modifier = Modifier.height(20.dp))
-                        DialogActions(
+                        LumenDialogActions(
                             confirmText = stringResource(R.string.action_delete),
                             destructive = true,
                             onCancel = { deleteTargetProfile = null },
@@ -541,7 +541,7 @@ internal fun SubagentSettingsScreen(
                     ) {
                         top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 24.dp)
                     }
-                    SubagentProfilesPresentation.ERROR -> ListEmptyState(
+                    SubagentProfilesPresentation.ERROR -> LumenEmptyCard(
                         title = stringResource(R.string.subagent_settings_load_failed),
                         summary = profilesLoadFailure,
                         icon = Icons.Rounded.JoinLeft,
@@ -552,7 +552,7 @@ internal fun SubagentSettingsScreen(
                             )
                         },
                     )
-                    SubagentProfilesPresentation.EMPTY -> ListEmptyState(
+                    SubagentProfilesPresentation.EMPTY -> LumenEmptyCard(
                         title = stringResource(R.string.subagent_settings_empty_title),
                         summary = stringResource(R.string.subagent_settings_empty_summary),
                         icon = Icons.Rounded.JoinLeft,

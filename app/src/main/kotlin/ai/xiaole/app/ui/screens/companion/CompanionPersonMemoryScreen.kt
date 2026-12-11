@@ -41,8 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
-import ai.xiaole.app.ui.components.ChoiceChip
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.glassOverlayFieldBackgroundColor
@@ -55,6 +54,7 @@ import ai.xiaole.app.ui.model.PersonFactUi
 import ai.xiaole.app.ui.model.PersonSortUi
 import ai.xiaole.app.ui.model.PersonSummaryUi
 import ai.xiaole.app.ui.model.filterAndSortPeople
+import ai.xiaole.app.ui.design.LumenChip
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.SearchBar
@@ -136,7 +136,7 @@ internal fun CompanionPersonMemoryScreen(
         }
         if (cards.isEmpty()) {
             item(key = "empty") {
-                ListEmptyState(
+                LumenEmptyCard(
                     title = stringResource(R.string.person_memory_empty_people),
                     summary = stringResource(R.string.person_memory_empty_people_hint),
                 )
@@ -205,7 +205,7 @@ private fun SortRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { (sort, label) ->
-            ChoiceChip(
+            LumenChip(
                 text = stringResource(label),
                 selected = state.sort == sort,
                 onClick = { onAction(CompanionPersonMemoryAction.SortChanged(sort)) },

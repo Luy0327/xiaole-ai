@@ -472,6 +472,7 @@ private fun TopBarOverflowMenu(
 private fun titleForRoute(route: AppRoute?): String = when (route) {
     null -> stringResource(R.string.app_name)
     AppRoute.Chat -> ""
+    AppRoute.P2Showcase -> "P2 组件预览"
     AppRoute.Autonomy -> stringResource(R.string.ui2_autonomy_title)
     is AppRoute.Tasks -> stringResource(R.string.route_tasks)
     Capabilities -> stringResource(R.string.ui2_capability_title)

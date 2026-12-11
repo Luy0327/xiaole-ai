@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.SettingsTextField
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.decision.DecisionOnRejectUi
@@ -209,7 +209,7 @@ internal fun DecisionSheet(
             backdrop = currentGlassOverlayBackdrop(),
             onDismissRequest = { confirmAllow = false },
         ) {
-            DialogActions(
+            LumenDialogActions(
                 confirmText = stringResource(R.string.ui2_decision_allow_once),
                 onCancel = { confirmAllow = false },
                 onConfirm = {
@@ -237,7 +237,7 @@ internal fun DecisionSheet(
                     singleLine = false,
                     onChange = { rejectReason = it },
                 )
-                DialogActions(
+                LumenDialogActions(
                     confirmText = rejectLabel,
                     destructive = decision.onReject == DecisionOnRejectUi.END_RUN,
                     onCancel = { confirmReject = false },

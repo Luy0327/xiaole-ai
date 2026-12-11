@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.device.LocalNetworkPermission
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.model.LOCAL_NETWORK_PERMISSION_ITEM_ID
 import ai.xiaole.app.ui.model.PermissionHealthItemUi
@@ -60,7 +60,7 @@ internal fun rememberLocalNetworkPermissionRequest(onResult: () -> Unit): () -> 
         summary = stringResource(R.string.permission_local_network_denied),
         onDismissRequest = { showSettingsGuide = false },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = stringResource(R.string.state_ui_go_to_settings_1f2998),
             onCancel = { showSettingsGuide = false },
             onConfirm = onConfirmSettings,

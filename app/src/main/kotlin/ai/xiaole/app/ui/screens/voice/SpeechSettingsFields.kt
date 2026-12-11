@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.AsrProvider
 import ai.xiaole.app.data.model.TtsProvider
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.StatusError
 import ai.xiaole.app.ui.components.StatusSuccess
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -83,7 +83,7 @@ internal fun SpeechNote(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun SpeechLoadingState(failure: String?, onRetry: (() -> Unit)? = null) {
     if (failure != null) {
-        ListEmptyState(
+        LumenEmptyCard(
             title = failure,
             icon = Icons.Rounded.ErrorOutline,
             action = onRetry?.let { retry ->

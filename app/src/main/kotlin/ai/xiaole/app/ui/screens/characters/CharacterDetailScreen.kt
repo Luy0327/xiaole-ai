@@ -18,7 +18,7 @@ import ai.xiaole.app.agent.roleplay.CharacterCardFormat
 import ai.xiaole.app.agent.roleplay.CharacterMacros
 import ai.xiaole.app.agent.roleplay.RoleplayBinding
 import ai.xiaole.app.ui.state.CharacterLibraryStore
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.ItemDescriptionDialog
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -118,7 +118,7 @@ internal fun CharacterDetailScreen(
                 summary = deleteMessage,
                 onDismissRequest = { showDeleteConfirm = false },
             ) {
-                DialogActions(
+                LumenDialogActions(
                     confirmText = deleteConfirmText,
                     destructive = true,
                     confirmEnabled = !store.busy && profile != null,

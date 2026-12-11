@@ -33,7 +33,7 @@ import ai.xiaole.app.data.model.typeLabel
 import ai.xiaole.app.data.provider.BuiltinProviders
 import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
-import ai.xiaole.app.ui.components.DialogActions
+import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.navigation.AppRoute
@@ -210,7 +210,7 @@ internal fun ModelProviderListScreen(
         onDismissRequest = { providerToDelete = null },
         onDismissFinished = { if (providerToDelete == null) retainedProviderToDelete = null },
     ) {
-        DialogActions(
+        LumenDialogActions(
             confirmText = stringResource(R.string.ui_delete_3755f5),
             destructive = true,
             onCancel = { providerToDelete = null },

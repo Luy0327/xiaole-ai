@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.roleplay.CharacterProfile
 import ai.xiaole.app.ui.state.CharacterLibraryStore
-import ai.xiaole.app.ui.components.ListEmptyState
+import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.TopBarActionButton
 import ai.xiaole.app.ui.navigation.AppRoute
@@ -133,7 +133,7 @@ internal fun CharacterLibraryScreen(
             }
             store.characters.isEmpty() -> {
                 item(key = "empty-library") {
-                    ListEmptyState(
+                    LumenEmptyCard(
                         title = emptyTitle,
                         summary = emptySummary,
                         icon = Icons.Rounded.SportsBar,
@@ -156,7 +156,7 @@ internal fun CharacterLibraryScreen(
             }
             store.filteredCharacters.isEmpty() -> {
                 item(key = "empty-search") {
-                    ListEmptyState(
+                    LumenEmptyCard(
                         title = noResultsTitle,
                         summary = noResultsSummary,
                         icon = Icons.Rounded.SearchOff,
