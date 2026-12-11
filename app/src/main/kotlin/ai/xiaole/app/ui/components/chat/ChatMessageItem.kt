@@ -103,6 +103,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenRadius
 import ai.xiaole.app.agent.imagegen.ImageGenToolCatalog
 import ai.xiaole.app.agent.model.AgentFileReferencePromptCodec
 import ai.xiaole.app.agent.overlay.toolDisplayName
@@ -415,7 +417,9 @@ private fun UserMessageBubble(
     val visiblePrompt = remember(message.content) {
         AgentFileReferencePromptCodec.parse(message.content)
     }
-    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val lumenColors = Lumen.colors
+    val lumenIdentity = Lumen.identity
+    val isDark = lumenColors.isDark
     val overlayBubbleColor = if (isDark) Color(0xFF37393D) else Color(0xFFE5E7EA)
     val imagePreviewer = LocalChatImagePreviewer.current
     val hasTextBubble = visiblePrompt.references.isNotEmpty() || visiblePrompt.request.isNotBlank()
@@ -437,7 +441,7 @@ private fun UserMessageBubble(
                         lineHeight = 23.sp,
                         lineHeightStyle = EditorialLineHeightStyle,
                     ),
-                    color = MiuixTheme.colorScheme.onSurface,
+                    color = lumenColors.label1,
                 )
             }
         }
@@ -445,7 +449,7 @@ private fun UserMessageBubble(
             Text(
                 text = stringResource(R.string.ui_edited_c36776),
                 style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = lumenColors.label3,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -514,7 +518,7 @@ private fun UserMessageBubble(
                         images = message.images,
                         assistantOverlay = assistantOverlay,
                         highlightBorder = isEditing && !hasTextBubble,
-                        highlightColor = MiuixTheme.colorScheme.primary,
+                        highlightColor = lumenIdentity.solid,
                         previewer = imagePreviewer.takeUnless { assistantOverlay },
                     )
                 }
@@ -528,7 +532,7 @@ private fun UserMessageBubble(
                                 color = if (assistantOverlay) {
                                     overlayBubbleColor
                                 } else {
-                                    MiuixTheme.colorScheme.surfaceContainerHigh
+                                    lumenColors.fill2
                                 },
                                 shape = bubbleShape,
                             )
@@ -536,7 +540,7 @@ private fun UserMessageBubble(
                                 if (isEditing) {
                                     Modifier.border(
                                         width = 1.dp,
-                                        color = MiuixTheme.colorScheme.primary,
+                                        color = lumenIdentity.solid,
                                         shape = bubbleShape,
                                     )
                                 } else {
@@ -554,7 +558,7 @@ private fun UserMessageBubble(
                     Text(
                         text = stringResource(R.string.ui_edited_c36776),
                         style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        color = lumenColors.label3,
                     )
                 }
             }
@@ -564,10 +568,10 @@ private fun UserMessageBubble(
 
 /** 单行时左侧呈完整半胶囊弧度，右下角保留利落的 4dp 对话收角。 */
 private val UserBubbleShape = RoundedCornerShape(
-    topStart = 22.dp,
-    topEnd = 22.dp,
+    topStart = LumenRadius.L,
+    topEnd = LumenRadius.L,
     bottomEnd = 4.dp,
-    bottomStart = 22.dp,
+    bottomStart = LumenRadius.L,
 )
 
 private val OverlayUserBubbleShape = RoundedCornerShape(
@@ -590,7 +594,8 @@ private fun UserMessageImages(
     highlightColor: Color,
     previewer: ChatImagePreviewer?,
 ) {
-    val outlineColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.55f)
+    val lumenColors = Lumen.colors
+    val outlineColor = lumenColors.separator
     val borderWidth = if (highlightBorder) 1.dp else 0.5.dp
     val borderColor = if (highlightBorder) highlightColor else outlineColor
     val single = images.size == 1
@@ -707,6 +712,7 @@ private fun UserMessageImageCard(
     onBoundsChanged: (Rect) -> Unit,
     onClick: (() -> Unit)?,
 ) {
+    val lumenColors = Lumen.colors
     val clickModifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     Box(
         modifier = Modifier
@@ -722,11 +728,11 @@ private fun UserMessageImageCard(
                     val shape = RoundedCornerShape(cornerRadius)
                     Modifier
                         .clip(shape)
-                        .background(MiuixTheme.colorScheme.surfaceContainer, shape)
+                        .background(lumenColors.fill1, shape)
                         .border(borderWidth, borderColor, shape)
                 } else {
                     Modifier.squircleSurface(
-                        color = MiuixTheme.colorScheme.surfaceContainer,
+                        color = lumenColors.fill1,
                         cornerRadius = cornerRadius,
                     )
                 },
