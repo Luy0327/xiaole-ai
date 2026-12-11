@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -247,8 +249,17 @@ internal fun AgentAppShell(
                             onOpenPermissions = onOpenPermissions,
                             onOpenCompanion = onOpenCompanion,
                         )
-                        Box(modifier = Modifier.weight(1f)) {
-                            pageContent()
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .widthIn(max = AdaptiveLayoutMetrics.ChatContentMaxWidth)
+                                    .fillMaxHeight(),
+                            ) {
+                                pageContent()
+                            }
                         }
                     }
                 }
@@ -280,8 +291,17 @@ internal fun AgentAppShell(
                             onOpenPermissions = onOpenPermissions,
                             onOpenCompanion = onOpenCompanion,
                         )
-                        Box(modifier = Modifier.weight(1f)) {
-                            pageContent()
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .widthIn(max = AdaptiveLayoutMetrics.ChatContentMaxWidth)
+                                    .fillMaxHeight(),
+                            ) {
+                                pageContent()
+                            }
                         }
                         // TODO P7.4: 实现右侧辅助栏（工作过程、来源、子代理、任务详情）
                         Box(modifier = Modifier.width(AdaptiveLayoutMetrics.AuxiliaryPaneWidth)) {
