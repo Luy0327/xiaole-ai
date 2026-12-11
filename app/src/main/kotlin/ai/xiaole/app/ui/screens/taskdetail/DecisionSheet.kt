@@ -16,7 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.SettingsTextField
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.decision.DecisionOnRejectUi
@@ -30,7 +33,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 决策面板（改造方案 §2.2）：在当前页底部弹出，同一 Decision 的权威呈现。
@@ -46,6 +48,8 @@ internal fun DecisionSheet(
     position: Int = 1,
     total: Int = 1,
 ) {
+    val lumenColors = Lumen.colors
+    val lumenIdentity = Lumen.identity
     var confirmAllow by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var confirmReject by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var rejectReason by androidx.compose.runtime.saveable.rememberSaveable(decision.decisionId) {
@@ -76,32 +80,32 @@ internal fun DecisionSheet(
             run {
                 Text(
                     text = stringResource(R.string.ui2_decision_queue_position, position, total),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = LumenType.Footnote,
+                    color = lumenColors.label2,
+                    modifier = Modifier.padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X8),
                 )
             }
         }
         run {
-            Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(decision.actionDescription, style = MiuixTheme.textStyles.title1)
+            Card(modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X4)) {
+                Column(Modifier.padding(LumenSpace.X16), verticalArrangement = Arrangement.spacedBy(LumenSpace.X8)) {
+                    Text(decision.actionDescription, style = LumenType.Title1)
                     Text(
                         text = decision.impactScope
                             ?: stringResource(R.string.ui2_decision_impact_unavailable),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = LumenType.Footnote,
+                        color = lumenColors.label2,
                     )
                 }
             }
         }
         run {
             SmallTitle(stringResource(R.string.ui2_decision_risk))
-            Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Card(modifier = Modifier.padding(horizontal = LumenSpace.X12)) {
+                Column(Modifier.padding(LumenSpace.X16), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8),
                     ) {
                         decision.riskLevel?.let { level ->
                             ai.xiaole.app.ui.components.StatusSpecIndicator(
@@ -111,7 +115,7 @@ internal fun DecisionSheet(
                                 size = 18.dp,
                             )
                         }
-                        Text(text = riskText, style = MiuixTheme.textStyles.body1)
+                        Text(text = riskText, style = LumenType.Body1)
                     }
                     Text(
                         text = when (decision.reversible) {
@@ -119,17 +123,17 @@ internal fun DecisionSheet(
                             false -> stringResource(R.string.ui2_decision_irreversible)
                             null -> stringResource(R.string.ui2_decision_reversibility_unavailable)
                         },
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = LumenType.Footnote,
+                        color = lumenColors.label2,
                     )
                     decision.compensationAdvice?.let {
-                        Text(it, style = MiuixTheme.textStyles.footnote1)
+                        Text(it, style = LumenType.Footnote)
                     }
                     if (decision.involvesPayment) {
                         Text(
                             text = stringResource(R.string.ui2_decision_payment_notice),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.error,
+                            style = LumenType.Footnote,
+                            color = lumenColors.status.error,
                         )
                     }
                 }
@@ -137,23 +141,23 @@ internal fun DecisionSheet(
         }
         run {
             SmallTitle(stringResource(R.string.ui2_decision_rationale_alternatives))
-            Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Card(modifier = Modifier.padding(horizontal = LumenSpace.X12)) {
+                Column(Modifier.padding(LumenSpace.X16), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = decision.policyEvaluation
                             ?: stringResource(R.string.ui2_decision_policy_unavailable),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = LumenType.Footnote,
+                        color = lumenColors.label2,
                     )
                     Text(
                         text = decision.recommendedOption
                             ?: stringResource(R.string.ui2_decision_no_recommendation),
-                        style = MiuixTheme.textStyles.body1,
+                        style = LumenType.Body1,
                     )
                     Text(
                         text = decision.evidenceReference
                             ?: stringResource(R.string.ui2_decision_evidence_unavailable),
-                        style = MiuixTheme.textStyles.footnote1,
+                        style = LumenType.Footnote,
                     )
                 }
             }
@@ -161,18 +165,18 @@ internal fun DecisionSheet(
         run {
             val alternatives = decision.alternatives
                 .ifEmpty { listOf(stringResource(R.string.ui2_decision_no_alternatives)) }
-            Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    alternatives.forEach { Text(it, style = MiuixTheme.textStyles.body1) }
+            Card(modifier = Modifier.padding(horizontal = LumenSpace.X12)) {
+                Column(Modifier.padding(LumenSpace.X16), verticalArrangement = Arrangement.spacedBy(LumenSpace.X4)) {
+                    alternatives.forEach { Text(it, style = LumenType.Body1) }
                 }
             }
         }
         run {
-            Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Card(modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8)) {
+                Column(Modifier.padding(LumenSpace.X16), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (decision.resolution == null) {
                         Text(stringResource(R.string.ui2_decision_waiting))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8)) {
                             TextButton(
                                 text = stringResource(R.string.ui2_decision_allow_once),
                                 onClick = { confirmAllow = true },
@@ -186,13 +190,13 @@ internal fun DecisionSheet(
                         }
                         Text(
                             text = stringResource(R.string.ui2_decision_single_grant_only),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = LumenType.Footnote,
+                            color = lumenColors.label2,
                         )
                     } else {
                         Text(
                             text = resolutionText.orEmpty(),
-                            color = MiuixTheme.colorScheme.primary,
+                            color = lumenIdentity.solid,
                         )
                     }
                 }
@@ -230,7 +234,7 @@ internal fun DecisionSheet(
             backdrop = currentGlassOverlayBackdrop(),
             onDismissRequest = { confirmReject = false },
         ) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LumenSpace.X12)) {
                 SettingsTextField(
                     label = stringResource(R.string.ui2_decision_reject_reason_hint),
                     value = rejectReason,
