@@ -24,6 +24,8 @@ import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.ItemDescriptionDialog
 import ai.xiaole.app.ui.components.TopLayer
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.model.SkillItemUi
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -40,7 +42,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Delete
 import top.yukonga.miuix.kmp.icon.glass.Info
 import top.yukonga.miuix.kmp.icon.glass.More
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun SkillSwitchRow(
@@ -77,7 +78,7 @@ internal fun SkillSwitchRow(
                     modifier = Modifier
                         .size(20.dp)
                         .glassPopupAnchorContent(moreAnchor),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    tint = Lumen.colors.label2,
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
@@ -91,14 +92,14 @@ internal fun SkillSwitchRow(
     ) {
         Text(
             text = skill.name,
-            fontSize = MiuixTheme.textStyles.headline1.fontSize,
+            style = LumenType.Subhead,
             fontWeight = FontWeight.Medium,
-            color = if (enabled) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+            color = if (enabled) Lumen.colors.label1 else Lumen.colors.label3,
         )
         Text(
             text = description,
-            style = MiuixTheme.textStyles.body2,
-            color = if (enabled) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+            style = LumenType.Body1,
+            color = if (enabled) Lumen.colors.label2 else Lumen.colors.label3,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp),
@@ -115,7 +116,7 @@ internal fun SkillSwitchRow(
                     imageVector = MiuixIcons.Glass.More,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    tint = Lumen.colors.label2,
                 )
             },
         ) {
@@ -139,7 +140,7 @@ internal fun SkillSwitchRow(
                     text = stringResource(R.string.ui_delete_3755f5),
                     icon = MiuixIcons.Glass.Delete,
                     enabled = enabled,
-                    contentColor = MiuixTheme.colorScheme.error,
+                    contentColor = Lumen.colors.status.error,
                     onClick = {
                         showMenu = false
                         if (enabled) onDelete()

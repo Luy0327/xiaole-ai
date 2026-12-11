@@ -19,13 +19,15 @@ import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.rememberDraftTextFieldState
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
+import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.model.ToolGroupUi
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * P40 能力目录：已启用 / 可发现 / 全部 + 按目标搜索。
@@ -77,13 +79,9 @@ internal fun CapabilityCatalogScreen(
                     ) {
                         Text(
                             text = stringResource(candidate.labelRes()),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = if (selected) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            },
-                            modifier = Modifier.padding(12.dp),
+                            style = LumenType.Footnote,
+                            color = if (selected) Lumen.identity.solid else Lumen.colors.label2,
+                            modifier = Modifier.padding(LumenSpace.X12),
                         )
                     }
                 }
@@ -93,9 +91,9 @@ internal fun CapabilityCatalogScreen(
             item(key = "capability-empty") {
                 Text(
                     text = stringResource(R.string.ui2_capability_empty),
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    style = LumenType.Body1,
+                    color = Lumen.colors.label2,
+                    modifier = Modifier.padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X12),
                 )
             }
         }
@@ -109,7 +107,7 @@ internal fun CapabilityCatalogScreen(
             }
             group.cards.forEach { card ->
                 item(key = "capability-card-${card.id}") {
-                    Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Card(modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = 4.dp)) {
                         ArrowPreference(
                             title = card.title,
                             summary = capabilityCardSummary(card),

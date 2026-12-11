@@ -26,12 +26,13 @@ import ai.xiaole.app.ui.state.displayName
 import ai.xiaole.app.ui.components.XiaoleMonospace
 import ai.xiaole.app.ui.components.StatusSuccess
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Immutable
 internal data class SessionDialogRow(
@@ -62,8 +63,8 @@ internal fun SessionListDialog(
         if (rows.isEmpty()) {
             Text(
                 text = stringResource(R.string.terminal_session_empty),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = Lumen.colors.label2,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -90,7 +91,7 @@ internal fun SessionListDialog(
         ) {
             Text(
                 text = stringResource(R.string.terminal_new_session),
-                style = MiuixTheme.textStyles.button,
+                style = LumenType.Callout,
             )
         }
     }
@@ -103,13 +104,12 @@ private fun SessionRow(
     onRestart: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
             .squircleBackground(
-                if (row.active) colors.tertiaryContainer else colors.surfaceContainer,
+                if (row.active) Lumen.colors.fill2 else Lumen.colors.fill1,
                 14.dp,
             )
             .clickable(onClick = onSelect)
@@ -118,9 +118,9 @@ private fun SessionRow(
     ) {
         StatusDot(
             color = when {
-                !row.alive -> colors.error
+                !row.alive -> Lumen.colors.status.error
                 row.running -> StatusSuccess
-                else -> colors.onSurfaceVariantSummary.copy(alpha = 0.5f)
+                else -> Lumen.colors.label2.copy(alpha = 0.5f)
             },
         )
         Column(
@@ -131,9 +131,9 @@ private fun SessionRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = row.environment.displayName,
-                    style = MiuixTheme.textStyles.body2,
+                    style = LumenType.Body1,
                     fontWeight = FontWeight.Medium,
-                    color = if (row.active) colors.onTertiaryContainer else colors.onSurface,
+                    color = if (row.active) Lumen.colors.label1 else Lumen.colors.label1,
                 )
                 Text(
                     text = if (row.active) {
@@ -141,16 +141,16 @@ private fun SessionRow(
                     } else {
                         sessionStateLabel(row)
                     },
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Caption,
+                    color = Lumen.colors.label2,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
             if (row.subtitle.isNotEmpty()) {
                 Text(
                     text = row.subtitle,
-                    style = MiuixTheme.textStyles.footnote2.copy(fontFamily = XiaoleMonospace),
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Caption.copy(fontFamily = XiaoleMonospace),
+                    color = Lumen.colors.label2,
                     maxLines = 1,
                     overflow = TextOverflow.StartEllipsis,
                     modifier = Modifier.padding(top = 2.dp),

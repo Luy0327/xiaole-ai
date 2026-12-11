@@ -31,12 +31,13 @@ import ai.xiaole.app.ui.state.displayName
 import ai.xiaole.app.ui.components.XiaoleMonospace
 import ai.xiaole.app.ui.components.StatusSuccess
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun DaemonTasksDialog(
@@ -55,8 +56,8 @@ internal fun DaemonTasksDialog(
         if (tasks.isEmpty()) {
             Text(
                 text = stringResource(R.string.terminal_daemon_empty),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = Lumen.colors.label2,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -81,12 +82,11 @@ private fun DaemonTaskRow(
     var logsExpanded by remember(task.id) { mutableStateOf(false) }
     var logs by remember(task.id) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val colors = MiuixTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
-            .squircleBackground(colors.surfaceContainer, 14.dp)
+            .squircleBackground(Lumen.colors.fill2, 14.dp)
             .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -98,15 +98,15 @@ private fun DaemonTaskRow(
             ) {
                 Text(
                     text = task.description.ifBlank { task.command },
-                    style = MiuixTheme.textStyles.body2.copy(fontFamily = XiaoleMonospace),
-                    color = colors.onSurface,
+                    style = LumenType.Body1.copy(fontFamily = XiaoleMonospace),
+                    color = Lumen.colors.label1,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = daemonMeta(task),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Caption,
+                    color = Lumen.colors.label2,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -115,7 +115,7 @@ private fun DaemonTaskRow(
                 contentDescription = stringResource(
                     if (logsExpanded) R.string.terminal_daemon_hide_logs else R.string.terminal_daemon_view_logs,
                 ),
-                tint = if (logsExpanded) colors.primary else colors.onSurfaceVariantActions,
+                tint = if (logsExpanded) Lumen.identity.solid else Lumen.colors.label2,
                 onClick = {
                     logsExpanded = !logsExpanded
                     if (logsExpanded && logs == null) {
@@ -127,7 +127,7 @@ private fun DaemonTaskRow(
                 RowIconAction(
                     icon = Icons.Rounded.Stop,
                     contentDescription = stringResource(R.string.terminal_stop),
-                    tint = colors.error,
+                    tint = Lumen.colors.status.error,
                     onClick = { onStop(task.id) },
                 )
             }
@@ -138,7 +138,7 @@ private fun DaemonTaskRow(
                     .fillMaxWidth()
                     .padding(top = 10.dp, end = 10.dp)
                     .heightIn(max = 180.dp)
-                    .squircleBackground(colors.surface, 10.dp)
+                    .squircleBackground(Lumen.colors.fill1, 10.dp)
                     .verticalScroll(rememberScrollState())
                     .padding(10.dp),
             ) {
@@ -147,8 +147,8 @@ private fun DaemonTaskRow(
                 } else {
                     Text(
                         text = logs.orEmpty(),
-                        style = MiuixTheme.textStyles.footnote2.copy(fontFamily = XiaoleMonospace),
-                        color = colors.onSurface.copy(alpha = 0.86f),
+                        style = LumenType.Caption.copy(fontFamily = XiaoleMonospace),
+                        color = Lumen.colors.label1.copy(alpha = 0.86f),
                     )
                 }
             }
@@ -159,8 +159,8 @@ private fun DaemonTaskRow(
 @Composable
 private fun daemonStatusColor(task: DaemonTaskUi) = when {
     task.running -> StatusSuccess
-    task.status == "failed" || task.status == "timed_out" -> MiuixTheme.colorScheme.error
-    else -> MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f)
+    task.status == "failed" || task.status == "timed_out" -> Lumen.colors.status.error
+    else -> Lumen.colors.label2.copy(alpha = 0.5f)
 }
 
 @Composable
