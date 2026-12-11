@@ -20,6 +20,11 @@ internal val XiaoleMonospace = FontFamily(
 /**
  * design_draft §9.2：5 级字体 + 等宽。字号 sp、行高以倍数换算；
  * 系统缩放支持 100%–200%，等比放大（版式约束见 §9.2）。
+ *
+ * **注意**：此字体系统与 [LumenType] 功能重复，仅保留用于向后兼容。
+ * 新代码应统一使用 [LumenType] (琉光 v2 §5.1 字体层级)。
+ * - T1/T2/T3/T4/T5: 对应 LumenType 的 Hero/Title1/Body1/Callout/Caption
+ * - Mono: 保留用于终端/代码/日志场景（使用 [XiaoleMonospace] 字体）
  */
 internal object Ui2TypeScale {
     val T1: TextStyle = textStyle(28f, 1.4f, FontWeight.Medium) // 展示：主页状态语、空态标题
