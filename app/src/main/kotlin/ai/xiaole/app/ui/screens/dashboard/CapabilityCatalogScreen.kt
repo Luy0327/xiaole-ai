@@ -60,16 +60,16 @@ internal fun CapabilityCatalogScreen(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 8.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X8),
             )
         }
         item(key = "capability-sections") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X4),
+                horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8),
             ) {
                 CapabilitySection.entries.forEach { candidate ->
                     val selected = candidate == section

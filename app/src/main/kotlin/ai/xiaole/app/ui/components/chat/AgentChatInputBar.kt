@@ -82,6 +82,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
@@ -423,7 +424,7 @@ internal fun AgentChatInputBar(
                                 isHoldingSpeech && holdCancelling ->
                                     stringResource(R.string.speech_hold_release_to_cancel)
                                 isHoldingSpeech -> stringResource(R.string.voice_release_to_send)
-                                // 角色对话的占位文字跟随角色，避免“交给 Xiaole”打断沉浸感。
+                                // 角色对话的占位文字跟随角色，避免”交给 Xiaole”打断沉浸感。
                                 character != null && isStreaming ->
                                     stringResource(R.string.chat_character_typing, character.characterName)
                                 character != null -> stringResource(R.string.chat_character_input_hint, character.characterName)
@@ -432,6 +433,8 @@ internal fun AgentChatInputBar(
                             },
                             style = inputTextStyle,
                             color = hintColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     BasicTextField(

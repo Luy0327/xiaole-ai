@@ -36,6 +36,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import ai.xiaole.app.R
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.agent.scheduler.ScheduledTaskHealthChecker
 import ai.xiaole.app.agent.scheduler.ScheduledTaskHealthSnapshot
 import ai.xiaole.app.agent.scheduler.ScheduledTaskRunner
@@ -55,7 +57,6 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 「任务 · 计划」分段的数据与动作；由 [rememberScheduledTasksSection] 产出。 */
 internal class ScheduledTasksSection(
@@ -143,8 +144,8 @@ internal fun LazyListScope.scheduledTaskItems(
                 text = stringResource(R.string.scheduled_empty_hint),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp),
+                color = Lumen.colors.label2,
+                modifier = Modifier.padding(horizontal = LumenSpace.X16).padding(bottom = LumenSpace.X12),
             )
         }
     } else {
@@ -177,26 +178,26 @@ private fun HealthBannerCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .padding(top = 8.dp, bottom = 12.dp),
+            .padding(horizontal = LumenSpace.X12)
+            .padding(top = LumenSpace.X8, bottom = LumenSpace.X12),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X16),
+            verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
         ) {
             Text(
                 text = title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = Lumen.colors.label1,
             )
             Text(
                 text = summary,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = Lumen.colors.label2,
             )
             TextButton(
                 text = actionText,
@@ -228,7 +229,7 @@ private fun ScheduledTaskCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X4),
     ) {
         BasicComponent(
             onClick = onClick,
@@ -236,9 +237,9 @@ private fun ScheduledTaskCard(
             summary = scheduleLine,
             bottomAction = {
                 Row(
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = LumenSpace.X2),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8),
                 ) {
                     Box(
                         modifier = Modifier
@@ -249,7 +250,7 @@ private fun ScheduledTaskCard(
                     Text(
                         text = statusLine,
                         fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        color = Lumen.colors.label2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

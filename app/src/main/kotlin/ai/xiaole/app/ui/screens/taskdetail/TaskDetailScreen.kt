@@ -302,7 +302,12 @@ internal fun TaskDetailScreen(
                                     fontSize = 12.sp,
                                 )
                                 if (detail.summary.isNotBlank()) {
-                                    Text(text = detail.summary, color = Lumen.colors.label1)
+                                    Text(
+                                        text = detail.summary,
+                                        color = Lumen.colors.label1,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
                         }
