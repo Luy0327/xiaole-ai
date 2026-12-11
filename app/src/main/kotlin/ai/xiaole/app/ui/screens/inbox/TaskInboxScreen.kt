@@ -44,11 +44,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.ScheduledTaskRunStatus
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.StatusIndicator
 import ai.xiaole.app.ui.components.TopBarActionButton
 import ai.xiaole.app.ui.design.LumenSegmented
+import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.navigation.AppRoute
 import ai.xiaole.app.ui.screens.scheduled.rememberScheduledTasksSection
 import ai.xiaole.app.ui.screens.scheduled.scheduledTaskItems
@@ -63,7 +65,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Add
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 任务枢纽：收件箱三段 + 计划分段（改造方案 §2.1）；输入只读展示投影，动作全部回源。 */
 @Composable
@@ -117,7 +118,7 @@ internal fun TaskInboxScreen(
                 selectedIndex = selected.ordinal,
                 onSelect = { segment = it },
                 badges = listOf(projection.needsAttention.size, projection.inProgress.size, null, null),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
             )
         }
         if (selected == AppRoute.Tasks.Segment.SCHEDULED) {
@@ -130,17 +131,17 @@ internal fun TaskInboxScreen(
                 state = searchState,
                 label = stringResource(R.string.ui2_inbox_search),
                 lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
             )
         }
         if (selected == AppRoute.Tasks.Segment.ATTENTION && query.isBlank() && projection.decisionQueue.isNotEmpty()) {
             item(key = "decision_queue_title") {
                 Text(
                     text = stringResource(R.string.ui2_inbox_decision_queue, projection.decisionQueue.size),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = Lumen.colors.label2,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X8),
                 )
             }
             items(
@@ -241,13 +242,13 @@ private fun TaskInboxRow(
                         Text(
                             text = stringResource(taskInboxSourceLabel(task.source)) + " · " + task.summary.take(120),
                             modifier = Modifier.weight(1f),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            color = Lumen.colors.label2,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = ScheduledTaskUiFormatting.formatTimestamp(task.updatedAt),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            color = Lumen.colors.label2,
                             fontSize = 12.sp,
                             maxLines = 1,
                         )

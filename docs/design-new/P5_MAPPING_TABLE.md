@@ -27,7 +27,7 @@
 | body1 | Body1 | 16sp, line 26sp, W400 | ✅ DecisionSheet |
 | footnote1 | Footnote | 13sp, line 17sp, W400 | ✅ DecisionSheet |
 | footnote2 | Caption | 11sp, line 14sp, W500 | 待验证 |
-| button | Callout | 15sp, line 21sp, W400 | 待验证 |
+| button | Callout | 15sp, line 21sp, W400 | ✅ AgentSkillsScreen |
 | title2 | Title2 | 17sp, line 22sp, W600 | 待验证 |
 | subhead | Subhead | 14sp, line 19sp, W400 | 待验证 |
 | callout | Callout | 15sp, line 21sp, W400 | 待验证 |
@@ -90,7 +90,11 @@
 
 | 文件 | 行数 | MiuixTheme 引用 | 硬编码 dp | 改造状态 | Git Commit |
 |------|------|----------------|----------|----------|------------|
-| DecisionSheet.kt | 257 | 14处 | 10处 | ✅ 完成 | 待提交 |
+| DecisionSheet.kt | 257 | 14处 | 10处 | ✅ 完成 | 66da8ee5 |
+| TaskInboxScreen.kt | 305 | 2处 | 6处 | ✅ 完成 | 待提交 |
+| AgentSkillsScreen.kt | 273 | 1处 | 8处 | ✅ 完成 | 待提交 |
+
+**批次1总计：** 3 文件，835 行，17 处 MiuixTheme，24 处硬编码 dp
 
 ---
 

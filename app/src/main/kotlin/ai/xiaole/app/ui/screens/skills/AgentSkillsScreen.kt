@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.design.LumenEmptyCard
+import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.model.AgentSkillsAction
@@ -36,7 +38,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AgentSkillsScreen(
@@ -141,7 +142,7 @@ fun AgentSkillsScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.ui_knew_cb63c6),
-                        style = MiuixTheme.textStyles.button,
+                        style = LumenType.Callout,
                     )
                 }
             }
@@ -151,8 +152,8 @@ fun AgentSkillsScreen(
             SmallTitle(stringResource(R.string.ui_install_087db6))
             Card(
                 modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X12),
             ) {
                 ArrowPreference(
                     title = if (state.isImporting) stringResource(R.string.skills_checking_package) else stringResource(R.string.skills_import_zip),
@@ -177,8 +178,8 @@ fun AgentSkillsScreen(
                 SmallTitle(stringResource(R.string.ui_built_in_skills_1ceedf))
                 Card(
                     modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
+                        .padding(horizontal = LumenSpace.X12)
+                        .padding(bottom = LumenSpace.X12),
                 ) {
                     builtinInstalled.forEach { skill ->
                         key(skill.id) {
@@ -200,8 +201,8 @@ fun AgentSkillsScreen(
                 SmallTitle(stringResource(R.string.ui_user_skills_748e7f))
                 Card(
                     modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
+                        .padding(horizontal = LumenSpace.X12)
+                        .padding(bottom = LumenSpace.X12),
                 ) {
                     userInstalled.forEach { skill ->
                         key(skill.id) {
@@ -224,8 +225,8 @@ fun AgentSkillsScreen(
                 SmallTitle(stringResource(R.string.ui_removed_4e5c49))
                 Card(
                     modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
+                        .padding(horizontal = LumenSpace.X12)
+                        .padding(bottom = LumenSpace.X12),
                 ) {
                     removed.forEach { skill ->
                         key(skill.id) {
