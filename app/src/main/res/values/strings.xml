@@ -1869,4 +1869,8 @@
   <string name="companion_proactive_open">Manage</string>
   <string name="companion_proactive_off_summary">Off. The companion will not reach out on its own.</string>
   <string name="companion_proactive_intensity_preset_hint">A preset sets the daily budget and gap together; fine-tune them below.</string>
+  <string name="auxiliary_tab_process">Process</string>
+  <string name="auxiliary_tab_task">Task</string>
+  <string name="auxiliary_tab_subagents">Subagents</string>
+  <string name="auxiliary_tab_sources">Sources</string>
 </resources>

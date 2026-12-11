@@ -330,6 +330,7 @@ internal fun AgentAppShell(
                         }
                         AuxiliaryPane(
                             width = AdaptiveLayoutMetrics.AuxiliaryPaneWidth,
+                            content = null, // TODO P7.12: 传递实际 content 状态
                         )
                     }
                 }

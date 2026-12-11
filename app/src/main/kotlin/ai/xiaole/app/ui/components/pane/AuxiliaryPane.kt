@@ -1,18 +1,30 @@
 package ai.xiaole.app.ui.components.pane
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ai.xiaole.app.R
 import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenSegmented
+import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.design.LumenType
 import top.yukonga.miuix.kmp.basic.Text
 
@@ -21,41 +33,155 @@ import top.yukonga.miuix.kmp.basic.Text
  *
  * 展示内容：
  * - 工作过程（agent execution timeline）
- * - 来源（sources/references）
- * - 子代理（sub-agents）
  * - 任务详情（task details）
+ * - 子代理（sub-agents）
+ * - 来源（sources/references）
  */
 @Composable
 internal fun AuxiliaryPane(
     width: Dp,
+    content: AuxiliaryContent?,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val containerColor = conversationPaneContainerColor()
+
+    // Tab 索引：0=工作过程, 1=任务详情, 2=子代理, 3=来源
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+
+    // 根据传入的 content 自动切换 Tab
+    val autoTab = when (content) {
+        is AuxiliaryContent.Process -> 0
+        is AuxiliaryContent.TaskDetail -> 1
+        is AuxiliaryContent.Subagents -> 2
+        is AuxiliaryContent.Sources -> 3
+        null -> selectedTab
+    }
+    if (autoTab != selectedTab && content != null) {
+        selectedTab = autoTab
+    }
 
     Box(
         modifier = modifier
             .width(width)
             .fillMaxHeight()
             .background(containerColor),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Tab 切换栏
+            LumenSegmented(
+                items = listOf(
+                    stringResource(R.string.auxiliary_tab_process),
+                    stringResource(R.string.auxiliary_tab_task),
+                    stringResource(R.string.auxiliary_tab_subagents),
+                    stringResource(R.string.auxiliary_tab_sources),
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+            )
+
+            // 内容区域
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when (selectedTab) {
+                    0 -> ProcessPanel(
+                        taskId = (content as? AuxiliaryContent.Process)?.taskId,
+                        context = context,
+                    )
+                    1 -> TaskDetailPanel(
+                        content = content as? AuxiliaryContent.TaskDetail,
+                        context = context,
+                    )
+                    2 -> SubagentsPanel(context = context)
+                    3 -> SourcesPanel(
+                        conversationId = (content as? AuxiliaryContent.Sources)?.conversationId,
+                        context = context,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 工作过程面板：显示 AgentActionReceipt 列表。
+ */
+@Composable
+private fun ProcessPanel(
+    taskId: String?,
+    context: Context,
+) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = "辅助栏",
-                style = LumenType.Title1,
-                color = Lumen.colors.label1,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = "工作过程 · 来源 · 子代理 · 任务详情",
-                style = LumenType.Footnote,
-                color = Lumen.colors.label2,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
+        Text(
+            text = "工作过程面板\n开发中...",
+            style = LumenType.Body1,
+            color = Lumen.colors.label2,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * 任务详情面板：显示任务配置、运行历史。
+ */
+@Composable
+private fun TaskDetailPanel(
+    content: AuxiliaryContent.TaskDetail?,
+    context: Context,
+) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "任务详情面板\n开发中...",
+            style = LumenType.Body1,
+            color = Lumen.colors.label2,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * 子代理面板：显示子代理配置。
+ */
+@Composable
+private fun SubagentsPanel(context: Context) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "子代理面板\n开发中...",
+            style = LumenType.Body1,
+            color = Lumen.colors.label2,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * 来源面板：显示引用来源。
+ */
+@Composable
+private fun SourcesPanel(
+    conversationId: String?,
+    context: Context,
+) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "来源面板\n开发中...",
+            style = LumenType.Body1,
+            color = Lumen.colors.label2,
+            textAlign = TextAlign.Center,
+        )
     }
 }
