@@ -23,6 +23,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.ui.app.LocalGlassPageBackdrop
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.layout.WidePageContent
 import ai.xiaole.app.ui.layout.horizontalCutoutPadding
 import ai.xiaole.app.ui.layout.rememberIsWideScreen
@@ -31,7 +32,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -52,7 +52,7 @@ fun ScaffoldPage(
     compactTitle: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
-    val surfaceColor = MiuixTheme.colorScheme.surface
+    val surfaceColor = Lumen.colors.canvas
     val pageBackdrop = rememberGlassBackdrop(surfaceColor)
     val demandPageBackdrop = remember(pageBackdrop, surfaceColor) {
         pageBackdrop?.let { DemandSceneBackdrop(it, fallbackColor = surfaceColor) }
@@ -154,7 +154,7 @@ fun PageScaffold(
         sidePadding: Dp,
     ) -> Unit,
 ) {
-    val surfaceColor = MiuixTheme.colorScheme.surface
+    val surfaceColor = Lumen.colors.canvas
     val pageBackdrop = rememberGlassBackdrop(surfaceColor)
     val demandPageBackdrop = remember(pageBackdrop, surfaceColor) {
         pageBackdrop?.let { DemandSceneBackdrop(it, fallbackColor = surfaceColor) }
