@@ -51,6 +51,8 @@ import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.design.LumenEmptyCard
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.StatusIndicator
 import ai.xiaole.app.ui.components.TopBarActionButton
@@ -76,7 +78,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Edit
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun TaskDetailScreen(
@@ -260,7 +261,7 @@ internal fun TaskDetailScreen(
                         CircularProgressIndicator(size = 24.dp)
                         Text(
                             text = stringResource(R.string.ui2_taskdetail_loading),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            color = Lumen.colors.label2,
                         )
                     }
                 }
@@ -279,9 +280,9 @@ internal fun TaskDetailScreen(
                 is TaskDetailUiState.Ready -> {
                     val detail = selectedDetailState.detail
                     item(key = "source_detail_status") {
-                        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                        Card(modifier = Modifier.fillMaxWidth().padding(horizontal = LumenSpace.X12, vertical = 4.dp)) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(LumenSpace.X16),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Row(
@@ -291,17 +292,17 @@ internal fun TaskDetailScreen(
                                     StatusIndicator(status = detail.status, modifier = Modifier.size(16.dp))
                                     Text(
                                         text = ScheduledTaskUiFormatting.statusLabel(detail.status, runningNow = false),
-                                        color = MiuixTheme.colorScheme.onSurface,
+                                        color = Lumen.colors.label1,
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                 }
                                 Text(
                                     text = ScheduledTaskUiFormatting.formatTimestamp(detail.createdAt, System.currentTimeMillis()),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    color = Lumen.colors.label2,
                                     fontSize = 12.sp,
                                 )
                                 if (detail.summary.isNotBlank()) {
-                                    Text(text = detail.summary, color = MiuixTheme.colorScheme.onSurface)
+                                    Text(text = detail.summary, color = Lumen.colors.label1)
                                 }
                             }
                         }
@@ -358,7 +359,7 @@ internal fun TaskDetailScreen(
                                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Text(decision.actionScope, color = MiuixTheme.colorScheme.onSurface)
+                                    Text(decision.actionScope, color = Lumen.colors.label1)
                                     TextButton(
                                         text = stringResource(R.string.ui2_taskdetail_review_decision),
                                         onClick = {
@@ -425,7 +426,7 @@ internal fun TaskDetailScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.ui2_taskdetail_result_saved),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    color = Lumen.colors.label2,
                                 )
                                 if (detail.archiveSource != null && detail.conversationId != null) {
                                     TextButton(
@@ -448,7 +449,7 @@ internal fun TaskDetailScreen(
                 Text(
                     text = stringResource(R.string.scheduled_detail_missing),
                     fontSize = 14.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = Lumen.colors.label2,
                     modifier = Modifier.padding(24.dp),
                 )
             }
@@ -481,12 +482,12 @@ internal fun TaskDetailScreen(
                         ) {
                             Text(
                                 text = stringResource(R.string.ui2_taskdetail_decision_count, 1),
-                                color = MiuixTheme.colorScheme.onSurface,
+                                color = Lumen.colors.label1,
                             )
                             Text(
                                 text = waitingRun.summary.ifBlank { stringResource(R.string.ui2_decision_waiting) },
                                 fontSize = 14.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                color = Lumen.colors.label2,
                             )
                             TextButton(
                                 text = stringResource(R.string.ui2_taskdetail_review_decision),
@@ -505,7 +506,7 @@ internal fun TaskDetailScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp),
+                                    .padding(horizontal = LumenSpace.X12),
                             ) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -514,7 +515,7 @@ internal fun TaskDetailScreen(
                                     Text(
                                         text = receipt.summary.ifBlank { receipt.toolName },
                                         fontSize = 14.sp,
-                                        color = MiuixTheme.colorScheme.onSurface,
+                                        color = Lumen.colors.label1,
                                     )
                                     Text(
                                         text = buildString {
@@ -525,7 +526,7 @@ internal fun TaskDetailScreen(
                                             }
                                         },
                                         fontSize = 12.sp,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        color = Lumen.colors.label2,
                                     )
                                 }
                             }
@@ -558,7 +559,7 @@ internal fun TaskDetailScreen(
                             text = currentTask.prompt,
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
-                            color = MiuixTheme.colorScheme.onSurface,
+                            color = Lumen.colors.label1,
                         )
                         Text(
                             text = stringResource(
@@ -574,7 +575,7 @@ internal fun TaskDetailScreen(
                                 ),
                             ),
                             fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            color = Lumen.colors.label2,
                         )
                         Text(
                             text = stringResource(
@@ -582,7 +583,7 @@ internal fun TaskDetailScreen(
                                 buildCapabilitiesSummary(currentTask),
                             ),
                             fontSize = 12.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            color = Lumen.colors.label2,
                         )
                     }
                 }
@@ -601,14 +602,14 @@ internal fun TaskDetailScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                                .padding(horizontal = LumenSpace.X16, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
                                 text = currentTask.memo,
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                color = Lumen.colors.label2,
                                 maxLines = 8,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -628,8 +629,8 @@ internal fun TaskDetailScreen(
                     Text(
                         text = stringResource(R.string.scheduled_detail_timeline_empty),
                         fontSize = 13.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                        color = Lumen.colors.label2,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = LumenSpace.X8),
                     )
                 }
             } else {
@@ -649,13 +650,13 @@ internal fun TaskDetailScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 16.dp),
+                        .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X16),
                 ) {
                     TextButton(
                         text = stringResource(R.string.scheduled_action_delete_task),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.textButtonColors(
-                            textColor = MiuixTheme.colorScheme.error,
+                            textColor = Lumen.colors.status.error,
                         ),
                         onClick = { showDeleteConfirm = true },
                     )
@@ -760,26 +761,26 @@ private fun UnknownResultCard(
             .padding(bottom = 12.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(LumenSpace.X16),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(R.string.ui2_unknown_title),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = Lumen.colors.label1,
             )
             Text(
                 text = stringResource(R.string.ui2_unknown_explanation),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = Lumen.colors.label2,
             )
             SmallTitle(text = stringResource(R.string.ui2_unknown_last_action))
             Text(
                 text = run.summary.ifBlank { stringResource(R.string.ui2_unknown_no_receipt) },
                 fontSize = 14.sp,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = Lumen.colors.label1,
             )
             TextButton(
                 text = stringResource(R.string.ui2_unknown_confirm_not_executed),
@@ -830,7 +831,7 @@ private fun TaskControlCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X16),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val heroStatus = if (isRunning) ScheduledTaskRunStatus.RUNNING else latestRun?.status
@@ -843,7 +844,7 @@ private fun TaskControlCard(
                     text = ScheduledTaskUiFormatting.statusLabel(heroStatus, runningNow = isRunning),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    color = Lumen.colors.label1,
                 )
             }
             latestRun?.takeIf { !isRunning }?.let { run ->
@@ -852,7 +853,7 @@ private fun TaskControlCard(
                     ScheduledTaskUiFormatting.formatDuration(run.durationMs),
                 ).filter { it.isNotBlank() }.joinToString(" · ")
                 if (meta.isNotBlank()) {
-                    Text(text = meta, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Text(text = meta, fontSize = 12.sp, color = Lumen.colors.label2)
                 }
                 if (run.summary.isNotBlank()) {
                     Text(
@@ -860,7 +861,7 @@ private fun TaskControlCard(
                         fontSize = 14.sp,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
-                        color = MiuixTheme.colorScheme.onSurface,
+                        color = Lumen.colors.label1,
                     )
                 }
             }
@@ -869,12 +870,12 @@ private fun TaskControlCard(
                 text = scheduleText,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = Lumen.colors.label1,
             )
             Text(
                 text = nextText,
                 fontSize = 13.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = Lumen.colors.label2,
             )
             if (!resultUnknown) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -887,7 +888,7 @@ private fun TaskControlCard(
                     enabled = !stopping,
                     modifier = Modifier.fillMaxWidth(),
                     colors = if (isRunning) {
-                        ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error)
+                        ButtonDefaults.textButtonColors(textColor = Lumen.colors.status.error)
                     } else {
                         ButtonDefaults.textButtonColorsPrimary()
                     },
@@ -968,7 +969,7 @@ private fun RunTimelineItem(
                 Text(
                     text = timeText,
                     fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    color = Lumen.colors.label2,
                 )
             },
         )
