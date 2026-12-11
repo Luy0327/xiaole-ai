@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -49,7 +50,10 @@ import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.progressiveTopBarBackdrop
 import ai.xiaole.app.ui.components.rememberGlassBackdrop
 import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.layout.AdaptiveLayoutMetrics
 import ai.xiaole.app.ui.layout.rememberIsWideScreen
+import ai.xiaole.app.ui.layout.rememberWindowSizeClass
+import ai.xiaole.app.ui.layout.WindowSizeClass
 import ai.xiaole.app.ui.model.AgentModelPickerUiState
 import ai.xiaole.app.ui.model.ConversationPaneUiState
 import ai.xiaole.app.ui.model.ConversationSummaryUi
@@ -128,6 +132,8 @@ internal fun AgentAppShell(
     onOpenCharacter: () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val windowSizeClass = rememberWindowSizeClass()
+
     val pageContent: @Composable () -> Unit = {
         // 首页顶栏高度固定，不参与折叠；未绑定顶栏的滚动行为会吞掉聊天列表的单向滑动。
         val scrollBehavior = if (currentRoute is AppRoute.Chat) null else MiuixScrollBehavior()
@@ -178,32 +184,67 @@ internal fun AgentAppShell(
 
     val shellContent: @Composable () -> Unit = {
         if (conversationPaneState != null && currentRoute is AppRoute.Chat) {
-            ConversationSidePaneScaffold(
-                state = conversationPaneState,
-                visible = isConversationPaneOpen,
-                backHandlerEnabled = isCurrentRoute,
-                onOpen = onOpenConversationPane,
-                onDismiss = onDismissConversationPane,
-                onSearchChange = onSearchConversations,
-                onNewConversation = onNewConversation,
-                onConversationSelected = onSelectConversation,
-                onConversationTogglePin = onConversationTogglePin,
-                onConversationRename = onConversationRename,
-                onConversationExport = onConversationExport,
-                onConversationDelete = onConversationDelete,
-                onOpenSettings = onOpenSettings,
-                onOpenModelProviders = onOpenModelProviders,
-                onOpenCapabilities = onOpenCapabilities,
-                onOpenSkills = onOpenSkills,
-                onOpenTaskInbox = onOpenTaskInbox,
-                taskAttentionCount = taskAttentionCount,
-                onOpenCharacters = onOpenCharacters,
-                onOpenCompanion = onOpenCompanion,
-                onOpenPermissions = onOpenPermissions,
-                activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
-                hasPermissionAttention = hasPermissionAttention,
-            ) {
-                pageContent()
+            // §13 宽屏响应式布局：Compact 使用抽屉，Medium/Expanded 使用常驻面板
+            when (windowSizeClass) {
+                WindowSizeClass.Compact -> {
+                    // < 600dp：单栏，会话面板为抽屉（原有行为）
+                    ConversationSidePaneScaffold(
+                        state = conversationPaneState,
+                        visible = isConversationPaneOpen,
+                        backHandlerEnabled = isCurrentRoute,
+                        onOpen = onOpenConversationPane,
+                        onDismiss = onDismissConversationPane,
+                        onSearchChange = onSearchConversations,
+                        onNewConversation = onNewConversation,
+                        onConversationSelected = onSelectConversation,
+                        onConversationTogglePin = onConversationTogglePin,
+                        onConversationRename = onConversationRename,
+                        onConversationExport = onConversationExport,
+                        onConversationDelete = onConversationDelete,
+                        onOpenSettings = onOpenSettings,
+                        onOpenModelProviders = onOpenModelProviders,
+                        onOpenCapabilities = onOpenCapabilities,
+                        onOpenSkills = onOpenSkills,
+                        onOpenTaskInbox = onOpenTaskInbox,
+                        taskAttentionCount = taskAttentionCount,
+                        onOpenCharacters = onOpenCharacters,
+                        onOpenCompanion = onOpenCompanion,
+                        onOpenPermissions = onOpenPermissions,
+                        activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
+                        hasPermissionAttention = hasPermissionAttention,
+                    ) {
+                        pageContent()
+                    }
+                }
+                WindowSizeClass.Medium -> {
+                    // 600-839dp：双栏，会话面板常驻 320dp + 内容
+                    // TODO: 实现面板折叠功能（320dp ↔ 76dp）
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        // TODO P7.3: 替换为常驻 ConversationPane（非抽屉模式）
+                        Box(modifier = Modifier.width(AdaptiveLayoutMetrics.ConversationPaneWidth)) {
+                            // 占位：会话面板内容
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            pageContent()
+                        }
+                    }
+                }
+                WindowSizeClass.Expanded -> {
+                    // ≥ 840dp：三栏，会话面板 + 聊天 + 右侧辅助栏 360dp
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        // TODO P7.3: 替换为常驻 ConversationPane
+                        Box(modifier = Modifier.width(AdaptiveLayoutMetrics.ConversationPaneWidth)) {
+                            // 占位：会话面板内容
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            pageContent()
+                        }
+                        // TODO P7.4: 实现右侧辅助栏（工作过程、来源、子代理、任务详情）
+                        Box(modifier = Modifier.width(AdaptiveLayoutMetrics.AuxiliaryPaneWidth)) {
+                            // 占位：辅助栏内容
+                        }
+                    }
+                }
             }
         } else {
             pageContent()
