@@ -40,7 +40,7 @@ internal class DshPluginRuntimeFactory(
             linuxEnvironment = distribution.terminalEnvironment,
             linuxRootfsPath = rootfs.absolutePath,
         )
-        val store = DshPluginProfileStore(DshPluginRuntimePaths.hostHome(File(TerminalRuntime.userWorkspacePath)))
+        val store = DshPluginProfileStore(DshPluginRuntimePaths.hostHome(File(executionContext.linuxHostWorkspacePath)))
         return DshPluginRuntime(
             store = store,
             executor = LinuxDshPluginCommandExecutor(executionContext),

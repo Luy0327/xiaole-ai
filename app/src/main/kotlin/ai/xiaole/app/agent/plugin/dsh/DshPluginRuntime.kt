@@ -93,21 +93,25 @@ internal class DshPluginRuntime(
         val profileDirectory = profileDirectory(profileName)
         val profileManifest = File(profileDirectory, "package.json")
         if (!profileManifest.isFile) return store.listInstalled(profileName)
-        val bundles = runCatching {
-            JSONObject(profileManifest.readText())
-                .optJSONObject("dsh")
-                ?.optJSONObject("profile")
-                ?.optJSONArray("bundles")
-                .orEmptyStrings()
-        }.getOrElse { return store.listInstalled(profileName) }
-        val known = store.listInstalled(profileName).mapTo(mutableSetOf()) { it.name }
-        bundles.forEach { packageName ->
+        val profileJson = runCatching { JSONObject(profileManifest.readText()) }
+            .getOrElse { return store.listInstalled(profileName) }
+        val bundles = profileJson.optJSONObject("dsh")
+            ?.optJSONObject("profile")
+            ?.optJSONArray("bundles")
+            .orEmptyStrings()
+        val dependencies = sequenceOf("dependencies", "optionalDependencies")
+            .flatMap { field -> profileJson.optJSONObject(field).orEmptyKeys().asSequence() }
+            .toSet()
+        val candidates = (bundles + dependencies).distinct()
+        val existingByName = store.listInstalled(profileName).associateBy { it.name }
+        candidates.forEach { packageName ->
             if (!PACKAGE_NAME.matches(packageName)) return@forEach
-            if (packageName in known) return@forEach
             val packageDirectory = File(profileDirectory, "node_modules/$packageName")
             val parsed = runCatching { manifestParser.parse(packageDirectory) }.getOrNull() ?: return@forEach
-            store.recordInstalled(profileName, parsed, source)
-            known += parsed.name
+            val persistedSource = existingByName[packageName]?.source
+                ?.takeIf { source == "dsh-profile" }
+                ?: source
+            store.recordInstalled(profileName, parsed, persistedSource, enabled = packageName in bundles)
         }
         return store.listInstalled(profileName)
     }
@@ -147,6 +151,8 @@ private fun org.json.JSONArray?.orEmptyStrings(): List<String> {
         }
     }
 }
+
+private fun JSONObject?.orEmptyKeys(): List<String> = this?.keys()?.asSequence()?.toList().orEmpty()
 
 internal class LinuxDshPluginCommandExecutor(
     private val executionContext: TerminalExecutionContext,

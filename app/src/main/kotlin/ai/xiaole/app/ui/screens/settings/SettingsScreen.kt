@@ -795,19 +795,6 @@ private fun SettingsPageContent(
                 )
             }
         }
-
-        if (BuildConfig.DEBUG) {
-            item(key = "section_p2_showcase") {
-                SettingsGroupCard {
-                    ArrowPreference(
-                        title = "P2 组件预览",
-                        summary = "琉光设计系统组件测试",
-                        startAction = { SettingsIcon(Icons.Rounded.Palette) },
-                        onClick = { onNavigate(AppRoute.P2Showcase) },
-                    )
-                }
-            }
-        }
     }
 }
 

@@ -37,6 +37,9 @@ class DshPluginProfileStoreTest {
         assertTrue(reloaded.single().enabled)
         assertTrue(reloaded.single().hasBundle)
         assertFalse(reloaded.single().hasClient)
+        assertEquals("Example", reloaded.single().description)
+        assertEquals(">=22", reloaded.single().nodeRequirement)
+        assertEquals(listOf("cordis.patch.yml"), reloaded.single().bundleFiles)
     }
 
     @Test

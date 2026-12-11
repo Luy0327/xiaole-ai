@@ -18,6 +18,12 @@ internal data class DshInstalledPlugin(
     val enabled: Boolean,
     val hasBundle: Boolean,
     val hasClient: Boolean,
+    val description: String = "",
+    val nodeRequirement: String? = null,
+    val bundleFiles: List<String> = emptyList(),
+    val clientPlatform: String? = null,
+    val clientEntry: String? = null,
+    val clientInjects: List<String> = emptyList(),
 )
 
 internal class DshPluginProfileStore(
@@ -57,7 +63,12 @@ internal class DshPluginProfileStore(
             .orEmpty()
     }
 
-    fun recordInstalled(profileName: String, manifest: DshPluginManifest, source: String) = synchronized(lock) {
+    fun recordInstalled(
+        profileName: String,
+        manifest: DshPluginManifest,
+        source: String,
+        enabled: Boolean = true,
+    ) = synchronized(lock) {
         requireNonBlank(source, "plugin source")
         profileDirectory(profileName)
         val state = readState()
@@ -68,9 +79,15 @@ internal class DshPluginProfileStore(
             name = manifest.name,
             version = manifest.version,
             source = source,
-            enabled = true,
+            enabled = enabled,
             hasBundle = manifest.bundle != null,
             hasClient = manifest.client != null,
+            description = manifest.description,
+            nodeRequirement = manifest.nodeRequirement,
+            bundleFiles = manifest.bundle?.patchFiles.orEmpty(),
+            clientPlatform = manifest.client?.platform,
+            clientEntry = manifest.client?.entry,
+            clientInjects = manifest.client?.inject.orEmpty(),
         )
         replacePlugin(plugins, next)
         writeState(state)
@@ -135,6 +152,12 @@ internal class DshPluginProfileStore(
             .put("enabled", replacement.enabled)
             .put("has_bundle", replacement.hasBundle)
             .put("has_client", replacement.hasClient)
+            .put("description", replacement.description)
+            .putOpt("node_requirement", replacement.nodeRequirement)
+            .put("bundle_files", JSONArray(replacement.bundleFiles))
+            .putOpt("client_platform", replacement.clientPlatform)
+            .putOpt("client_entry", replacement.clientEntry)
+            .put("client_injects", JSONArray(replacement.clientInjects))
         if (index >= 0) plugins.put(index, json) else plugins.put(json)
     }
 
@@ -176,7 +199,22 @@ private fun JSONArray.toInstalledPlugins(): List<DshInstalledPlugin> = buildList
                 enabled = item.optBoolean("enabled", true),
                 hasBundle = item.optBoolean("has_bundle", false),
                 hasClient = item.optBoolean("has_client", false),
+                description = item.optString("description"),
+                nodeRequirement = item.optString("node_requirement").takeIf { it.isNotBlank() },
+                bundleFiles = item.optJSONArray("bundle_files").toStringList(),
+                clientPlatform = item.optString("client_platform").takeIf { it.isNotBlank() },
+                clientEntry = item.optString("client_entry").takeIf { it.isNotBlank() },
+                clientInjects = item.optJSONArray("client_injects").toStringList(),
             ),
         )
+    }
+}
+
+private fun JSONArray?.toStringList(): List<String> {
+    if (this == null) return emptyList()
+    return buildList {
+        for (index in 0 until length()) {
+            optString(index).trim().takeIf { it.isNotEmpty() }?.let(::add)
+        }
     }
 }

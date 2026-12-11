@@ -77,7 +77,6 @@ import ai.xiaole.app.ui.screens.settings.AppearanceSettingsScreen
 import ai.xiaole.app.ui.IncomingShareRequest
 import ai.xiaole.app.ui.DecisionLaunchRequest
 import ai.xiaole.app.ui.screens.settings.SettingsScreen
-import ai.xiaole.app.ui.design.P2ComponentShowcase
 import ai.xiaole.app.ui.components.ChatImagePreviewHost
 import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
@@ -1281,9 +1280,6 @@ fun AgentAppRoot(
                             newType = route.providerType,
                             onBack = ::popRoute
                         )
-                    }
-                    entry<AppRoute.P2Showcase>(swipeDismiss = activeSwipeDismiss) {
-                        P2ComponentShowcase()
                     }
             }
         }

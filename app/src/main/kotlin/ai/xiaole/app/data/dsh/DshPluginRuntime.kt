@@ -96,6 +96,9 @@ interface DshPluginRuntimeFactory {
      */
     suspend fun ensureHost(): DshHostEnsureResult
 
+    /** 返回与当前 App 私有 Linux 环境绑定的插件运行时。 */
+    fun create(): DshPluginRuntime
+
     companion object {
         /**
          * 创建 DSH Runtime 工厂实例。
@@ -107,9 +110,7 @@ interface DshPluginRuntimeFactory {
          * ```
          */
         operator fun invoke(context: Context): DshPluginRuntimeFactory {
-            // TODO: 实现方应在此返回真实工厂实例
-            // return DshPluginRuntimeFactoryImpl(context)
-            throw NotImplementedError("DSH Runtime not implemented yet")
+            return AndroidDshPluginRuntimeFactory(context.applicationContext)
         }
     }
 }
