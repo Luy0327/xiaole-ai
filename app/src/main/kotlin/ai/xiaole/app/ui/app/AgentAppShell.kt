@@ -42,6 +42,7 @@ import ai.xiaole.app.data.repository.SpeechSettingsRepository
 import ai.xiaole.app.ui.components.AdaptiveTopAppBar
 import ai.xiaole.app.ui.components.AgentTopBarChatHeader
 import ai.xiaole.app.ui.components.ChatImagePreviewHost
+import ai.xiaole.app.ui.components.pane.AuxiliaryPane
 import ai.xiaole.app.ui.components.pane.ConversationPanePanel
 import ai.xiaole.app.ui.components.pane.ConversationSidePaneScaffold
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
@@ -303,10 +304,9 @@ internal fun AgentAppShell(
                                 pageContent()
                             }
                         }
-                        // TODO P7.4: 实现右侧辅助栏（工作过程、来源、子代理、任务详情）
-                        Box(modifier = Modifier.width(AdaptiveLayoutMetrics.AuxiliaryPaneWidth)) {
-                            // 占位：辅助栏内容
-                        }
+                        AuxiliaryPane(
+                            width = AdaptiveLayoutMetrics.AuxiliaryPaneWidth,
+                        )
                     }
                 }
             }
