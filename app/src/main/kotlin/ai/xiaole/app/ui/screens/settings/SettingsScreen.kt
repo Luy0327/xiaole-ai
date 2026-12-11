@@ -76,7 +76,10 @@ import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.data.update.AppLatestRelease
 import ai.xiaole.app.data.update.AppUpdateChecker
 import ai.xiaole.app.ui.state.EnhancementSettingsHistory
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.LanguagePreference
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.app.LocalUi2Density
@@ -98,7 +101,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.SecurityStatus
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.setValue
 
 @Composable
@@ -109,12 +111,12 @@ private fun SettingsGroupCard(
     val horizontalPadding = if (densityAware) {
         Ui2DensityTable.of(LocalUi2Density.current).pageMargin / 2
     } else {
-        12.dp
+        LumenSpace.X12
     }
     Card(
         modifier = Modifier
             .padding(horizontal = horizontalPadding)
-            .padding(bottom = 12.dp),
+            .padding(bottom = LumenSpace.X12),
     ) {
         content()
     }
@@ -129,12 +131,12 @@ private fun SettingsIcon(
         imageVector = icon,
         contentDescription = null,
         modifier = Modifier
-            .padding(end = 8.dp)
+            .padding(end = LumenSpace.X8)
             .size(24.dp),
         tint = if (enabled) {
-            MiuixTheme.colorScheme.onBackground
+            Lumen.colors.label1
         } else {
-            MiuixTheme.colorScheme.disabledOnSecondaryVariant
+            Lumen.colors.label3
         },
     )
 }
@@ -710,11 +712,11 @@ private fun SettingsPageContent(
                             text = stringResource(
                                 if (enabled) R.string.status_enabled else R.string.status_disabled,
                             ),
-                            fontSize = MiuixTheme.textStyles.body2.fontSize,
+                            style = LumenType.Body1,
                             color = if (enabled) {
-                                MiuixTheme.colorScheme.onSurfaceVariantActions
+                                Lumen.colors.label2
                             } else {
-                                MiuixTheme.colorScheme.primary
+                                Lumen.identity.solid
                             },
                         )
                     },
