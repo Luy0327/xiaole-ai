@@ -864,6 +864,8 @@ private fun AgentMessageBlock(
     val clipboardManager = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
+    val lumenColors = Lumen.colors
+    val lumenIdentity = Lumen.identity
     var copied by remember(message.id) { mutableStateOf(false) }
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
     DisposableEffect(retainedStreamingState) {
@@ -961,7 +963,7 @@ private fun AgentMessageBlock(
                             lineHeight = 25.sp,
                             lineHeightStyle = EditorialLineHeightStyle,
                         ),
-                        color = MiuixTheme.colorScheme.onSurface,
+                        color = lumenColors.label1,
                     )
                 }
             }
@@ -971,7 +973,7 @@ private fun AgentMessageBlock(
             Text(
                 text = stringResource(R.string.chat_select_done),
                 fontSize = 13.sp,
-                color = MiuixTheme.colorScheme.primary,
+                color = lumenIdentity.solid,
                 modifier = Modifier
                     .padding(top = 6.dp)
                     .clickable { selectingText = false }
@@ -1022,7 +1024,7 @@ private fun AgentMessageBlock(
                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         copied = true
                     },
-                    tint = if (copied) MiuixTheme.colorScheme.primary else null,
+                    tint = if (copied) lumenIdentity.solid else null,
                 )
                 if (allowSpeech) SpeechReadAloudButton(message.id, message.content)
                 TooltipBox(text = stringResource(R.string.chat_share_answer)) {
