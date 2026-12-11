@@ -48,6 +48,7 @@ import ai.xiaole.app.ui.components.captureGlassBackdrop
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.progressiveTopBarBackdrop
 import ai.xiaole.app.ui.components.rememberGlassBackdrop
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.layout.rememberIsWideScreen
 import ai.xiaole.app.ui.model.AgentModelPickerUiState
 import ai.xiaole.app.ui.model.ConversationPaneUiState
@@ -78,7 +79,6 @@ import ai.xiaole.app.ui.navigation.AppRoute.Capabilities
 import top.yukonga.miuix.kmp.icon.glass.Sidebar
 import top.yukonga.miuix.kmp.icon.glass.VolumeOff
 import top.yukonga.miuix.kmp.icon.glass.VolumeUp
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import ai.xiaole.app.ui.state.displayName
@@ -284,7 +284,7 @@ private fun HomeTopBar(
     onOpenSettings: () -> Unit,
     centerContent: @Composable () -> Unit,
 ) {
-    val surfaceColor = MiuixTheme.colorScheme.surface
+    val surfaceColor = Lumen.colors.canvas
     val progressiveSource = progressiveTopBarBackdrop(backdrop)
     val bandBrush = remember(surfaceColor) { GlassTopAppBarDefaults.bandBrush(surfaceColor) }
     var backgroundCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -332,7 +332,7 @@ private fun HomeTopBar(
                 Icon(
                     imageVector = MiuixIcons.Glass.Sidebar,
                     modifier = Modifier.size(28.dp),
-                    tint = MiuixTheme.colorScheme.onSurface,
+                    tint = Lumen.colors.label1,
                     contentDescription = stringResource(R.string.action_conversation_history),
                 )
             }
@@ -396,7 +396,7 @@ private fun TopBarOverflowMenu(
             modifier = Modifier
                 .size(28.dp)
                 .glassPopupAnchorContent(moreAnchor),
-            tint = MiuixTheme.colorScheme.onSurface,
+            tint = Lumen.colors.label1,
             contentDescription = stringResource(R.string.action_more),
         )
     }
@@ -413,7 +413,7 @@ private fun TopBarOverflowMenu(
                         imageVector = MiuixIcons.Glass.More,
                         contentDescription = null,
                         modifier = Modifier.size(28.dp),
-                        tint = MiuixTheme.colorScheme.onSurface,
+                        tint = Lumen.colors.label1,
                     )
                 },
             ) {

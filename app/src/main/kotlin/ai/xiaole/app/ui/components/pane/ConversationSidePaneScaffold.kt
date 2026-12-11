@@ -47,11 +47,11 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.app.LocalTopLayer
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.model.ConversationPaneUiState
 import ai.xiaole.app.ui.model.ConversationSummaryUi
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ai.xiaole.app.ui.components.TopLayerHost
 import ai.xiaole.app.ui.components.TopLayerState
 import androidx.compose.runtime.getValue
@@ -258,7 +258,7 @@ fun ConversationSidePaneScaffold(
                                 val progress = conversationPaneMotion(paneDragState.offset, paneWidthPx).progress
                                 drawRect(Color.Black, alpha = ConversationPaneMetrics.ChatScrimAlpha * progress)
                             }
-                            .background(MiuixTheme.colorScheme.background),
+                            .background(Lumen.colors.canvas),
                     ) {
                         Box(
                             modifier = Modifier

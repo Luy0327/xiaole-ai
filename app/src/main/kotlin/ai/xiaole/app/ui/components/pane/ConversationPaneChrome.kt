@@ -86,7 +86,8 @@ import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.StatusWarning
 import ai.xiaole.app.ui.components.TopBarBackdrop
 import ai.xiaole.app.ui.components.color
@@ -139,20 +140,20 @@ internal object ConversationPanelMetrics {
  */
 @Composable
 internal fun conversationPaneContainerColor(): Color {
-    val colors = MiuixTheme.colorScheme
-    return if (colors.surface.luminance() > 0.5f) {
-        colors.surface
+    val colors = Lumen.colors
+    return if (colors.canvas.luminance() > 0.5f) {
+        colors.canvas
     } else {
-        lerp(colors.surface, colors.surfaceContainer, 0.45f)
+        lerp(colors.canvas, colors.fill1, 0.45f)
     }
 }
 
 @Composable
-internal fun conversationPaneCardColor(): Color = MiuixTheme.colorScheme.surfaceContainer
+internal fun conversationPaneCardColor(): Color = Lumen.colors.fill1
 
 @Composable
 internal fun conversationPaneEdgeBorderColor(): Color =
-    MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.42f)
+    Lumen.colors.separator.copy(alpha = 0.42f)
 
 @Composable
 internal fun ConversationPaneTopBar(
@@ -195,8 +196,8 @@ internal fun ConversationPaneTopBar(
 
 @Composable
 private fun PaneBrandHeader(modifier: Modifier = Modifier) {
-    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val accent = MiuixTheme.colorScheme.primary
+    val dark = Lumen.colors.canvas.luminance() < 0.5f
+    val accent = Lumen.identity.solid
     val badgeBrush = remember(accent, dark) {
         Brush.linearGradient(
             colors = listOf(
@@ -227,9 +228,9 @@ private fun PaneBrandHeader(modifier: Modifier = Modifier) {
         Spacer(Modifier.width(10.dp))
         Text(
             text = stringResource(R.string.app_name),
-            style = MiuixTheme.textStyles.title3,
+            style = LumenType.Title2,
             fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onSurface,
+            color = Lumen.colors.label1,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -242,7 +243,7 @@ private fun PaneNewChatButton(
     onClick: () -> Unit,
 ) {
     val description = stringResource(R.string.action_new_conversation)
-    val colors = MiuixTheme.colorScheme
+    val colors = Lumen.colors
     GlassIconButton(
         onClick = onClick,
         backdrop = backdrop,
@@ -252,7 +253,7 @@ private fun PaneNewChatButton(
             imageVector = MiuixIcons.Glass.NewMessage,
             contentDescription = description,
             modifier = Modifier.size(28.dp),
-            tint = colors.onSurface,
+            tint = colors.label1,
         )
     }
 }
@@ -362,8 +363,8 @@ internal fun ConversationPaneBottomDock(
                     bottom = ConversationPanelMetrics.BottomDockVerticalPadding,
                 ),
         ) {
-            val colors = MiuixTheme.colorScheme
-            val isDark = colors.surface.luminance() < 0.5f
+            val colors = Lumen.colors
+            val isDark = colors.canvas.luminance() < 0.5f
             val pillShape = remember { GlassShape(ConversationPanelMetrics.BottomDockHeight / 2) }
             val fallbackBg = GlassTopAppBarDefaults.buttonFill()
             CoordinatedDockSearchLayout(
@@ -389,7 +390,7 @@ internal fun ConversationPaneBottomDock(
                                 onExpandedChange = setSearchExpanded,
                                 label = placeholder,
                                 color = Color.Transparent,
-                                textStyle = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
+                                textStyle = LumenType.Body1.copy(fontSize = 15.sp),
                                 modifier = Modifier
                                     .height(ConversationPanelMetrics.BottomDockHeight)
                                     .glassPanel(
@@ -411,7 +412,7 @@ internal fun ConversationPaneBottomDock(
                                         modifier = Modifier
                                             .padding(start = 14.dp, end = 8.dp)
                                             .size(20.dp),
-                                        tint = if (searchExpanded) colors.primary else colors.onSurfaceVariantSummary,
+                                        tint = if (searchExpanded) Lumen.identity.solid else colors.label2,
                                     )
                                 },
                                 trailingIcon = {
@@ -433,7 +434,7 @@ internal fun ConversationPaneBottomDock(
                                                 imageVector = MiuixIcons.Basic.SearchCleanup,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(18.dp),
-                                                tint = colors.onSurfaceVariantActions,
+                                                tint = colors.label3,
                                             )
                                         }
                                     }
@@ -457,7 +458,7 @@ internal fun ConversationPaneBottomDock(
                                         imageVector = MiuixIcons.Glass.Close,
                                         contentDescription = cancelText,
                                         modifier = Modifier.size(24.dp),
-                                        tint = colors.onSurface,
+                                        tint = colors.label1,
                                     )
                                 }
                             }
@@ -592,8 +593,8 @@ private fun PaneDockCircleButton(
     backdrop: Backdrop? = null,
     onClick: () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
-    val iconTint = colors.onSurface
+    val colors = Lumen.colors
+    val iconTint = colors.label1
     val badgeBorderColor = GlassTopAppBarDefaults.buttonFill()
 
     Box(modifier = Modifier.size(ConversationPanelMetrics.DockButtonSize)) {

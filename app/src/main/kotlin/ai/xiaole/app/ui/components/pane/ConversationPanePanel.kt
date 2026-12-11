@@ -90,7 +90,8 @@ import top.yukonga.miuix.kmp.icon.glass.Pin
 import top.yukonga.miuix.kmp.icon.glass.Processor
 import top.yukonga.miuix.kmp.icon.glass.Search
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import ai.xiaole.app.ui.components.CharacterAvatar
@@ -344,7 +345,7 @@ private fun PaneWorkbenchSection(
         ConversationPanelMetrics.WorkbenchIconSize +
         ConversationPanelMetrics.WorkbenchIconGap
 
-    val colors = MiuixTheme.colorScheme
+    val colors = Lumen.colors
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -360,7 +361,7 @@ private fun PaneWorkbenchSection(
                         end = ConversationPanelMetrics.WorkbenchRowHorizontalPadding,
                     ),
                     thickness = 0.5.dp,
-                    color = colors.dividerLine.copy(alpha = 0.45f),
+                    color = colors.separator.copy(alpha = 0.45f),
                 )
             }
         }
@@ -369,7 +370,7 @@ private fun PaneWorkbenchSection(
 
 @Composable
 private fun WorkbenchRow(entry: WorkbenchEntry) {
-    val colors = MiuixTheme.colorScheme
+    val colors = Lumen.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -385,13 +386,13 @@ private fun WorkbenchRow(entry: WorkbenchEntry) {
             imageVector = entry.icon,
             contentDescription = null,
             modifier = Modifier.size(ConversationPanelMetrics.WorkbenchIconSize),
-            tint = colors.onSurface.copy(alpha = 0.85f),
+            tint = colors.label1.copy(alpha = 0.85f),
         )
         Spacer(Modifier.width(ConversationPanelMetrics.WorkbenchIconGap))
         Text(
             text = entry.title,
-            style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
-            color = colors.onSurface,
+            style = LumenType.Body1.copy(fontSize = 15.sp),
+            color = colors.label1,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -399,8 +400,8 @@ private fun WorkbenchRow(entry: WorkbenchEntry) {
         if (!entry.trailingValue.isNullOrEmpty()) {
             Text(
                 text = entry.trailingValue,
-                style = MiuixTheme.textStyles.footnote1,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = colors.label2,
                 modifier = Modifier
                     .widthIn(max = 136.dp)
                     .padding(start = 8.dp),
@@ -414,7 +415,7 @@ private fun WorkbenchRow(entry: WorkbenchEntry) {
             modifier = Modifier
                 .padding(start = 4.dp)
                 .size(15.dp),
-            tint = colors.onSurfaceVariantActions,
+            tint = colors.label3,
         )
     }
 }
@@ -436,9 +437,9 @@ private fun ConversationSectionHeader(
 
     Text(
         text = label,
-        style = MiuixTheme.textStyles.footnote1,
+        style = LumenType.Footnote,
         fontWeight = FontWeight.Medium,
-        color = MiuixTheme.colorScheme.onBackgroundVariant,
+        color = Lumen.colors.label3,
         modifier = Modifier
             .fillMaxWidth()
             .padding(
@@ -467,11 +468,11 @@ private fun ConversationHistoryRow(
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
     val hapticFeedback = LocalHapticFeedback.current
     val moreAnchor = rememberGlassPopupAnchor()
-    val colors = MiuixTheme.colorScheme
-    val isDark = colors.surface.luminance() < 0.5f
+    val colors = Lumen.colors
+    val isDark = colors.canvas.luminance() < 0.5f
 
     val rowBackground = if (selected) {
-        colors.tertiaryContainer.copy(alpha = if (isDark) 0.72f else 0.90f)
+        colors.fill1.copy(alpha = if (isDark) 0.72f else 0.90f)
     } else {
         Color.Transparent
     }
@@ -480,9 +481,9 @@ private fun ConversationHistoryRow(
         cornerRadius = ConversationPanelMetrics.RowCornerRadius,
     )
 
-    val titleColor = colors.onSurface
-    val summaryColor = colors.onSurfaceVariantSummary
-    val accentColor = colors.primary
+    val titleColor = colors.label1
+    val summaryColor = colors.label2
+    val accentColor = Lumen.identity.solid
     val avatarBorderColor = if (isDark) {
         Color.White.copy(alpha = 0.14f)
     } else {
@@ -532,7 +533,7 @@ private fun ConversationHistoryRow(
                 Text(
                     text = title,
                     color = titleColor,
-                    style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
+                    style = LumenType.Body1.copy(fontSize = 15.sp),
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -541,7 +542,7 @@ private fun ConversationHistoryRow(
                 conversation.characterName?.takeIf { it != title }?.let { name ->
                     Text(
                         text = name,
-                        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                        style = LumenType.Footnote.copy(fontSize = 12.sp),
                         color = summaryColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -551,7 +552,7 @@ private fun ConversationHistoryRow(
                 conversation.runStatus?.let { status ->
                     Text(
                         text = status,
-                        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                        style = LumenType.Footnote.copy(fontSize = 12.sp),
                         color = accentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -669,7 +670,7 @@ private fun ConversationHistoryRow(
             GlassPopupItem(
                 text = deleteText,
                 icon = MiuixIcons.Glass.Delete,
-                contentColor = MiuixTheme.colorScheme.error,
+                contentColor = Lumen.colors.status.error,
                 onClick = {
                     showActionMenu = false
                     onDelete()
@@ -708,7 +709,7 @@ private fun ConversationHistoryRow(
 
 @Composable
 private fun EmptyConversations(isSearching: Boolean) {
-    val primaryTextColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val primaryTextColor = Lumen.colors.label2
     val badgeBg = conversationPaneCardColor()
 
     Column(
@@ -739,7 +740,7 @@ private fun EmptyConversations(isSearching: Boolean) {
                 if (isSearching) R.string.conversation_no_results else R.string.conversation_empty,
             ),
             color = primaryTextColor,
-            style = MiuixTheme.textStyles.body2,
+            style = LumenType.Body1,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
         )
@@ -748,7 +749,7 @@ private fun EmptyConversations(isSearching: Boolean) {
             Text(
                 text = stringResource(R.string.conversation_empty_hint),
                 color = primaryTextColor.copy(alpha = 0.75f),
-                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                style = LumenType.Footnote.copy(fontSize = 12.sp),
                 textAlign = TextAlign.Center,
             )
         }
