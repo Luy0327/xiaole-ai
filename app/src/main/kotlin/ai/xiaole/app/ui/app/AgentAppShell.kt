@@ -1,5 +1,7 @@
 package ai.xiaole.app.ui.app
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -222,15 +225,25 @@ internal fun AgentAppShell(
                     }
                 }
                 WindowSizeClass.Medium -> {
-                    // 600-839dp：双栏，会话面板常驻 320dp + 内容
-                    // TODO P7.3: 实现面板折叠功能（320dp ↔ 76dp）
+                    // 600-839dp：双栏，会话面板常驻 320dp（可折叠为 76dp）+ 内容
                     val panelListState = rememberLazyListState()
+                    var paneCollapsed by rememberSaveable { mutableStateOf(false) }
+                    val paneWidth by animateDpAsState(
+                        targetValue = if (paneCollapsed) {
+                            AdaptiveLayoutMetrics.ConversationPaneCollapsedWidth
+                        } else {
+                            AdaptiveLayoutMetrics.ConversationPaneWidth
+                        },
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 146f),
+                        label = "conversationPaneWidth",
+                    )
                     Row(modifier = Modifier.fillMaxSize()) {
-                        ConversationPanePanel(
-                            state = conversationPaneState,
-                            width = AdaptiveLayoutMetrics.ConversationPaneWidth,
-                            listState = panelListState,
-                            isRevealed = true, // 常驻模式，面板始终显示
+                        Box {
+                            ConversationPanePanel(
+                                state = conversationPaneState,
+                                width = paneWidth,
+                                listState = panelListState,
+                                isRevealed = true, // 常驻模式，面板始终显示
                             activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
                             hasPermissionAttention = hasPermissionAttention,
                             onSearchChange = onSearchConversations,
@@ -250,6 +263,17 @@ internal fun AgentAppShell(
                             onOpenPermissions = onOpenPermissions,
                             onOpenCompanion = onOpenCompanion,
                         )
+                        // §13 折叠手柄：贴面板右缘，点击在 320dp ↔ 76dp 之间切换
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .width(6.dp)
+                                .fillMaxHeight()
+                                .pointerInput(paneCollapsed) {
+                                    detectTapGestures { paneCollapsed = !paneCollapsed }
+                                },
+                        )
+                        }
                         Box(
                             modifier = Modifier.weight(1f).fillMaxSize(),
                             contentAlignment = Alignment.Center,

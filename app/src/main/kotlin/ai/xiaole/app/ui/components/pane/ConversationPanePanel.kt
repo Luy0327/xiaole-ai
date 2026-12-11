@@ -4,6 +4,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -470,11 +473,14 @@ private fun ConversationHistoryRow(
     val moreAnchor = rememberGlassPopupAnchor()
     val colors = Lumen.colors
     val isDark = colors.canvas.luminance() < 0.5f
+    // §13 鼠标/触控板：悬停时列表项显示 fill.1
+    val hoverInteraction = remember { MutableInteractionSource() }
+    val isHovered by hoverInteraction.collectIsHoveredAsState()
 
-    val rowBackground = if (selected) {
-        colors.fill1.copy(alpha = if (isDark) 0.72f else 0.90f)
-    } else {
-        Color.Transparent
+    val rowBackground = when {
+        selected -> colors.fill1.copy(alpha = if (isDark) 0.72f else 0.90f)
+        isHovered -> colors.fill1
+        else -> Color.Transparent
     }
     val rowModifier = Modifier.squircleSurface(
         color = rowBackground,
@@ -501,6 +507,7 @@ private fun ConversationHistoryRow(
                 .heightIn(min = ConversationPanelMetrics.RowMinHeight)
                 .onGloballyPositioned { rowBounds = it.boundsInWindow() }
                 .then(rowModifier)
+                .hoverable(hoverInteraction)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = {
