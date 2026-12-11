@@ -16,10 +16,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.ProviderAuthModes
+import ai.xiaole.app.ui.design.LumenType
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun ProviderAccountControls(
@@ -77,7 +77,7 @@ internal fun ProviderAccountControls(
             SelectionContainer {
                 Text(
                     text = userCode,
-                    style = MiuixTheme.textStyles.headline1,
+                    style = LumenType.Title1,
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
             }
