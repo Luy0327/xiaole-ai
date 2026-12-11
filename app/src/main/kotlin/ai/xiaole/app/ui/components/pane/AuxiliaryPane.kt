@@ -492,16 +492,84 @@ private fun SourcesPanel(
     conversationId: String?,
     context: Context,
 ) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
+    // TODO: 实现Citations数据加载
+    // 当前显示占位UI，待后续批次实现完整功能
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = LumenSpace.X8),
     ) {
-        Text(
-            text = "来源面板\n开发中...",
-            style = LumenType.Body1,
-            color = Lumen.colors.label2,
-            textAlign = TextAlign.Center,
+        SmallTitle(
+            text = stringResource(R.string.auxiliary_sources_title),
+            modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
         )
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = LumenSpace.X12, vertical = 4.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(LumenSpace.X16),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.auxiliary_sources_placeholder_title),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Lumen.colors.label1,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.auxiliary_sources_placeholder_message),
+                    fontSize = 12.sp,
+                    color = Lumen.colors.label2,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+
+        // 示例来源类型说明
+        SmallTitle(
+            text = stringResource(R.string.auxiliary_sources_planned_features),
+            modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+        )
+
+        listOf(
+            R.string.auxiliary_sources_feature_web to R.string.auxiliary_sources_feature_web_desc,
+            R.string.auxiliary_sources_feature_docs to R.string.auxiliary_sources_feature_docs_desc,
+            R.string.auxiliary_sources_feature_code to R.string.auxiliary_sources_feature_code_desc,
+        ).forEach { (titleRes, descRes) ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = LumenSpace.X12, vertical = 4.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(LumenSpace.X16),
+                ) {
+                    Text(
+                        text = stringResource(titleRes),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Lumen.colors.label1,
+                    )
+                    Text(
+                        text = stringResource(descRes),
+                        fontSize = 12.sp,
+                        color = Lumen.colors.label2,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

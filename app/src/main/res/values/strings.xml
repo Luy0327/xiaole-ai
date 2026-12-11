@@ -1879,4 +1879,14 @@
   <string name="auxiliary_subagent_summary">Subagents: %1$s</string>
   <string name="auxiliary_enabled">Enabled</string>
   <string name="auxiliary_disabled">Disabled</string>
+  <string name="auxiliary_sources_title">Sources &amp; References</string>
+  <string name="auxiliary_sources_placeholder_title">No sources available</string>
+  <string name="auxiliary_sources_placeholder_message">Citations and references will appear here when the agent uses external sources</string>
+  <string name="auxiliary_sources_planned_features">Planned Features</string>
+  <string name="auxiliary_sources_feature_web">Web Search Results</string>
+  <string name="auxiliary_sources_feature_web_desc">Links and snippets from web searches</string>
+  <string name="auxiliary_sources_feature_docs">Document References</string>
+  <string name="auxiliary_sources_feature_docs_desc">Citations from project documentation</string>
+  <string name="auxiliary_sources_feature_code">Code References</string>
+  <string name="auxiliary_sources_feature_code_desc">Links to referenced code files and functions</string>
 </resources>
