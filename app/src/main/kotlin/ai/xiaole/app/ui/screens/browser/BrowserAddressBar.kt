@@ -52,6 +52,8 @@ import ai.xiaole.app.R
 import ai.xiaole.app.agent.browser.BrowserSessionSnapshot
 import ai.xiaole.app.ui.components.TopLayer
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -62,7 +64,6 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun BrowserAddressBar(
@@ -80,7 +81,7 @@ internal fun BrowserAddressBar(
     onClosePage: () -> Unit,
     onClearData: () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
+    val colors = Lumen.colors
     val addressLabel = stringResource(R.string.browser_search_or_address)
     Row(
         modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp),
@@ -111,7 +112,7 @@ internal fun BrowserAddressBar(
                 .weight(1f)
                 .padding(horizontal = 4.dp)
                 .height(40.dp)
-                .squircleSurface(color = colors.surfaceContainerHigh, cornerRadius = 20.dp)
+                .squircleSurface(color = colors.fill2, cornerRadius = 20.dp)
                 .padding(start = 12.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -119,15 +120,15 @@ internal fun BrowserAddressBar(
                 imageVector = if (snapshot.url.startsWith("https://")) Icons.Rounded.Lock else Icons.Rounded.Language,
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
-                tint = colors.onSurfaceVariantSummary,
+                tint = colors.label2,
             )
             Spacer(Modifier.width(8.dp))
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (address.text.isEmpty()) {
                     Text(
                         text = addressLabel,
-                        style = MiuixTheme.textStyles.body2,
-                        color = colors.onSurfaceVariantSummary,
+                        style = LumenType.Body1,
+                        color = colors.label2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -135,8 +136,8 @@ internal fun BrowserAddressBar(
                 BasicTextField(
                     state = address,
                     lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = MiuixTheme.textStyles.body2.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
+                    textStyle = LumenType.Body1.copy(color = colors.label1),
+                    cursorBrush = SolidColor(Lumen.identity.solid),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Go),
                     onKeyboardAction = { onGo() },
                     modifier = Modifier
@@ -192,7 +193,7 @@ private fun BrowserRefreshButton(
 ) {
     val description = stringResource(if (loading) R.string.browser_stop_loading else R.string.browser_refresh)
     val tint by animateColorAsState(
-        targetValue = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+        targetValue = if (enabled) Lumen.colors.label1 else Lumen.colors.label3,
         animationSpec = tween(180),
         label = "browser_refresh_tint",
     )
@@ -269,7 +270,7 @@ private fun BrowserOverflowMenu(items: List<DropdownItem>) {
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint = MiuixTheme.colorScheme.onSurface,
+                        tint = Lumen.colors.label1,
                     )
                 },
             ) {
@@ -303,7 +304,7 @@ private fun BrowserControlButton(
             imageVector = icon,
             contentDescription = description,
             modifier = iconModifier.size(20.dp),
-            tint = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+            tint = if (enabled) Lumen.colors.label1 else Lumen.colors.label3,
         )
     }
 }

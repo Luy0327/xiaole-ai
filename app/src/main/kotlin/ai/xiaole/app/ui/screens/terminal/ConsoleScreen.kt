@@ -46,9 +46,9 @@ import ai.xiaole.app.ui.state.ConsoleStore
 import ai.xiaole.app.ui.state.ConsoleUiState
 import ai.xiaole.app.ui.state.UserTerminalStore
 import ai.xiaole.app.ui.components.XiaoleMonospace
+import ai.xiaole.app.ui.design.Lumen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 终端入口：PTY 可用时默认进入交互式控制台，块式终端作为“跑一条命令看结果”的简洁模式。 */
 @Composable
@@ -69,7 +69,7 @@ internal fun TerminalEntryScreen(
         consoleState.ptySupported == null -> Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MiuixTheme.colorScheme.surface),
+                .background(Lumen.colors.canvas),
         )
         consoleMode && consoleState.ptySupported == true -> ConsoleScreen(
             store = consoleStore,
@@ -128,8 +128,8 @@ internal fun ConsoleScreen(
         }
     }
     LaunchedEffect(keyboard) { keyboard.show() }
-    val themeForeground = MiuixTheme.colorScheme.onSurface
-    val themeBackground = MiuixTheme.colorScheme.surface
+    val themeForeground = Lumen.colors.label1
+    val themeBackground = Lumen.colors.canvas
     LaunchedEffect(themeForeground, themeBackground) {
         store.setThemeColors(themeForeground.toArgb().toLong() and 0xFFFFFFFFL, themeBackground.toArgb().toLong() and 0xFFFFFFFFL)
     }
@@ -137,7 +137,7 @@ internal fun ConsoleScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.surface)
+            .background(Lumen.colors.canvas)
             .imePadding()
             .navigationBarsPadding(),
     ) {
@@ -170,7 +170,7 @@ internal fun ConsoleScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(0.5.dp)
-                .background(MiuixTheme.colorScheme.dividerLine),
+                .background(Lumen.colors.separator),
         )
         ConsoleKeyBar(
             modifierKeys = modifierKeys,
@@ -233,15 +233,15 @@ private fun ConsoleGrid(
 ) {
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
-    val cellStyle = MiuixTheme.textStyles.footnote1.copy(fontFamily = XiaoleMonospace)
+    val cellStyle = LumenType.Footnote.copy(fontFamily = XiaoleMonospace)
     val glyphs = remember(textMeasurer, cellStyle) { ConsoleGlyphCache(textMeasurer, cellStyle) }
     val metrics = remember(glyphs) { glyphs.metrics() }
-    val colors = MiuixTheme.colorScheme
-    val palette = remember(colors.onSurface, colors.surface, colors.primary) {
+    val colors = Lumen.colors
+    val palette = remember(colors.label1, colors.canvas, Lumen.identity.solid) {
         ConsolePalette(
-            foreground = colors.onSurface,
-            background = colors.surface,
-            composing = colors.primary,
+            foreground = colors.label1,
+            background = colors.canvas,
+            composing = Lumen.identity.solid,
         )
     }
     val currentOnGridSize by rememberUpdatedState(onGridSize)
