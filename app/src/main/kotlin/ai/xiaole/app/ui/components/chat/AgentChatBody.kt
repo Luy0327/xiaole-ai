@@ -87,6 +87,7 @@ import ai.xiaole.app.ui.markdown.StreamingMarkdownStateCache
 import ai.xiaole.app.ui.model.AgentChatMessageUi
 import ai.xiaole.app.ui.components.decision.DecisionUiState
 import ai.xiaole.app.ui.components.decision.DecisionInlineCard
+import ai.xiaole.app.ui.design.LumenSuggestionCard
 import ai.xiaole.app.ui.model.AgentContextUsageUi
 import ai.xiaole.app.ui.model.AgentMessageUi
 import ai.xiaole.app.ui.model.AgentModelPickerUiState
@@ -98,6 +99,7 @@ import ai.xiaole.app.ui.model.QueuedMessageUi
 import ai.xiaole.app.ui.model.ThinkingMessageUi
 import ai.xiaole.app.ui.model.ToolActivityMessageUi
 import ai.xiaole.app.ui.model.ToolSummaryMessageUi
+import ai.xiaole.app.ui.design.LumenEmptyState
 import ai.xiaole.app.ui.model.UserMessageUi
 import ai.xiaole.app.ui.model.branchMessageOutline
 import ai.xiaole.app.ui.model.latestContextUsage
@@ -453,13 +455,56 @@ private fun AgentChatScaffold(
                 .captureGlassBackdrop(chatBackdrop),
         ) {
             if (!hasMessages) {
-                EmptyChatState(
+                LumenEmptyState(
                     showSuggestions = showEmptySuggestions,
-                    onSuggestionClick = onSuggestionClick,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(top = topInset, bottom = bottomPadding),
-                )
+                ) {
+                    // 建议卡网格（保留原有逻辑）
+                    val character = LocalRoleplayChat.current
+                    if (character == null) {
+                        val suggestions = listOf(
+                            SuggestionItem(
+                                title = stringResource(R.string.ui_analyze_current_screen_ebf08f),
+                                icon = Icons.Rounded.DocumentScanner,
+                                prompt = stringResource(R.string.suggestion_analyze_screen_prompt),
+                            ),
+                            SuggestionItem(
+                                title = stringResource(R.string.ui_open_wechat_6b2c28),
+                                icon = Icons.Rounded.RocketLaunch,
+                                prompt = stringResource(R.string.suggestion_open_wechat_prompt),
+                            ),
+                            SuggestionItem(
+                                title = stringResource(R.string.ui_browse_the_web_da7afb),
+                                icon = Icons.Rounded.Language,
+                                prompt = stringResource(R.string.suggestion_browse_web_prompt),
+                            ),
+                            SuggestionItem(
+                                title = stringResource(R.string.ui_check_memory_pressure_2d9600),
+                                icon = Icons.Rounded.Terminal,
+                                prompt = stringResource(R.string.suggestion_memory_pressure_prompt),
+                            ),
+                        )
+                        Column(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            suggestions.chunked(2).forEach { rowItems ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    rowItems.forEach { item ->
+                                        LumenSuggestionCard(
+                                            title = item.title,
+                                            icon = item.icon,
+                                            onClick = { onSuggestionClick(item.prompt) },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             } else {
                 AgentConversationMessages(
                     visibleMessages = visibleMessages,
@@ -1208,180 +1253,6 @@ internal fun shouldRequestInitialBottom(
     keepBottomAnchored: Boolean,
     isUserDragging: Boolean,
 ): Boolean = isStreaming && keepBottomAnchored && !isUserDragging
-
-@Composable
-private fun EmptyChatState(
-    showSuggestions: Boolean,
-    onSuggestionClick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val character = LocalRoleplayChat.current
-    val isCharacterConversation = character != null
-    val suggestions = listOf(
-        SuggestionItem(
-            title = stringResource(R.string.ui_analyze_current_screen_ebf08f),
-            icon = Icons.Rounded.DocumentScanner,
-            prompt = stringResource(R.string.suggestion_analyze_screen_prompt),
-        ),
-        SuggestionItem(
-            title = stringResource(R.string.ui_open_wechat_6b2c28),
-            icon = Icons.Rounded.RocketLaunch,
-            prompt = stringResource(R.string.suggestion_open_wechat_prompt),
-        ),
-        SuggestionItem(
-            title = stringResource(R.string.ui_browse_the_web_da7afb),
-            icon = Icons.Rounded.Language,
-            prompt = stringResource(R.string.suggestion_browse_web_prompt),
-        ),
-        SuggestionItem(
-            title = stringResource(R.string.ui_check_memory_pressure_2d9600),
-            icon = Icons.Rounded.Terminal,
-            prompt = stringResource(R.string.suggestion_memory_pressure_prompt),
-        ),
-    )
-
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(bottom = 56.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (character != null) {
-                val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-                CharacterAvatar(
-                    name = character.characterName,
-                    avatarPath = character.avatarPath,
-                    size = 68.dp,
-                    shape = CircleShape,
-                    borderWidth = 0.5.dp,
-                    borderColor = if (isDark) {
-                        Color.White.copy(alpha = 0.14f)
-                    } else {
-                        Color.Black.copy(alpha = 0.08f)
-                    },
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = character.characterName,
-                    style = MiuixTheme.textStyles.title2.copy(
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.2).sp,
-                    ),
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.chat_character_story_start),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.ui_how_can_i_help_you_e75391),
-                    style = MiuixTheme.textStyles.title2.copy(
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.2).sp,
-                    ),
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(26.dp))
-            }
-
-            AnimatedVisibility(
-                visible = showSuggestions && !isCharacterConversation,
-                enter = fadeIn(
-                    animationSpec = tween(durationMillis = 220)
-                ) + slideInVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                    initialOffsetY = { it / 3 },
-                ),
-                exit = fadeOut(
-                    animationSpec = tween(durationMillis = 130)
-                ) + slideOutVertically(
-                    animationSpec = tween(durationMillis = 180),
-                    targetOffsetY = { it / 4 },
-                ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    suggestions.chunked(2).forEach { rowItems ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            rowItems.forEach { item ->
-                                SuggestionCard(
-                                    item = item,
-                                    onClick = { onSuggestionClick(item.prompt) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SuggestionCard(
-    item: SuggestionItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val ink = MiuixTheme.colorScheme.onSurface.copy(alpha = 1f)
-    val fill = ink.copy(alpha = if (isDark) 0.055f else 0.028f)
-    val border = ink.copy(alpha = if (isDark) 0.10f else 0.065f)
-    val interactionSource = remember { MutableInteractionSource() }
-    val shapeModifier = Modifier
-        .glassPress(interactionSource)
-        .squircleSurface(color = fill, cornerRadius = 15.dp)
-        .squircleBorder(width = 0.5.dp, color = border, cornerRadius = 15.dp)
-        .clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            onClick = onClick,
-        )
-    Row(
-        modifier = modifier
-            .then(shapeModifier)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(MiuixTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.10f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = null,
-                modifier = Modifier.size(15.dp),
-                tint = MiuixTheme.colorScheme.primary,
-            )
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = item.title,
-            style = MiuixTheme.textStyles.body2.copy(
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Medium,
-            ),
-            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
 
 private data class SuggestionItem(
     val title: String,
