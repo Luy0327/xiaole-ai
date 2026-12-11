@@ -30,9 +30,53 @@ import ai.xiaole.app.ui.app.Ui2DensityTable
 import kotlin.math.roundToInt
 
 private val WideScreenMinWidth = 600.dp
+private val ExtraWideScreenMinWidth = 840.dp
 private const val FLOATING_BOTTOM_CORNER_LIFT_RATIO = 0.42f
 private val FloatingBottomMinTotalPadding = 12.dp
 private val FloatingBottomMaxCornerTotalPadding = 26.dp
+
+/**
+ * §13 宽屏断点（琉光 v2 视觉规范）：
+ * - Compact: < 600dp，单栏，会话面板为抽屉
+ * - Medium: 600-839dp，双栏，会话面板常驻 320dp（可折叠为 76dp）
+ * - Expanded: ≥ 840dp，三栏，会话面板 + 聊天 + 右侧辅助栏 360dp
+ */
+enum class WindowSizeClass {
+    Compact,
+    Medium,
+    Expanded,
+}
+
+/**
+ * §13 宽屏布局尺寸常量。
+ */
+object AdaptiveLayoutMetrics {
+    /** 聊天内容最大宽度（§13）。 */
+    val ChatContentMaxWidth = 720.dp
+    /** 会话面板常驻宽度（Medium/Expanded，§13）。 */
+    val ConversationPaneWidth = 320.dp
+    /** 会话面板折叠宽度（Medium，§13）。 */
+    val ConversationPaneCollapsedWidth = 76.dp
+    /** 右侧辅助栏宽度（Expanded，§13）。 */
+    val AuxiliaryPaneWidth = 360.dp
+}
+
+@Composable
+fun rememberWindowSizeClass(): WindowSizeClass {
+    val containerSize = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    return windowSizeClass(containerSize.width, density)
+}
+
+internal fun windowSizeClass(containerWidthPx: Int, density: Density): WindowSizeClass =
+    with(density) {
+        val widthDp = containerWidthPx.toDp()
+        when {
+            widthDp >= ExtraWideScreenMinWidth -> WindowSizeClass.Expanded
+            widthDp >= WideScreenMinWidth -> WindowSizeClass.Medium
+            else -> WindowSizeClass.Compact
+        }
+    }
 
 @Composable
 fun rememberIsWideScreen(): Boolean {
