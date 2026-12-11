@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +40,7 @@ import ai.xiaole.app.data.repository.SpeechSettingsRepository
 import ai.xiaole.app.ui.components.AdaptiveTopAppBar
 import ai.xiaole.app.ui.components.AgentTopBarChatHeader
 import ai.xiaole.app.ui.components.ChatImagePreviewHost
+import ai.xiaole.app.ui.components.pane.ConversationPanePanel
 import ai.xiaole.app.ui.components.pane.ConversationSidePaneScaffold
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
 import ai.xiaole.app.ui.components.RoleplayChatUi
@@ -218,12 +220,33 @@ internal fun AgentAppShell(
                 }
                 WindowSizeClass.Medium -> {
                     // 600-839dp：双栏，会话面板常驻 320dp + 内容
-                    // TODO: 实现面板折叠功能（320dp ↔ 76dp）
+                    // TODO P7.3: 实现面板折叠功能（320dp ↔ 76dp）
+                    val panelListState = rememberLazyListState()
                     Row(modifier = Modifier.fillMaxSize()) {
-                        // TODO P7.3: 替换为常驻 ConversationPane（非抽屉模式）
-                        Box(modifier = Modifier.width(AdaptiveLayoutMetrics.ConversationPaneWidth)) {
-                            // 占位：会话面板内容
-                        }
+                        ConversationPanePanel(
+                            state = conversationPaneState,
+                            width = AdaptiveLayoutMetrics.ConversationPaneWidth,
+                            listState = panelListState,
+                            isRevealed = true, // 常驻模式，面板始终显示
+                            activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
+                            hasPermissionAttention = hasPermissionAttention,
+                            onSearchChange = onSearchConversations,
+                            onNewConversation = onNewConversation,
+                            onConversationSelected = onSelectConversation,
+                            onConversationTogglePin = onConversationTogglePin,
+                            onConversationRename = onConversationRename,
+                            onConversationExport = onConversationExport,
+                            onConversationDelete = onConversationDelete,
+                            onOpenSettings = onOpenSettings,
+                            onOpenModelProviders = onOpenModelProviders,
+                            onOpenCapabilities = onOpenCapabilities,
+                            onOpenSkills = onOpenSkills,
+                            onOpenTaskInbox = onOpenTaskInbox,
+                            taskAttentionCount = taskAttentionCount,
+                            onOpenCharacters = onOpenCharacters,
+                            onOpenPermissions = onOpenPermissions,
+                            onOpenCompanion = onOpenCompanion,
+                        )
                         Box(modifier = Modifier.weight(1f)) {
                             pageContent()
                         }
@@ -231,11 +254,32 @@ internal fun AgentAppShell(
                 }
                 WindowSizeClass.Expanded -> {
                     // ≥ 840dp：三栏，会话面板 + 聊天 + 右侧辅助栏 360dp
+                    val panelListState = rememberLazyListState()
                     Row(modifier = Modifier.fillMaxSize()) {
-                        // TODO P7.3: 替换为常驻 ConversationPane
-                        Box(modifier = Modifier.width(AdaptiveLayoutMetrics.ConversationPaneWidth)) {
-                            // 占位：会话面板内容
-                        }
+                        ConversationPanePanel(
+                            state = conversationPaneState,
+                            width = AdaptiveLayoutMetrics.ConversationPaneWidth,
+                            listState = panelListState,
+                            isRevealed = true, // 常驻模式，面板始终显示
+                            activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
+                            hasPermissionAttention = hasPermissionAttention,
+                            onSearchChange = onSearchConversations,
+                            onNewConversation = onNewConversation,
+                            onConversationSelected = onSelectConversation,
+                            onConversationTogglePin = onConversationTogglePin,
+                            onConversationRename = onConversationRename,
+                            onConversationExport = onConversationExport,
+                            onConversationDelete = onConversationDelete,
+                            onOpenSettings = onOpenSettings,
+                            onOpenModelProviders = onOpenModelProviders,
+                            onOpenCapabilities = onOpenCapabilities,
+                            onOpenSkills = onOpenSkills,
+                            onOpenTaskInbox = onOpenTaskInbox,
+                            taskAttentionCount = taskAttentionCount,
+                            onOpenCharacters = onOpenCharacters,
+                            onOpenPermissions = onOpenPermissions,
+                            onOpenCompanion = onOpenCompanion,
+                        )
                         Box(modifier = Modifier.weight(1f)) {
                             pageContent()
                         }
