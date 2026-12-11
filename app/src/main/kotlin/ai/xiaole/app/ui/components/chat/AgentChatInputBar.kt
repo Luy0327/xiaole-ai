@@ -120,6 +120,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
 import ai.xiaole.app.ui.components.LocalRoleplayChat
 import ai.xiaole.app.ui.components.StatusError
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.components.TopLayer
 import ai.xiaole.app.ui.components.color
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -173,6 +174,8 @@ internal fun AgentChatInputBar(
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val hapticFeedback = LocalHapticFeedback.current
+    val lumenColors = Lumen.colors
+    val lumenIdentity = Lumen.identity
     val focusRequester = remember { FocusRequester() }
     val textFieldState = rememberTextFieldState(initialText = input)
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsStateWithLifecycle(initialValue = null)
@@ -320,23 +323,23 @@ internal fun AgentChatInputBar(
                     stringResource(R.string.chat_edit_replace_message)
                 },
                 style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = lumenColors.label3,
                 // 与输入框内正文同一起点（容器 10dp + 文本 8dp）。
                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp),
             )
         }
 
-        val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+        val isDark = lumenColors.isDark
         val inputBg = if (!isDark && MiuixTheme.colorScheme.surfaceContainer == MiuixTheme.colorScheme.surface) {
             Color(0xFFF5F6F8)
         } else {
             MiuixTheme.colorScheme.surfaceContainer
         }
-        val defaultInputBorderColor = MiuixTheme.colorScheme.outline.copy(alpha = 0.5f)
+        val defaultInputBorderColor = lumenColors.separator
         val inputBorderColor by animateColorAsState(
             targetValue = when {
                 isHoldingSpeech && holdCancelling -> StatusError.copy(alpha = 0.45f)
-                isHoldingSpeech -> MiuixTheme.colorScheme.primary.copy(alpha = 0.38f)
+                isHoldingSpeech -> lumenIdentity.solid.copy(alpha = 0.38f)
                 else -> defaultInputBorderColor
             },
             animationSpec = tween(durationMillis = 180),
@@ -408,8 +411,8 @@ internal fun AgentChatInputBar(
                         val hintColor by animateColorAsState(
                             targetValue = when {
                                 isHoldingSpeech && holdCancelling -> StatusError
-                                isHoldingSpeech -> MiuixTheme.colorScheme.primary
-                                else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                isHoldingSpeech -> lumenIdentity.solid
+                                else -> lumenColors.label3
                             },
                             animationSpec = tween(durationMillis = 150),
                             label = "input_hint_color",
@@ -436,8 +439,8 @@ internal fun AgentChatInputBar(
                             .fillMaxWidth()
                             .focusRequester(focusRequester),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-                        textStyle = inputTextStyle.copy(color = MiuixTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
+                        textStyle = inputTextStyle.copy(color = lumenColors.label1),
+                        cursorBrush = SolidColor(lumenIdentity.solid),
                         lineLimits = TextFieldLineLimits.MultiLine(
                             minHeightInLines = 1,
                             maxHeightInLines = 6,
@@ -459,7 +462,7 @@ internal fun AgentChatInputBar(
                                     imageVector = MiuixIcons.Glass.Close,
                                     contentDescription = stringResource(R.string.ui_cancel_edit_c698df),
                                     modifier = Modifier.size(ChatInputActionIconSize),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    tint = lumenColors.label1,
                                 )
                             }
                         } else {
@@ -535,14 +538,14 @@ internal fun AgentChatInputBar(
                                     modifier = Modifier
                                         .size(SendButtonVisualSize)
                                         .clip(CircleShape)
-                                        .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                                        .background(lumenColors.fill2),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Stop,
                                         contentDescription = stringResource(R.string.chat_stop),
                                         modifier = Modifier.size(StopIconSize),
-                                        tint = MiuixTheme.colorScheme.onSurface,
+                                        tint = lumenColors.label1,
                                     )
                                 }
                             }
@@ -550,12 +553,11 @@ internal fun AgentChatInputBar(
 
                         val showPrimaryStop = isStreaming && !showStreamingSend
                         val sendCircleSize = 32.dp
-                        val ink = MiuixTheme.colorScheme.onSurface.copy(alpha = 1f)
                         val sendButtonColor by animateColorAsState(
                             targetValue = when {
-                                showPrimaryStop -> MiuixTheme.colorScheme.onSurface
-                                canSend -> MiuixTheme.colorScheme.primary
-                                else -> ink.copy(alpha = if (isDark) 0.08f else 0.06f)
+                                showPrimaryStop -> lumenColors.label1
+                                canSend -> lumenIdentity.solid
+                                else -> lumenColors.fill2
                             },
                             animationSpec = tween(durationMillis = 160),
                             label = "send_button_color",
@@ -615,9 +617,9 @@ internal fun AgentChatInputBar(
                                         },
                                         modifier = Modifier.size(if (stopIcon) 12.dp else 17.dp),
                                         tint = when {
-                                            stopIcon -> MiuixTheme.colorScheme.surface
-                                            canSend -> MiuixTheme.colorScheme.onPrimary
-                                            else -> ink.copy(alpha = if (isDark) 0.28f else 0.24f)
+                                            stopIcon -> lumenColors.canvas
+                                            canSend -> lumenColors.canvas
+                                            else -> lumenColors.label3
                                         },
                                     )
                                 }
@@ -663,31 +665,32 @@ private fun ThinkingEffortChip(
     }
 
     val colors = MiuixTheme.colorScheme
-    val isDark = colors.surface.luminance() < 0.5f
-    val ink = colors.onSurface.copy(alpha = 1f)
+    val lumenColors = Lumen.colors
+    val lumenIdentity = Lumen.identity
+    val isDark = lumenColors.isDark
     val contentColor by animateColorAsState(
         targetValue = if (active) {
-            colors.primary
+            lumenIdentity.solid
         } else {
-            ink.copy(alpha = if (isDark) 0.58f else 0.54f)
+            lumenColors.label3
         },
         animationSpec = tween(durationMillis = 160),
         label = "thinking_content",
     )
     val bgColor by animateColorAsState(
         targetValue = if (active) {
-            colors.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
+            lumenIdentity.soft
         } else {
-            ink.copy(alpha = if (isDark) 0.06f else 0.038f)
+            lumenColors.fill1
         },
         animationSpec = tween(durationMillis = 160),
         label = "thinking_bg",
     )
     val borderColor by animateColorAsState(
         targetValue = if (active) {
-            colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f)
+            lumenIdentity.solid.copy(alpha = if (isDark) 0.30f else 0.22f)
         } else {
-            ink.copy(alpha = if (isDark) 0.10f else 0.065f)
+            lumenColors.separator
         },
         animationSpec = tween(durationMillis = 160),
         label = "thinking_border",
@@ -822,6 +825,7 @@ private fun PendingImageStrip(
     onRemoveImage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lumenColors = Lumen.colors
     val listState = rememberLazyListState()
     val imagePreviewer = LocalChatImagePreviewer.current
     val itemBounds = remember { HashMap<String, Rect>() }
@@ -861,10 +865,10 @@ private fun PendingImageStrip(
                         alpha = if (imagePreviewer?.isPresenting(PendingImagesGroupKey, index) == true) 0f else 1f
                     }
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainer)
+                    .background(lumenColors.fill1)
                     .border(
                         width = 0.5.dp,
-                        color = MiuixTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        color = lumenColors.separator,
                         shape = RoundedCornerShape(12.dp),
                     )
                     .then(
