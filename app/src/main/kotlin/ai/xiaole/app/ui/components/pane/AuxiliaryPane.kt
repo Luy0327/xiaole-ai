@@ -152,17 +152,27 @@ private fun ProcessPanel(
     taskId: String?,
     context: Context,
 ) {
+    var isLoading by remember { mutableStateOf(true) }
     val receipts by produceState(
         initialValue = emptyList<AgentActionReceipt>(),
         taskId,
     ) {
+        isLoading = true
         value = withContext(Dispatchers.IO) {
             AgentActionReceiptStore.list(context, taskId = taskId, limit = 20)
         }
+        isLoading = false
     }
     val nowMs = System.currentTimeMillis()
 
-    if (receipts.isEmpty()) {
+    if (isLoading) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            top.yukonga.miuix.kmp.basic.CircularProgressIndicator(size = 32.dp)
+        }
+    } else if (receipts.isEmpty()) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,

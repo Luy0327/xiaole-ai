@@ -105,10 +105,12 @@ import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenRadius
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.agent.imagegen.ImageGenToolCatalog
 import ai.xiaole.app.agent.model.AgentFileReferencePromptCodec
 import ai.xiaole.app.agent.overlay.toolDisplayName
 import ai.xiaole.app.ui.markdown.EditorialLineHeightStyle
+import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.markdown.MarkdownTone
 import ai.xiaole.app.ui.markdown.StaticMarkdown
 import ai.xiaole.app.ui.markdown.StreamingMarkdown
@@ -138,7 +140,6 @@ import top.yukonga.miuix.kmp.basic.TooltipDefaults
 import top.yukonga.miuix.kmp.basic.rememberTooltipState
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ai.xiaole.app.ui.components.ChatImagePreviewer
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
 import ai.xiaole.app.ui.components.color
@@ -227,7 +228,7 @@ fun AITypingIndicator(modifier: Modifier = Modifier) {
     val infiniteTransition = rememberInfiniteTransition(label = "dots")
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(LumenSpace.X4),
         verticalAlignment = Alignment.CenterVertically
     ) {
         repeat(3) { index ->
@@ -245,7 +246,7 @@ fun AITypingIndicator(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .size(6.dp)
                     .graphicsLayer(alpha = alpha)
-                    .background(MiuixTheme.colorScheme.onSurfaceVariantSummary, CircleShape)
+                    .background(Lumen.colors.label2, CircleShape)
             )
         }
     }
@@ -429,7 +430,7 @@ private fun UserMessageBubble(
             SentFileReferenceFlow(
                 references = visiblePrompt.references,
                 modifier = Modifier.padding(
-                    bottom = if (visiblePrompt.request.isNotBlank()) 8.dp else 0.dp,
+                    bottom = if (visiblePrompt.request.isNotBlank()) LumenSpace.X8 else 0.dp,
                 ),
             )
         }
@@ -437,7 +438,7 @@ private fun UserMessageBubble(
             SelectionContainer {
                 Text(
                     text = visiblePrompt.request,
-                    style = MiuixTheme.textStyles.body1.copy(
+                    style = LumenType.Body1.copy(
                         lineHeight = 23.sp,
                         lineHeightStyle = EditorialLineHeightStyle,
                     ),
@@ -448,9 +449,9 @@ private fun UserMessageBubble(
         if (message.isEdited) {
             Text(
                 text = stringResource(R.string.ui_edited_c36776),
-                style = MiuixTheme.textStyles.body2,
+                style = LumenType.Callout,
                 color = lumenColors.label3,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = LumenSpace.X4),
             )
         }
     }
@@ -459,10 +460,10 @@ private fun UserMessageBubble(
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = if (assistantOverlay) 16.dp else 20.dp,
-                end = if (assistantOverlay) 16.dp else 20.dp,
-                top = if (assistantOverlay) 4.dp else 16.dp,
-                bottom = if (assistantOverlay) 4.dp else 6.dp,
+                start = if (assistantOverlay) LumenSpace.X16 else LumenSpace.X20,
+                end = if (assistantOverlay) LumenSpace.X16 else LumenSpace.X20,
+                top = if (assistantOverlay) LumenSpace.X4 else LumenSpace.X16,
+                bottom = if (assistantOverlay) LumenSpace.X4 else LumenSpace.X8,
             ),
         horizontalArrangement = Arrangement.End,
     ) {
@@ -510,7 +511,7 @@ private fun UserMessageBubble(
         ) {
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
             ) {
                 if (message.images.isNotEmpty()) {
                     UserMessageImages(
@@ -548,8 +549,8 @@ private fun UserMessageBubble(
                                 },
                             )
                             .padding(
-                                horizontal = if (assistantOverlay) 14.dp else 16.dp,
-                                vertical = if (assistantOverlay) 9.dp else 10.5.dp,
+                                horizontal = if (assistantOverlay) LumenSpace.X16 else LumenSpace.X16,
+                                vertical = if (assistantOverlay) LumenSpace.X8 else LumenSpace.X12,
                             ),
                     ) {
                         bubbleContent()
@@ -557,7 +558,7 @@ private fun UserMessageBubble(
                 } else if (message.isEdited) {
                     Text(
                         text = stringResource(R.string.ui_edited_c36776),
-                        style = MiuixTheme.textStyles.footnote2,
+                        style = LumenType.Caption,
                         color = lumenColors.label3,
                     )
                 }
@@ -669,7 +670,7 @@ private fun UserMessageImages(
     }
     Row(
         modifier = rowModifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8),
     ) {
         images.forEachIndexed { index, dataUrl ->
             val bitmap = rememberDataUrlBitmap(dataUrl) ?: return@forEachIndexed
@@ -767,21 +768,21 @@ private fun MessageTooltipAction(
     Column(
         modifier = Modifier
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = LumenSpace.X8, vertical = LumenSpace.X8),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(LumenSpace.X4),
     ) {
         Icon(
             imageVector = icon,
             // 下方文字已经命名该操作，图标不再重复朗读。
             contentDescription = null,
             modifier = Modifier.size(16.dp),
-            tint = MiuixTheme.colorScheme.onSurface,
+            tint = Lumen.colors.label1,
         )
         Text(
             text = label,
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurface,
+            style = LumenType.Callout,
+            color = Lumen.colors.label1,
         )
     }
 }
@@ -801,19 +802,20 @@ private fun ContextCompactionMarker(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = LumenSpace.X20, vertical = LumenSpace.X8),
         contentAlignment = Alignment.Center,
     ) {
+        val identityColor = Lumen.identity.solid
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(percent = 50))
-                .background(MiuixTheme.colorScheme.surface)
+                .background(Lumen.colors.canvas)
                 .border(
                     0.5.dp,
-                    MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
+                    Lumen.colors.separator.copy(alpha = 0.5f),
                     RoundedCornerShape(percent = 50),
                 )
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -823,17 +825,17 @@ private fun ContextCompactionMarker(
                     .size(12.dp)
                     .graphicsLayer(alpha = if (message.running) pulseAlpha else 1f),
                 tint = if (message.running) {
-                    MiuixTheme.colorScheme.primary
+                    identityColor
                 } else {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    Lumen.colors.label2
                 },
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = message.detail?.takeIf(String::isNotBlank)
                     ?: stringResource(R.string.context_compaction),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = Lumen.colors.label2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -900,10 +902,10 @@ private fun AgentMessageBlock(
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                start = if (assistantOverlay) 16.dp else 20.dp,
-                end = if (assistantOverlay) 16.dp else 20.dp,
-                top = 4.dp,
-                bottom = 6.dp,
+                start = if (assistantOverlay) LumenSpace.X16 else LumenSpace.X20,
+                end = if (assistantOverlay) LumenSpace.X16 else LumenSpace.X20,
+                top = LumenSpace.X4,
+                bottom = LumenSpace.X8,
             ),
     ) {
         // 与「⋯」按钮的可见/可用条件对齐：按钮禁用时长按也不弹菜单，避免绕过禁用态执行删除/分支。
@@ -932,7 +934,7 @@ private fun AgentMessageBlock(
         when {
             message.content.isBlank() && message.isStreaming -> {
                 AITypingIndicator(
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = LumenSpace.X4)
                 )
             }
             streamingState != null && !revealComplete -> {
@@ -959,7 +961,7 @@ private fun AgentMessageBlock(
                 OptionalSelection(enabled = textSelectable) {
                     Text(
                         text = message.content,
-                        style = MiuixTheme.textStyles.body1.copy(
+                        style = LumenType.Body1.copy(
                             lineHeight = 25.sp,
                             lineHeightStyle = EditorialLineHeightStyle,
                         ),
@@ -975,9 +977,9 @@ private fun AgentMessageBlock(
                 fontSize = 13.sp,
                 color = lumenIdentity.solid,
                 modifier = Modifier
-                    .padding(top = 6.dp)
+                    .padding(top = LumenSpace.X8)
                     .clickable { selectingText = false }
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = LumenSpace.X4),
             )
         }
 
@@ -991,7 +993,7 @@ private fun AgentMessageBlock(
             MessageSourcesPill(
                 messageId = message.id,
                 sources = message.sources,
-                modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                modifier = Modifier.padding(top = LumenSpace.X12, bottom = LumenSpace.X2),
             )
         }
 
@@ -1009,9 +1011,9 @@ private fun AgentMessageBlock(
                     .fillMaxWidth()
                     // 抵消首个按钮的内部水平留白，使图标与上方正文及工作过程图标共用左侧中心线。
                     .offset(x = -AnswerActionCenterOffset)
-                    .padding(top = 4.dp),
+                    .padding(top = LumenSpace.X4),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(LumenSpace.X2),
             ) {
                 AnswerActionButton(
                     icon = if (copied) ChatActionIcons.Check else ChatActionIcons.Copy,
@@ -1068,7 +1070,7 @@ private fun AgentMessageBlock(
                     if (!assistantOverlay && message.usage != null && message.usage.hasPerformanceStats) {
                         TurnStatsPill(
                             usage = message.usage,
-                            modifier = Modifier.padding(start = 4.dp),
+                            modifier = Modifier.padding(start = LumenSpace.X4),
                         )
                     }
                     if (message.characterEditable && message.candidateCount > 1) {
@@ -1123,9 +1125,9 @@ internal fun AnswerActionButton(
             contentDescription = contentDescription,
             modifier = iconModifier.size(16.dp),
             tint = when {
-                !enabled -> MiuixTheme.colorScheme.disabledOnSurface
+                !enabled -> Lumen.colors.label3
                 tint != null -> tint
-                else -> MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.72f)
+                else -> Lumen.colors.label2.copy(alpha = 0.72f)
             },
         )
     }
@@ -1142,20 +1144,20 @@ private fun CandidateSwitcher(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 2.dp),
+            .background(Lumen.colors.fill1)
+            .padding(horizontal = LumenSpace.X2),
     ) {
         AnswerActionButton(
             icon = Icons.Rounded.ChevronLeft,
             contentDescription = stringResource(R.string.chat_previous_candidate),
             onClick = { onSelect(selected - 1) },
             enabled = enabled && selected > 0,
-            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            tint = Lumen.colors.label2,
         )
         Text(
             text = "${selected + 1}/$count",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = LumenType.Footnote,
+            color = Lumen.colors.label2,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = 28.dp),
         )
@@ -1164,7 +1166,7 @@ private fun CandidateSwitcher(
             contentDescription = stringResource(R.string.chat_next_candidate),
             onClick = { onSelect(selected + 1) },
             enabled = enabled && selected < count - 1,
-            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            tint = Lumen.colors.label2,
         )
     }
 }
@@ -1208,14 +1210,14 @@ internal fun ThinkingRow(
     } else {
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .padding(horizontal = LumenSpace.X20, vertical = LumenSpace.X4)
             .squircleSurface(
-                color = MiuixTheme.colorScheme.surface,
+                color = Lumen.colors.canvas,
                 cornerRadius = ChatCardCorner,
             )
             .squircleBorder(
                 width = 0.5.dp,
-                color = MiuixTheme.colorScheme.outline.copy(alpha = ChatCardOutlineAlpha),
+                color = Lumen.colors.separator.copy(alpha = ChatCardOutlineAlpha),
                 cornerRadius = ChatCardCorner,
             )
     }
@@ -1235,11 +1237,13 @@ internal fun ThinkingRow(
                     if (compact) {
                         Modifier.heightIn(min = WorkRowHeight)
                     } else {
-                        Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+                        Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X12)
                     },
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val lumenColors = Lumen.colors
+            val identityColor = Lumen.identity.solid
             if (!compact) {
                 Icon(
                     imageVector = Icons.Rounded.Lightbulb,
@@ -1248,9 +1252,9 @@ internal fun ThinkingRow(
                         .size(15.dp)
                         .graphicsLayer(alpha = if (message.isStreaming) pulseAlpha else 1f),
                     tint = if (message.isStreaming) {
-                        MiuixTheme.colorScheme.primary
+                        identityColor
                     } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        lumenColors.label2
                     },
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1268,12 +1272,12 @@ internal fun ThinkingRow(
                         )
                     } ?: stringResource(R.string.reasoning_completed)
                 },
-                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp),
+                style = LumenType.Callout.copy(fontSize = 13.5.sp),
                 color = if (message.isStreaming) {
-                    MiuixTheme.colorScheme.onSurface
+                    lumenColors.label1
                 } else {
-                    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-                    MiuixTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.56f else 0.52f)
+                    val dark = lumenColors.canvas.luminance() < 0.5f
+                    lumenColors.label1.copy(alpha = if (dark) 0.56f else 0.52f)
                 },
                 modifier = Modifier.weight(1f, fill = !compact),
             )
@@ -1282,7 +1286,7 @@ internal fun ThinkingRow(
                 contentDescription = stringResource(
                     if (expanded) R.string.reasoning_collapse else R.string.reasoning_expand,
                 ),
-                modifier = Modifier.padding(start = 4.dp, end = if (compact) 4.dp else 0.dp),
+                modifier = Modifier.padding(start = LumenSpace.X4, end = if (compact) LumenSpace.X4 else 0.dp),
             )
         }
 
@@ -1296,18 +1300,18 @@ internal fun ThinkingRow(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
+                            .padding(horizontal = LumenSpace.X12)
                             .height(0.5.dp)
-                            .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                            .background(Lumen.colors.separator.copy(alpha = 0.45f)),
                     )
                 }
                 val contentModifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        start = if (compact) 0.dp else 12.dp,
-                        end = if (compact) 4.dp else 12.dp,
-                        top = if (compact) 3.dp else 8.dp,
-                        bottom = if (compact) 10.dp else 12.dp,
+                        start = if (compact) 0.dp else LumenSpace.X12,
+                        end = if (compact) LumenSpace.X4 else LumenSpace.X12,
+                        top = if (compact) LumenSpace.X4 else LumenSpace.X8,
+                        bottom = if (compact) LumenSpace.X8 else LumenSpace.X12,
                     )
                 if (streamingState != null && (message.isStreaming || completedDocument == null)) {
                     ThinkingTailWindow(
@@ -1390,38 +1394,39 @@ private fun RunTraceRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val identityColor = Lumen.identity.solid
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 4.dp)
-            .squircleSurface(color = MiuixTheme.colorScheme.surface, cornerRadius = ChatCardCorner)
+            .squircleSurface(color = Lumen.colors.canvas, cornerRadius = ChatCardCorner)
             .squircleBorder(
                 width = 0.5.dp,
-                color = MiuixTheme.colorScheme.outline.copy(alpha = ChatCardOutlineAlpha),
+                color = Lumen.colors.separator.copy(alpha = ChatCardOutlineAlpha),
                 cornerRadius = ChatCardCorner,
             )
             .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(LumenSpace.X12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Rounded.Check,
             contentDescription = null,
             modifier = Modifier.size(15.dp),
-            tint = MiuixTheme.colorScheme.primary,
+            tint = identityColor,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.ui_available_capacity_743337),
-            style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurface,
+            style = LumenType.Callout,
+            color = Lumen.colors.label1,
             modifier = Modifier.weight(1f),
         )
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
             modifier = Modifier.size(14.dp),
-            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+            tint = Lumen.colors.label2.copy(alpha = 0.7f),
         )
     }
 }
@@ -1438,34 +1443,35 @@ private fun ToolSummaryInline(
     FlowRow(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = if (compact) 10.dp else 20.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = if (compact) LumenSpace.X8 else LumenSpace.X20, vertical = LumenSpace.X4),
+        horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8),
+        verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
     ) {
         message.tools.forEach { tool ->
+            val identityColor = Lumen.identity.solid
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MiuixTheme.colorScheme.surface)
+                    .background(Lumen.colors.canvas)
                     .border(
                         0.5.dp,
-                        MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        Lumen.colors.separator.copy(alpha = 0.5f),
                         RoundedCornerShape(10.dp),
                     )
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = LumenSpace.X8, vertical = LumenSpace.X8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = iconForTool(tool),
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
-                    tint = MiuixTheme.colorScheme.primary
+                    tint = identityColor
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(LumenSpace.X8))
                 Text(
                     text = toolDisplayName(tool),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    style = LumenType.Caption,
+                    color = Lumen.colors.label2
                 )
             }
         }
@@ -1484,35 +1490,36 @@ private fun SuggestionChipsRow(
     FlowRow(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = LumenSpace.X20, vertical = LumenSpace.X8),
+        horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8),
+        verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
     ) {
+        val identityColor = Lumen.identity.solid
         message.prompts.forEach { prompt ->
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MiuixTheme.colorScheme.surface)
+                    .background(Lumen.colors.canvas)
                     .border(
                         0.5.dp,
-                        MiuixTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        Lumen.colors.separator.copy(alpha = 0.55f),
                         RoundedCornerShape(10.dp),
                     )
                     .clickable { onSuggestionClick(prompt) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
-                    tint = MiuixTheme.colorScheme.primary
+                    tint = identityColor
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(LumenSpace.X8))
                 Text(
                     text = prompt,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    style = LumenType.Footnote,
+                    color = Lumen.colors.label1,
                 )
             }
         }
@@ -1552,7 +1559,7 @@ private fun MessageMoreMenu(
                         imageVector = ChatActionIcons.More,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = MiuixTheme.colorScheme.onSurface,
+                        tint = Lumen.colors.label1,
                     )
                 },
             ) {

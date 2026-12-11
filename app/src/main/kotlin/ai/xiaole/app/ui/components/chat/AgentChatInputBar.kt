@@ -116,11 +116,12 @@ import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
 import ai.xiaole.app.ui.components.LocalRoleplayChat
 import ai.xiaole.app.ui.components.StatusError
 import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.TopLayer
 import ai.xiaole.app.ui.components.color
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -258,7 +259,7 @@ internal fun AgentChatInputBar(
                 onSteer = onSteerQueuedMessage,
                 onRecall = { id -> onRecallQueuedMessage(id, textFieldState.text.toString()) },
                 onRemove = onRemoveQueuedMessage,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.padding(bottom = LumenSpace.X8),
             )
         }
         AnimatedVisibility(
@@ -281,7 +282,7 @@ internal fun AgentChatInputBar(
             PendingFileReferenceStrip(
                 references = pendingFileReferences,
                 onRemoveReference = onRemoveFileReference,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.padding(bottom = LumenSpace.X8),
             )
         }
 
@@ -305,7 +306,7 @@ internal fun AgentChatInputBar(
             PendingImageStrip(
                 images = pendingImages,
                 onRemoveImage = onRemoveImage,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.padding(bottom = LumenSpace.X8),
             )
         }
 
@@ -322,18 +323,18 @@ internal fun AgentChatInputBar(
                 } else {
                     stringResource(R.string.chat_edit_replace_message)
                 },
-                style = MiuixTheme.textStyles.footnote1,
+                style = LumenType.Footnote,
                 color = lumenColors.label3,
                 // 与输入框内正文同一起点（容器 10dp + 文本 8dp）。
-                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = LumenSpace.X20, end = LumenSpace.X20, bottom = LumenSpace.X8),
             )
         }
 
         val isDark = lumenColors.isDark
-        val inputBg = if (!isDark && MiuixTheme.colorScheme.surfaceContainer == MiuixTheme.colorScheme.surface) {
+        val inputBg = if (!isDark && Lumen.colors.fill1 == Lumen.colors.canvas) {
             Color(0xFFF5F6F8)
         } else {
-            MiuixTheme.colorScheme.surfaceContainer
+            Lumen.colors.fill1
         }
         val defaultInputBorderColor = lumenColors.separator
         val inputBorderColor by animateColorAsState(
@@ -392,17 +393,17 @@ internal fun AgentChatInputBar(
                             Modifier
                         },
                     )
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = LumenSpace.X8, vertical = LumenSpace.X8),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 36.dp)
-                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                        .padding(horizontal = LumenSpace.X8, vertical = LumenSpace.X4),
                     contentAlignment = Alignment.TopStart,
                 ) {
                     // 占位文字与输入正文共用同一行高，首字输入时基线不跳动。
-                    val inputTextStyle = MiuixTheme.textStyles.body1.copy(
+                    val inputTextStyle = LumenType.Body1.copy(
                         lineHeight = 22.sp,
                         lineHeightStyle = EditorialLineHeightStyle,
                     )
@@ -475,7 +476,7 @@ internal fun AgentChatInputBar(
                                 onAttachFilePath = onAttachFilePath,
                             )
 
-                            Spacer(modifier = Modifier.width(2.dp))
+                            Spacer(modifier = Modifier.width(LumenSpace.X2))
 
                             if (availableReasoningEfforts.isNotEmpty()) {
                                 ThinkingEffortChip(
@@ -497,7 +498,7 @@ internal fun AgentChatInputBar(
                                 onCompact = onCompactContext,
                                 canCompact = canCompactContext && !isStreaming,
                             )
-                            Spacer(modifier = Modifier.width(2.dp))
+                            Spacer(modifier = Modifier.width(LumenSpace.X2))
                         }
 
                         if (recognitionEnabled) {
@@ -507,7 +508,7 @@ internal fun AgentChatInputBar(
                                 holdCancelling = holdCancelling,
                                 onHoldCancellingChange = { holdCancelling = it },
                             )
-                            Spacer(modifier = Modifier.width(2.dp))
+                            Spacer(modifier = Modifier.width(LumenSpace.X2))
                         }
 
                         val showStreamingSend = isStreaming && !isCompacting && canSend
@@ -664,7 +665,6 @@ private fun ThinkingEffortChip(
         if (!interactive) showPopup = false
     }
 
-    val colors = MiuixTheme.colorScheme
     val lumenColors = Lumen.colors
     val lumenIdentity = Lumen.identity
     val isDark = lumenColors.isDark
@@ -718,10 +718,10 @@ private fun ThinkingEffortChip(
                 modifier = Modifier.size(14.5.dp),
                 tint = contentColor,
             )
-            Spacer(modifier = Modifier.width(5.dp))
+            Spacer(modifier = Modifier.width(LumenSpace.X4))
             Text(
                 text = chipLabel,
-                style = MiuixTheme.textStyles.footnote1.copy(
+                style = LumenType.Footnote.copy(
                     fontSize = 12.5.sp,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
@@ -774,7 +774,7 @@ private fun ThinkingEffortChip(
                 .semantics {
                     contentDescription = accessibilityLabel
                 }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = LumenSpace.X8, vertical = LumenSpace.X4),
         ) {
             chipContent()
         }
@@ -797,7 +797,7 @@ private fun ThinkingEffortChip(
                                 .clip(CircleShape)
                                 .background(bgColor, CircleShape)
                                 .border(0.5.dp, borderColor, CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = LumenSpace.X8, vertical = LumenSpace.X4),
                         ) {
                             chipContent()
                         }
@@ -839,7 +839,7 @@ private fun PendingImageStrip(
     LazyRow(
         state = listState,
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         itemsIndexed(
@@ -905,7 +905,7 @@ private fun PendingImageStrip(
                 ) {
                     Box(
                         modifier = Modifier
-                            .padding(4.dp)
+                            .padding(LumenSpace.X4)
                             .size(18.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.58f)),

@@ -72,7 +72,7 @@ internal data class LumenColors(
             separator = Color.Black.copy(alpha = 0.08f),
             label1 = InkLight,
             label2 = InkLight.copy(alpha = 0.62f),
-            label3 = InkLight.copy(alpha = 0.36f),
+            label3 = InkLight.copy(alpha = 0.50f),
             status = LumenStatusColors(
                 acting = Color(0xFF0FB57E),
                 waiting = Color(0xFFD98E00),
@@ -93,7 +93,7 @@ internal data class LumenColors(
             separator = Color.White.copy(alpha = 0.08f),
             label1 = InkDark,
             label2 = InkDark.copy(alpha = 0.62f),
-            label3 = InkDark.copy(alpha = 0.36f),
+            label3 = InkDark.copy(alpha = 0.52f),
             status = LumenStatusColors(
                 acting = Color(0xFF3DF5B0),
                 waiting = Color(0xFFFFC44D),

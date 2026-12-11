@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -18,7 +19,9 @@ import ai.xiaole.app.agent.roleplay.CharacterCardFormat
 import ai.xiaole.app.agent.roleplay.CharacterMacros
 import ai.xiaole.app.agent.roleplay.RoleplayBinding
 import ai.xiaole.app.ui.state.CharacterLibraryStore
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.components.ItemDescriptionDialog
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -30,7 +33,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import ai.xiaole.app.ui.design.LumenType
 
 @Composable
 internal fun greetingTitle(index: Int): String =
@@ -160,8 +163,8 @@ internal fun CharacterDetailScreen(
         item(key = "persona") {
             Card(
                 modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X12),
             ) {
                 SwitchPreference(
                     title = usePersonaTitle,
@@ -189,8 +192,8 @@ internal fun CharacterDetailScreen(
             SmallTitle(manageSectionTitle)
             Card(
                 modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X12),
             ) {
                 ArrowPreference(title = editCharacterTitle, enabled = !store.busy, onClick = {
                     store.prepareEditor(id)
@@ -218,8 +221,8 @@ internal fun CharacterDetailScreen(
             item(key = "compatibility") {
                 Card(
                     modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
+                        .padding(horizontal = LumenSpace.X12)
+                        .padding(bottom = LumenSpace.X12),
                 ) {
                     ArrowPreference(
                         title = compatibilityTitle,
@@ -230,9 +233,9 @@ internal fun CharacterDetailScreen(
                         store.compatibilityWarnings.forEach { warning ->
                             Text(
                                 text = warning,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X8),
+                                style = LumenType.Callout,
+                                color = Lumen.colors.label2,
                             )
                         }
                     }
@@ -242,12 +245,12 @@ internal fun CharacterDetailScreen(
         item(key = "danger") {
             Card(
                 modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X12),
             ) {
                 ArrowPreference(
                     title = deleteCharacterTitle,
-                    titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.error),
+                    titleColor = BasicComponentDefaults.titleColor(color = Color(0xFFFF3B30)),
                     enabled = !store.busy,
                     onClick = { showDeleteConfirm = true },
                 )
