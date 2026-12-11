@@ -5,40 +5,60 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.runtime.receipt.AgentActionReceipt
 import ai.xiaole.app.agent.runtime.receipt.AgentActionReceiptStore
+import ai.xiaole.app.agent.scheduler.ScheduledTaskRunner
+import ai.xiaole.app.data.model.ScheduledTaskRun
+import ai.xiaole.app.data.model.ScheduledTaskRunStatus
+import ai.xiaole.app.data.repository.ScheduledTaskRepository
+import ai.xiaole.app.ui.components.StatusIndicator
 import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenSegmented
 import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskUiFormatting
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 
 /**
  * 右侧辅助栏（§13 宽屏规范，Expanded 模式 ≥840dp）。
@@ -205,16 +225,141 @@ private fun TaskDetailPanel(
     content: AuxiliaryContent.TaskDetail?,
     context: Context,
 ) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
+    val taskId = content?.taskId
+    if (taskId == null) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.auxiliary_task_no_selection),
+                style = LumenType.Body1,
+                color = Lumen.colors.label2,
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
+
+    // 加载任务数据
+    val task by remember(context, taskId) {
+        ScheduledTaskRepository.observeTask(taskId, context)
+    }.collectAsStateWithLifecycle(initialValue = null)
+
+    val runs by remember(context, taskId) {
+        ScheduledTaskRepository.observeRuns(taskId, limit = 10, context = context)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val activeTaskIds by ScheduledTaskRunner.activeTaskIds.collectAsStateWithLifecycle()
+    val isRunning = taskId in activeTaskIds
+    val nowMs = System.currentTimeMillis()
+    val scope = rememberCoroutineScope()
+
+    val currentTask = task
+    if (currentTask == null) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.auxiliary_task_not_found),
+                style = LumenType.Body1,
+                color = Lumen.colors.label2,
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = LumenSpace.X8),
     ) {
+        // 任务标题
         Text(
-            text = "任务详情面板\n开发中...",
-            style = LumenType.Body1,
-            color = Lumen.colors.label2,
-            textAlign = TextAlign.Center,
+            text = currentTask.name.ifBlank { taskId },
+            style = LumenType.Title2,
+            color = Lumen.colors.label1,
+            modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
         )
+
+        // 任务状态和控制按钮（简化版）
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = LumenSpace.X12, vertical = 4.dp),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(LumenSpace.X16),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val latestRun = runs.firstOrNull()
+                val heroStatus = if (isRunning) ScheduledTaskRunStatus.RUNNING else latestRun?.status
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    StatusIndicator(status = heroStatus, size = 18.dp)
+                    Text(
+                        text = ScheduledTaskUiFormatting.statusLabel(heroStatus, runningNow = isRunning),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Lumen.colors.label1,
+                    )
+                }
+
+                latestRun?.let { run ->
+                    if (run.summary.isNotBlank()) {
+                        Text(
+                            text = run.summary,
+                            fontSize = 14.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            color = Lumen.colors.label1,
+                        )
+                    }
+                }
+
+                // 运行/停止按钮
+                TextButton(
+                    text = if (isRunning) {
+                        stringResource(R.string.scheduled_action_stop)
+                    } else {
+                        stringResource(R.string.scheduled_action_run_now)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = if (isRunning) {
+                        ButtonDefaults.textButtonColors(textColor = Lumen.colors.status.error)
+                    } else {
+                        ButtonDefaults.textButtonColorsPrimary()
+                    },
+                    onClick = {
+                        if (isRunning) {
+                            ScheduledTaskRunner.cancelRunningTask(context, taskId)
+                        } else {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    ScheduledTaskRunner.triggerManualRun(context, taskId)
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+        }
+
+        // 运行历史
+        if (runs.isNotEmpty()) {
+            SmallTitle(
+                text = stringResource(R.string.scheduled_detail_section_timeline),
+                modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+            )
+            runs.take(5).forEach { run ->
+                TaskRunHistoryItem(run = run, isLive = isRunning && run.status == ScheduledTaskRunStatus.RUNNING, nowMs = nowMs)
+            }
+        }
     }
 }
 
@@ -254,5 +399,64 @@ private fun SourcesPanel(
             color = Lumen.colors.label2,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/**
+ * 任务运行历史条目（简化版）。
+ */
+@Composable
+private fun TaskRunHistoryItem(
+    run: ScheduledTaskRun,
+    isLive: Boolean,
+    nowMs: Long,
+) {
+    val dotColor = ScheduledTaskUiFormatting.statusDotColor(
+        status = run.status,
+        runningNow = isLive,
+        autoDisabled = false,
+    )
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = LumenSpace.X12, vertical = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(LumenSpace.X16),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = ScheduledTaskUiFormatting.statusLabel(run.status, runningNow = isLive),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Lumen.colors.label1,
+                )
+                if (run.summary.isNotBlank()) {
+                    Text(
+                        text = run.summary,
+                        fontSize = 12.sp,
+                        color = Lumen.colors.label2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = ScheduledTaskUiFormatting.formatTimestamp(run.startedAt, nowMs),
+                fontSize = 12.sp,
+                color = Lumen.colors.label2,
+            )
+        }
     }
 }

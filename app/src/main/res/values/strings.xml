@@ -1874,4 +1874,6 @@
   <string name="auxiliary_tab_subagents">Subagents</string>
   <string name="auxiliary_tab_sources">Sources</string>
   <string name="auxiliary_process_empty">No recent actions</string>
+  <string name="auxiliary_task_no_selection">No task selected</string>
+  <string name="auxiliary_task_not_found">Task not found</string>
 </resources>
