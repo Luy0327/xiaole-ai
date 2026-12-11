@@ -47,6 +47,7 @@ import ai.xiaole.app.ui.state.ConsoleUiState
 import ai.xiaole.app.ui.state.UserTerminalStore
 import ai.xiaole.app.ui.components.XiaoleMonospace
 import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -237,11 +238,12 @@ private fun ConsoleGrid(
     val glyphs = remember(textMeasurer, cellStyle) { ConsoleGlyphCache(textMeasurer, cellStyle) }
     val metrics = remember(glyphs) { glyphs.metrics() }
     val colors = Lumen.colors
-    val palette = remember(colors.label1, colors.canvas, Lumen.identity.solid) {
+    val identityColor = Lumen.identity.solid
+    val palette = remember(colors.label1, colors.canvas, identityColor) {
         ConsolePalette(
             foreground = colors.label1,
             background = colors.canvas,
-            composing = Lumen.identity.solid,
+            composing = identityColor,
         )
     }
     val currentOnGridSize by rememberUpdatedState(onGridSize)
@@ -302,7 +304,7 @@ private fun ConsoleGrid(
                 onAction = onReconnect,
                 secondaryActionText = state.failMessage?.let { stringResource(R.string.terminal_open_environment) },
                 onSecondaryAction = onOpenEnvironment,
-                modifier = Modifier.background(colors.surface),
+                modifier = Modifier.background(colors.canvas),
             )
         }
     }
