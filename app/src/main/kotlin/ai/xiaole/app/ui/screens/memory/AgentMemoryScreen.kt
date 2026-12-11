@@ -54,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.PageScaffold
 import ai.xiaole.app.ui.components.TopBarActionButton
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -81,7 +84,6 @@ import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Delete
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class MemoryViewMode { Preview, Edit }
 
@@ -206,7 +208,7 @@ internal fun AgentMemoryScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.ui_knew_cb63c6),
-                        style = MiuixTheme.textStyles.button,
+                        style = LumenType.Callout,
                     )
                 }
             }
@@ -300,26 +302,26 @@ internal fun AgentMemoryScreen(
 
 @Composable
 private fun CharacterMemoryFactsCard(state: AgentMemoryUiState) {
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Column(Modifier.padding(16.dp)) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8)) {
+        Column(Modifier.padding(LumenSpace.X16)) {
             Text(
                 text = stringResource(R.string.ui_structured_memory_title),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
             )
             if (state.structuredFactItems.isEmpty()) {
                 Text(
                     text = stringResource(R.string.ui_structured_memory_empty),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 8.dp),
+                    style = LumenType.Footnote,
+                    color = Lumen.colors.label2,
+                    modifier = Modifier.padding(top = LumenSpace.X8),
                 )
             } else {
                 state.structuredFactItems.take(8).forEach { fact ->
                     Text(
                         text = "• ${fact.text}",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = LumenType.Footnote,
+                        color = Lumen.colors.label2,
                         modifier = Modifier.padding(vertical = 4.dp),
                     )
                 }
@@ -335,10 +337,9 @@ private fun MemoryScopeSelector(
 ) {
     val assistantLabel = stringResource(R.string.memory_scope_assistant)
     val roleScope = state.availableRoleScope
-    val colors = MiuixTheme.colorScheme
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X8),
+        verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LumenChip(
@@ -359,8 +360,8 @@ private fun MemoryScopeSelector(
                 else if (roleScope == null) R.string.memory_scope_role_unavailable
                 else R.string.memory_scope_assistant_editable,
             ),
-            style = MiuixTheme.textStyles.footnote1,
-            color = colors.onSurfaceVariantSummary,
+            style = LumenType.Footnote,
+            color = Lumen.colors.label2,
         )
     }
 }
@@ -373,7 +374,7 @@ private fun ExternalMemorySourcesCard(
     onForget: (String) -> Unit,
     onForgetAll: () -> Unit,
 ) {
-    Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+    Card(modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = 6.dp)) {
         Column(Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState())) {
             BasicComponent(title = stringResource(R.string.memory_external_title))
             val editable = !state.isLoading && !state.externalMemoryBusy
@@ -461,7 +462,6 @@ private fun MemoryWorkbenchCard(
     var selectedLayer by rememberSaveable { mutableStateOf("any") }
     var editingAtomId by rememberSaveable { mutableStateOf<String?>(null) }
     var correctionText by rememberSaveable { mutableStateOf("") }
-    val colors = MiuixTheme.colorScheme
     val layers = listOf("any", "fact", "experience", "relationship", "goal", "skill", "note")
     val filteredTimeline = state.memoryTimeline.filter { item ->
         (selectedLayer == "any" || item.layer == selectedLayer) &&
@@ -472,17 +472,17 @@ private fun MemoryWorkbenchCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .padding(bottom = 12.dp),
+            .padding(horizontal = LumenSpace.X12)
+            .padding(bottom = LumenSpace.X12),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(LumenSpace.X16),
+            verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
         ) {
             Text(
                 text = stringResource(R.string.memory_workbench_domain_intro),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Caption,
+                color = Lumen.colors.label2,
             )
             state.memoryDomainConsents.forEach { consent ->
                 SwitchPreference(
@@ -502,9 +502,9 @@ private fun MemoryWorkbenchCard(
             )
             Text(
                 text = stringResource(R.string.memory_workbench_title),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = Lumen.colors.label1,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -517,15 +517,15 @@ private fun MemoryWorkbenchCard(
                         .weight(1f)
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     singleLine = true,
-                    textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
+                    textStyle = LumenType.Footnote.copy(color = Lumen.colors.label1),
+                    cursorBrush = SolidColor(Lumen.identity.solid),
                     decorationBox = { innerTextField ->
                         Box {
                             if (searchText.isBlank()) {
                                 Text(
                                     text = stringResource(R.string.memory_workbench_search_hint),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = colors.onSurfaceVariantSummary,
+                                    style = LumenType.Footnote,
+                                    color = Lumen.colors.label2,
                                 )
                             }
                             innerTextField()
@@ -541,8 +541,8 @@ private fun MemoryWorkbenchCard(
             if (state.isMemorySearching) {
                 Text(
                     text = stringResource(R.string.memory_workbench_searching),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Caption,
+                    color = Lumen.colors.label2,
                 )
             }
             preview?.let { recall ->
@@ -561,14 +561,14 @@ private fun MemoryWorkbenchCard(
                         recall.keywordCandidateCount,
                         recall.vectorCandidateCount,
                     ),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Caption,
+                    color = Lumen.colors.label2,
                 )
                 if (!recall.routingEnabled) {
                     Text(
                         text = stringResource(R.string.memory_workbench_shadow_mode),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
+                        style = LumenType.Caption,
+                        color = Lumen.colors.label2,
                     )
                     if (recall.comparisonItems.isNotEmpty()) {
                         Text(
@@ -576,35 +576,35 @@ private fun MemoryWorkbenchCard(
                                 R.string.memory_workbench_shadow_preview,
                                 recall.comparisonItems.take(3).joinToString(" · ") { it.text },
                             ),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = colors.onSurfaceVariantSummary,
+                            style = LumenType.Caption,
+                            color = Lumen.colors.label2,
                         )
                     }
                 }
                 Text(
                     text = stringResource(R.string.memory_workbench_results),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colors.primary,
+                    style = LumenType.Footnote,
+                    color = Lumen.identity.solid,
                 )
                 if (recall.items.isEmpty()) {
                     Text(
                         text = stringResource(R.string.memory_workbench_no_results),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
+                        style = LumenType.Caption,
+                        color = Lumen.colors.label2,
                     )
                 } else {
                     recall.items.forEach { item ->
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = item.text,
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = colors.onSurface,
+                                style = LumenType.Footnote,
+                                color = Lumen.colors.label1,
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = memoryLayerLabel(item.layer),
-                                    style = MiuixTheme.textStyles.footnote2,
-                                    color = colors.primary,
+                                    style = LumenType.Caption,
+                                    color = Lumen.identity.solid,
                                     modifier = Modifier.weight(1f),
                                 )
                                 if (!state.readOnly) {
@@ -630,15 +630,15 @@ private fun MemoryWorkbenchCard(
                                         .fillMaxWidth()
                                         .padding(vertical = 6.dp),
                                     minLines = 2,
-                                    textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
-                                    cursorBrush = SolidColor(colors.primary),
+                                    textStyle = LumenType.Footnote.copy(color = Lumen.colors.label1),
+                                    cursorBrush = SolidColor(Lumen.identity.solid),
                                     decorationBox = { innerTextField ->
                                         Box {
                                             if (correctionText.isBlank()) {
                                                 Text(
                                                     text = stringResource(R.string.memory_workbench_correction_hint),
-                                                    style = MiuixTheme.textStyles.footnote1,
-                                                    color = colors.onSurfaceVariantSummary,
+                                                    style = LumenType.Footnote,
+                                                    color = Lumen.colors.label2,
                                                 )
                                             }
                                             innerTextField()
@@ -666,8 +666,8 @@ private fun MemoryWorkbenchCard(
             }
             Text(
                 text = stringResource(R.string.memory_workbench_timeline),
-                style = MiuixTheme.textStyles.footnote1,
-                color = colors.primary,
+                style = LumenType.Footnote,
+                color = Lumen.identity.solid,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 layers.forEach { layer ->
@@ -681,8 +681,8 @@ private fun MemoryWorkbenchCard(
             if (filteredTimeline.isEmpty()) {
                 Text(
                     text = stringResource(R.string.memory_workbench_timeline_empty),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Caption,
+                    color = Lumen.colors.label2,
                 )
             } else {
                 filteredTimeline.forEach { item ->
@@ -690,16 +690,16 @@ private fun MemoryWorkbenchCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = memoryLayerLabel(item.layer),
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = colors.primary,
+                                style = LumenType.Caption,
+                                color = Lumen.identity.solid,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
                                 text = item.occurredAt?.let {
                                     java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))
                                 } ?: stringResource(R.string.memory_workbench_unknown_date),
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = colors.onSurfaceVariantSummary,
+                                style = LumenType.Caption,
+                                color = Lumen.colors.label2,
                             )
                             TextButton(
                                 text = stringResource(R.string.memory_workbench_forget_source),
@@ -708,8 +708,8 @@ private fun MemoryWorkbenchCard(
                         }
                         Text(
                             text = item.content,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = colors.onSurfaceVariantSummary,
+                            style = LumenType.Caption,
+                            color = Lumen.colors.label2,
                         )
                     }
                 }
@@ -765,23 +765,22 @@ private fun MemoryAuditCard(
     onClear: () -> Unit,
 ) {
     if (state.auditInjections.isEmpty() && state.auditChanges.isEmpty()) return
-    val colors = MiuixTheme.colorScheme
     Card(
         modifier = Modifier
-            .padding(horizontal = 12.dp)
-            .padding(bottom = 12.dp),
+            .padding(horizontal = LumenSpace.X12)
+            .padding(bottom = LumenSpace.X12),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(LumenSpace.X16)) {
             Text(
                 text = stringResource(R.string.memory_audit_title),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = Lumen.colors.label1,
             )
             Text(
                 text = stringResource(R.string.memory_audit_injected, state.injectionCount7d),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.primary,
+                style = LumenType.Caption,
+                color = Lumen.identity.solid,
                 modifier = Modifier.padding(top = 2.dp),
             )
             AuditList(
@@ -808,25 +807,24 @@ private fun MemoryAuditCard(
 
 @Composable
 private fun AuditList(title: String, items: List<String>) {
-    val colors = MiuixTheme.colorScheme
     Text(
         text = title,
-        style = MiuixTheme.textStyles.footnote2,
-        color = colors.primary,
-        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+        style = LumenType.Caption,
+        color = Lumen.identity.solid,
+        modifier = Modifier.padding(top = LumenSpace.X8, bottom = 2.dp),
     )
     if (items.isEmpty()) {
         Text(
             text = stringResource(R.string.memory_audit_empty),
-            style = MiuixTheme.textStyles.footnote2,
-            color = colors.onSurfaceVariantSummary,
+            style = LumenType.Caption,
+            color = Lumen.colors.label2,
         )
     } else {
         items.forEach { item ->
             Text(
                 text = "• $item",
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Caption,
+                color = Lumen.colors.label2,
                 modifier = Modifier.padding(vertical = 1.dp),
             )
         }
@@ -839,36 +837,35 @@ private fun MemoryProposalCard(
     onAction: (AgentMemoryAction) -> Unit,
 ) {
     if (state.proposals.isEmpty()) return
-    val colors = MiuixTheme.colorScheme
     Card(
         modifier = Modifier
-            .padding(horizontal = 12.dp)
-            .padding(bottom = 12.dp),
+            .padding(horizontal = LumenSpace.X12)
+            .padding(bottom = LumenSpace.X12),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(LumenSpace.X16)) {
             Text(
                 text = stringResource(R.string.memory_proposals_title),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = Lumen.colors.label1,
             )
             Text(
                 text = stringResource(R.string.memory_proposals_hint),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Caption,
+                color = Lumen.colors.label2,
                 modifier = Modifier.padding(top = 2.dp),
             )
             state.proposals.forEach { proposal ->
                 Column(modifier = Modifier.padding(top = 10.dp)) {
                     Text(
                         text = "• ${proposal.text}",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = colors.onSurface,
+                        style = LumenType.Footnote,
+                        color = Lumen.colors.label1,
                     )
                     Text(
                         text = stringResource(R.string.memory_proposal_confidence, proposal.confidence),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
+                        style = LumenType.Caption,
+                        color = Lumen.colors.label2,
                     )
                     Row {
                         TextButton(
@@ -902,18 +899,17 @@ private fun StructuredMemorySummaryCard(
     onImport: () -> Unit,
     onOpenAllFacts: () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
     Card(
         modifier = Modifier
-            .padding(horizontal = 12.dp)
-            .padding(bottom = 12.dp),
+            .padding(horizontal = LumenSpace.X12)
+            .padding(bottom = LumenSpace.X12),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(LumenSpace.X16)) {
             Text(
                 text = stringResource(R.string.ui_structured_memory_title),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = Lumen.colors.label1,
             )
             if (state.isEditingPerson && !state.readOnly) {
                 EditablePersonRow(
@@ -942,8 +938,8 @@ private fun StructuredMemorySummaryCard(
                 ) {
                     Text(
                         text = stringResource(R.string.memory_person_weight),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.primary,
+                        style = LumenType.Caption,
+                        color = Lumen.identity.solid,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(
@@ -953,8 +949,8 @@ private fun StructuredMemorySummaryCard(
                     )
                     Text(
                         text = state.personDraftWeight.toString(),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = colors.onSurface,
+                        style = LumenType.Footnote,
+                        color = Lumen.colors.label1,
                     )
                     TextButton(
                         text = "+",
@@ -987,8 +983,8 @@ private fun StructuredMemorySummaryCard(
                             displayRelation,
                             state.personWeight,
                         ),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
+                        style = LumenType.Caption,
+                        color = Lumen.colors.label2,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -1004,15 +1000,15 @@ private fun StructuredMemorySummaryCard(
             if (state.structuredFacts.isEmpty()) {
                 Text(
                     text = stringResource(R.string.ui_structured_memory_empty),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 8.dp),
+                    style = LumenType.Caption,
+                    color = Lumen.colors.label2,
+                    modifier = Modifier.padding(top = LumenSpace.X8),
                 )
             } else {
                 Text(
                     text = stringResource(R.string.ui_structured_memory_facts),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.primary,
+                    style = LumenType.Caption,
+                    color = Lumen.identity.solid,
                     modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
                 )
                 state.structuredFactItems.take(5).forEach { fact ->
@@ -1023,15 +1019,15 @@ private fun StructuredMemorySummaryCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "• ${fact.text}",
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = colors.onSurfaceVariantSummary,
+                                style = LumenType.Caption,
+                                color = Lumen.colors.label2,
                                 modifier = Modifier.padding(vertical = 1.dp),
                             )
                             factKindLabel(fact.kind)?.let { label ->
                                 Text(
                                     text = label,
-                                    style = MiuixTheme.textStyles.footnote2,
-                                    color = colors.primary,
+                                    style = LumenType.Caption,
+                                    color = Lumen.identity.solid,
                                 )
                             }
                         }
@@ -1041,7 +1037,7 @@ private fun StructuredMemorySummaryCard(
                                 onClick = { onForget(fact.atomId, fact.revision) },
                                 enabled = !state.isSummarizing && !state.isMaintaining,
                                 minHeight = 28.dp,
-                                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                insideMargin = PaddingValues(horizontal = LumenSpace.X8, vertical = 2.dp),
                             )
                         }
                     }
@@ -1091,17 +1087,16 @@ private fun StructuredMemorySummaryCard(
 
 @Composable
 private fun EditablePersonRow(label: String, value: String, onChange: (String) -> Unit) {
-    val colors = MiuixTheme.colorScheme
-    Column(modifier = Modifier.padding(top = 8.dp)) {
+    Column(modifier = Modifier.padding(top = LumenSpace.X8)) {
         Text(
             text = label,
-            style = MiuixTheme.textStyles.footnote2,
-            color = colors.primary,
+            style = LumenType.Caption,
+            color = Lumen.identity.solid,
         )
         BasicTextField(
             state = rememberDraftTextFieldState(value, onChange),
-            textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
-            cursorBrush = SolidColor(colors.primary),
+            textStyle = LumenType.Footnote.copy(color = Lumen.colors.label1),
+            cursorBrush = SolidColor(Lumen.identity.solid),
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
         )
     }
@@ -1115,17 +1110,16 @@ private fun MemoryDocumentCard(
     onDraftChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MiuixTheme.colorScheme
     val overLimit = state.draftBytes > state.maxBytes
     Card(modifier = modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = 16.dp,
+                    start = LumenSpace.X16,
                     end = 10.dp,
-                    top = 12.dp,
-                    bottom = 12.dp,
+                    top = LumenSpace.X12,
+                    bottom = LumenSpace.X12,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1133,20 +1127,20 @@ private fun MemoryDocumentCard(
                 imageVector = Icons.AutoMirrored.Rounded.Notes,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = colors.primary,
+                tint = Lumen.identity.solid,
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(LumenSpace.X8))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "MEMORY.md",
-                    style = MiuixTheme.textStyles.body2,
+                    style = LumenType.Body1,
                     fontWeight = FontWeight.Medium,
-                    color = colors.onSurface,
+                    color = Lumen.colors.label1,
                 )
                 Text(
                     text = "${formatBytes(state.draftBytes)} / ${formatBytes(state.maxBytes)}",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = if (overLimit) colors.error else colors.onSurfaceVariantSummary,
+                    style = LumenType.Caption,
+                    color = if (overLimit) Lumen.colors.status.error else Lumen.colors.label2,
                 )
             }
             MemoryModeSwitch(mode = mode, enabled = !state.isLoading, onModeChange = onModeChange)
@@ -1155,7 +1149,7 @@ private fun MemoryDocumentCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(0.5.dp)
-                .background(colors.dividerLine),
+                .background(Lumen.colors.separator),
         )
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             when {
@@ -1193,15 +1187,15 @@ private fun MemoryPreview(content: String, onStartEditing: () -> Unit) {
         ) {
             Text(
                 text = stringResource(R.string.memory_empty_title),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = Lumen.colors.label1,
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = stringResource(R.string.ui_core_memory_user_name_long_term_preferences_aa6ff9),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = LumenType.Body1,
+                color = Lumen.colors.label2,
             )
         }
         return
@@ -1221,27 +1215,26 @@ private fun MemoryEditor(
     enabled: Boolean,
     onValueChange: (String) -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
     val focusRequester = remember { FocusRequester() }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .clickable(interactionSource = null, indication = null) { focusRequester.requestFocus() }
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = LumenSpace.X16, vertical = 14.dp),
     ) {
         if (value.isEmpty()) {
             Text(
                 text = stringResource(R.string.ui_core_memory_user_name_long_term_preferences_aa6ff9),
                 style = MemoryTextStyle(),
-                color = colors.onSurfaceVariantSummary,
+                color = Lumen.colors.label2,
             )
         }
         BasicTextField(
             state = rememberDraftTextFieldState(value, onValueChange),
             enabled = enabled,
-            textStyle = MemoryTextStyle().copy(color = colors.onSurface),
-            cursorBrush = SolidColor(colors.primary),
+            textStyle = MemoryTextStyle().copy(color = Lumen.colors.label1),
+            cursorBrush = SolidColor(Lumen.identity.solid),
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
@@ -1250,7 +1243,7 @@ private fun MemoryEditor(
 }
 
 @Composable
-private fun MemoryTextStyle() = MiuixTheme.textStyles.body2.copy(lineHeight = 22.sp)
+private fun MemoryTextStyle() = LumenType.Body1.copy(lineHeight = 22.sp)
 
 @Composable
 private fun MemoryModeSwitch(
@@ -1259,7 +1252,6 @@ private fun MemoryModeSwitch(
     onModeChange: (MemoryViewMode) -> Unit,
 ) {
     val backdrop = rememberLayerBackdrop()
-    val colors = MiuixTheme.colorScheme
     val previewLabel = stringResource(R.string.memory_mode_preview)
     val editLabel = stringResource(R.string.memory_mode_edit)
     val tabs = remember(previewLabel, editLabel) { listOf(previewLabel, editLabel) }
@@ -1276,10 +1268,10 @@ private fun MemoryModeSwitch(
         surfaceAlpha = 0f,
         shadow = null,
         height = 34.dp,
-        trackColor = colors.surfaceContainerHigh,
-        indicatorColor = colors.surface,
-        selectedContentColor = colors.onSurface,
-        contentColor = colors.onSurfaceVariantSummary,
+        trackColor = Lumen.colors.fill2,
+        indicatorColor = Lumen.colors.surfaceRaised,
+        selectedContentColor = Lumen.colors.label1,
+        contentColor = Lumen.colors.label2,
     )
 }
 
@@ -1308,15 +1300,15 @@ private fun MemorySaveBar(
                     modifier = Modifier
                         .size(6.dp)
                         .background(
-                            if (overLimit) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
+                            if (overLimit) Lumen.colors.status.error else Lumen.identity.solid,
                             CircleShape,
                         ),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(LumenSpace.X8))
                 Text(
                     text = stringResource(if (overLimit) R.string.memory_over_limit else R.string.memory_unsaved_changes),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = if (overLimit) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = if (overLimit) Lumen.colors.status.error else Lumen.colors.label2,
                     maxLines = 2,
                 )
             }
