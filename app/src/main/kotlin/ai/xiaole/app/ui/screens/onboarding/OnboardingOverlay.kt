@@ -41,11 +41,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 首启引导状态：只记“已完成”，设置页可请求重看。 */
 internal object OnboardingPrefs {
@@ -85,7 +86,7 @@ internal fun OnboardingOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.surface)
+            .background(Lumen.colors.canvas)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 24.dp, vertical = 16.dp),
@@ -162,13 +163,13 @@ private fun OnboardingPage(
         Text(
             text = stringResource(R.string.onboarding_step, index + 1, STEP_COUNT),
             fontSize = 13.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            color = Lumen.colors.label2,
         )
         Text(
             text = title,
             fontSize = 26.sp,
             fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onSurface,
+            color = Lumen.colors.label1,
         )
         Spacer(modifier = Modifier.padding(top = 4.dp))
         content()
@@ -193,12 +194,12 @@ private fun FeatureCard(titleRes: Int, summaryRes: Int) {
                 text = stringResource(titleRes),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onSurface,
+                color = Lumen.colors.label1,
             )
             Text(
                 text = stringResource(summaryRes),
                 fontSize = 14.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = Lumen.colors.label2,
             )
         }
     }
@@ -206,5 +207,5 @@ private fun FeatureCard(titleRes: Int, summaryRes: Int) {
 
 @Composable
 private fun BodyText(res: Int) {
-    Text(text = stringResource(res), fontSize = 15.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    Text(text = stringResource(res), fontSize = 15.sp, color = Lumen.colors.label2)
 }

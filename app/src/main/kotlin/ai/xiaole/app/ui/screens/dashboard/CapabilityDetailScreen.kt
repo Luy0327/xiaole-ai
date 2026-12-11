@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.tool.AgentToolCapabilities
 import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import top.yukonga.miuix.kmp.basic.Card
@@ -23,7 +25,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * P41 能力详情：能力开关唯一主入口。
@@ -56,11 +57,11 @@ internal fun CapabilityDetailScreen(
         item(key = "capability-detail-header") {
             Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(text = card.title, style = MiuixTheme.textStyles.title1)
+                    Text(text = card.title, style = LumenType.Title1)
                     Text(
                         text = capabilityDetailStatus(card, enabledTools),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = LumenType.Footnote,
+                        color = Lumen.colors.label2,
                     )
                 }
             }
@@ -70,11 +71,11 @@ internal fun CapabilityDetailScreen(
             Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     card.tools.forEach { tool ->
-                        Text(text = tool.title, style = MiuixTheme.textStyles.body1)
+                        Text(text = tool.title, style = LumenType.Body1)
                         Text(
                             text = tool.summary,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = LumenType.Footnote,
+                            color = Lumen.colors.label2,
                         )
                     }
                 }
@@ -87,13 +88,13 @@ internal fun CapabilityDetailScreen(
                     if (card.requiresRoot) {
                         Text(
                             text = stringResource(R.string.ui2_capability_root_required),
-                            style = MiuixTheme.textStyles.body1,
+                            style = LumenType.Body1,
                         )
                     }
                     Text(
                         text = stringResource(R.string.ui2_capability_permission_system),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = LumenType.Footnote,
+                        color = Lumen.colors.label2,
                     )
                 }
             }
@@ -105,8 +106,8 @@ internal fun CapabilityDetailScreen(
                     text = stringResource(
                         if (card.advanced) R.string.ui2_capability_risk_advanced else R.string.ui2_capability_risk_common,
                     ),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = Lumen.colors.label2,
                     modifier = Modifier.padding(16.dp),
                 )
             }
@@ -136,8 +137,8 @@ internal fun CapabilityDetailScreen(
             Card(modifier = Modifier.padding(horizontal = 12.dp)) {
                 Text(
                     text = stringResource(R.string.ui2_capability_usage_empty),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = Lumen.colors.label2,
                     modifier = Modifier.padding(16.dp),
                 )
             }

@@ -32,6 +32,8 @@ import ai.xiaole.app.data.model.Model
 import ai.xiaole.app.data.repository.catalog.RemoteModelCatalog
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.glassOverlayFieldBackgroundColor
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.model.ModelSearchQuery
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
@@ -40,7 +42,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -119,8 +120,8 @@ private fun RemoteModelImportContent(
         ) {
             Text(
                 text = stringResource(R.string.remote_model_import_summary, candidates.size),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = Lumen.colors.label2,
                 modifier = Modifier.weight(1f),
             )
             val toggleAll: () -> Unit = {
@@ -163,8 +164,8 @@ private fun RemoteModelImportContent(
                 item(key = "empty") {
                     Text(
                         text = stringResource(R.string.page_no_matching_model_found_ae7e96),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = LumenType.Body1,
+                        color = Lumen.colors.label2,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -215,16 +216,16 @@ private fun RemoteModelRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = name,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurface,
+                style = LumenType.Body1,
+                color = Lumen.colors.label1,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!name.equals(model.modelId, ignoreCase = true)) {
                 Text(
                     text = model.modelId,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = LumenType.Caption,
+                    color = Lumen.colors.label2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
