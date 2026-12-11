@@ -2,6 +2,7 @@ package ai.xiaole.app.ui.components.pane
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -9,9 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -21,11 +25,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
+import ai.xiaole.app.agent.runtime.receipt.AgentActionReceipt
+import ai.xiaole.app.agent.runtime.receipt.AgentActionReceiptStore
 import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenSegmented
 import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.design.LumenType
+import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskUiFormatting
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 
 /**
@@ -113,16 +125,75 @@ private fun ProcessPanel(
     taskId: String?,
     context: Context,
 ) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
+    val receipts by produceState(
+        initialValue = emptyList<AgentActionReceipt>(),
+        taskId,
     ) {
-        Text(
-            text = "工作过程面板\n开发中...",
-            style = LumenType.Body1,
-            color = Lumen.colors.label2,
-            textAlign = TextAlign.Center,
-        )
+        value = withContext(Dispatchers.IO) {
+            AgentActionReceiptStore.list(context, taskId = taskId, limit = 20)
+        }
+    }
+    val nowMs = System.currentTimeMillis()
+
+    if (receipts.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.auxiliary_process_empty),
+                style = LumenType.Body1,
+                color = Lumen.colors.label2,
+                textAlign = TextAlign.Center,
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = LumenSpace.X8),
+        ) {
+            SmallTitle(
+                text = stringResource(R.string.ui2_receipts_title),
+                modifier = Modifier.padding(horizontal = LumenSpace.X12),
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
+                receipts.forEach { receipt ->
+                    val irreversibleLabel = stringResource(R.string.ui2_receipts_irreversible)
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = LumenSpace.X12),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = receipt.summary.ifBlank { receipt.toolName },
+                                fontSize = 14.sp,
+                                color = Lumen.colors.label1,
+                            )
+                            Text(
+                                text = buildString {
+                                    append(ScheduledTaskUiFormatting.formatTimestamp(receipt.createdAt, nowMs))
+                                    if (!receipt.reversible) {
+                                        append(" · ")
+                                        append(irreversibleLabel)
+                                    }
+                                },
+                                fontSize = 12.sp,
+                                color = Lumen.colors.label2,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
