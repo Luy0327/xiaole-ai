@@ -1876,4 +1876,7 @@
   <string name="auxiliary_process_empty">No recent actions</string>
   <string name="auxiliary_task_no_selection">No task selected</string>
   <string name="auxiliary_task_not_found">Task not found</string>
+  <string name="auxiliary_subagent_summary">Subagents: %1$s</string>
+  <string name="auxiliary_enabled">Enabled</string>
+  <string name="auxiliary_disabled">Disabled</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,16 +39,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ai.xiaole.app.R
+import ai.xiaole.app.XiaoleApp
 import ai.xiaole.app.agent.runtime.receipt.AgentActionReceipt
 import ai.xiaole.app.agent.runtime.receipt.AgentActionReceiptStore
 import ai.xiaole.app.agent.scheduler.ScheduledTaskRunner
+import ai.xiaole.app.agent.subagent.SubagentProfile
+import ai.xiaole.app.config.Prefs
 import ai.xiaole.app.data.model.ScheduledTaskRun
 import ai.xiaole.app.data.model.ScheduledTaskRunStatus
+import ai.xiaole.app.data.model.SubagentSettings
+import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.ui.components.StatusIndicator
 import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenSegmented
 import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenSwitch
 import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.screens.scheduled.ScheduledTaskUiFormatting
 import kotlinx.coroutines.CoroutineScope
@@ -368,16 +375,112 @@ private fun TaskDetailPanel(
  */
 @Composable
 private fun SubagentsPanel(context: Context) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
+    val agentPrefs = remember { Prefs.localAgentPreferences() }
+    val defaultEnabled = Prefs.Keys.BOOLEAN_DEFAULTS.getValue(Prefs.Keys.AGENT_SUBAGENT_ENABLED)
+    val subagentEnabled by remember(agentPrefs) {
+        mutableStateOf(agentPrefs?.getBoolean(Prefs.Keys.AGENT_SUBAGENT_ENABLED, defaultEnabled) ?: defaultEnabled)
+    }
+
+    val subagentSettings by RuntimeConfigRepository.subagentSettingsFlow().collectAsStateWithLifecycle(initialValue = SubagentSettings())
+    val scope = rememberCoroutineScope()
+
+    val onToggleSubagent: (Boolean) -> Unit = { checked ->
+        val targetPrefs = agentPrefs
+        if (targetPrefs != null && targetPrefs.edit().putBoolean(Prefs.Keys.AGENT_SUBAGENT_ENABLED, checked).commit()) {
+            Prefs.reconcileAgentPreferences(XiaoleApp.serviceInstance)
+            scope.launch {
+                RuntimeConfigRepository.syncToRemotePreferences(XiaoleApp.serviceInstance)
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = LumenSpace.X8),
     ) {
-        Text(
-            text = "子代理面板\n开发中...",
-            style = LumenType.Body1,
-            color = Lumen.colors.label2,
-            textAlign = TextAlign.Center,
+        // 总开关
+        SmallTitle(
+            text = stringResource(R.string.subagent_settings_group_general),
+            modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
         )
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = LumenSpace.X12, vertical = 4.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(LumenSpace.X16)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.subagent_settings_enable),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Lumen.colors.label1,
+                    )
+                    LumenSwitch(
+                        checked = subagentEnabled,
+                        onCheckedChange = onToggleSubagent,
+                        enabled = agentPrefs != null,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.auxiliary_subagent_summary,
+                        if (subagentEnabled) stringResource(R.string.auxiliary_enabled) else stringResource(R.string.auxiliary_disabled)
+                    ),
+                    fontSize = 12.sp,
+                    color = Lumen.colors.label2,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+
+        // 内置profiles
+        SmallTitle(
+            text = stringResource(R.string.subagent_settings_group_builtin),
+            modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+        )
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = LumenSpace.X12, vertical = 4.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SubagentProfile.BUILTIN_PROFILES.forEachIndexed { index, profile ->
+                    if (index > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Lumen.colors.separator)
+                                .padding(horizontal = LumenSpace.X16),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(LumenSpace.X16),
+                    ) {
+                        Text(
+                            text = profile.name,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Lumen.colors.label1,
+                        )
+                        Text(
+                            text = profile.summaryRes?.let { stringResource(it) } ?: profile.summary,
+                            fontSize = 12.sp,
+                            color = Lumen.colors.label2,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
