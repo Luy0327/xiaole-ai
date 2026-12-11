@@ -119,6 +119,15 @@ class AlpineEnvironmentInstallerTest {
         assertTrue(
             LinuxPackageProfiles.NODE.spec(LinuxDistribution.DEBIAN).packages.contains("libatomic1"),
         )
+        assertEquals(LinuxPackageProfiles.NODE, LinuxPackageProfiles.DSH.dependsOn)
+        assertTrue(
+            LinuxPackageProfiles.DSH.spec(LinuxDistribution.ALPINE).setupScript.orEmpty()
+                .contains("@deepseek-ai/dsh@${LinuxPackageProfiles.DSH_CLI_VERSION}"),
+        )
+        assertTrue(
+            LinuxPackageProfiles.DSH.spec(LinuxDistribution.DEBIAN).setupScript.orEmpty()
+                .contains("pnpm@${LinuxPackageProfiles.DSH_PNPM_VERSION}"),
+        )
         LinuxDistribution.entries.forEach { distribution ->
             assertTrue(LinuxPackageProfiles.SSH.spec(distribution).packages.isNotEmpty())
         }

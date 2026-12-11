@@ -72,7 +72,7 @@ This repository is a derivative work based on [Eta](https://github.com/Mangi-11/
 
 - **Model Ecosystem**: Supports OpenAI (Chat Completions / Responses), Anthropic, and Gemini (including Google Cloud Vertex AI) protocols; includes 12 built-in providers, custom endpoints, `models.dev` catalog import, and **Codex (ChatGPT) / Grok subscription sign-in**.
 - **Emotional Companionship & Tavern Ecosystem**: Create custom characters and stay compatible with the SillyTavern ecosystem—supporting PNG / JSON character card import & export, user personas, embedded worldbooks, isolated story memory, and in-place editing/regeneration—while still accessing your phone's personal context and tools.
-- **Memory & Extensions**: Local `MEMORY.md` long-term memory, Skills from GitHub or ZIP, and remote Streamable HTTP MCP tools.
+- **Memory & Extensions**: Local `MEMORY.md` long-term memory, Skills from GitHub or ZIP, remote Streamable HTTP MCP tools, and a DeepSeek Harness (DSH) plugin host backed by an isolated Node profile inside Linux/PRoot. DSH plugin code never loads into the Android process; the Linux environment and DSH host profile must be installed before running plugins.
 - **Native Polish**: Mid-run queuing and steering, conversation branching, native LaTeX math rendering, a native **Miuix** UI, and English / Simplified / Traditional Chinese localization.
 
 ## Where Xiaole Fits

@@ -119,6 +119,7 @@ Linux 环境页按当前环境、环境配置、文件与目录、扩展工具�
 外观配置保存在现有 `xiaole_settings` DataStore。主题根解析跟随系统、浅色和深色，并同步系统栏和 Markdown 颜色，支持 Monet 色彩风格（含 `CMF`）、强调色与纯黑背景。顶栏在设备支持 `RuntimeShader` 时直接使用 OS4 `GlassTopAppBar` 渐进模糊（`progressiveBlur = true`），不支持时回落为纯色底；聊天输入胶囊以 `glassPanel` 配合底部连续垂直渐隐悬浮于消息流上方。聊天顶栏高度固定，聊天内容不接入壳层的折叠顶栏滚动连接，双向滚动由消息列表处理。页面滚动使用 Miuix 越界回弹和边界触感反馈，横屏安全区由 display cutout 与导航栏 Insets 共同约束。
 
 - **Xiaole Runtime 配置**：默认思考、网页浏览、设备直达、敏感信息读取、敏感设备操作和终端/文件工具保存在 App 私有配置中，不依赖 LSPosed。Runtime 在请求开始和每次工具执行前读取当前值；升级时会兼容迁移已有 RemotePreferences 值。
+- **DSH 插件宿主**：`agent/plugin/dsh` 负责解析 DSH npm 包的 `package.json`，校验 `dsh.bundle`、`dsh.client`、入口路径和 Node 引擎，并把 profile 状态保存在工作区私有的 `.xiaole-dsh` 目录。安装与卸载通过 Linux 环境内的 DSH CLI/pnpm 执行；启停通过修改 profile 的 `dsh.profile.bundles`，保留已安装依赖。运行进程使用现有 PRoot/chroot 边界，Android 主进程不执行第三方 JavaScript。`LinuxPackageProfiles.DSH` 依赖 Node profile，并安装固定版本的 pnpm 与 `@deepseek-ai/dsh`；`DshPluginRuntimeFactory.ensureHost()` 显式准备该环境，`create()` 本身不触发下载。
 - **Hook 配置**：`XiaoleApp` 在 `Application.onCreate` 注册 `XposedServiceHelper`，框架通过 `XposedProvider` 推送 binder 后拿到 `XposedService`。系统助手接管和一圈即搜等 Hook 开关通过 `XposedService.getRemotePreferences()` 写入 LSPosed 数据库；服务未连接时这些开关保持不可修改。
 - **Hook 进程**：`ModuleMain.onModuleLoaded` 调用 `XposedInterface.getRemotePreferences()` 缓存只读 `SharedPreferences` 到 `Prefs`。各 Hook 拦截回调入口直接读 `Prefs.isEnabled(key)`，关闭则走原逻辑；因此正常使用时，配置切换后的下一次相关触发表现为实时生效。这里的实时生效来自 Hook 入口读取当前配置，不是 libxposed API 102 的 hot reload 特性。
 - **延迟任务复查**：已排队的后台默认助理修复任务会在执行前再次检查对应开关与目标，避免用户在任务排队期间关闭开关或切换目标后被旧任务绕过。

@@ -72,7 +72,7 @@ Xiaole 不只停在聊天框里。它把 [Codex](https://openai.com/codex/) 这�
 
 - **模型生态**：支持 OpenAI（Chat Completions / Responses）、Anthropic、Gemini（含 Google Cloud Vertex AI）协议；内置 12 家主流服务商，支持自定义服务、`models.dev` 目录导入及 **Codex（ChatGPT）/ Grok 订阅登录**。
 - **情感陪伴与酒馆生态**：支持创建角色并兼容酒馆（SillyTavern）生态，支持 PNG / JSON 角色卡导入导出、用户人设、内嵌世界书、独立剧情记忆与回复原位编辑重生成；角色会话同样可结合手机个人上下文并调用工具，兼顾情感陪伴与实际办事。
-- **记忆与扩展**：支持 Xiaole 的结构化长期记忆、`MEMORY.md`、GitHub / ZIP 安装 Skills 与 Streamable HTTP MCP 远程工具。ColorOS 用户可在记忆页按类型启用小布来源。读取需要 Root，加密库需要 LSPosed 查询桥。导入后提取的事实默认进入待审阅列表。
+- **记忆与扩展**：支持 Xiaole 的结构化长期记忆、`MEMORY.md`、GitHub / ZIP 安装 Skills、Streamable HTTP MCP 远程工具，以及基于 Linux/PRoot 独立 Node profile 的 DeepSeek Harness（DSH）插件宿主。DSH 插件代码不加载进 Android 主进程；运行前需安装 Linux 环境与 DSH host profile。ColorOS 用户可在记忆页按类型启用小布来源。读取需要 Root，加密库需要 LSPosed 查询桥。导入后提取的事实默认进入待审阅列表。
 - **日常体验**：支持运行中排队与实时插话（Steer）、对话分支、原生 LaTeX 数学公式渲染、基于 **Miuix** 的原生质感界面与简/繁/英三语界面。
 
 ## Xiaole 的定位

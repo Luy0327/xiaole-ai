@@ -116,6 +116,7 @@ import ai.xiaole.app.ui.screens.dashboard.buildCapabilityCards
 import ai.xiaole.app.ui.screens.dashboard.capabilityGrantStore
 import ai.xiaole.app.ui.screens.mcp.McpServerDetailScreen
 import ai.xiaole.app.ui.screens.mcp.McpServersScreen
+import ai.xiaole.app.ui.screens.dsh.DshPluginsScreen
 import ai.xiaole.app.ui.screens.memory.AgentMemoryScreen
 import ai.xiaole.app.ui.screens.companion.CompanionLifeScreen
 import ai.xiaole.app.ui.screens.companion.CompanionPersonMemoryScreen
@@ -1118,6 +1119,13 @@ fun AgentAppRoot(
                     entry<AppRoute.McpServerDetail>(swipeDismiss = activeSwipeDismiss) { route ->
                         McpServerDetailScreen(
                             serverId = route.serverId,
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.DshPlugins>(swipeDismiss = activeSwipeDismiss) {
+                        DshPluginsScreen(
+                            context = context,
+                            onNavigate = { route -> pushRoute(route) },
                             onBack = ::popRoute,
                         )
                     }

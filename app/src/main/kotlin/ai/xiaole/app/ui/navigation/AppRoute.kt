@@ -145,6 +145,9 @@ sealed interface AppRoute : NavKey {
     data class McpServerDetail(val serverId: String) : AppRoute
 
     @Serializable
+    data object DshPlugins : AppRoute
+
+    @Serializable
     data class ModelProviderDetail(val providerId: String) : AppRoute
 
     @Serializable

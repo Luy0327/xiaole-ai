@@ -84,6 +84,20 @@ internal object LinuxPackageProfiles {
             ),
         ),
     )
+    val DSH = LinuxPackageProfile(
+        id = "dsh",
+        markerName = AlpineEnvironmentPaths.DSH_TOOLS_MARKER,
+        revision = AlpineEnvironmentPaths.DSH_TOOLS_REVISION,
+        dependsOn = NODE,
+        specs = mapOf(
+            LinuxDistribution.ALPINE to LinuxPackageSpec(
+                setupScript = dshSetupScript(),
+            ),
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(
+                setupScript = dshSetupScript(),
+            ),
+        ),
+    )
     val SSH = LinuxPackageProfile(
         id = "ssh",
         markerName = AlpineEnvironmentPaths.SSH_TOOLS_MARKER,
@@ -99,7 +113,13 @@ internal object LinuxPackageProfiles {
             ),
         ),
     )
-    val ALL = listOf(PYTHON, NODE, SSH)
+    val ALL = listOf(PYTHON, NODE, DSH, SSH)
+
+    private fun dshSetupScript(): String =
+        "npm install --global --no-audit --no-fund pnpm@$DSH_PNPM_VERSION @deepseek-ai/dsh@$DSH_CLI_VERSION"
+
+    const val DSH_CLI_VERSION = "0.2.2-rc.5"
+    const val DSH_PNPM_VERSION = "10.13.1"
 }
 
 internal fun linuxPackageProfileReady(rootfs: File, profile: LinuxPackageProfile): Boolean {
