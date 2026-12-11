@@ -26,11 +26,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -45,6 +47,7 @@ import ai.xiaole.app.data.repository.SpeechSettingsRepository
 import ai.xiaole.app.ui.components.AdaptiveTopAppBar
 import ai.xiaole.app.ui.components.AgentTopBarChatHeader
 import ai.xiaole.app.ui.components.ChatImagePreviewHost
+import ai.xiaole.app.ui.components.pane.AuxiliaryContent
 import ai.xiaole.app.ui.components.pane.AuxiliaryPane
 import ai.xiaole.app.ui.components.pane.ConversationPanePanel
 import ai.xiaole.app.ui.components.pane.ConversationSidePaneScaffold
@@ -141,6 +144,10 @@ internal fun AgentAppShell(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val windowSizeClass = rememberWindowSizeClass()
+
+    // 辅助栏内容状态（P7 §13 宽屏规范）
+    // 默认显示工作过程面板（Process），用户可通过Tab切换
+    var selectedContent by remember { mutableStateOf<AuxiliaryContent?>(AuxiliaryContent.Process()) }
 
     val pageContent: @Composable () -> Unit = {
         // 首页顶栏高度固定，不参与折叠；未绑定顶栏的滚动行为会吞掉聊天列表的单向滑动。
@@ -330,7 +337,7 @@ internal fun AgentAppShell(
                         }
                         AuxiliaryPane(
                             width = AdaptiveLayoutMetrics.AuxiliaryPaneWidth,
-                            content = null, // TODO P7.12: 传递实际 content 状态
+                            content = selectedContent,
                         )
                     }
                 }
