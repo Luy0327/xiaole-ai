@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.agent.overlay.toolDisplayName
 import ai.xiaole.app.ui.markdown.StreamingMarkdownState
 import ai.xiaole.app.ui.model.AgentChatMessageUi
@@ -169,9 +170,11 @@ private fun AgentWorkHeader(
         else -> workSummaryText(summary)
     }
     val colors = MiuixTheme.colorScheme
-    val isDark = colors.surface.luminance() < 0.5f
-    val mutedInk = colors.onSurface.copy(alpha = if (isDark) 0.56f else 0.52f)
-    val iconInk = colors.onSurface.copy(alpha = if (isDark) 0.50f else 0.45f)
+    val lumenColors = Lumen.colors
+    val lumenIdentity = Lumen.identity
+    val isDark = lumenColors.isDark
+    val mutedInk = lumenColors.label2
+    val iconInk = lumenColors.label3
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -189,7 +192,7 @@ private fun AgentWorkHeader(
                 },
                 contentDescription = null,
                 modifier = Modifier.size(14.5.dp),
-                tint = if (working) colors.primary else iconInk,
+                tint = if (working) lumenIdentity.solid else iconInk,
             )
         }
         Spacer(modifier = Modifier.width(WorkGutterGap))
@@ -312,9 +315,10 @@ internal fun WorkTimelineNode(
     connectTop: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val lumenColors = Lumen.colors
     val colors = MiuixTheme.colorScheme
-    val isDark = colors.surface.luminance() < 0.5f
-    val lineColor = colors.onSurface.copy(alpha = if (isDark) 0.12f else 0.085f)
+    val isDark = lumenColors.isDark
+    val lineColor = lumenColors.separator
     val hasHalo = tone != WorkNodeTone.Done
     Row(
         modifier = Modifier
@@ -363,6 +367,8 @@ internal fun WorkTimelineNode(
 
 @Composable
 private fun WorkNodeBadge(icon: ImageVector, tone: WorkNodeTone, isDark: Boolean) {
+    val lumenColors = Lumen.colors
+    val lumenIdentity = Lumen.identity
     val colors = MiuixTheme.colorScheme
     val pulse = rememberDrawPhasePulse(active = tone == WorkNodeTone.Running)
     when (tone) {
@@ -371,14 +377,14 @@ private fun WorkNodeBadge(icon: ImageVector, tone: WorkNodeTone, isDark: Boolean
                 .size(WorkNodeHaloSize)
                 .graphicsLayer { alpha = pulse?.value ?: 1f }
                 .clip(CircleShape)
-                .background(colors.primary.copy(alpha = 0.12f)),
+                .background(lumenIdentity.soft),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(12.dp),
-                tint = colors.primary,
+                tint = lumenIdentity.solid,
             )
         }
         WorkNodeTone.Failed -> Box(
@@ -399,7 +405,7 @@ private fun WorkNodeBadge(icon: ImageVector, tone: WorkNodeTone, isDark: Boolean
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(WorkDoneIconSize),
-            tint = colors.onSurface.copy(alpha = if (isDark) 0.46f else 0.40f),
+            tint = lumenColors.label3,
         )
     }
 }
@@ -432,8 +438,9 @@ internal fun ShimmerText(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
+    val lumenColors = Lumen.colors
     val shimmerModifier = if (active) {
-        val highlight = MiuixTheme.colorScheme.onSurface
+        val highlight = lumenColors.label1
         val transition = rememberInfiniteTransition(label = "work_shimmer")
         val progress = transition.animateFloat(
             initialValue = 0f,
@@ -477,6 +484,7 @@ internal fun ExpandChevron(
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
+    val lumenColors = Lumen.colors
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -488,7 +496,7 @@ internal fun ExpandChevron(
         modifier = modifier
             .size(13.dp)
             .graphicsLayer { rotationZ = rotation },
-        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
+        tint = lumenColors.label3,
     )
 }
 
