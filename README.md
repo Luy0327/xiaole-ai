@@ -10,18 +10,16 @@
 
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Xiaole · Trendshift Kotlin 日榜" width="250" height="55"></a>
 
-**大模型时代的 Android 系统级 AI 助手，也是一个能自己动手的移动 Agent。**
+## 项目来源与分支改动
 
-Xiaole 不只停在聊天框里。它把 [Codex](https://openai.com/codex/) 这类 Coding Agent 的自主执行力，和[豆包手机助手](https://o.doubao.com/)式的跨应用操作，一起装进 Android 的系统层——让模型真正在手机上办事：
+Xiaole 是从 [Eta](https://github.com/Mangi-11/Eta) 二次开发的分支。Eta 原版是 Android 系统级 AI Agent，提供系统数字助理入口、Android 与厂商数据/操作工具、屏幕 GUI 跨应用操作，以及包含终端 / Linux、Skills 和 MCP 扩展的 Agent Runtime。上游项目简介见 [Eta README](https://github.com/Mangi-11/Eta)。
 
-- **系统入口**：设为默认数字助理后，长按电源键即可带着当前屏幕直接对话；适配 ROM 还支持电源键路由（唤起 Xiaole 或 Gemini）与 Google 一圈即搜，Android 16+ 上支持实时活动（Live Updates / 流体云）。
-- **个人上下文**：按需读取通知、短信验证码、通话、相册（文字与画面搜图）、录音摘要、便签、健康、剪贴板、聊天图片，以及账单、行程与外卖快递订单；长期记忆由 Xiaole 自己管理，不依赖厂商记忆数据库。
-- **真机操作**：直接调用 Android API 与一方应用接口，管理日历、闹钟、计时器、便签与系统开关；Root 或 LSPosed 下，跨应用任务可在后台受信任**虚拟屏**静默执行。
-- **完整 Agent Runtime**：自研 Agent Loop，内置并发 Subagent、定时任务、移动端 PTY 终端与 Linux、AI 生图、长期记忆、Skills、MCP 与酒馆角色陪伴。
+本仓库在 Eta 基础上继续演进，当前主要改动包括：
 
-**目标很简单：把一方系统助手的深度集成，和第三方 Agent 的自由，装进同一台手机。**
-
-模型不绑定厂商——自备 **API Key（BYOK）**，或登录 **Codex（ChatGPT）/ Grok 订阅**。支持 **Android 14+**，不限品牌，基础功能免 Root；Root 与 LSPosed 可进一步解锁后台虚拟屏、深层个人上下文与系统入口增强。
+- **记忆系统**：除 Xiaole 自己管理的结构化长期记忆外，接入小布记忆作为可选来源；保留人物与证据来源信息，导入事实默认进入待审阅列表。
+- **陪伴功能**：在酒馆角色卡兼容基础上，扩展关系、生活记录、成长和主动互动等能力。
+- **插件运行**：新增 DeepSeek Harness（DSH）插件管理与宿主，插件运行在 Linux / PRoot 的独立 Node profile 中，不加载进 Android 主进程。
+- **应用实现**：使用 Xiaole 自己的 Kotlin / Compose 界面与 Lumen 视觉系统；权限能力矩阵和操作确认策略见[设备支持与权限边界](docs/ROOTLESS_SUPPORT.md)。
 
 本仓库基于 [蛮吉 (Mangi-11)](https://github.com/Mangi-11) 的 [Eta](https://github.com/Mangi-11/Eta) 二次开发；Eta 上游部分遵循 **GPL-3.0**。仓库还包含来自 [astrbot_plugin_private_companion](https://github.com/menglimi/astrbot_plugin_private_companion) 的 AGPL-3.0 代码，组合作品按 **AGPL-3.0** 发布。
 
@@ -74,15 +72,6 @@ Xiaole 不只停在聊天框里。它把 [Codex](https://openai.com/codex/) 这�
 - **情感陪伴与酒馆生态**：支持创建角色并兼容酒馆（SillyTavern）生态，支持 PNG / JSON 角色卡导入导出、用户人设、内嵌世界书、独立剧情记忆与回复原位编辑重生成；角色会话同样可结合手机个人上下文并调用工具，兼顾情感陪伴与实际办事。
 - **记忆与扩展**：支持 Xiaole 的结构化长期记忆、`MEMORY.md`、GitHub / ZIP 安装 Skills、Streamable HTTP MCP 远程工具，以及基于 Linux/PRoot 独立 Node profile 的 DeepSeek Harness（DSH）插件宿主。DSH 插件代码不加载进 Android 主进程；运行前需安装 Linux 环境与 DSH host profile。ColorOS 用户可在记忆页按类型启用小布来源。读取需要 Root，加密库需要 LSPosed 查询桥。导入后提取的事实默认进入待审阅列表。
 - **日常体验**：支持运行中排队与实时插话（Steer）、对话分支、原生 LaTeX 数学公式渲染、基于 **Miuix** 的原生质感界面与简/繁/英三语界面。
-
-## Xiaole 的定位
-
-目前的手机端 AI 工具大致走向两个方向：
-
-- **手机厂商预装的系统助手**拥有电源键入口、一方接口与私有数据生态，但模型和扩展能力相对封闭，通常绑定自家模型与预设场景。
-- **常见第三方移动 Agent**在模型自由度、Linux 沙盒、Skills 与标准系统权限上已经很成熟，但大多停留在通用接口与独立 App 形态，较少深入 Android 系统底层、厂商 ROM 生态与系统级入口。
-
-**Xiaole 试图把这两边打通**：一方面保留自由模型与完整 Agent 能力（并发 Subagent、定时任务、触控 PTY 终端与 Linux、AI 生图、Skills、MCP 与酒馆陪伴）；另一方面围绕 Android 系统服务、一方应用与厂商 ROM 做深度适配，将原生数字助理入口、后台受信任虚拟屏、全方位个人上下文与 Root 级真机控制真正接进同一个 Runtime。
 
 > 想了解项目背后的思考、手机 AI 生态边界与长期愿景，欢迎阅读：[《为什么做 Xiaole》](docs/WHY_ETA.md)。
 

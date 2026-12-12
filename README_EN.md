@@ -10,18 +10,16 @@
 
 <a href="https://trendshift.io/repositories/116433"><img src="https://trendshift.io/api/badge/trendshift/repositories/116433/daily?language=Kotlin" alt="Xiaole · Trendshift Kotlin Daily" width="250" height="55"></a>
 
-**A system-level AI assistant for Android in the LLM era—and a mobile agent that actually gets things done.**
+## Origin and Fork Changes
 
-Xiaole doesn't stop at the chat box. It brings the autonomy of coding agents like [Codex](https://openai.com/codex/) and the cross-app fluency of [Doubao Phone Assistant](https://o.doubao.com/) into Android's system layer—so the model can actually get things done on your phone:
+Xiaole is a development fork of [Eta](https://github.com/Mangi-11/Eta). The original Eta is an Android system-level AI agent with a native digital-assistant entry point, Android and OEM data/action tools, screen-based GUI interactions across apps, and an agent runtime extended through terminal / Linux, Skills, and MCP. See the [Eta README](https://github.com/Mangi-11/Eta) for the upstream project overview.
 
-- **System entry points**: Set Xiaole as your default digital assistant and long-press the power button to talk with the current screen in context; compatible ROMs add power-button routing (Xiaole or Gemini) and Google Circle to Search, plus Android 16+ Live Updates on supported devices.
-- **Personal context**: Retrieve notifications, SMS and verification codes, calls, photos, recording summaries, notes, health data, clipboard history, and chat images, along with bills, itineraries, and delivery orders. Xiaole manages its own long-term memory.
-- **Real device control**: Call Android and first-party APIs to manage calendars, alarms, timers, notes, and system toggles; with Root or LSPosed, cross-app tasks run silently on a trusted background **virtual display**.
-- **A complete agent runtime**: A self-built agent loop with parallel Subagents, scheduled tasks, a mobile PTY terminal with Linux, AI image generation, long-term memory, Skills, MCP, and Tavern character companionship.
+This repository continues development on that base. Its main changes include:
 
-**The goal is simple: combine the deep integration of a built-in assistant with the freedom of a third-party agent—on one phone.**
-
-Models are yours to choose: bring an **API key (BYOK)** or sign in with a **Codex (ChatGPT) / Grok subscription**. Requires **Android 14+** on any brand, with core features available without root; Root and LSPosed unlock the background virtual display, deep personal context, and enhanced system entry points.
+- **Memory**: Alongside Xiaole-managed structured long-term memory, this fork supports Xiaobu Memory as an optional source; person and evidence-source details are retained, and extracted facts enter a review queue by default.
+- **Companionship**: Relationship tools, life records, growth, and proactive interactions added around SillyTavern character-card compatibility.
+- **Plugin runtime**: A DeepSeek Harness (DSH) plugin manager and host. Plugins run in a separate Node profile inside Linux / PRoot rather than loading into the Android main process.
+- **Application implementation**: Xiaole has its own Kotlin / Compose UI and Lumen design system; see [device support and permission boundaries](docs/ROOTLESS_SUPPORT.md) for its capability matrix and action-confirmation policy.
 
 This repository is a derivative work based on [Eta](https://github.com/Mangi-11/Eta) by [蛮吉 (Mangi-11)](https://github.com/Mangi-11); the upstream Eta portions remain under **GPL-3.0**. It also contains AGPL-3.0 code from [astrbot_plugin_private_companion](https://github.com/menglimi/astrbot_plugin_private_companion), and the combined work is released under **AGPL-3.0**.
 
@@ -74,15 +72,6 @@ This repository is a derivative work based on [Eta](https://github.com/Mangi-11/
 - **Emotional Companionship & Tavern Ecosystem**: Create custom characters and stay compatible with the SillyTavern ecosystem—supporting PNG / JSON character card import & export, user personas, embedded worldbooks, isolated story memory, and in-place editing/regeneration—while still accessing your phone's personal context and tools.
 - **Memory & Extensions**: Local `MEMORY.md` long-term memory, Skills from GitHub or ZIP, remote Streamable HTTP MCP tools, and a DeepSeek Harness (DSH) plugin host backed by an isolated Node profile inside Linux/PRoot. DSH plugin code never loads into the Android process; the Linux environment and DSH host profile must be installed before running plugins.
 - **Native Polish**: Mid-run queuing and steering, conversation branching, native LaTeX math rendering, a native **Miuix** UI, and English / Simplified / Traditional Chinese localization.
-
-## Where Xiaole Fits
-
-Most mobile AI tools today fall into two camps:
-
-- **Built-in OEM assistants** have native power-button entry points, first-party APIs, and private on-device data, but remain closed—locked to vendor models and predefined workflows.
-- **Third-party mobile agents** already do well with BYOK models, Linux sandboxes, Skills, and standard OS permissions, yet most remain standalone apps built on generic interfaces—rarely reaching deep into Android internals, OEM ecosystems, or system-level entry points.
-
-**Xiaole aims to bridge both worlds**: pairing open model choice and full autonomous agent capabilities (parallel Subagents, scheduled tasks, a touch PTY terminal & Linux, AI image generation, Skills, MCP, and Tavern character companionship) with deep Android and ROM integration—bringing a native digital assistant entry point, trusted background virtual display, comprehensive personal context, and root-level device control into one runtime.
 
 > Read the full story behind Xiaole, mobile AI ecosystem boundaries, and our long-term vision in **[Why I Built Xiaole](docs/WHY_XIAOLE_EN.md)**.
 
