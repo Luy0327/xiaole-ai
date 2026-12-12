@@ -56,6 +56,41 @@ class MemoryRecallServiceTest {
     }
 
     @Test
+    fun rankFusionCanPromoteVectorConsensusOverKeywordOnlyLeader(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "上海地点", "m2" to "上海生煎")
+        val keywordLeader = "上海 上海 上海 上海"
+        val vectorConsensus = "用户喜欢上海的生煎"
+        writeFact(sourceIds.getValue("m1"), keywordLeader)
+        writeFact(sourceIds.getValue("m2"), vectorConsensus)
+        val recallWithControlledVectors = MemoryRecallService(
+            repository = repository,
+            sources = sources,
+            clock = { 1_000_000_000L },
+            vectorEncoder = object : MemoryVectorEncoder {
+                override val id = "controlled-test-encoder"
+
+                override fun encode(text: String): FloatArray? = when (text) {
+                    "上海", vectorConsensus -> floatArrayOf(1f, 0f)
+                    else -> floatArrayOf(0f, 1f)
+                }
+            },
+        )
+
+        val result = recallWithControlledVectors.recall(
+            conversationId = "c1",
+            owner = MemoryOwnerKey.Assistant,
+            query = "上海",
+            coreItems = 0,
+            coreChars = 0,
+            contextItems = 2,
+        )
+
+        assertEquals(2, result.trace.keywordCandidateCount)
+        assertEquals(1, result.trace.vectorCandidateCount)
+        assertEquals(vectorConsensus, result.relevant.first().text)
+    }
+
+    @Test
     fun longerChineseQueryStillMatchesBigramIndex(): Unit = runBlocking(Dispatchers.IO) {
         val sourceIds = seedConversation("c1", "m1" to "喜欢上海")
         writeFact(sourceIds.getValue("m1"), "用户喜欢上海的生煎")

@@ -14,6 +14,7 @@ internal class MemoryRecallService(
     private val clock: () -> Long = System::currentTimeMillis,
     private val routingEnabled: (MemoryOwnerKey) -> Boolean = { true },
     private val beforeRecall: suspend (MemoryOwnerKey) -> Unit = {},
+    private val vectorEncoder: MemoryVectorEncoder = MemoryHashingVectorEncoder,
 ) {
     suspend fun recall(
         conversationId: String,
@@ -107,67 +108,54 @@ internal class MemoryRecallService(
             )
         }
         val coreIds = core.mapTo(mutableSetOf()) { it.atomId }
-        val relevantCandidates = repository.searchCandidates(owner, expression, limit = MAX_CANDIDATES)
+        val keywordCandidates = repository.searchCandidates(owner, expression, limit = MAX_CANDIDATES)
             .asSequence()
             .filter { candidate ->
                 candidate.atom.atomId !in coreIds &&
                     candidate.atom.confidence >= MIN_CONFIDENCE &&
                     candidate.atom.isValidAt(now)
             }
-            .map { candidate ->
-                val ageDays = ((now - candidate.atom.updatedAt).coerceAtLeast(0) / MILLIS_PER_DAY)
-                RecalledMemory(
-                    atomId = candidate.atom.atomId,
-                    revision = candidate.atom.revision,
-                    text = candidate.atom.representation,
-                    occurredAt = candidate.atom.updatedAt,
-                    score = MemoryScorer.score(
-                        keywordScore = candidate.keywordScore,
-                        ageDays = ageDays,
-                        importance = candidate.atom.importance,
-                        confidence = candidate.atom.confidence,
-                    ),
-                    confidence = candidate.atom.confidence,
-                    kind = candidate.atom.memoryKind,
-                    dimension = candidate.atom.dimension,
-                )
-            }
-            .sortedByDescending { it.score }
+            .sortedWith(compareByDescending<MemoryKeywordCandidate> { it.keywordScore }.thenBy { it.atom.atomId })
             .toList()
         val vectorCandidates = MemoryVectorRetriever.search(
             query = query,
             atoms = active,
             limit = VECTOR_CANDIDATES,
+            encoder = vectorEncoder,
         ).asSequence()
             .filter { (atom, _) -> atom.atomId !in coreIds }
-            .filter { (atom, _) -> relevantCandidates.none { it.atomId == atom.atomId } }
-            .map { (atom, cosine) ->
-                val ageDays = ((now - atom.updatedAt).coerceAtLeast(0) / MILLIS_PER_DAY)
-                RecalledMemory(
-                    atomId = atom.atomId,
-                    revision = atom.revision,
-                    text = atom.representation,
-                    occurredAt = atom.updatedAt,
-                    score = MemoryScorer.score(
-                        keywordScore = cosine * VECTOR_SCORE_SCALE,
-                        ageDays = ageDays,
-                        importance = atom.importance,
-                        confidence = atom.confidence,
-                    ),
-                    confidence = atom.confidence,
-                    kind = atom.memoryKind,
-                    dimension = atom.dimension,
-                )
-            }
+            .sortedWith(compareByDescending<Pair<MemoryAtom, Double>> { it.second }.thenBy { it.first.atomId })
             .toList()
-        val legacyFused = (relevantCandidates + vectorCandidates)
-            .distinctBy { it.atomId }
-            .sortedByDescending { it.score }
-        val routedFused = legacyFused.map { candidate ->
+        val fusedCandidates = MemoryRankFusion.fuse(
+            listOf(
+                keywordCandidates.map { it.atom },
+                vectorCandidates.map { it.first },
+            ),
+        )
+        val relevantCandidates = fusedCandidates.map { candidate ->
+            val atom = candidate.atom
+            val ageDays = ((now - atom.updatedAt).coerceAtLeast(0) / MILLIS_PER_DAY)
+            RecalledMemory(
+                atomId = atom.atomId,
+                revision = atom.revision,
+                text = atom.representation,
+                occurredAt = atom.updatedAt,
+                score = MemoryScorer.score(
+                    keywordScore = candidate.normalizedScore,
+                    ageDays = ageDays,
+                    importance = atom.importance,
+                    confidence = atom.confidence,
+                ),
+                confidence = atom.confidence,
+                kind = atom.memoryKind,
+                dimension = atom.dimension,
+            )
+        }
+        val routedFused = relevantCandidates.map { candidate ->
             candidate.copy(score = candidate.score * route.scoreMultiplier(candidate.layer))
         }
-        val legacyRelevant = selectWithinBudget(
-            values = MemoryReranker.rerank(query, legacyFused, limit = MAX_CANDIDATES),
+        val unroutedRelevant = selectWithinBudget(
+            values = MemoryReranker.rerank(query, relevantCandidates, limit = MAX_CANDIDATES),
             maxItems = contextItems.coerceIn(0, MAX_CONTEXT_ITEMS),
             maxChars = contextChars.coerceAtLeast(0),
         )
@@ -176,8 +164,8 @@ internal class MemoryRecallService(
             maxItems = contextItems.coerceIn(0, MAX_CONTEXT_ITEMS),
             maxChars = contextChars.coerceAtLeast(0),
         )
-        val relevant = if (useRoutedRanking) routedRelevant else legacyRelevant
-        val comparison = if (useRoutedRanking) legacyRelevant else routedRelevant
+        val relevant = if (useRoutedRanking) routedRelevant else unroutedRelevant
+        val comparison = if (useRoutedRanking) unroutedRelevant else routedRelevant
         return MemoryRecallResult(
             core = core,
             relevant = relevant,
@@ -185,7 +173,7 @@ internal class MemoryRecallService(
             trace = MemoryRecallTrace(
                 intent = route.intent,
                 orderedLayers = route.orderedLayers,
-                keywordCandidateCount = relevantCandidates.size,
+                keywordCandidateCount = keywordCandidates.size,
                 vectorCandidateCount = vectorCandidates.size,
                 routingEnabled = useRoutedRanking,
                 selected = (core + relevant).map { MemoryRecallTraceItem(it.atomId, it.layer, it.score, it.text, it.revision) },
@@ -223,6 +211,5 @@ internal class MemoryRecallService(
         private const val DEFAULT_CONTEXT_CHARS = 6_000
         private const val MILLIS_PER_DAY = 86_400_000L
         private const val VECTOR_CANDIDATES = 20
-        private const val VECTOR_SCORE_SCALE = 4.0
     }
 }
