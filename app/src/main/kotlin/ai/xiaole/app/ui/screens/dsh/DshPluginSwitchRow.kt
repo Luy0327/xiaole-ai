@@ -28,8 +28,8 @@ import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.model.DshPluginItemUi
-import ai.xiaole.app.ui.model.displayText
-import ai.xiaole.app.ui.model.pluginType
+import ai.xiaole.app.ui.model.localizedDisplayText
+import ai.xiaole.app.ui.model.localizedPluginType
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -45,6 +45,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Delete
 import top.yukonga.miuix.kmp.icon.glass.Info
 import top.yukonga.miuix.kmp.icon.glass.More
+import top.yukonga.miuix.kmp.icon.glass.Refresh
 
 @Composable
 internal fun DshPluginSwitchRow(
@@ -53,6 +54,7 @@ internal fun DshPluginSwitchRow(
     onToggle: (Boolean) -> Unit,
     onViewDetail: () -> Unit,
     onUninstall: () -> Unit,
+    onUpdate: () -> Unit,
 ) {
     var showDescription by remember(plugin.packageName) { mutableStateOf(false) }
     val description = plugin.description.ifBlank { stringResource(R.string.dsh_plugin_detail_description) }
@@ -101,7 +103,17 @@ internal fun DshPluginSwitchRow(
             color = if (enabled) Lumen.colors.label1 else Lumen.colors.label3,
         )
         Text(
-            text = "${plugin.pluginType} · ${plugin.version} · ${plugin.source.displayText}",
+            text = buildString {
+                append(plugin.localizedPluginType())
+                append(" · ")
+                append(plugin.version)
+                append(" · ")
+                append(plugin.source.localizedDisplayText())
+                if (plugin.updateAvailable) {
+                    append(" · ")
+                    append(stringResource(R.string.dsh_plugin_update_available))
+                }
+            },
             style = LumenType.Caption,
             color = if (enabled) Lumen.colors.label2 else Lumen.colors.label3,
             maxLines = 1,
@@ -142,6 +154,16 @@ internal fun DshPluginSwitchRow(
                     onViewDetail()
                 },
             )
+            if (plugin.updateAvailable) {
+                GlassPopupItem(
+                    text = stringResource(R.string.dsh_plugin_update),
+                    icon = MiuixIcons.Glass.Refresh,
+                    onClick = {
+                        showMenu = false
+                        onUpdate()
+                    },
+                )
+            }
             HorizontalDivider(
                 modifier = Modifier.padding(
                     horizontal = GlassPopupDefaults.DividerPaddingHorizontal,

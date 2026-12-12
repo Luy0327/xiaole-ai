@@ -115,6 +115,7 @@ import ai.xiaole.app.ui.screens.dashboard.buildCapabilityCards
 import ai.xiaole.app.ui.screens.dashboard.capabilityGrantStore
 import ai.xiaole.app.ui.screens.mcp.McpServerDetailScreen
 import ai.xiaole.app.ui.screens.mcp.McpServersScreen
+import ai.xiaole.app.ui.screens.dsh.DshPluginMarketScreen
 import ai.xiaole.app.ui.screens.dsh.DshPluginsScreen
 import ai.xiaole.app.ui.screens.memory.AgentMemoryScreen
 import ai.xiaole.app.ui.screens.companion.CompanionLifeScreen
@@ -1125,6 +1126,12 @@ fun AgentAppRoot(
                         DshPluginsScreen(
                             context = context,
                             onNavigate = { route -> pushRoute(route) },
+                            onBack = ::popRoute,
+                        )
+                    }
+                    entry<AppRoute.DshPluginMarket>(swipeDismiss = activeSwipeDismiss) {
+                        DshPluginMarketScreen(
+                            context = context,
                             onBack = ::popRoute,
                         )
                     }

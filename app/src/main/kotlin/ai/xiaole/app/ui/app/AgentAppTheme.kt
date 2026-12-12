@@ -25,16 +25,19 @@ import ai.xiaole.app.ui.components.DemandSceneBackdrop
 import ai.xiaole.app.ui.components.TopLayerHost
 import ai.xiaole.app.ui.design.DynamicToastHost
 import ai.xiaole.app.ui.design.LumenDesignProvider
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.TopLayerState
 import ai.xiaole.app.ui.components.captureGlassBackdrop
 import ai.xiaole.app.ui.components.rememberGlassBackdrop
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.TextStyles
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.platformDynamicColors
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
@@ -105,31 +108,46 @@ fun AgentAppTheme(
         }
         val themedColors = remember(baseColors, pureBlack, isDark, tokens, appearance.monetEnabled) {
             when {
-                pureBlack -> baseColors.copy(
+                pureBlack -> baseColors.withUi2Roles(
                     background = Color.Black,
                     surface = Color.Black,
+                    containerSurface = Color(0xFF121218),
+                    primary = Color(0xFF8C7BFF),
+                    onPrimary = Color(0xFF0B0B12),
+                    content = Color(0xFFF4F4FA),
+                    secondaryContent = Color(0xFFB8B8C7),
+                    error = Color(0xFFFF6468),
+                    onError = Color(0xFF220006),
+                    outline = Color(0xFFF4F4FA).copy(alpha = 0.18f),
                 )
-                appearance.monetEnabled && isDark -> baseColors.copy(
+                appearance.monetEnabled && isDark -> baseColors.withUi2Roles(
                     background = Color(0xFF06111F),
                     surface = Color(0xFF081A2D),
-                    onBackground = Color(0xFFEAF7FF),
-                    onSurface = Color(0xFFEAF7FF),
+                    containerSurface = Color(0xFF0D2740),
                     primary = Color(0xFF52D6FF),
+                    onPrimary = Color(0xFF00131D),
+                    content = Color(0xFFEAF7FF),
+                    secondaryContent = Color(0xFFB7D5E6),
+                    error = Color(0xFFFF7B82),
+                    onError = Color(0xFF2A0004),
+                    outline = Color(0xFFEAF7FF).copy(alpha = 0.18f),
                 )
                 appearance.monetEnabled -> baseColors
-                else -> baseColors.copy(
+                else -> baseColors.withUi2Roles(
                     background = tokens.bgPage,
                     surface = tokens.surface1,
-                    onBackground = tokens.textPrimary,
-                    onSurface = tokens.textPrimary,
                     primary = tokens.primaryFill,
+                    onPrimary = tokens.onPrimary,
+                    content = tokens.textPrimary,
+                    secondaryContent = tokens.textSecondary,
                     error = tokens.danger,
-                    onSurfaceVariantSummary = tokens.textSecondary,
+                    onError = tokens.onPrimary,
+                    outline = tokens.borderSubtle,
                 )
             }
         }
 
-        MiuixTheme(colors = themedColors) {
+        MiuixTheme(colors = themedColors, textStyles = rememberLumenMiuixTextStyles()) {
             CompositionLocalProvider(
                 LocalContentColor provides themedColors.onBackground,
                 LocalAppearanceSettings provides appearance,
@@ -204,6 +222,95 @@ fun AgentAppTheme(
         }
     }
 }
+
+@Composable
+private fun rememberLumenMiuixTextStyles(): TextStyles = remember {
+    lumenMiuixTextStyles()
+}
+
+internal fun lumenMiuixTextStyles(): TextStyles =
+    TextStyles(
+        LumenType.Body1,
+        LumenType.Body1,
+        LumenType.Body1,
+        LumenType.Footnote,
+        LumenType.Callout.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+        LumenType.Subhead,
+        LumenType.Footnote,
+        LumenType.Body1,
+        LumenType.Subhead,
+        LumenType.Footnote,
+        LumenType.LargeTitle,
+        LumenType.Title1,
+        LumenType.Title2,
+        LumenType.Callout,
+    )
+
+private fun Colors.withUi2Roles(
+    background: Color,
+    surface: Color,
+    containerSurface: Color = surface,
+    primary: Color,
+    onPrimary: Color,
+    content: Color,
+    secondaryContent: Color,
+    error: Color,
+    onError: Color,
+    outline: Color,
+): Colors = copy(
+    primary = primary,
+    onPrimary = onPrimary,
+    primaryVariant = primary,
+    onPrimaryVariant = onPrimary,
+    primaryContainer = primary.copy(alpha = 0.14f),
+    onPrimaryContainer = content,
+    secondary = primary,
+    onSecondary = onPrimary,
+    secondaryVariant = primary,
+    onSecondaryVariant = onPrimary,
+    secondaryContainer = primary.copy(alpha = 0.14f),
+    onSecondaryContainer = content,
+    secondaryContainerVariant = primary.copy(alpha = 0.10f),
+    tertiaryContainer = primary.copy(alpha = 0.14f),
+    onTertiaryContainer = content,
+    tertiaryContainerVariant = primary.copy(alpha = 0.10f),
+    error = error,
+    onError = onError,
+    errorContainer = error.copy(alpha = 0.14f),
+    onErrorContainer = content,
+    disabledPrimary = primary.copy(alpha = 0.38f),
+    disabledOnPrimary = onPrimary.copy(alpha = 0.38f),
+    disabledPrimaryButton = primary.copy(alpha = 0.38f),
+    disabledOnPrimaryButton = onPrimary.copy(alpha = 0.38f),
+    disabledPrimarySlider = primary.copy(alpha = 0.38f),
+    disabledSecondary = primary.copy(alpha = 0.38f),
+    disabledOnSecondary = onPrimary.copy(alpha = 0.38f),
+    disabledSecondaryVariant = primary.copy(alpha = 0.38f),
+    disabledOnSecondaryVariant = secondaryContent.copy(alpha = 0.38f),
+    background = background,
+    onBackground = content,
+    onBackgroundVariant = secondaryContent,
+    surface = surface,
+    onSurface = content,
+    surfaceVariant = containerSurface,
+    onSurfaceSecondary = secondaryContent,
+    onSurfaceVariantSummary = secondaryContent,
+    onSurfaceVariantActions = primary,
+    disabledOnSurface = secondaryContent.copy(alpha = 0.38f),
+    surfaceContainer = containerSurface,
+    onSurfaceContainer = content,
+    onSurfaceContainerVariant = secondaryContent,
+    surfaceContainerHigh = containerSurface,
+    onSurfaceContainerHigh = content,
+    surfaceContainerHighest = containerSurface,
+    onSurfaceContainerHighest = content,
+    outline = outline,
+    dividerLine = outline,
+    windowDimming = Color.Black.copy(alpha = 0.52f),
+    sliderKeyPoint = primary,
+    sliderKeyPointForeground = onPrimary,
+    sliderBackground = outline,
+)
 
 private fun AppearancePaletteStyle.toMiuixPaletteStyle(): ThemePaletteStyle = when (this) {
     AppearancePaletteStyle.TONAL_SPOT -> ThemePaletteStyle.TonalSpot

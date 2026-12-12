@@ -143,6 +143,9 @@ sealed interface AppRoute : NavKey {
     data object DshPlugins : AppRoute
 
     @Serializable
+    data object DshPluginMarket : AppRoute
+
+    @Serializable
     data class ModelProviderDetail(val providerId: String) : AppRoute
 
     @Serializable

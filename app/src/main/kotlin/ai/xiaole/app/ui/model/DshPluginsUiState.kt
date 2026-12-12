@@ -1,5 +1,8 @@
 package ai.xiaole.app.ui.model
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import ai.xiaole.app.R
 import androidx.compose.runtime.Immutable
 
 @Immutable
@@ -51,6 +54,13 @@ data class DshPluginItemUi(
     val clientPlatform: String?,
     val clientEntry: String?,
     val clientInjects: List<String>,
+    val marketVersion: String? = null,
+    val marketRepository: String? = null,
+    val marketStars: Long = 0,
+    val marketForks: Long = 0,
+    val marketFeatures: List<String> = emptyList(),
+    val marketVerification: String? = null,
+    val updateAvailable: Boolean = false,
 )
 
 @Immutable
@@ -116,18 +126,18 @@ enum class DshErrorCode {
     RUNTIME_ERROR,
 }
 
-internal val DshPluginItemUi.pluginType: String
-    get() = when {
-        hasBundle && hasClient -> "Bundle + Client"
-        hasBundle -> "Server Bundle"
-        hasClient -> "Web Client"
-        else -> "Unknown"
-    }
+@Composable
+internal fun DshPluginItemUi.localizedPluginType(): String = when {
+    hasBundle && hasClient -> stringResource(R.string.dsh_plugin_type_both)
+    hasBundle -> stringResource(R.string.dsh_plugin_type_bundle)
+    hasClient -> stringResource(R.string.dsh_plugin_type_client)
+    else -> stringResource(R.string.dsh_plugin_type_unknown)
+}
 
-internal val DshPluginSource.displayText: String
-    get() = when (this) {
-        is DshPluginSource.Npm -> "npm: $packageName"
-        is DshPluginSource.GitHub -> "GitHub: $repo${ref?.let { "@$it" } ?: ""}"
-        is DshPluginSource.Git -> "Git: $url${ref?.let { "@$it" } ?: ""}"
-        is DshPluginSource.Local -> "Local: ${path.substringAfterLast('/')}"
-    }
+@Composable
+internal fun DshPluginSource.localizedDisplayText(): String = when (this) {
+    is DshPluginSource.Npm -> stringResource(R.string.dsh_source_npm, packageName)
+    is DshPluginSource.GitHub -> stringResource(R.string.dsh_source_github, repo, ref?.let { "@$it" } ?: "")
+    is DshPluginSource.Git -> stringResource(R.string.dsh_source_git, url, ref?.let { "@$it" } ?: "")
+    is DshPluginSource.Local -> stringResource(R.string.dsh_source_local, path.substringAfterLast('/'))
+}

@@ -650,6 +650,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     AppRoute.McpServers -> stringResource(R.string.route_mcp_servers)
     is AppRoute.McpServerDetail -> stringResource(R.string.route_mcp_server_detail)
     AppRoute.DshPlugins -> stringResource(R.string.route_dsh_plugins)
+    AppRoute.DshPluginMarket -> stringResource(R.string.route_dsh_plugin_market)
     is AppRoute.ModelProviderDetail -> stringResource(R.string.route_provider_details)
     is AppRoute.ModelProviderNew -> stringResource(R.string.route_new_provider)
 }
