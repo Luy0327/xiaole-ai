@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Test
@@ -113,6 +114,45 @@ class RootShellTerminalControllerCancellationTest {
             assertTrue(waitUntilProcessExits(childPid))
         } finally {
             controller.closeAll()
+        }
+    }
+
+    @Test
+    fun closingPersistentSessionCancelsPendingCommandWithoutWaitingForMarker() {
+        val controller = RootShellTerminalController(NoOpLogger)
+        val opened = JSONObject(controller.executeTool("terminal", JSONObject()
+            .put("action", "open")
+            .put("identity", "user")
+            .put("cwd", System.getProperty("java.io.tmpdir"))))
+        val sessionId = opened.getString("session_id")
+        val entered = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val result = AtomicReference<String>()
+        val worker = thread(name = "terminal-session-cancel-test", isDaemon = true) {
+            entered.countDown()
+            result.set(controller.executeTool("terminal", JSONObject()
+                .put("session_id", sessionId)
+                .put("command", "sleep 30")
+                .put("timeout_ms", 30_000)
+                .put("identity", "user")))
+            finished.countDown()
+        }
+
+        try {
+            assertTrue(entered.await(1, TimeUnit.SECONDS))
+            waitUntilProcessBlocks(worker)
+            val closed = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("action", "close")
+                .put("session_id", sessionId)))
+            assertTrue(closed.toString(), closed.getBoolean("ok"))
+            assertTrue(finished.await(2, TimeUnit.SECONDS))
+            val execution = JSONObject(result.get())
+            assertFalse(execution.getBoolean("timed_out"))
+            assertTrue(execution.getBoolean("session_closed"))
+            assertEquals("cancelled", execution.getString("status"))
+        } finally {
+            controller.closeAll()
+            worker.join(2_000)
         }
     }
 

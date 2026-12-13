@@ -8,11 +8,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import ai.xiaole.app.agent.terminal.LinuxDistribution
 import ai.xiaole.app.agent.terminal.terminalEnvironment
+import ai.xiaole.app.agent.terminal.shellQuote
 
 internal enum class PackageProfileInstallStage {
     CHECKING,
     DOWNLOADING,
     INSTALLING,
+    ACTIVATING,
     COMPLETE,
 }
 
@@ -130,32 +132,50 @@ internal fun linuxPackageProfileReady(rootfs: File, profile: LinuxPackageProfile
     }
 }
 
+internal fun linuxComponentPackageInstallCommand(distribution: LinuxDistribution, packages: List<String>): String {
+    require(packages.isNotEmpty())
+    val script = when (distribution) {
+        LinuxDistribution.DEBIAN -> DebianEnvironmentInstaller.aptMirrorScript()
+        LinuxDistribution.ALPINE -> AlpineEnvironmentInstaller.apkMirrorScript()
+    }
+    return "sh -c ${shellQuote(script)} xiaole-component install ${packages.joinToString(" ", transform = ::shellQuote)}"
+}
+
 /** 为当前选中的发行版按需安装单个工具 profile；成功后只写对应完成标记。 */
 internal class LinuxPackageProfileInstaller(
     private val context: Context,
     private val distribution: LinuxDistribution,
     private val profile: LinuxPackageProfile,
+    rootfsPathOverride: String? = null,
+    private val environmentKey: EnvironmentKey? = null,
+    private val runCommand: suspend (String, Long, ai.xiaole.app.agent.terminal.TerminalEnvironment, String) -> InstallerCommandResult =
+        { command, timeout, environment, root -> InstallerShellRunner.run(command, timeout, environment, root) },
+    private val installTool: suspend (ManagedLinuxTool, LinuxDistribution, File, EnvironmentKey?, EnvironmentInstallOperation, suspend () -> Unit, suspend (Long, Long) -> Unit) -> Boolean =
+        { tool, targetDistribution, root, key, operation, beforeActivation, progress ->
+            PinnedLinuxToolInstaller(context).install(tool, targetDistribution, root, key, operation, beforeActivation, progress)
+        },
 ) {
-    private val rootfs = LinuxEnvironmentPaths.rootfsDir(context, distribution)
-    private val managedToolInstaller = PinnedLinuxToolInstaller(context)
+    private val rootfs = rootfsPathOverride?.let(::File) ?: LinuxEnvironmentPaths.rootfsDir(context, distribution)
 
     fun isReady(): Boolean = linuxPackageProfileReady(rootfs, profile)
 
     suspend fun install(
+        operation: EnvironmentInstallOperation = EnvironmentInstallOperation.INSTALL,
         onProgress: suspend (PackageProfileInstallProgress) -> Unit = {},
     ): PackageProfileInstallResult {
         installMutex.lock()
         return try {
-            installLocked(onProgress)
+            installLocked(operation, onProgress)
         } finally {
             installMutex.unlock()
         }
     }
 
     private suspend fun installLocked(
+        operation: EnvironmentInstallOperation,
         onProgress: suspend (PackageProfileInstallProgress) -> Unit,
     ): PackageProfileInstallResult = withContext(Dispatchers.IO) {
-        if (isReady()) return@withContext PackageProfileInstallResult.AlreadyReady
+        if (operation == EnvironmentInstallOperation.INSTALL && isReady()) return@withContext PackageProfileInstallResult.AlreadyReady
         onProgress(PackageProfileInstallProgress(PackageProfileInstallStage.CHECKING))
         if (!LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath) ||
             !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile
@@ -169,11 +189,20 @@ internal class LinuxPackageProfileInstaller(
         }
 
         val spec = profile.spec(distribution)
+        onProgress(PackageProfileInstallProgress(PackageProfileInstallStage.INSTALLING))
+        if (spec.packages.isNotEmpty()) {
+            val installResult = runCommand(
+                linuxComponentPackageInstallCommand(distribution, spec.packages),
+                INSTALL_TIMEOUT_SECONDS, distribution.terminalEnvironment, rootfs.absolutePath,
+            )
+            if (installResult.exitCode != 0) {
+                return@withContext PackageProfileInstallResult.Failed(PackageProfileInstallStage.INSTALLING)
+            }
+        }
         spec.managedTool?.let { tool ->
-            val installed = managedToolInstaller.install(
-                tool = tool,
-                distribution = distribution,
-                rootfs = rootfs,
+            val installed = installTool(
+                tool, distribution, rootfs, environmentKey, operation,
+                { onProgress(PackageProfileInstallProgress(PackageProfileInstallStage.ACTIVATING)) },
             ) { downloadedBytes, totalBytes ->
                 onProgress(
                     PackageProfileInstallProgress(
@@ -190,25 +219,6 @@ internal class LinuxPackageProfileInstaller(
             }
         }
 
-        val packageHelper = when (distribution) {
-            LinuxDistribution.ALPINE -> "/usr/local/bin/xiaole-apk"
-            LinuxDistribution.DEBIAN -> "/usr/local/bin/xiaole-apt"
-        }
-        onProgress(PackageProfileInstallProgress(PackageProfileInstallStage.INSTALLING))
-        if (spec.packages.isNotEmpty()) {
-            val installResult = InstallerShellRunner.run(
-                command = "$packageHelper install ${spec.packages.joinToString(" ")}",
-                timeoutSeconds = INSTALL_TIMEOUT_SECONDS,
-                environment = distribution.terminalEnvironment,
-                linuxRootfsPath = rootfs.absolutePath,
-            )
-            if (installResult.exitCode != 0) {
-                return@withContext PackageProfileInstallResult.Failed(
-                    PackageProfileInstallStage.INSTALLING,
-                )
-            }
-        }
-
         val activateCommand = buildString {
             append("set -e\n")
             spec.setupScript?.let { script -> append(script).append('\n') }
@@ -217,11 +227,8 @@ internal class LinuxPackageProfileInstaller(
             append("XIAOLE_PROFILE_EOF\n")
             append("chmod 0644 /").append(profile.markerName).append(" || exit 71")
         }
-        val result = InstallerShellRunner.run(
-            command = activateCommand,
-            timeoutSeconds = INSTALL_TIMEOUT_SECONDS,
-            environment = distribution.terminalEnvironment,
-            linuxRootfsPath = rootfs.absolutePath,
+        val result = runCommand(
+            activateCommand, INSTALL_TIMEOUT_SECONDS, distribution.terminalEnvironment, rootfs.absolutePath,
         )
         AndroidAgentLogger.info(
             "Package profile action=activate distribution=${distribution.wireName} profile=${profile.id} " +

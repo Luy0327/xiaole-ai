@@ -6,6 +6,15 @@ import ai.xiaole.app.agent.device.RootAccess
 import ai.xiaole.app.agent.runtime.AgentExecutionService
 import java.io.File
 import ai.xiaole.app.agent.terminal.linux.LinuxEnvironmentPaths
+import ai.xiaole.app.agent.terminal.linux.EnvironmentInstallCoordinator
+import ai.xiaole.app.agent.terminal.linux.EnvironmentInstallRecordStore
+import ai.xiaole.app.agent.terminal.linux.EnvironmentInstallCompletion
+import ai.xiaole.app.agent.terminal.linux.EnvironmentCapabilityStore
+import ai.xiaole.app.agent.terminal.linux.EnvironmentDoctor
+import ai.xiaole.app.agent.terminal.linux.ManagedComponentActivation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 internal enum class LinuxExecutionBackend(val wireName: String) {
     CHROOT("chroot"),
@@ -19,6 +28,8 @@ internal object TerminalRuntime {
 
     @Volatile private var appContext: Context? = null
     private var backgroundJobs: BackgroundTerminalJobs? = null
+    private var applicationScope: CoroutineScope? = null
+    private var environmentInstallCoordinator: EnvironmentInstallCoordinator? = null
 
     @Synchronized
     fun backgroundJobs(context: Context): BackgroundTerminalJobs {
@@ -33,6 +44,40 @@ internal object TerminalRuntime {
         ).also { backgroundJobs = it }
     }
 
+    @Synchronized
+    fun environmentInstalls(context: Context): EnvironmentInstallCoordinator {
+        val app = context.applicationContext
+        return environmentInstallCoordinator ?: EnvironmentInstallCoordinator(
+            store = EnvironmentInstallRecordStore(File(app.filesDir, "environment-install/tasks.json")),
+            applicationScope = requireNotNull(applicationScope) { "TerminalRuntime has not been initialized" },
+            acquireLease = { id, label, onStop ->
+                AgentExecutionService.acquire(app, id, label = label, onStop = onStop)
+            },
+            releaseLease = AgentExecutionService::release,
+            recoverActivation = { request ->
+                val stateStore = EnvironmentCapabilityStore(File(app.filesDir, "environment-state"))
+                val frozen = request.key
+                val currentKey = stateStore.resolveKey(frozen.distribution, frozen.backend, frozen.rootfsPath)
+                val activationComponent = when (request.componentId) {
+                    EnvironmentDoctor.PYTHON -> "uv"
+                    EnvironmentDoctor.NODE -> "node"
+                    EnvironmentDoctor.APK_ANALYSIS -> "apk-analysis"
+                    else -> null
+                }
+                when {
+                    currentKey != frozen -> EnvironmentInstallCompletion(false, "Environment identity changed; recovery was not applied", "ENVIRONMENT_IDENTITY_CHANGED")
+                    frozen.backend == LinuxExecutionBackend.CHROOT && !rootAvailable -> EnvironmentInstallCompletion(false, "Root access is unavailable for activation recovery", EnvironmentDoctor.ROOT_UNAVAILABLE)
+                    activationComponent == null -> EnvironmentInstallCompletion(false, "Installation was interrupted; no managed activation to recover", EnvironmentInstallCoordinator.PROCESS_INTERRUPTED)
+                    else -> {
+                        val result = ManagedComponentActivation.forContext(app).recover(frozen, activationComponent)
+                        stateStore.invalidate(frozen, request.componentId, "ACTIVATION_RECOVERED_CHECK_REQUIRED")
+                        EnvironmentInstallCompletion(result.success, "Activation recovery finished; check the component before use", result.reasonCode ?: "ACTIVATION_RECOVERED_CHECK_REQUIRED")
+                    }
+                }
+            },
+        ).also { environmentInstallCoordinator = it }
+    }
+
     fun acquireUserTask(id: String, onStop: () -> Unit): Boolean =
         appContext?.let { AgentExecutionService.acquire(it, id, onStop = onStop) } ?: true
 
@@ -40,8 +85,9 @@ internal object TerminalRuntime {
         if (appContext != null) AgentExecutionService.release(id)
     }
 
-    fun initialize(context: Context) {
+    fun initialize(context: Context, scope: CoroutineScope? = null) {
         appContext = context.applicationContext
+        applicationScope = scope ?: applicationScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO)
         File(userWorkspacePath).mkdirs()
     }
 

@@ -49,7 +49,7 @@ internal class AppContainer(
      * 按依赖顺序完成主进程同步装配，并启动非阻塞后台预热任务。
      */
     fun initialize() {
-        TerminalRuntime.initialize(appContext)
+        TerminalRuntime.initialize(appContext, applicationScope)
         RootAccess.initialize(appContext)
         // Root worker 运行时（唯一特权执行入口的持有者；见 WP3 RootWorkerRuntime）
         RootWorkerRuntime.install(
@@ -77,6 +77,9 @@ internal class AppContainer(
     }
 
     private fun scheduleBackgroundWarmup() {
+        applicationScope.launch {
+            TerminalRuntime.environmentInstalls(appContext)
+        }
         applicationScope.launch {
             TerminalRuntime.backgroundJobs(appContext).resume()
         }

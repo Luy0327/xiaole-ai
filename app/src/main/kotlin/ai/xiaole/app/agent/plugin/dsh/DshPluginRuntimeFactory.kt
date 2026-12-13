@@ -6,6 +6,7 @@ import ai.xiaole.app.agent.terminal.TerminalExecutionContext
 import ai.xiaole.app.agent.terminal.TerminalRuntime
 import ai.xiaole.app.agent.terminal.terminalEnvironment
 import ai.xiaole.app.agent.terminal.linux.LinuxEnvironmentPaths
+import ai.xiaole.app.agent.terminal.linux.loadEnvironmentCapabilitySnapshot
 import ai.xiaole.app.agent.terminal.linux.LinuxPackageProfileInstaller
 import ai.xiaole.app.agent.terminal.linux.LinuxPackageProfiles
 import ai.xiaole.app.agent.terminal.linux.PackageProfileInstallResult
@@ -35,10 +36,17 @@ internal class DshPluginRuntimeFactory(
 
     fun create(): DshPluginRuntime {
         val distribution = LinuxEnvironmentSettingsRepository.current(appContext)
-        val rootfs = LinuxEnvironmentPaths.rootfsDir(appContext, distribution)
+        val backend = LinuxEnvironmentSettingsRepository.backend(appContext, distribution)
+        val rootfs = LinuxEnvironmentPaths.rootfsDir(appContext, distribution, backend)
         val executionContext = TerminalExecutionContext(
             linuxEnvironment = distribution.terminalEnvironment,
             linuxRootfsPath = rootfs.absolutePath,
+            capabilitySnapshot = loadEnvironmentCapabilitySnapshot(
+                stateDirectory = File(appContext.filesDir, "environment-state"),
+                distribution = distribution,
+                backend = backend,
+                rootfsPath = rootfs.absolutePath,
+            ),
         )
         val store = DshPluginProfileStore(DshPluginRuntimePaths.hostHome(File(executionContext.linuxHostWorkspacePath)))
         return DshPluginRuntime(

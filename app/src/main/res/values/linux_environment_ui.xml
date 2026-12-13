@@ -8,4 +8,29 @@
     <string name="linux_debian_repair_failed">Debian package checks or recovery did not complete. Ensure no other package manager task is running, then retry. If it still fails, run dpkg --configure -a and apt-get --fix-broken install in the Debian terminal to inspect the error.</string>
     <string name="linux_debian_install_timeout">Debian base tool installation timed out. Retry to check and recover unfinished package operations.</string>
     <string name="linux_debian_install_failed">Debian base tool installation failed. Check repositories, other package manager tasks, and available storage in the Debian terminal.</string>
+
+    <string name="linux_environment_check_title">Environment check</string>
+    <string name="linux_environment_check_action">Check</string>
+    <string name="linux_environment_checking">Checking…</string>
+    <string name="linux_environment_check_not_run">No runtime checks recorded. Checking runs commands only; it does not install or repair components.</string>
+    <string name="linux_environment_check_base">Base shell</string>
+    <string name="linux_environment_check_common_tools">Common tools</string>
+    <string name="linux_environment_check_not_checked">Not checked</string>
+    <string name="linux_environment_check_passed">Passed</string>
+    <string name="linux_environment_check_failed">Failed</string>
+    <string name="linux_environment_check_stale">Stale</string>
+    <string name="linux_environment_check_unsupported">Unsupported</string>
+    <string name="linux_environment_check_component">%1$s: %2$s</string>
+    <string name="linux_environment_check_time">checked %1$s</string>
+    <string name="linux_environment_check_record_issue">Capability record: %1$s</string>
+    <string name="linux_environment_check_complete">Checked %1$d components; all passed.</string>
+    <string name="linux_environment_check_failed_count">Checked %1$d components; %2$d failed. See each component result.</string>
+    <string name="linux_environment_check_error">Environment check could not finish: %1$s</string>
+    <string name="linux_environment_installed_unchecked">Installed according to markers; runtime checks are not passing yet. Run Check to verify this environment.</string>
+    <string name="linux_environment_check_failed_summary">Runtime check failed. See the component results and reason codes below.</string>
+<string name="linux_install_task_cancel">Cancel installation</string>
+    <string name="linux_install_task_busy">Another environment installation is already running.</string>
+    <string name="linux_install_task_submit_failed">Could not start installation: %1$s</string>
+    <string name="linux_environment_post_install_check_failed">%1$s installed, but its runtime verification failed.</string>
+    <string name="linux_install_task_queued">Waiting to start</string>
 </resources>

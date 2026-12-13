@@ -1,16 +1,18 @@
 package ai.xiaole.app.ui.components
 
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import ai.xiaole.app.ui.app.Ui2DensityTable
 import ai.xiaole.app.ui.app.Ui2Radius
 import ai.xiaole.app.ui.app.Ui2Spacing
 import ai.xiaole.app.data.model.AppearanceDensity
+import ai.xiaole.app.ui.design.LumenType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * design_draft §9.2/§9.3：5 级字体 + 等宽、三级圆角、8dp 间距网格、密度一槽一值。
- * 数值逐项钉住设计稿表，改动必须同步本测试。
+ * Lumen §5.1 typography and retained Ui2 layout metrics: verify the active type ramp and density values.
+ * 更新令牌时同步调整此测试。
  */
 class Ui2TypeAndDensityTest {
 
@@ -21,18 +23,22 @@ class Ui2TypeAndDensityTest {
     }
 
     @Test
-    fun typeScale_matchesDesignTable() {
-        assertType("T1", Ui2TypeScale.T1, 28f, 1.4f, FontWeight.Medium)
-        assertType("T2", Ui2TypeScale.T2, 20f, 1.5f, FontWeight.Medium)
-        assertType("T3", Ui2TypeScale.T3, 16f, 1.6f, FontWeight.Normal)
-        assertType("T4", Ui2TypeScale.T4, 14f, 1.5f, FontWeight.Normal)
-        assertType("T5", Ui2TypeScale.T5, 12f, 1.4f, FontWeight.Medium)
-        assertType("Mono", Ui2TypeScale.Mono, 14f, 1.4f, FontWeight.Normal)
+    fun typeScale_matchesLumenDesignTable() {
+        assertType("Hero", LumenType.Hero, 40f, 1.15f, FontWeight.W700)
+        assertType("LargeTitle", LumenType.LargeTitle, 30f, 1.2f, FontWeight.W700)
+        assertType("Title1", LumenType.Title1, 22f, 28f / 22f, FontWeight.W600)
+        assertType("Title2", LumenType.Title2, 17f, 22f / 17f, FontWeight.W600)
+        assertType("Body1", LumenType.Body1, 16f, 26f / 16f, FontWeight.W400)
+        assertType("Callout", LumenType.Callout, 15f, 1.4f, FontWeight.W400)
+        assertType("Subhead", LumenType.Subhead, 14f, 19f / 14f, FontWeight.W400)
+        assertType("Footnote", LumenType.Footnote, 13f, 17f / 13f, FontWeight.W400)
+        assertType("Caption", LumenType.Caption, 11f, 14f / 11f, FontWeight.W500)
+        assertType("Mono", LumenType.Mono, 13f, 20f / 13f, FontWeight.W400)
     }
 
     @Test
-    fun mono_usesBundledMonospaceFamily() {
-        assertEquals(XiaoleMonospace, Ui2TypeScale.Mono.fontFamily)
+    fun mono_usesPlatformMonospaceFamily() {
+        assertEquals(FontFamily.Monospace, LumenType.Mono.fontFamily)
     }
 
     @Test

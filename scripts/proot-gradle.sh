@@ -15,10 +15,11 @@
 #   - 绑定 /data（SDK shim 的软链指向 Termux usr/bin）、/system /apex /vendor（bionic 工具可执行）；
 #   - LC_ALL=C.UTF-8（rootfs 无 en_US.UTF-8；内核名含中文，locale 不对会导致 SystemInfo 崩溃）。
 set -e
+REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
 ROOTFS=/data/user/0/ai.antigem/files/usr/var/lib/proot-distro/containers/ubuntu/rootfs
 JDK=/data/user/0/ai.antigem/files/home/.gradle/jdks/eclipse_adoptium-25-aarch64-linux
 GRADLE_HOME=/data/user/0/ai.antigem/files/home/.gradle
-SQLITE_LIB_DIR=/data/user/0/ai.antigem/files/home/xiaole-ai/app/build/proot-sqlite
+SQLITE_LIB_DIR="$REPO/app/build/proot-sqlite"
 mkdir -p "$SQLITE_LIB_DIR"
 SQLITE_JAR=$(find "$GRADLE_HOME/caches" -name 'sqlite-jdbc-*.jar' | head -1)
 if [ -z "$SQLITE_JAR" ]; then
@@ -53,7 +54,7 @@ if [ ! -r "$ICU_TARGET" ] && [ -r "$ICU_SDK_JAR" ]; then
   ICU_BINDS=(-b "$ICU_DATA:$ICU_TARGET!")
 fi
 proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -b /data -b /system -b /system_ext -b /apex -b /vendor -b /odm -b /my_product "${ICU_BINDS[@]}" \
-  -w /data/user/0/ai.antigem/files/home/xiaole-ai \
+  -w "$REPO" \
   /bin/bash -c '
     export LC_ALL=C.UTF-8 LANG=C.UTF-8 JAVA_HOME="$1"
     export GRADLE_USER_HOME="$2"

@@ -8,4 +8,29 @@
     <string name="linux_debian_repair_failed">Debian 软件包检查或修复未完成。请确认没有其他包管理任务后重试；若仍失败，可在 Debian 终端执行 dpkg --configure -a 和 apt-get --fix-broken install 查看错误。</string>
     <string name="linux_debian_install_timeout">Debian 基础工具安装超时，请重试；重试时会检查并恢复未完成的包操作。</string>
     <string name="linux_debian_install_failed">Debian 基础工具安装失败，请在 Debian 终端检查软件源、包管理器占用和存储空间。</string>
+
+    <string name="linux_environment_check_title">环境检查</string>
+    <string name="linux_environment_check_action">检查</string>
+    <string name="linux_environment_checking">正在检查…</string>
+    <string name="linux_environment_check_not_run">尚无运行检查记录。检查只运行命令，不会安装或修复组件。</string>
+    <string name="linux_environment_check_base">基础 Shell</string>
+    <string name="linux_environment_check_common_tools">常用工具</string>
+    <string name="linux_environment_check_not_checked">未检查</string>
+    <string name="linux_environment_check_passed">通过</string>
+    <string name="linux_environment_check_failed">失败</string>
+    <string name="linux_environment_check_stale">已过期</string>
+    <string name="linux_environment_check_unsupported">不支持</string>
+    <string name="linux_environment_check_component">%1$s：%2$s</string>
+    <string name="linux_environment_check_time">检查于 %1$s</string>
+    <string name="linux_environment_check_record_issue">能力记录：%1$s</string>
+    <string name="linux_environment_check_complete">已检查 %1$d 个组件，全部通过。</string>
+    <string name="linux_environment_check_failed_count">已检查 %1$d 个组件，其中 %2$d 个失败。请查看各组件结果。</string>
+    <string name="linux_environment_check_error">环境检查未能完成：%1$s</string>
+    <string name="linux_environment_installed_unchecked">安装记录显示已安装，但运行检查尚未通过。请点击“检查”验证当前环境。</string>
+    <string name="linux_environment_check_failed_summary">运行检查失败。请查看下方组件结果和原因码。</string>
+<string name="linux_install_task_cancel">取消安装</string>
+    <string name="linux_install_task_busy">另一个环境安装任务正在运行。</string>
+    <string name="linux_install_task_submit_failed">无法启动安装：%1$s</string>
+    <string name="linux_environment_post_install_check_failed">%1$s 已安装，但运行验证失败。</string>
+    <string name="linux_install_task_queued">等待启动</string>
 </resources>

@@ -128,6 +128,10 @@ internal object LumenType {
 /** 计时、token 数、进度用等宽数字（§5.1）。 */
 internal fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
+/** 保留语义色自身的透明度，只叠加状态层透明度。 */
+internal fun Color.scaledAlpha(multiplier: Float): Color =
+    copy(alpha = (alpha * multiplier).coerceIn(0f, 1f))
+
 /** §5.2 间距：4dp 网格。 */
 internal object LumenSpace {
     val X2 = 2.dp

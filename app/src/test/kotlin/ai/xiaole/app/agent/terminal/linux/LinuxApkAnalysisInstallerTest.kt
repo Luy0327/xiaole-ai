@@ -83,14 +83,32 @@ class LinuxApkAnalysisInstallerTest {
 
     @Test
     fun javaRuntimeUsesSelectedDistributionStablePackage() {
-        assertEquals(
-            "/usr/local/bin/xiaole-apk install openjdk25-jdk",
-            linuxApkJavaInstallCommand(LinuxDistribution.ALPINE),
-        )
-        assertEquals(
-            "/usr/local/bin/xiaole-apt install openjdk-25-jdk-headless",
-            linuxApkJavaInstallCommand(LinuxDistribution.DEBIAN),
-        )
+        for ((distribution, packageName) in listOf(
+            LinuxDistribution.ALPINE to "openjdk25-jdk",
+            LinuxDistribution.DEBIAN to "openjdk-25-jdk-headless",
+        )) {
+            val commands = temporaryFolder.newFolder(distribution.wireName)
+            val calls = File(commands, "calls")
+            for (name in listOf("apt-get", "apk", "dpkg")) {
+                File(commands, name).apply {
+                    writeText("#!/bin/sh\nprintf '%s\\n' \"\u0024*\" >> '${calls.absolutePath}'\n")
+                    check(setExecutable(true))
+                }
+            }
+            val sources = File(commands, "sources").apply { writeText("https://custom.invalid/mirror\n") }
+            val sourceDirectory = File(commands, "sources.d").apply { mkdirs() }
+            val script = linuxApkJavaInstallCommand(distribution)
+                .replace("/etc/apt/sources.list.d", sourceDirectory.absolutePath)
+                .replace("/etc/apt/sources.list", sources.absolutePath)
+                .replace("/etc/apk/repositories", sources.absolutePath)
+            val builder = ProcessBuilder("sh", "-c", script).redirectErrorStream(true)
+            builder.environment()["PATH"] = "${commands.absolutePath}:${builder.environment()["PATH"]}"
+            val process = builder.start()
+            val output = process.inputStream.bufferedReader().readText()
+            assertEquals(output, 0, process.waitFor())
+            assertTrue(calls.readLines().any { packageName in it.split(' ') })
+            assertEquals("https://custom.invalid/mirror\n", sources.readText())
+        }
     }
 
     @Test

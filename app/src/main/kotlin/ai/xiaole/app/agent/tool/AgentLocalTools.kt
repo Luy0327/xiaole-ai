@@ -50,6 +50,7 @@ import ai.xiaole.app.agent.terminal.RootShellTerminalController
 import ai.xiaole.app.agent.terminal.TerminalExecutionContext
 import ai.xiaole.app.agent.terminal.TerminalRuntime
 import ai.xiaole.app.agent.terminal.linux.LinuxEnvironmentPaths
+import ai.xiaole.app.agent.terminal.linux.loadEnvironmentCapabilitySnapshot
 import ai.xiaole.app.agent.terminal.linux.SharedFolderMounts
 import ai.xiaole.app.agent.terminal.terminalEnvironment
 import ai.xiaole.app.agent.tool.chat.AgentImageTools
@@ -72,6 +73,7 @@ import ai.xiaole.app.data.repository.LinuxEnvironmentSettingsRepository
 import ai.xiaole.app.data.repository.memory.MemoryRepository
 import ai.xiaole.app.data.repository.memory.MemorySourceRepository
 import ai.xiaole.app.data.repository.WebToolsSettingsRepository
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
@@ -164,11 +166,20 @@ internal class AgentLocalTools(
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
         runtimeConfig = { runBlocking { WebToolsSettingsRepository.resolveRuntimeConfig(context) } },
     )
-    val terminalExecutionContext = LinuxEnvironmentSettingsRepository.current(context).terminalEnvironment.let { environment ->
+    val terminalExecutionContext = LinuxEnvironmentSettingsRepository.current(context).let { distribution ->
+        val environment = distribution.terminalEnvironment
+        val backend = LinuxEnvironmentSettingsRepository.backend(context, distribution)
+        val rootfsPath = LinuxEnvironmentPaths.rootfsDir(context, distribution, backend).absolutePath
         TerminalExecutionContext(
             linuxEnvironment = environment,
-            linuxRootfsPath = LinuxEnvironmentPaths.rootfsDir(context, checkNotNull(environment.linuxDistribution)).absolutePath,
+            linuxRootfsPath = rootfsPath,
             sharedMounts = SharedFolderMounts.current(),
+            capabilitySnapshot = loadEnvironmentCapabilitySnapshot(
+                stateDirectory = File(context.filesDir, "environment-state"),
+                distribution = distribution,
+                backend = backend,
+                rootfsPath = rootfsPath,
+            ),
         )
     }
     private val terminalController = RootShellTerminalController(

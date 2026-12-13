@@ -10,6 +10,7 @@ import ai.xiaole.app.agent.terminal.LinuxDistribution
 import ai.xiaole.app.agent.terminal.LinuxExecutionBackend
 import ai.xiaole.app.agent.terminal.TerminalEnvironment
 import ai.xiaole.app.agent.terminal.shellQuote
+import ai.xiaole.app.agent.terminal.terminalEnvironment
 
 internal enum class ManagedLinuxTool {
     UV,
@@ -25,6 +26,9 @@ internal class PinnedLinuxToolInstaller(
         tool: ManagedLinuxTool,
         distribution: LinuxDistribution,
         rootfs: File,
+        environmentKey: EnvironmentKey? = null,
+        operation: EnvironmentInstallOperation = EnvironmentInstallOperation.INSTALL,
+        onActivating: suspend () -> Unit = {},
         onProgress: suspend (downloadedBytes: Long, totalBytes: Long) -> Unit,
     ): Boolean {
         val artifact = PinnedLinuxToolArtifacts.artifactFor(
@@ -37,7 +41,10 @@ internal class PinnedLinuxToolInstaller(
             onProgress(0, artifact.sizeBytes)
             if (!downloader.download(artifact, archive, onProgress)) return false
             coroutineContext.ensureActive()
-            activate(tool, artifact, archive, rootfs)
+            val key = environmentKey ?: EnvironmentCapabilityStore(
+                File(context.filesDir, "environment-state"),
+            ).resolveKey(distribution, LinuxEnvironmentPaths.backendOf(rootfs.absolutePath), rootfs.absolutePath)
+            activate(tool, artifact, archive, rootfs, key, operation, onActivating)
         } catch (_: java.io.IOException) {
             false
         } catch (_: IllegalArgumentException) {
@@ -52,124 +59,122 @@ internal class PinnedLinuxToolInstaller(
         artifact: VerifiedArtifact,
         archive: File,
         rootfs: File,
+        key: EnvironmentKey,
+        operation: EnvironmentInstallOperation,
+        onActivating: suspend () -> Unit,
     ): Boolean {
-        if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
-            return activateRootless(tool, artifact, archive, rootfs)
+        val name = tool.name.lowercase()
+        val versionDir = managedVersionDirectory(name, artifact.version, operation)
+        val hostVersionDir = File(rootfs, versionDir.removePrefix("/"))
+        val targetPrepared = when (key.backend) {
+            LinuxExecutionBackend.PROOT -> prepareRootlessVersion(tool, artifact, archive, hostVersionDir, rootfs)
+            LinuxExecutionBackend.CHROOT -> prepareRootVersion(tool, artifact, archive, hostVersionDir, rootfs)
         }
-        val command = when (tool) {
-            ManagedLinuxTool.UV -> uvActivationCommand(artifact, archive, rootfs)
-            ManagedLinuxTool.NODE -> nodeActivationCommand(artifact, archive, rootfs)
+        if (!targetPrepared) return false
+
+        onActivating()
+        coroutineContext.ensureActive()
+        val activation = ManagedComponentActivation.forContext(context)
+        val result = activation.activate(key, name, versionDir) { candidate ->
+            verifyVersion(tool, artifact, candidate, key)
         }
-        val result = InstallerShellRunner.run(
-            command = command,
-            timeoutSeconds = 180,
-            environment = TerminalEnvironment.ANDROID,
-        )
         AndroidAgentLogger.info(
-            "Managed Linux tool action=activate tool=${tool.name.lowercase()} version=${artifact.version} " +
-                "outcome=${if (result.exitCode == 0) "succeeded" else "failed"} " +
-                "exitCode=${result.exitCode} outputChars=${result.output.length}",
+            "Managed Linux tool action=activate tool=$name version=${artifact.version} " +
+                "outcome=${if (result.success) "succeeded" else "failed"} reason=${result.reasonCode ?: "none"}",
         )
-        return result.exitCode == 0
+        return result.success
     }
 
-    private suspend fun activateRootless(tool: ManagedLinuxTool, artifact: VerifiedArtifact, archive: File, rootfs: File): Boolean {
-        val name = tool.name.lowercase()
-        val versions = File(rootfs, "opt/xiaole/$name")
-        val target = File(versions, artifact.version)
-        val staging = File(rootfs, "opt/xiaole/$name.installing")
-        try {
+    private suspend fun prepareRootlessVersion(
+        tool: ManagedLinuxTool,
+        artifact: VerifiedArtifact,
+        archive: File,
+        target: File,
+        rootfs: File,
+    ): Boolean {
+        if (target.isDirectory) return true
+        val parent = target.parentFile ?: return false
+        if (!parent.mkdirs() && !parent.isDirectory) return false
+        val staging = File(parent, "${target.name}.installing")
+        return try {
             if (staging.exists() && !staging.deleteRecursively()) return false
             RootlessLinuxInstaller.extract(archive, staging, xz = tool == ManagedLinuxTool.NODE, stripComponents = 1)
-            require(versions.mkdirs() || versions.isDirectory)
-            if (target.exists() && !target.deleteRecursively()) return false
-            if (!staging.renameTo(target)) return false
-            val localBin = File(rootfs, "usr/local/bin").apply { mkdirs() }
-            when (tool) {
-                ManagedLinuxTool.UV -> listOf("uv", "uvx").forEach { command ->
-                    File(localBin, command).apply { writeText(uvWrapper(artifact.version, command)); require(setExecutable(true, false)) }
-                }
-                ManagedLinuxTool.NODE -> listOf("node", "npm", "npx").forEach { command ->
-                    val link = File(localBin, command).toPath()
-                    java.nio.file.Files.deleteIfExists(link)
-                    java.nio.file.Files.createSymbolicLink(link, java.nio.file.Paths.get("../../../opt/xiaole/node/${artifact.version}/bin/$command"))
-                }
+            coroutineContext.ensureActive()
+            if (tool == ManagedLinuxTool.NODE) {
+                File(staging, "lib/node_modules/npm/npmrc").appendText("\nprefix=/usr/local\n")
             }
-            return true
+            if (target.exists() || !staging.renameTo(target)) return false
+            true
         } finally {
             if (staging.exists()) staging.deleteRecursively()
         }
     }
 
-    private fun uvActivationCommand(
+    private suspend fun prepareRootVersion(
+        tool: ManagedLinuxTool,
         artifact: VerifiedArtifact,
         archive: File,
+        target: File,
         rootfs: File,
-    ): String {
-        val target = File(rootfs, "opt/xiaole/uv/${artifact.version}")
-        val staging = File(rootfs, "opt/xiaole/uv.installing")
-        val versionsRoot = target.parentFile!!
-        val uvWrapper = uvWrapper(artifact.version, "uv")
-        val uvxWrapper = uvWrapper(artifact.version, "uvx")
-        val uvPath = File(rootfs, "usr/local/bin/uv")
-        val uvxPath = File(rootfs, "usr/local/bin/uvx")
-        return """
+    ): Boolean {
+        if (target.isDirectory) return true
+        val staging = File(target.parentFile, "${target.name}.installing")
+        val command = """
             ${AndroidBusyBox.discoveryScript()}
             [ -n "${'$'}xiaole_busybox" ] || exit 127
             xiaole_archive=${shellQuote(archive.absolutePath)}
             xiaole_staging=${shellQuote(staging.absolutePath)}
             xiaole_target=${shellQuote(target.absolutePath)}
+            "${'$'}xiaole_busybox" mkdir -p ${shellQuote(target.parentFile!!.absolutePath)} || exit 66
+            if "${'$'}xiaole_busybox" [ -d "${'$'}xiaole_target" ]; then exit 0; fi
             "${'$'}xiaole_busybox" rm -rf "${'$'}xiaole_staging"
             "${'$'}xiaole_busybox" mkdir -p "${'$'}xiaole_staging" || exit 66
-            "${'$'}xiaole_busybox" tar -xzf "${'$'}xiaole_archive" -C "${'$'}xiaole_staging" --strip-components=1 || exit 67
-            "${'$'}xiaole_busybox" mkdir -p ${shellQuote(versionsRoot.parentFile!!.absolutePath)} ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)} || exit 66
-            "${'$'}xiaole_busybox" rm -rf ${shellQuote(versionsRoot.absolutePath)}
-            "${'$'}xiaole_busybox" mkdir -p ${shellQuote(versionsRoot.absolutePath)} || exit 66
+            if [ "${tool.name}" = "NODE" ]; then
+              "${'$'}xiaole_busybox" tar -xJf "${'$'}xiaole_archive" -C "${'$'}xiaole_staging" --strip-components=1 || exit 67
+            else
+              "${'$'}xiaole_busybox" tar -xzf "${'$'}xiaole_archive" -C "${'$'}xiaole_staging" --strip-components=1 || exit 67
+            fi
+            if [ "${tool.name}" = "NODE" ]; then
+              printf '\nprefix=/usr/local\n' >> "${'$'}xiaole_staging/lib/node_modules/npm/npmrc" || exit 68
+            fi
             "${'$'}xiaole_busybox" mv "${'$'}xiaole_staging" "${'$'}xiaole_target" || exit 69
-            "${'$'}xiaole_busybox" chmod 0755 "${'$'}xiaole_target/uv" "${'$'}xiaole_target/uvx" || exit 70
-            printf %s ${shellQuote(uvWrapper)} > ${shellQuote(uvPath.absolutePath)} || exit 71
-            printf %s ${shellQuote(uvxWrapper)} > ${shellQuote(uvxPath.absolutePath)} || exit 71
-            "${'$'}xiaole_busybox" chmod 0755 ${shellQuote(uvPath.absolutePath)} ${shellQuote(uvxPath.absolutePath)} || exit 71
         """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 180,
+            environment = TerminalEnvironment.ANDROID,
+            identity = "root",
+        )
+        return result.exitCode == 0 && target.isDirectory
     }
 
-    private fun uvWrapper(version: String, command: String): String = """
-        #!/bin/sh
-        export UV_PYTHON_INSTALL_DIR=/opt/xiaole/python
-        export UV_PYTHON_BIN_DIR=/usr/local/bin
-        export UV_PYTHON_INSTALL_BIN=1
-        export UV_TOOL_DIR=/opt/xiaole/uv-tools
-        export UV_TOOL_BIN_DIR=/usr/local/bin
-        exec /opt/xiaole/uv/$version/$command "${'$'}@"
-    """.trimIndent() + "\n"
-
-    private fun nodeActivationCommand(
+    private suspend fun verifyVersion(
+        tool: ManagedLinuxTool,
         artifact: VerifiedArtifact,
-        archive: File,
-        rootfs: File,
-    ): String {
-        val target = File(rootfs, "opt/xiaole/node/${artifact.version}")
-        val staging = File(rootfs, "opt/xiaole/node.installing")
-        val versionsRoot = target.parentFile!!
-        val localBin = File(rootfs, "usr/local/bin")
-        return """
-            ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}xiaole_busybox" ] || exit 127
-            xiaole_archive=${shellQuote(archive.absolutePath)}
-            xiaole_staging=${shellQuote(staging.absolutePath)}
-            xiaole_target=${shellQuote(target.absolutePath)}
-            "${'$'}xiaole_busybox" rm -rf "${'$'}xiaole_staging"
-            "${'$'}xiaole_busybox" mkdir -p "${'$'}xiaole_staging" || exit 66
-            "${'$'}xiaole_busybox" tar -xJf "${'$'}xiaole_archive" -C "${'$'}xiaole_staging" --strip-components=1 || exit 67
-            "${'$'}xiaole_busybox" mkdir -p ${shellQuote(versionsRoot.parentFile!!.absolutePath)} ${shellQuote(localBin.absolutePath)} || exit 66
-            "${'$'}xiaole_busybox" rm -rf ${shellQuote(versionsRoot.absolutePath)}
-            "${'$'}xiaole_busybox" mkdir -p ${shellQuote(versionsRoot.absolutePath)} || exit 66
-            "${'$'}xiaole_busybox" mv "${'$'}xiaole_staging" "${'$'}xiaole_target" || exit 69
-            "${'$'}xiaole_busybox" ln -sfn ${shellQuote("/opt/xiaole/node/${artifact.version}/bin/node")} ${shellQuote(File(localBin, "node").absolutePath)} || exit 71
-            "${'$'}xiaole_busybox" ln -sfn ${shellQuote("/opt/xiaole/node/${artifact.version}/bin/npm")} ${shellQuote(File(localBin, "npm").absolutePath)} || exit 71
-            "${'$'}xiaole_busybox" ln -sfn ${shellQuote("/opt/xiaole/node/${artifact.version}/bin/npx")} ${shellQuote(File(localBin, "npx").absolutePath)} || exit 71
-        """.trimIndent()
+        guestPath: String,
+        key: EnvironmentKey,
+    ): Boolean {
+        val command = managedToolVerificationCommand(tool, guestPath)
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 15,
+            environment = key.distribution.terminalEnvironment,
+            linuxRootfsPath = key.rootfsPath,
+            identity = if (key.backend == LinuxExecutionBackend.PROOT) "user" else "root",
+        )
+        if (result.exitCode != 0) return false
+        val output = result.output
+        return when (tool) {
+            ManagedLinuxTool.UV -> output.contains(artifact.version)
+            ManagedLinuxTool.NODE -> output.lineSequence().firstOrNull()?.trim()?.trimStart('v') == artifact.version
+        }
     }
+
+}
+
+internal fun managedToolVerificationCommand(tool: ManagedLinuxTool, guestPath: String): String = when (tool) {
+    ManagedLinuxTool.UV -> "test -x ${shellQuote("$guestPath/uv")} && ${shellQuote("$guestPath/uv")} --version"
+    ManagedLinuxTool.NODE -> "export PATH=${shellQuote("$guestPath/bin")}:\"${'$'}PATH\"; test -x ${shellQuote("$guestPath/bin/node")} && ${shellQuote("$guestPath/bin/node")} --version && ${shellQuote("$guestPath/bin/npm")} --version && ${shellQuote("$guestPath/bin/npx")} --version"
 }
 
 internal object PinnedLinuxToolArtifacts {

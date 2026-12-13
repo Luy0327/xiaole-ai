@@ -8,4 +8,29 @@
     <string name="linux_debian_repair_failed">Debian 套件檢查或修復未完成。請確認沒有其他套件管理工作後重試；若仍失敗，可在 Debian 終端機執行 dpkg --configure -a 和 apt-get --fix-broken install 查看錯誤。</string>
     <string name="linux_debian_install_timeout">Debian 基礎工具安裝逾時，請重試；重試時會檢查並恢復未完成的套件操作。</string>
     <string name="linux_debian_install_failed">Debian 基礎工具安裝失敗，請在 Debian 終端機檢查軟體來源、套件管理員占用和儲存空間。</string>
+
+    <string name="linux_environment_check_title">環境檢查</string>
+    <string name="linux_environment_check_action">檢查</string>
+    <string name="linux_environment_checking">正在檢查…</string>
+    <string name="linux_environment_check_not_run">尚無執行檢查紀錄。檢查只會執行命令，不會安裝或修復元件。</string>
+    <string name="linux_environment_check_base">基礎 Shell</string>
+    <string name="linux_environment_check_common_tools">常用工具</string>
+    <string name="linux_environment_check_not_checked">未檢查</string>
+    <string name="linux_environment_check_passed">通過</string>
+    <string name="linux_environment_check_failed">失敗</string>
+    <string name="linux_environment_check_stale">已過期</string>
+    <string name="linux_environment_check_unsupported">不支援</string>
+    <string name="linux_environment_check_component">%1$s：%2$s</string>
+    <string name="linux_environment_check_time">檢查於 %1$s</string>
+    <string name="linux_environment_check_record_issue">能力紀錄：%1$s</string>
+    <string name="linux_environment_check_complete">已檢查 %1$d 個元件，全部通過。</string>
+    <string name="linux_environment_check_failed_count">已檢查 %1$d 個元件，其中 %2$d 個失敗。請查看各元件結果。</string>
+    <string name="linux_environment_check_error">環境檢查無法完成：%1$s</string>
+    <string name="linux_environment_installed_unchecked">安裝紀錄顯示已安裝，但執行檢查尚未通過。請點選「檢查」驗證目前環境。</string>
+    <string name="linux_environment_check_failed_summary">執行檢查失敗。請查看下方元件結果與原因碼。</string>
+<string name="linux_install_task_cancel">取消安裝</string>
+    <string name="linux_install_task_busy">另一個環境安裝工作正在執行。</string>
+    <string name="linux_install_task_submit_failed">無法啟動安裝：%1$s</string>
+    <string name="linux_environment_post_install_check_failed">%1$s 已安裝，但執行驗證失敗。</string>
+    <string name="linux_install_task_queued">等待啟動</string>
 </resources>

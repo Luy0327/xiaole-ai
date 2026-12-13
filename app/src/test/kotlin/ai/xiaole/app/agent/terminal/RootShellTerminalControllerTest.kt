@@ -17,6 +17,94 @@ class RootShellTerminalControllerTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun readCommandReturnsStatusWithoutClosingSession() {
+        val controller = RootShellTerminalController(NoopLogger, rootAvailable = { false })
+        try {
+            val opened = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("action", "open").put("identity", "user")
+                .put("cwd", temporaryFolder.root.path)))
+            val result = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("session_id", opened.getString("session_id"))
+                .put("command", "read -r -t 1 value; printf 'value=<%s>\\n' \"\$value\"")
+                .put("timeout_ms", 4000)))
+            assertTrue(result.toString(), result.getBoolean("ok"))
+            assertEquals("value=<>", result.getString("stdout"))
+            assertFalse(result.getBoolean("session_closed"))
+        } finally {
+            controller.closeAll()
+        }
+    }
+
+    @Test
+    fun persistentSessionStreamsLargeOutputToJournalAndKeepsStatus() {
+        val outputDir = temporaryFolder.newFolder("session-output")
+        val controller = RootShellTerminalController(
+            NoopLogger,
+            rootAvailable = { false },
+            outputDir = outputDir,
+        )
+        try {
+            val opened = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("action", "open").put("identity", "user")
+                .put("cwd", temporaryFolder.root.path)))
+            val result = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("session_id", opened.getString("session_id"))
+                .put("command", "yes x | head -c 68157440")
+                .put("timeout_ms", 30_000)))
+            val logFile = File(result.getString("output_path"))
+
+            assertTrue(result.toString(), result.getBoolean("ok"))
+            assertEquals(65L * 1024 * 1024, result.getLong("output_bytes"))
+            assertTrue(result.getBoolean("stdout_truncated"))
+            assertFalse(result.getBoolean("output_complete"))
+            assertEquals("OUTPUT_LIMIT", result.getString("output_reason_code"))
+            assertEquals(64L * 1024 * 1024, logFile.length())
+            assertEquals(16_000, result.getString("stdout").substringBefore("\n...[truncated]").length)
+        } finally {
+            controller.closeAll()
+        }
+    }
+
+    @Test
+    fun multilineCommandPreservesCwdAndExitCode() {
+        val controller = RootShellTerminalController(NoopLogger, rootAvailable = { false })
+        val destination = temporaryFolder.newFolder("目录 with ' quote")
+        try {
+            val opened = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("action", "open").put("identity", "user")
+                .put("cwd", temporaryFolder.root.path)))
+            val result = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("session_id", opened.getString("session_id"))
+                .put("command", "cd ${shellQuote(destination.path)}\nprintf 'hello\\n'\nfalse")))
+            assertEquals(1, result.getInt("exit_code"))
+            assertEquals(destination.canonicalPath, result.getString("cwd"))
+            assertEquals("hello", result.getString("stdout"))
+            assertFalse(result.getBoolean("session_closed"))
+        } finally {
+            controller.closeAll()
+        }
+    }
+
+    @Test
+    fun earlyExitReportsClosedSession() {
+        val controller = RootShellTerminalController(NoopLogger, rootAvailable = { false })
+        try {
+            val opened = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("action", "open").put("identity", "user")
+                .put("cwd", temporaryFolder.root.path)))
+            val result = JSONObject(controller.executeTool("terminal", JSONObject()
+                .put("session_id", opened.getString("session_id"))
+                .put("command", "exit 7").put("timeout_ms", 3000)))
+            assertFalse(result.toString(), result.getBoolean("ok"))
+            assertFalse(result.getBoolean("timed_out"))
+            assertTrue(result.toString(), result.getBoolean("session_closed"))
+            assertEquals("failed", result.getString("status"))
+        } finally {
+            controller.closeAll()
+        }
+    }
+
+    @Test
     fun sessionExecKeepsShellEnvironment() {
         val controller = RootShellTerminalController(NoopLogger)
         try {

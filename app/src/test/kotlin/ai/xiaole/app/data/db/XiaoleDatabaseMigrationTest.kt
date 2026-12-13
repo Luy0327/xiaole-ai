@@ -23,6 +23,46 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class XiaoleDatabaseMigrationTest {
     @Test
+    fun startupReopensMemoryBuildDatabaseWithoutLosingConversationsOrEmbeddings() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        XiaoleDatabase.closeForTests()
+        try {
+            val seed = Room.databaseBuilder(context, XiaoleDatabase::class.java, "xiaole.db").build()
+            try {
+                val db = seed.openHelper.writableDatabase
+                db.execSQL(
+                    "INSERT INTO conversations (id, title, thinking_enabled, history_json, " +
+                        "applied_runtime_run_ids_json, created_at, updated_at) " +
+                        "VALUES ('retained', '原会话', 0, '[]', '[]', 1, 1)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS memory_embeddings (owner_key TEXT NOT NULL, " +
+                        "atom_id TEXT NOT NULL, revision INTEGER NOT NULL, model_id TEXT NOT NULL, " +
+                        "dimensions INTEGER NOT NULL, vector_bytes BLOB NOT NULL, created_at INTEGER NOT NULL, " +
+                        "PRIMARY KEY(owner_key, atom_id, revision, model_id))"
+                )
+                db.execSQL("INSERT INTO memory_embeddings VALUES ('owner', 'atom', 1, 'model', 1, X'0000803F', 1)")
+                // Room identity from the v42 memory build installed before the environment APK.
+                db.execSQL("UPDATE room_master_table SET identity_hash = 'a28e50ecbdf2a0edd5b9c02c71d400b8' WHERE id = 42")
+                db.version = 42
+            } finally {
+                seed.close()
+            }
+
+            val reopened = XiaoleDatabase.get(context)
+            val conversations = runBlocking(Dispatchers.IO) { reopened.conversationDao().conversations() }
+            assertEquals("原会话", conversations.single().title)
+            reopened.openHelper.readableDatabase.query("SELECT hex(vector_bytes) FROM memory_embeddings").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("0000803F", it.getString(0))
+            }
+        } finally {
+            XiaoleDatabase.closeForTests()
+            context.deleteDatabase("xiaole.db")
+        }
+    }
+
+    @Test
     fun migration6To23PreservesDataAndMovesCompleteConversationContext() {
         val context = RuntimeEnvironment.getApplication() as Context
         val databaseName = "migration-${UUID.randomUUID()}.db"
@@ -80,6 +120,7 @@ class XiaoleDatabaseMigrationTest {
                     db.execSQL("INSERT INTO memory_atom_evidence VALUES ('atom-1', 1, 'legacy-src', 0, 2, 'hash', 'user')")
                 },
                 XiaoleDatabase.MIGRATION_40_41,
+                XiaoleDatabase.MIGRATION_41_42,
             )
             .build()
         try {

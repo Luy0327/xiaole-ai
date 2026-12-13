@@ -3,6 +3,8 @@ package ai.xiaole.app.agent.terminal
 import java.io.File
 import org.json.JSONObject
 import ai.xiaole.app.agent.terminal.linux.AlpineEnvironmentPaths
+import ai.xiaole.app.agent.terminal.linux.ComponentInstallState
+import ai.xiaole.app.agent.terminal.linux.EnvironmentSnapshot
 import ai.xiaole.app.agent.terminal.linux.LinuxEnvironmentPaths
 import ai.xiaole.app.agent.terminal.linux.LinuxPackageProfiles
 import ai.xiaole.app.agent.terminal.linux.SharedFolderMount
@@ -16,6 +18,7 @@ internal data class TerminalExecutionContext(
     val linuxRootfsPath: String?,
     val userWorkspacePath: String = TerminalRuntime.userWorkspacePath,
     val sharedMounts: List<SharedFolderMount> = emptyList(),
+    val capabilitySnapshot: EnvironmentSnapshot? = null,
 ) {
     init {
         require(linuxEnvironment.isLinux)
@@ -69,12 +72,31 @@ internal data class TerminalExecutionContext(
         append(linuxBackend.wireName)
         append("，identity=")
         append(linuxIdentity)
+        val snapshot = capabilitySnapshot
+        val installedComponents = snapshot?.components.orEmpty().filter { it.installState == ComponentInstallState.INSTALLED }
         append("，ready=")
-        append(linuxReady)
+        append(if (snapshot == null) linuxReady else installedComponents.any { it.componentId == "base" })
         append("，common_tools=")
-        append(linuxCommonToolsReady)
+        append(if (snapshot == null) linuxCommonToolsReady else installedComponents.any { it.componentId == "common_tools" })
         append("，profiles=")
-        append(linuxInstalledProfiles.ifEmpty { listOf("none") }.joinToString("/"))
+        val installedProfiles = if (snapshot == null) {
+            linuxInstalledProfiles
+        } else {
+            installedComponents.map { it.componentId }.filterNot { it == "base" || it == "common_tools" }
+        }
+        append(installedProfiles.ifEmpty { listOf("none") }.joinToString("/"))
+        if (snapshot != null) {
+            append("，versions=")
+            append(installedComponents.mapNotNull { component -> component.version?.let { component.componentId + ":" + it } }
+                .ifEmpty { listOf("none") }.joinToString("/"))
+        }
+        if (snapshot != null) {
+            append("，checks=")
+            append(snapshot.components.joinToString("/") { component ->
+                component.componentId + ":" + component.checkState.name.lowercase() + "@" + (component.checkedAt?.toString() ?: "never")
+            }.ifBlank { "none" })
+            if (snapshot.recordIssue != null) append("，capability_record=").append(snapshot.recordIssue)
+        }
         append("。Linux 工作区 ")
         append(JSONObject.quote(linuxWorkspacePath))
         append(" 映射宿主目录 ")

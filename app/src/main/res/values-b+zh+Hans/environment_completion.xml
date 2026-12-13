@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="environment_component_repair">修复</string>
+    <string name="environment_component_update">更新</string>
+    <string name="environment_component_actions">组件维护</string>
+    <string name="environment_component_storage">已知下载量：%1$s · 新增空间：未知 · 可用：%2$s</string>
+    <string name="environment_component_storage_unknown">下载量与新增空间：未知 · 可用：%1$s</string>
+    <string name="environment_component_installed_unchecked">已安装 · 待检查</string>
+    <string name="environment_component_unsupported">当前环境不支持</string>
+    <string name="environment_component_license">下载组件保留各自原有许可。修复仅处理所选组件；系统软件包由发行版包管理器维护。</string>
+    <string name="environment_component_version">版本：%1$s</string>
+</resources>

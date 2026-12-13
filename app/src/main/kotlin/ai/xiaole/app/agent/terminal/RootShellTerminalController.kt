@@ -126,8 +126,6 @@ internal class RootShellTerminalController(
                 "PROCESS_START_FAILED",
                 "无法启动 ${normalizedEnvironment.wireName}/$normalizedIdentity terminal session",
             )
-        val stdout = ByteArrayOutputCollector()
-        val stderr = ByteArrayOutputCollector()
         val session = TerminalSession(
             id = id,
             identity = normalizedIdentity,
@@ -136,14 +134,30 @@ internal class RootShellTerminalController(
             cwd = safeCwd,
             createdAt = System.currentTimeMillis(),
             process = process,
-            stdout = stdout,
-            stderr = stderr
         )
         session.stdoutThread = thread(name = "agent-terminal-session-stdout-$id", isDaemon = true) {
-            process.inputStream.use { input -> stdout.readFrom(input) }
+            runCatching {
+                process.inputStream.use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        session.activeCapture?.appendStdout(buffer, 0, count)
+                    }
+                }
+            }
         }
         session.stderrThread = thread(name = "agent-terminal-session-stderr-$id", isDaemon = true) {
-            process.errorStream.use { input -> stderr.readFrom(input) }
+            runCatching {
+                process.errorStream.use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        session.activeCapture?.appendStderr(buffer, 0, count)
+                    }
+                }
+            }
         }
         session.waiterThread = thread(name = "agent-terminal-session-waiter-$id", isDaemon = true) {
             runCatching { process.waitFor() }
@@ -167,8 +181,8 @@ internal class RootShellTerminalController(
         }
         session.cwd = setupResult.cwd ?: safeCwd
         session.runtime = TerminalExecutionProbe.extract(setupResult.stdout, probeMarker, normalizedIdentity, normalizedEnvironment).runtime
-        session.stdout.clear()
-        session.stderr.clear()
+        setupResult.outputPath?.let { File(it).delete() }
+        setupResult.stderrOutputPath?.let { File(it).delete() }
         return JSONObject()
             .put("ok", true)
             .put("tool", "terminal")
@@ -361,6 +375,7 @@ internal class RootShellTerminalController(
 
     private fun closeSession(id: String): Boolean {
         val session = synchronized(sessions) { sessions.remove(id) } ?: return false
+        session.cancelled = session.process.isAlive
         session.closed = true
         runCatching { session.process.outputStream.close() }
         processSupervisor.terminateAndReap(session.process)
@@ -397,7 +412,7 @@ internal class RootShellTerminalController(
             logger.warn(logMessage)
         }
         if (result.cwd != null) session.cwd = result.cwd
-        if (result.timedOut) {
+        if (result.timedOut || session.closed || !session.process.isAlive) {
             closeSession(session.id)
         }
         val rawStdout = if (mergeStderr && result.stderr.isNotBlank()) {
@@ -407,8 +422,18 @@ internal class RootShellTerminalController(
         }
         val stdout = rawStdout.truncateForJson()
         val stderr = if (mergeStderr) "" else result.stderr.truncateForJson()
-        val truncated = rawStdout.length > MAX_OUTPUT_CHARS || (!mergeStderr && result.stderr.length > MAX_OUTPUT_CHARS)
-        val outputPath = if (truncated) TerminalOutputSpill.write(outputDir, result.stdout, result.stderr) else null
+        val outputTruncated = rawStdout.length > MAX_OUTPUT_CHARS
+        val stderrTruncated = !mergeStderr && result.stderr.length > MAX_OUTPUT_CHARS
+        val outputPath = when {
+            result.outputPath != null && (outputTruncated || !result.outputComplete) -> result.outputPath
+            else -> null
+        }
+        if (outputPath == null) result.outputPath?.let { File(it).delete() }
+        val stderrOutputPath = when {
+            !mergeStderr && result.stderrOutputPath != null && (stderrTruncated || !result.outputComplete) -> result.stderrOutputPath
+            else -> null
+        }
+        if (stderrOutputPath == null) result.stderrOutputPath?.let { File(it).delete() }
         return JSONObject()
             .put("ok", result.exitCode == 0)
             .put("tool", "terminal")
@@ -418,17 +443,21 @@ internal class RootShellTerminalController(
             .put("environment", session.environment.wireName)
             .put("cwd", session.cwd)
             .put("runtime", session.runtime ?: JSONObject.NULL)
-            .put("status", when { result.timedOut -> "timed_out"; session.closed -> "cancelled"; result.exitCode == 0 -> "exited"; else -> "failed" })
+            .put("status", when { result.timedOut -> "timed_out"; session.cancelled -> "cancelled"; result.exitCode == 0 -> "exited"; else -> "failed" })
             .put("exit_code", result.exitCode)
             .put("timed_out", result.timedOut)
             .put("stdout", stdout)
             .put("stderr", stderr)
-            .put("stdout_truncated", rawStdout.length > MAX_OUTPUT_CHARS)
-            .put("stderr_truncated", !mergeStderr && result.stderr.length > MAX_OUTPUT_CHARS)
-            .put("output_truncated", truncated)
+            .put("stdout_truncated", outputTruncated)
+            .put("stderr_truncated", stderrTruncated)
+            .put("output_truncated", outputTruncated || stderrTruncated)
+            .put("output_bytes", result.outputBytes)
+            .put("output_complete", result.outputComplete)
+            .put("output_reason_code", result.outputReasonCode ?: JSONObject.NULL)
             .put("output_path", outputPath ?: JSONObject.NULL)
+            .put("stderr_output_path", stderrOutputPath ?: JSONObject.NULL)
             .put("output_environment", "android")
-            .put("session_closed", result.timedOut || session.closed)
+            .put("session_closed", result.timedOut || session.closed || !session.process.isAlive)
             .toString()
     }
 
@@ -438,84 +467,54 @@ internal class RootShellTerminalController(
         timeoutMs: Int
     ): SessionCommandResult {
         synchronized(session.lock) {
-            if (session.closed || !session.process.isAlive) {
-                return SessionCommandResult(
-                    exitCode = -1,
-                    stdout = "",
-                    stderr = "terminal session 已关闭",
-                    cwd = session.cwd,
-                    timedOut = false
-                )
+            if (!session.process.isAlive) session.closed = true
+            if (session.closed) {
+                return SessionCommandResult(-1, "", "terminal session 已关闭", session.cwd, false, 0, false, "SESSION_CLOSED", null, null)
             }
             val marker = SessionStatusProtocol.newMarker()
-            val stdoutStart = session.stdout.text().length
-            val stderrStart = session.stderr.text().length
-            val commandBlock = buildString {
-                append(command)
-                append('\n')
-                append(SessionStatusProtocol.statusCommand(marker))
-                append('\n')
+            val capture = SessionOutputCapture(marker, outputDir)
+            session.activeCapture = capture
+
+            fun finishResult(status: SessionStatusProtocol.Status?, timedOut: Boolean, fallbackError: String? = null): SessionCommandResult {
+                capture.finish()
+                session.activeCapture = null
+                capture.close()
+                return SessionCommandResult(
+                    exitCode = status?.exitCode ?: if (timedOut) -2 else -1,
+                    stdout = capture.stdout.text().trimEnd(),
+                    stderr = capture.stderr.text().trimEnd().ifBlank { fallbackError.orEmpty() },
+                    cwd = status?.cwd ?: session.cwd,
+                    timedOut = timedOut,
+                    outputBytes = capture.stdout.totalBytesRead + capture.stderr.totalBytesRead,
+                    outputComplete = capture.stdout.outputComplete && capture.stderr.outputComplete,
+                    outputReasonCode = capture.stdout.reasonCode ?: capture.stderr.reasonCode,
+                    outputPath = capture.stdout.file?.takeIf { it.isFile }?.absolutePath,
+                    stderrOutputPath = capture.stderr.file?.takeIf { it.isFile }?.absolutePath,
+                )
             }
+
+            val commandBlock = SessionStatusProtocol.commandLine(marker, command) + '\n'
             runCatching {
                 session.process.outputStream.write(commandBlock.toByteArray(Charsets.UTF_8))
                 session.process.outputStream.flush()
             }.getOrElse {
                 session.closed = true
-                return SessionCommandResult(
-                    exitCode = -1,
-                    stdout = session.stdout.text().drop(stdoutStart).trimEnd(),
-                    stderr = it.message ?: it.javaClass.simpleName,
-                    cwd = session.cwd,
-                    timedOut = false
-                )
+                return finishResult(null, false, it.message ?: it.javaClass.simpleName)
             }
 
             val deadline = System.currentTimeMillis() + timeoutMs.coerceIn(1_000, MAX_TIMEOUT_SECONDS * 1000)
             while (System.currentTimeMillis() < deadline) {
-                val stdoutDelta = session.stdout.text().drop(stdoutStart)
+                capture.status?.let { return finishResult(it, false) }
                 if (session.closed || !session.process.isAlive) {
-                    return SessionCommandResult(
-                        exitCode = -1,
-                        stdout = stdoutDelta.trimEnd(),
-                        stderr = session.stderr.text().drop(stderrStart).ifBlank { "terminal session 已关闭" }.trimEnd(),
-                        cwd = session.cwd,
-                        timedOut = false
-                    )
-                }
-                val status = stdoutDelta.lineSequence()
-                    .firstOrNull { SessionStatusProtocol.isStatusLine(it, marker) }
-                    ?.let { SessionStatusProtocol.parseStatusLine(it, marker) }
-                if (status != null) {
-                    val exitCode = status.exitCode
-                    val cwd = status.cwd ?: session.cwd
-                    val cleanedStdout = stdoutDelta
-                        .lineSequence()
-                        .filterNot { SessionStatusProtocol.isStatusLine(it, marker) }
-                        .joinToString("\n")
-                        .trimEnd()
-                    val stderrDelta = session.stderr.text().drop(stderrStart).trimEnd()
-                    session.stdout.clear()
-                    session.stderr.clear()
-                    return SessionCommandResult(
-                        exitCode = exitCode,
-                        stdout = cleanedStdout,
-                        stderr = stderrDelta,
-                        cwd = cwd,
-                        timedOut = false
-                    )
+                    if (!session.process.isAlive) session.closed = true
+                    return finishResult(null, false, "terminal session 已关闭")
                 }
                 Thread.sleep(50)
             }
 
             session.closed = true
             processSupervisor.terminateProcessTree(session.process)
-            return SessionCommandResult(
-                exitCode = -2,
-                stdout = session.stdout.text().drop(stdoutStart).trimEnd(),
-                stderr = session.stderr.text().drop(stderrStart).ifBlank { "命令执行超时" }.trimEnd(),
-                cwd = session.cwd,
-                timedOut = true
-            )
+            return finishResult(null, true, "命令执行超时")
         }
     }
 
@@ -802,7 +801,12 @@ internal class RootShellTerminalController(
         val stdout: String,
         val stderr: String,
         val cwd: String?,
-        val timedOut: Boolean
+        val timedOut: Boolean,
+        val outputBytes: Long,
+        val outputComplete: Boolean,
+        val outputReasonCode: String?,
+        val outputPath: String?,
+        val stderrOutputPath: String?,
     )
 
     private class TerminalSession(
@@ -813,8 +817,6 @@ internal class RootShellTerminalController(
         var cwd: String,
         val createdAt: Long,
         val process: Process,
-        val stdout: ByteArrayOutputCollector,
-        val stderr: ByteArrayOutputCollector
     ) {
         val lock = Any()
 
@@ -822,6 +824,12 @@ internal class RootShellTerminalController(
 
         @Volatile
         var closed: Boolean = false
+
+        @Volatile
+        var cancelled: Boolean = false
+
+        @Volatile
+        var activeCapture: SessionOutputCapture? = null
 
         lateinit var stdoutThread: Thread
         lateinit var stderrThread: Thread

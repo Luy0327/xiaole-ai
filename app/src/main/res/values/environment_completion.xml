@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="environment_component_repair">Repair</string>
+    <string name="environment_component_update">Update</string>
+    <string name="environment_component_actions">Component maintenance</string>
+    <string name="environment_component_storage">Known download: %1$s · Additional space: unknown · Available: %2$s</string>
+    <string name="environment_component_storage_unknown">Download and additional space: unknown · Available: %1$s</string>
+    <string name="environment_component_installed_unchecked">Installed · Check required</string>
+    <string name="environment_component_unsupported">Not supported in the selected environment</string>
+    <string name="environment_component_license">Downloads retain their original licenses. Repair changes only this component; system packages use the distribution package manager.</string>
+    <string name="environment_component_version">Version: %1$s</string>
+</resources>

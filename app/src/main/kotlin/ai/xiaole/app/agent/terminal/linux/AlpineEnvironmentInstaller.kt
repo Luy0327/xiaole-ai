@@ -65,10 +65,13 @@ internal sealed interface AlpineInstallResult {
 internal class AlpineEnvironmentInstaller(
     private val context: Context,
     httpClient: OkHttpClient = VerifiedArtifactDownloader.defaultHttpClient(),
+    private val rootfsPathOverride: String? = null,
 ) {
     private val artifactDownloader = VerifiedArtifactDownloader(httpClient)
+    private fun rootfsDir(): File = rootfsPathOverride?.let(::File) ?: AlpineEnvironmentPaths.rootfsDir(context)
+
     fun status(): AlpineEnvironmentStatus {
-        val rootfs = AlpineEnvironmentPaths.rootfsDir(context)
+        val rootfs = rootfsDir()
         val version = readInstalledVersion(rootfs)
         val state = when {
             AlpineEnvironmentPaths.commonToolsReady(rootfs.absolutePath) -> AlpineEnvironmentState.READY
@@ -90,11 +93,12 @@ internal class AlpineEnvironmentInstaller(
     }
 
     suspend fun installTools(
+        operation: EnvironmentInstallOperation = EnvironmentInstallOperation.INSTALL,
         onProgress: suspend (AlpineInstallProgress) -> Unit = {},
     ): AlpineInstallResult {
         installMutex.lock()
         return try {
-            installToolsLocked(onProgress)
+            installToolsLocked(operation, onProgress)
         } finally {
             installMutex.unlock()
         }
@@ -103,13 +107,15 @@ internal class AlpineEnvironmentInstaller(
     private suspend fun installBaseLocked(
         onProgress: suspend (AlpineInstallProgress) -> Unit,
     ): AlpineInstallResult = withContext(Dispatchers.IO) {
-        val rootfs = AlpineEnvironmentPaths.rootfsDir(context)
+        val rootfs = rootfsDir()
         if (AlpineEnvironmentPaths.rootfsReady(rootfs.absolutePath)) {
             return@withContext AlpineInstallResult.AlreadyReady
         }
-        ai.xiaole.app.data.repository.LinuxEnvironmentSettingsRepository.selectBackend(
-            LinuxDistribution.ALPINE, LinuxEnvironmentPaths.backendOf(rootfs.absolutePath),
-        )
+        if (rootfsPathOverride == null) {
+            ai.xiaole.app.data.repository.LinuxEnvironmentSettingsRepository.selectBackend(
+                LinuxDistribution.ALPINE, LinuxEnvironmentPaths.backendOf(rootfs.absolutePath),
+            )
+        }
         val artifact = artifactForAbis(Build.SUPPORTED_ABIS.toList())
             ?: return@withContext AlpineInstallResult.UnsupportedAbi(
                 Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "unknown" },
@@ -147,17 +153,24 @@ internal class AlpineEnvironmentInstaller(
         }
 
         onProgress(AlpineInstallProgress(AlpineInstallStage.COMPLETE))
+        rotateEnvironmentInstallation(
+            stateDirectory = File(context.filesDir, "environment-state"),
+            distribution = LinuxDistribution.ALPINE,
+            backend = LinuxEnvironmentPaths.backendOf(rootfs.absolutePath),
+            rootfsPath = rootfs.absolutePath,
+        )
         AlpineInstallResult.BaseInstalled(artifact.version)
     }
 
     private suspend fun installToolsLocked(
+        operation: EnvironmentInstallOperation,
         onProgress: suspend (AlpineInstallProgress) -> Unit,
     ): AlpineInstallResult = withContext(Dispatchers.IO) {
-        val rootfs = AlpineEnvironmentPaths.rootfsDir(context)
+        val rootfs = rootfsDir()
         if (!AlpineEnvironmentPaths.rootfsReady(rootfs.absolutePath)) {
             return@withContext AlpineInstallResult.BaseNotInstalled
         }
-        if (AlpineEnvironmentPaths.commonToolsReady(rootfs.absolutePath)) {
+        if (operation == EnvironmentInstallOperation.INSTALL && AlpineEnvironmentPaths.commonToolsReady(rootfs.absolutePath)) {
             return@withContext AlpineInstallResult.AlreadyReady
         }
         onProgress(AlpineInstallProgress(AlpineInstallStage.CHECKING))
@@ -180,7 +193,7 @@ internal class AlpineEnvironmentInstaller(
     }
 
     private suspend fun runPreflight(): InstallerCommandResult {
-        if (LinuxEnvironmentPaths.backendOf(AlpineEnvironmentPaths.rootfsDir(context).absolutePath) == LinuxExecutionBackend.PROOT) {
+        if (LinuxEnvironmentPaths.backendOf(rootfsDir().absolutePath) == LinuxExecutionBackend.PROOT) {
             return InstallerCommandResult(if (ProotCommandBuilder.available()) 0 else PREFLIGHT_ENVIRONMENT_UNAVAILABLE, "")
         }
         if (!TerminalRuntime.rootAvailable) return InstallerCommandResult(PREFLIGHT_ROOT_UNAVAILABLE, "")
@@ -366,6 +379,13 @@ internal class AlpineEnvironmentInstaller(
 
         private fun apkMirrorScriptBody(): String = buildString {
             append("set -u; ")
+            append("xiaole_managed_repositories=false; ")
+            append("if [ ! -s /etc/apk/repositories ]; then xiaole_managed_repositories=true; fi; ")
+            append("for xiaole_candidate in ${APK_MIRROR_BASE_URLS.joinToString(" ")}; do ")
+            append("xiaole_expected=${'$'}(printf '%s\\n' \"${'$'}xiaole_candidate/v3.24/main\" \"${'$'}xiaole_candidate/v3.24/community\"); ")
+            append("if [ \"${'$'}(cat /etc/apk/repositories 2>/dev/null)\" = \"${'$'}xiaole_expected\" ]; then xiaole_managed_repositories=true; fi; done; ")
+            append("if [ \"${'$'}xiaole_managed_repositories\" != true ]; then ")
+            append("case \"${'$'}{1:-}\" in install) shift; [ \"${'$'}#\" -gt 0 ] || exit 64; apk update && apk add --no-cache \"${'$'}@\"; exit ${'$'}?;; update) apk update; exit ${'$'}?;; *) exit 64;; esac; fi; ")
             append("case \"${'$'}{1:-}\" in ")
             append("install) shift; [ \"${'$'}#\" -gt 0 ] || exit 64; ")
             append("for xiaole_apk_mirror in ${APK_MIRROR_BASE_URLS.joinToString(" ")}; do ")

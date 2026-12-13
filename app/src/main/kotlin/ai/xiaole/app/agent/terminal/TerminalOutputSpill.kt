@@ -4,14 +4,15 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * 命令输出超过模型可见预算时，把完整输出落到宿主缓存文件，结果里只给路径。
- *
- * 日志固定在 Android 侧，Linux 命令同样用 `environment="android"` 读取；写入失败只是少一个出口，
- * 不影响命令本身的退出码与截断标记。
+ * Command output that exceeds the model-visible budget is kept in a host-side cache file.
+ * Linux commands read it with `environment="android"`.
  */
 internal object TerminalOutputSpill {
     const val MAX_BYTES = 4 * 1024 * 1024
     private val sequence = AtomicLong()
+
+    fun reference(journal: SessionOutputJournal): String? =
+        journal.file?.takeIf { it.isFile }?.absolutePath
 
     fun write(dir: File?, stdout: String, stderr: String): String? {
         if (dir == null) return null

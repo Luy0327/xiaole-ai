@@ -51,36 +51,40 @@ internal fun linuxApkAnalysisReady(rootfs: File): Boolean {
 }
 
 internal fun linuxApkJavaInstallCommand(distribution: LinuxDistribution): String =
-    when (distribution) {
-        LinuxDistribution.ALPINE -> "/usr/local/bin/xiaole-apk install openjdk25-jdk"
-        LinuxDistribution.DEBIAN -> "/usr/local/bin/xiaole-apt install openjdk-25-jdk-headless"
-    }
+    linuxComponentPackageInstallCommand(distribution, listOf(when (distribution) {
+        LinuxDistribution.ALPINE -> "openjdk25-jdk"
+        LinuxDistribution.DEBIAN -> "openjdk-25-jdk-headless"
+    }))
 
 /** 为当前 Linux 发行版安装 Java 分析工具；APK 资源回编译仍需 ARM64 AAPT2 支持。 */
 internal class LinuxApkAnalysisInstaller(
     private val context: Context,
     private val distribution: LinuxDistribution,
     private val artifactDownloader: VerifiedArtifactDownloader = VerifiedArtifactDownloader(),
+    rootfsPathOverride: String? = null,
+    private val environmentKey: EnvironmentKey? = null,
 ) {
-    private val rootfs = LinuxEnvironmentPaths.rootfsDir(context, distribution)
+    private val rootfs = rootfsPathOverride?.let(::File) ?: LinuxEnvironmentPaths.rootfsDir(context, distribution)
 
     fun isReady(): Boolean = linuxApkAnalysisReady(rootfs)
 
     suspend fun install(
+        operation: EnvironmentInstallOperation = EnvironmentInstallOperation.INSTALL,
         onProgress: suspend (ApkAnalysisInstallProgress) -> Unit = {},
     ): ApkAnalysisInstallResult {
         installMutex.lock()
         return try {
-            installLocked(onProgress)
+            installLocked(operation, onProgress)
         } finally {
             installMutex.unlock()
         }
     }
 
     private suspend fun installLocked(
+        operation: EnvironmentInstallOperation,
         onProgress: suspend (ApkAnalysisInstallProgress) -> Unit,
     ): ApkAnalysisInstallResult = withContext(Dispatchers.IO) {
-        if (isReady()) return@withContext ApkAnalysisInstallResult.AlreadyReady
+        if (operation == EnvironmentInstallOperation.INSTALL && isReady()) return@withContext ApkAnalysisInstallResult.AlreadyReady
         onProgress(ApkAnalysisInstallProgress(ApkAnalysisInstallStage.CHECKING))
         if (!LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath) ||
             !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile
@@ -137,18 +141,27 @@ internal class LinuxApkAnalysisInstaller(
 
         coroutineContext.ensureActive()
         onProgress(ApkAnalysisInstallProgress(ApkAnalysisInstallStage.ACTIVATING))
-        if (!activateStaging(rootfs, staging)) {
+        val key = environmentKey ?: EnvironmentCapabilityStore(
+            File(context.filesDir, "environment-state"),
+        ).resolveKey(distribution, LinuxEnvironmentPaths.backendOf(rootfs.absolutePath), rootfs.absolutePath)
+        val versionDir = managedVersionDirectory("apk-analysis", PROFILE_VERSION, operation)
+        if (!prepareVersionDirectory(rootfs, staging, versionDir)) {
+            return@withContext ApkAnalysisInstallResult.Failed(ApkAnalysisInstallStage.ACTIVATING)
+        }
+        val activation = ManagedComponentActivation.forContext(context)
+        val activated = activation.activate(key, "apk-analysis", versionDir) { candidate -> verifyVersion(candidate, key) }
+        if (!activated.success) {
             return@withContext ApkAnalysisInstallResult.Failed(ApkAnalysisInstallStage.ACTIVATING)
         }
 
         coroutineContext.ensureActive()
         onProgress(ApkAnalysisInstallProgress(ApkAnalysisInstallStage.VERIFYING))
         if (!verifyAndMark(rootfs)) {
-            rollback(rootfs)
+            activation.rollbackActiveVersion(key, "apk-analysis", "APK_ANALYSIS_POST_ACTIVATION_FAILED")
             return@withContext ApkAnalysisInstallResult.Failed(ApkAnalysisInstallStage.VERIFYING)
         }
 
-        cleanupAfterSuccess(rootfs, downloadedArtifacts.values)
+        cleanupAfterSuccess(downloadedArtifacts.values)
         onProgress(ApkAnalysisInstallProgress(ApkAnalysisInstallStage.COMPLETE))
         ApkAnalysisInstallResult.Installed
     }
@@ -228,87 +241,92 @@ internal class LinuxApkAnalysisInstaller(
         return result.exitCode == 0
     }
 
-    private suspend fun activateStaging(rootfs: File, staging: File): Boolean {
-        if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
-            return activateRootless(rootfs, staging)
+    private suspend fun prepareVersionDirectory(rootfs: File, staging: File, guestVersionDir: String): Boolean {
+        val hostVersionDir = File(rootfs, guestVersionDir.removePrefix("/"))
+        if (hostVersionDir.isDirectory) {
+            staging.deleteRecursively()
+            return true
         }
-        val profileRoot = File(rootfs, "opt/xiaole/apk-analysis")
-        val current = File(profileRoot, "current")
-        val installing = File(profileRoot, "current.installing")
-        val previous = File(profileRoot, "previous")
+        val parent = hostVersionDir.parentFile ?: return false
+        if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
+            if (!parent.mkdirs() && !parent.isDirectory) return false
+            if (hostVersionDir.exists()) return false
+            val installing = File(parent, "${hostVersionDir.name}.installing")
+            return try {
+                if (installing.exists() && !installing.deleteRecursively()) return false
+                staging.copyRecursively(installing, overwrite = false)
+                val executables = listOf("jadx/bin/jadx", "bin/java", "bin/apktool", "bin/smali", "bin/baksmali")
+                if (!executables.all { File(installing, it).setExecutable(true, false) }) return false
+                coroutineContext.ensureActive()
+                if (hostVersionDir.exists() || !installing.renameTo(hostVersionDir)) return false
+                staging.deleteRecursively()
+                true
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: java.io.IOException) {
+                false
+            } finally {
+                if (installing.exists()) installing.deleteRecursively()
+            }
+        }
+
+        val installing = File(parent, "${hostVersionDir.name}.installing")
         val command = """
             ${AndroidBusyBox.discoveryScript()}
             [ -n "${'$'}xiaole_busybox" ] || exit 127
-            "${'$'}xiaole_busybox" mkdir -p ${shellQuote(profileRoot.absolutePath)} || exit 70
-            "${'$'}xiaole_busybox" rm -rf ${shellQuote(installing.absolutePath)} ${shellQuote(previous.absolutePath)}
-            "${'$'}xiaole_busybox" mv ${shellQuote(staging.absolutePath)} ${shellQuote(installing.absolutePath)} || exit 71
+            xiaole_installing=${shellQuote(installing.absolutePath)}
+            xiaole_target=${shellQuote(hostVersionDir.absolutePath)}
+            "${'$'}xiaole_busybox" mkdir -p ${shellQuote(parent.absolutePath)} || exit 70
+            if "${'$'}xiaole_busybox" [ -d "${'$'}xiaole_target" ]; then exit 0; fi
+            "${'$'}xiaole_busybox" [ ! -e "${'$'}xiaole_target" ] || exit 71
+            "${'$'}xiaole_busybox" rm -rf "${'$'}xiaole_installing"
+            "${'$'}xiaole_busybox" mv ${shellQuote(staging.absolutePath)} "${'$'}xiaole_installing" || exit 72
             "${'$'}xiaole_busybox" chmod 0755 \
-              ${shellQuote(File(installing, "jadx/bin/jadx").absolutePath)} \
-              ${shellQuote(File(installing, "bin/java").absolutePath)} \
-              ${shellQuote(File(installing, "bin/apktool").absolutePath)} \
-              ${shellQuote(File(installing, "bin/smali").absolutePath)} \
-              ${shellQuote(File(installing, "bin/baksmali").absolutePath)} || exit 72
-            xiaole_link_commands() {
-              "${'$'}xiaole_busybox" mkdir -p ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)} || return 1
-              for xiaole_command in java jadx apktool smali baksmali; do
-                "${'$'}xiaole_busybox" rm -f ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)}/"${'$'}xiaole_command"
-              done
-              "${'$'}xiaole_busybox" ln -s ../../../opt/xiaole/apk-analysis/current/bin/java \
-                ${shellQuote(File(rootfs, "usr/local/bin/java").absolutePath)} || return 1
-              "${'$'}xiaole_busybox" ln -s ../../../opt/xiaole/apk-analysis/current/jadx/bin/jadx \
-                ${shellQuote(File(rootfs, "usr/local/bin/jadx").absolutePath)} || return 1
-              for xiaole_command in apktool smali baksmali; do
-                "${'$'}xiaole_busybox" ln -s ../../../opt/xiaole/apk-analysis/current/bin/"${'$'}xiaole_command" \
-                  ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)}/"${'$'}xiaole_command" || return 1
-              done
-            }
-            xiaole_restore_previous() {
-              "${'$'}xiaole_busybox" rm -rf ${shellQuote(current.absolutePath)}
-              if [ -d ${shellQuote(previous.absolutePath)} ]; then
-                "${'$'}xiaole_busybox" mv ${shellQuote(previous.absolutePath)} ${shellQuote(current.absolutePath)}
-                xiaole_link_commands || true
-              fi
-            }
-            if [ -d ${shellQuote(current.absolutePath)} ]; then
-              "${'$'}xiaole_busybox" mv ${shellQuote(current.absolutePath)} ${shellQuote(previous.absolutePath)} || exit 73
-            fi
-            "${'$'}xiaole_busybox" mv ${shellQuote(installing.absolutePath)} ${shellQuote(current.absolutePath)} || {
-              xiaole_restore_previous
-              exit 74
-            }
-            xiaole_link_commands || {
-              xiaole_restore_previous
-              exit 76
-            }
-            "${'$'}xiaole_busybox" rm -f ${shellQuote(File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).absolutePath)}
+              "${'$'}xiaole_installing/jadx/bin/jadx" \
+              "${'$'}xiaole_installing/bin/java" \
+              "${'$'}xiaole_installing/bin/apktool" \
+              "${'$'}xiaole_installing/bin/smali" \
+              "${'$'}xiaole_installing/bin/baksmali" || exit 73
+            "${'$'}xiaole_busybox" mv "${'$'}xiaole_installing" "${'$'}xiaole_target" || exit 74
+        """.trimIndent()
+        val result = InstallerShellRunner.run(command, 120, TerminalEnvironment.ANDROID, identity = "root")
+        return result.exitCode == 0
+    }
+
+    private suspend fun verifyVersion(guestVersionDir: String, key: EnvironmentKey): Boolean {
+        val quoted = shellQuote(guestVersionDir)
+        val command = """
+            test -x $quoted/jadx/bin/jadx || exit 81
+            PATH=$quoted/bin:"${'$'}PATH" $quoted/jadx/bin/jadx --version >/dev/null 2>&1 || exit 82
+            $quoted/bin/java -jar $quoted/lib/apktool.jar --version >/dev/null 2>&1 || exit 83
+            $quoted/bin/java -jar $quoted/lib/smali.jar --version >/dev/null 2>&1 || exit 84
+            $quoted/bin/java -jar $quoted/lib/baksmali.jar --version >/dev/null 2>&1 || exit 85
         """.trimIndent()
         val result = InstallerShellRunner.run(
             command = command,
             timeoutSeconds = 60,
-            environment = TerminalEnvironment.ANDROID,
-        )
-        AndroidAgentLogger.info(
-            "APK analysis profile action=activate " +
-                "outcome=${if (result.exitCode == 0) "succeeded" else "failed"} exitCode=${result.exitCode}",
+            environment = distribution.terminalEnvironment,
+            linuxRootfsPath = key.rootfsPath,
+            identity = if (key.backend == LinuxExecutionBackend.PROOT) "user" else "root",
         )
         return result.exitCode == 0
     }
 
     private suspend fun verifyAndMark(rootfs: File): Boolean {
         val command = """
-            rm -f /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER}
             java -version >/dev/null 2>&1 || exit 81
             jadx --version >/dev/null 2>&1 || exit 82
             apktool --version >/dev/null 2>&1 || exit 83
             smali --version >/dev/null 2>&1 || exit 84
             baksmali --version >/dev/null 2>&1 || exit 85
-            cat > /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} <<'XIAOLE_APK_ANALYSIS_EOF'
+            cat > /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER}.installing <<'XIAOLE_APK_ANALYSIS_EOF'
             profile=${AlpineEnvironmentPaths.APK_ANALYSIS_REVISION}
             jadx=$JADX_VERSION
             apktool=$APKTOOL_VERSION
             smali=$SMALI_VERSION
             XIAOLE_APK_ANALYSIS_EOF
-            chmod 0644 /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} || exit 86
+            chmod 0644 /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER}.installing || exit 86
+            mv -f /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER}.installing /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} || exit 87
         """.trimIndent()
         val result = InstallerShellRunner.run(
             command = command,
@@ -324,68 +342,8 @@ internal class LinuxApkAnalysisInstaller(
         return result.exitCode == 0
     }
 
-    private suspend fun rollback(rootfs: File) {
-        val profileRoot = File(rootfs, "opt/xiaole/apk-analysis")
-        val current = File(profileRoot, "current")
-        val previous = File(profileRoot, "previous")
-        if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
-            current.deleteRecursively()
-            File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).delete()
-            if (previous.exists()) previous.renameTo(current)
-            return
-        }
-        val command = """
-            ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}xiaole_busybox" ] || exit 127
-            "${'$'}xiaole_busybox" rm -rf ${shellQuote(current.absolutePath)}
-            "${'$'}xiaole_busybox" rm -f ${shellQuote(File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).absolutePath)}
-            if [ -d ${shellQuote(previous.absolutePath)} ]; then
-              "${'$'}xiaole_busybox" mv ${shellQuote(previous.absolutePath)} ${shellQuote(current.absolutePath)}
-            fi
-        """.trimIndent()
-        InstallerShellRunner.run(command, 30, TerminalEnvironment.ANDROID)
-    }
-
-    private suspend fun cleanupAfterSuccess(rootfs: File, artifacts: Collection<File>) {
+    private fun cleanupAfterSuccess(artifacts: Collection<File>) {
         artifacts.forEach(File::delete)
-        val previous = File(rootfs, "opt/xiaole/apk-analysis/previous")
-        if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
-            previous.deleteRecursively()
-            return
-        }
-        val command = """
-            ${AndroidBusyBox.discoveryScript()}
-            [ -n "${'$'}xiaole_busybox" ] || exit 127
-            "${'$'}xiaole_busybox" rm -rf ${shellQuote(previous.absolutePath)}
-        """.trimIndent()
-        InstallerShellRunner.run(command, 30, TerminalEnvironment.ANDROID)
-    }
-
-    private fun activateRootless(rootfs: File, staging: File): Boolean {
-        val profileRoot = File(rootfs, "opt/xiaole/apk-analysis").apply { mkdirs() }
-        val current = File(profileRoot, "current")
-        val previous = File(profileRoot, "previous")
-        if (previous.exists() && !previous.deleteRecursively()) return false
-        if (current.exists() && !current.renameTo(previous)) return false
-        try {
-            if (!staging.renameTo(current)) throw java.io.IOException("无法激活工具目录")
-            listOf("jadx/bin/jadx", "bin/java", "bin/apktool", "bin/smali", "bin/baksmali").forEach {
-                if (!File(current, it).setExecutable(true, false)) throw java.io.IOException("无法设置工具权限")
-            }
-            val localBin = File(rootfs, "usr/local/bin").apply { mkdirs() }
-            listOf("java", "jadx", "apktool", "smali", "baksmali").forEach { name ->
-                val path = File(localBin, name).toPath()
-                java.nio.file.Files.deleteIfExists(path)
-                val relative = if (name == "jadx") "jadx/bin/jadx" else "bin/$name"
-                java.nio.file.Files.createSymbolicLink(path, java.nio.file.Paths.get("../../../opt/xiaole/apk-analysis/current/$relative"))
-            }
-            File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).delete()
-            return true
-        } catch (_: java.io.IOException) {
-            current.deleteRecursively()
-            if (previous.exists()) previous.renameTo(current)
-            return false
-        }
     }
 
     companion object {
@@ -393,6 +351,7 @@ internal class LinuxApkAnalysisInstaller(
         private const val JADX_VERSION = "1.5.6"
         private const val APKTOOL_VERSION = "3.0.3"
         private const val SMALI_VERSION = "3.0.10"
+        private const val PROFILE_VERSION = "$JADX_VERSION-$APKTOOL_VERSION-$SMALI_VERSION"
         private const val MAX_JADX_EXTRACTED_BYTES = 128L * 1024L * 1024L
         internal const val MIN_AVAILABLE_BYTES = 768L * 1024L * 1024L
 
@@ -465,6 +424,11 @@ internal class LinuxApkAnalysisInstaller(
             )
         }
 
+        private val RESOLVE_WRAPPER_HOME = """
+            xiaole_apk_script=${'$'}(readlink -f -- "${'$'}0") || exit 86
+            xiaole_apk_home=${'$'}(CDPATH= cd -- "${'$'}(dirname -- "${'$'}xiaole_apk_script")/.." && pwd -P) || exit 86
+        """.trimIndent()
+
         internal val APKTOOL_WRAPPER = """
             #!/bin/sh
             case "${'$'}{1:-}" in
@@ -473,7 +437,8 @@ internal class LinuxApkAnalysisInstaller(
                 exit 64
                 ;;
             esac
-            exec java -jar /opt/xiaole/apk-analysis/current/lib/apktool.jar "${'$'}@"
+            $RESOLVE_WRAPPER_HOME
+            exec java -jar "${'$'}xiaole_apk_home/lib/apktool.jar" "${'$'}@"
         """.trimIndent() + "\n"
 
         internal val JAVA_WRAPPER = """
@@ -482,6 +447,6 @@ internal class LinuxApkAnalysisInstaller(
         """.trimIndent() + "\n"
 
         private fun javaJarWrapper(fileName: String): String =
-            "#!/bin/sh\nexec java -jar /opt/xiaole/apk-analysis/current/lib/$fileName \"${'$'}@\"\n"
+            "#!/bin/sh\n$RESOLVE_WRAPPER_HOME\nexec java -jar \"${'$'}xiaole_apk_home/lib/$fileName\" \"${'$'}@\"\n"
     }
 }

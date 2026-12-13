@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.terminal.LinuxDistribution
 import ai.xiaole.app.agent.terminal.LinuxExecutionBackend
+import ai.xiaole.app.agent.terminal.linux.EnvironmentComponentAction
 import ai.xiaole.app.ui.components.GlassSpinnerPreference
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -23,6 +25,32 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun EnvironmentComponentActionButtons(
+    actions: Set<EnvironmentComponentAction>,
+    enabled: Boolean,
+    onAction: (EnvironmentComponentAction) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        actions.forEach { action ->
+            TextButton(
+                text = stringResource(when (action) {
+                    EnvironmentComponentAction.INSTALL -> R.string.linux_install
+                    EnvironmentComponentAction.CHECK -> R.string.linux_environment_check_action
+                    EnvironmentComponentAction.REPAIR -> R.string.environment_component_repair
+                    EnvironmentComponentAction.UPDATE -> R.string.environment_component_update
+                    EnvironmentComponentAction.CANCEL -> R.string.linux_install_task_cancel
+                }),
+                enabled = enabled,
+                minWidth = 0.dp,
+                minHeight = 40.dp,
+                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                onClick = { onAction(action) },
+            )
+        }
+    }
+}
 
 @Composable
 internal fun LinuxEnvironmentStatusCard(

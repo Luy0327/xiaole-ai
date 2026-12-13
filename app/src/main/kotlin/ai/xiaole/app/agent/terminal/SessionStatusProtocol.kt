@@ -5,9 +5,9 @@ import java.io.IOException
 import java.util.UUID
 
 /**
- * 持久 shell 会话的状态行协议：每条命令结束后向同一 stdin 追加一个随机 marker 的 printf，
- * 输出退出码与执行后的 PWD。宿主侧据此切分输出、跟踪 cwd；marker 含随机 UUID，
- * 正常命令输出不会与之混淆。
+ * 持久 shell 会话的状态行协议：命令与状态 printf 作为同一逻辑行送入 shell，
+ * 避免交互命令从 stdin 读走独立的状态命令。marker 含随机 UUID，输出包含退出码和执行后的 PWD。
+ *
  */
 internal object SessionStatusProtocol {
 
@@ -22,7 +22,7 @@ internal object SessionStatusProtocol {
      * 会话运行期间写入的用户输入也完整留给前台进程。
      */
     fun commandLine(marker: String, command: String): String =
-        "eval ${shellQuote(command)}; xiaole_ec=\$?; printf '\\n$marker:%s:%s\\n' \"\$xiaole_ec\" \"\$PWD\""
+        "eval ${shellQuote(command)}; ${statusCommand(marker)}"
 
     fun isStatusLine(line: String, marker: String): Boolean = line.startsWith("$marker:")
 

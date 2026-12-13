@@ -64,8 +64,11 @@ internal sealed interface DebianInstallResult {
 internal class DebianEnvironmentInstaller(
     private val context: Context,
     httpClient: OkHttpClient = VerifiedArtifactDownloader.defaultHttpClient(),
+    private val rootfsPathOverride: String? = null,
 ) {
     private val artifactDownloader = VerifiedArtifactDownloader(httpClient)
+
+    private fun rootfsDir(): File = rootfsPathOverride?.let(::File) ?: LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.DEBIAN)
 
     fun status(): DebianEnvironmentStatus {
         val rootfs = rootfsDir()
@@ -90,11 +93,12 @@ internal class DebianEnvironmentInstaller(
     }
 
     suspend fun installTools(
+        operation: EnvironmentInstallOperation = EnvironmentInstallOperation.INSTALL,
         onProgress: suspend (DebianInstallProgress) -> Unit = {},
     ): DebianInstallResult {
         installMutex.lock()
         return try {
-            installToolsLocked(onProgress)
+            installToolsLocked(operation, onProgress)
         } finally {
             installMutex.unlock()
         }
@@ -107,9 +111,11 @@ internal class DebianEnvironmentInstaller(
         if (baseRootfsReady(rootfs)) {
             return@withContext DebianInstallResult.AlreadyReady
         }
-        ai.xiaole.app.data.repository.LinuxEnvironmentSettingsRepository.selectBackend(
-            LinuxDistribution.DEBIAN, LinuxEnvironmentPaths.backendOf(rootfs.absolutePath),
-        )
+        if (rootfsPathOverride == null) {
+            ai.xiaole.app.data.repository.LinuxEnvironmentSettingsRepository.selectBackend(
+                LinuxDistribution.DEBIAN, LinuxEnvironmentPaths.backendOf(rootfs.absolutePath),
+            )
+        }
         val artifact = artifactForAbis(Build.SUPPORTED_ABIS.toList())
             ?: return@withContext DebianInstallResult.UnsupportedAbi(
                 Build.SUPPORTED_ABIS.firstOrNull().orEmpty().ifBlank { "unknown" },
@@ -141,15 +147,22 @@ internal class DebianEnvironmentInstaller(
         }
 
         onProgress(DebianInstallProgress(DebianInstallStage.COMPLETE))
+        rotateEnvironmentInstallation(
+            stateDirectory = File(context.filesDir, "environment-state"),
+            distribution = LinuxDistribution.DEBIAN,
+            backend = LinuxEnvironmentPaths.backendOf(rootfs.absolutePath),
+            rootfsPath = rootfs.absolutePath,
+        )
         DebianInstallResult.BaseInstalled(artifact.version)
     }
 
     private suspend fun installToolsLocked(
+        operation: EnvironmentInstallOperation,
         onProgress: suspend (DebianInstallProgress) -> Unit,
     ): DebianInstallResult = withContext(Dispatchers.IO) {
         val rootfs = rootfsDir()
         if (!baseRootfsReady(rootfs)) return@withContext DebianInstallResult.BaseNotInstalled
-        if (commonToolsReady(rootfs)) return@withContext DebianInstallResult.AlreadyReady
+        if (operation == EnvironmentInstallOperation.INSTALL && commonToolsReady(rootfs)) return@withContext DebianInstallResult.AlreadyReady
         onProgress(DebianInstallProgress(DebianInstallStage.CHECKING))
         preflightFailure()?.let { return@withContext it }
         onProgress(DebianInstallProgress(DebianInstallStage.INSTALLING_TOOLS))
@@ -288,7 +301,6 @@ internal class DebianEnvironmentInstaller(
         return result
     }
 
-    private fun rootfsDir(): File = LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.DEBIAN)
 
     private fun commonToolsReady(rootfs: File): Boolean {
         val marker = File(rootfs, COMMON_TOOLS_MARKER)
@@ -385,6 +397,26 @@ internal class DebianEnvironmentInstaller(
                   update) xiaole_action=update ;;
                   *) echo 'usage: xiaole-apt install PACKAGE... | update' >&2; exit 64 ;;
                 esac
+                xiaole_managed_sources=false
+                if [ ! -s /etc/apt/sources.list ]; then xiaole_managed_sources=true; fi
+                for xiaole_candidate in ${APT_MIRRORS.joinToString(" ") { it.id }}; do
+                  case "${'$'}xiaole_candidate" in
+                    $mirrorCases
+                  esac
+                  xiaole_expected=${'$'}(printf '%s\n' "deb ${'$'}xiaole_apt_archive trixie main" "deb ${'$'}xiaole_apt_archive trixie-updates main" "deb ${'$'}xiaole_apt_security trixie-security main")
+                  if [ "${'$'}(cat /etc/apt/sources.list 2>/dev/null)" = "${'$'}xiaole_expected" ]; then xiaole_managed_sources=true; fi
+                done
+                for xiaole_source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+                  if [ -s "${'$'}xiaole_source" ]; then xiaole_managed_sources=false; fi
+                done
+                if [ "${'$'}xiaole_managed_sources" != true ]; then
+                  xiaole_apt --error-on=any update || exit 1
+                  [ "${'$'}xiaole_action" != update ] || exit 0
+                  xiaole_apt_repair || exit $APT_REPAIR_FAILED_EXIT_CODE
+                  xiaole_apt install -y --no-install-recommends "${'$'}@" || exit 1
+                  xiaole_apt_healthy || exit $APT_REPAIR_FAILED_EXIT_CODE
+                  exit 0
+                fi
                 for xiaole_apt_mirror in ${APT_MIRRORS.joinToString(" ") { it.id }}; do
                   xiaole_apt_write_sources "${'$'}xiaole_apt_mirror" || exit 65
                   xiaole_apt --error-on=any update || continue
