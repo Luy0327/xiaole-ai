@@ -1,0 +1,23 @@
+// Per-invocation configuration; never writes user build or global properties.
+import groovy.json.JsonSlurper
+
+def root = new File(System.getenv('XIAOLE_ANDROID_TOOLCHAIN')).canonicalFile
+def manifest = new JsonSlurper().parse(new File(root, 'manifest.json'))
+gradle.beforeProject { project ->
+    project.ext.set('android.builder.sdkDownload', 'false')
+    project.afterEvaluate {
+        def android = project.extensions.findByName('android')
+        if (android == null) return
+        def nativeConfig = android.externalNativeBuild
+        def needsNative = nativeConfig?.cmake?.path != null || nativeConfig?.ndkBuild?.path != null
+        if (!needsNative) return
+        if (!manifest.components.contains('android_native')) {
+            throw new GradleException('ANDROID_NATIVE_REQUIRED: install Android C/C++ tools in Xiaole.')
+        }
+        if (android.ndkVersion != manifest.ndkVersion) {
+            throw new GradleException('NDK_VERSION_UNAVAILABLE: project selects ' + android.ndkVersion +
+                '; this environment provides ' + manifest.ndkVersion + '. Set a supported version explicitly.')
+        }
+        android.ndkPath = new File(root, 'sdk/ndk/' + manifest.ndkDirectory).absolutePath
+    }
+}
