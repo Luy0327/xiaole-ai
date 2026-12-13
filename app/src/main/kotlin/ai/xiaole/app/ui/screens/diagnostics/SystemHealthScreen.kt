@@ -33,6 +33,8 @@ import ai.xiaole.app.agent.device.RootAccessState
 import ai.xiaole.app.agent.rootworker.RootWorkerStatus
 import ai.xiaole.app.ui.app.LocalUi2ColorTokens
 import ai.xiaole.app.ui.components.ScaffoldPage
+import ai.xiaole.app.ui.design.LumenLegacySection
+import ai.xiaole.app.ui.design.LumenSectionLabel
 import ai.xiaole.app.ui.design.LumenSpring
 import ai.xiaole.app.ui.design.RollingNumber
 import ai.xiaole.app.ui.design.enterSpec
@@ -43,8 +45,6 @@ import ai.xiaole.app.ui.model.buildSystemDiagnostics
 import ai.xiaole.app.ui.state.description
 import ai.xiaole.app.ui.state.rememberDeviceCapabilities
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -86,13 +86,13 @@ internal fun SystemHealthScreen(
             HealthSummary(diagnostics, onRefresh)
         }
 
-        item(key = "permissions-title") { SmallTitle(stringResource(R.string.ui2_diagnostics_permissions)) }
+        item(key = "permissions-title") { LumenSectionLabel(stringResource(R.string.ui2_diagnostics_permissions)) }
         items(permissionItems.size, key = { permissionItems[it].id }) { index ->
             val item = permissionItems[index]
             DiagnosticRow(item = item, onClick = { onOpenPermission(item.id.removePrefix("permission:")) })
         }
 
-        item(key = "root-title") { SmallTitle(stringResource(R.string.ui2_diagnostics_root_worker)) }
+        item(key = "root-title") { LumenSectionLabel(stringResource(R.string.ui2_diagnostics_root_worker)) }
         items(rootItems.size, key = { rootItems[it].id }) { index ->
             val item = rootItems[index]
             DiagnosticRow(
@@ -102,7 +102,7 @@ internal fun SystemHealthScreen(
             )
         }
         item(key = "root-access") {
-            Card(modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp)) {
+            LumenLegacySection(modifier = Modifier.padding(horizontal = 12.dp).padding(vertical = 4.dp)) {
                 BasicComponent(
                     title = "Root",
                     summary = capabilities.root.description(context),
@@ -144,8 +144,8 @@ internal fun SystemHealthScreen(
         }
 
         item(key = "features") {
-            SmallTitle(stringResource(R.string.capability_enhancements))
-            Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            LumenSectionLabel(stringResource(R.string.capability_enhancements))
+            LumenLegacySection(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 FeatureRow(R.string.capability_root_device, R.string.capability_root_device_summary)
                 FeatureRow(R.string.capability_root_data, R.string.capability_root_data_summary)
                 FeatureRow(R.string.capability_root_linux, R.string.capability_root_linux_summary)
@@ -155,8 +155,8 @@ internal fun SystemHealthScreen(
         }
 
         item(key = "app") {
-            SmallTitle(stringResource(R.string.ui2_diagnostics_app))
-            Card(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
+            LumenSectionLabel(stringResource(R.string.ui2_diagnostics_app))
+            LumenLegacySection(modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
                 BasicComponent(title = stringResource(R.string.ui_about_version_title), summary = appVersion)
             }
         }
@@ -197,7 +197,7 @@ private fun HealthSummary(items: List<DiagnosticItemUi>, onRefresh: () -> Unit) 
     LaunchedEffect(Unit) { growth.animateTo(1f, growSpec) }
     val description = HealthBucket.entries.joinToString { "${labels[it]} ${counts[it]}" }
 
-    Card(modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp)) {
+    LumenLegacySection(modifier = Modifier.padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp).semantics { contentDescription = description },
             verticalAlignment = Alignment.CenterVertically,
@@ -260,7 +260,7 @@ private fun LegendRow(color: Color, label: String, count: Int) {
 @Composable
 private fun DiagnosticRow(item: DiagnosticItemUi, title: String = item.title, onClick: (() -> Unit)?) {
     val statusText = stringResource(item.status.labelResource())
-    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    LumenLegacySection(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         BasicComponent(
             title = title,
             summary = buildString {

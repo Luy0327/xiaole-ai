@@ -5,12 +5,16 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.ui.components.XiaoleMonospace
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.contentSurfaces
+import ai.xiaole.app.ui.design.readableContent
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 正文与思考共用同一套渲染器，只在字号、墨色浓度与留白节奏上区分层级。 */
@@ -77,36 +81,46 @@ internal class MarkdownStyle(
 internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
     val colors = MiuixTheme.colorScheme
     val textStyles = MiuixTheme.textStyles
-    return remember(tone, colors, textStyles) {
+    val lumenColors = Lumen.colors
+    return remember(tone, colors, textStyles, lumenColors) {
         val answer = tone == MarkdownTone.Answer
         val isDark = colors.surface.luminance() < 0.5f
         // 统一将 onSurface 归一为纯墨色基色后再按层级分配浓度，确保细线、引用与正文视觉重量稳定。
         val ink = colors.onSurface.copy(alpha = 1f)
+        val codeSurface = if (isDark && colors.surfaceContainer.luminance() < 0.005f) {
+            Color(0xFF16171A)
+        } else {
+            colors.surfaceContainer
+        }
+        val backgrounds = (lumenColors.contentSurfaces() + codeSurface).flatMap { surface ->
+            listOf(surface, ink.copy(alpha = if (isDark) 0.065f else 0.038f).compositeOver(surface))
+        }
+        fun readable(color: Color) = readableContent(color, backgrounds)
         val strongColor = if (answer) {
             ink.copy(alpha = if (isDark) 0.96f else 0.95f)
         } else {
             ink.copy(alpha = if (isDark) 0.78f else 0.74f)
         }
-        val textColor = if (answer) {
+        val textColor = readable(if (answer) {
             ink.copy(alpha = if (isDark) 0.88f else 0.86f)
         } else {
             ink.copy(alpha = if (isDark) 0.60f else 0.56f)
-        }
-        val quoteTextColor = if (answer) {
+        })
+        val quoteTextColor = readable(if (answer) {
             ink.copy(alpha = if (isDark) 0.80f else 0.76f)
         } else {
             ink.copy(alpha = if (isDark) 0.56f else 0.52f)
-        }
-        val secondaryColor = if (answer) {
+        })
+        val secondaryColor = readable(if (answer) {
             ink.copy(alpha = if (isDark) 0.56f else 0.52f)
         } else {
             ink.copy(alpha = if (isDark) 0.48f else 0.44f)
-        }
-        val markerColor = if (answer) {
+        })
+        val markerColor = readable(if (answer) {
             ink.copy(alpha = if (isDark) 0.50f else 0.44f)
         } else {
             ink.copy(alpha = if (isDark) 0.44f else 0.40f)
-        }
+        })
         val body = (if (answer) textStyles.body1 else textStyles.body2).copy(
             fontSize = if (answer) 16.sp else 13.5.sp,
             lineHeight = if (answer) ANSWER_LINE_HEIGHT_SP.sp else THINKING_LINE_HEIGHT_SP.sp,
@@ -154,11 +168,6 @@ internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
                 ),
             )
         }
-        val codeSurface = if (isDark && colors.surfaceContainer.luminance() < 0.005f) {
-            Color(0xFF16171A)
-        } else {
-            colors.surfaceContainer
-        }
         val inlineCodeColor = if (answer) {
             ink.copy(alpha = if (isDark) 0.93f else 0.90f)
         } else {
@@ -193,7 +202,7 @@ internal fun rememberMarkdownStyle(tone: MarkdownTone): MarkdownStyle {
             codeHeaderBackground = ink.copy(alpha = if (isDark) 0.04f else 0.025f),
             tableHeaderBackground = ink.copy(alpha = if (isDark) 0.065f else 0.038f),
             inline = MarkdownInlineStyle(
-                linkColor = colors.primary,
+                linkColor = readable(colors.primary),
                 codeBackground = ink.copy(alpha = if (isDark) 0.11f else 0.06f),
                 strongColor = strongColor,
                 codeColor = inlineCodeColor,

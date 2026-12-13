@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,10 +40,12 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.design.LumenEmptyCard
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenPageSection
+import ai.xiaole.app.ui.design.LumenType
+import ai.xiaole.app.ui.design.LumenTextField
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
-import ai.xiaole.app.ui.components.glassOverlayFieldBackgroundColor
-import ai.xiaole.app.ui.components.rememberDraftTextFieldState
 import ai.xiaole.app.ui.model.CompanionPersonMemoryAction
 import ai.xiaole.app.ui.model.CompanionPersonMemoryUiState
 import ai.xiaole.app.ui.model.PersonAnniversaryUi
@@ -55,7 +55,6 @@ import ai.xiaole.app.ui.model.PersonSortUi
 import ai.xiaole.app.ui.model.PersonSummaryUi
 import ai.xiaole.app.ui.model.filterAndSortPeople
 import ai.xiaole.app.ui.design.LumenChip
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.Slider
@@ -65,7 +64,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val PersonCardPadding = 12.dp
 private val PersonGridSpacing = 12.dp
@@ -97,14 +95,14 @@ internal fun CompanionPersonMemoryScreen(
             ) {
                 Text(
                     text = state.ownerLabel.ifBlank { stringResource(R.string.companion_life_default_role) },
-                    style = MiuixTheme.textStyles.title3,
+                    style = LumenType.Title2,
                     fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onSurface,
+                    color = Lumen.colors.label1,
                 )
                 Text(
                     text = stringResource(R.string.person_memory_owner),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = Lumen.colors.label2,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -175,8 +173,8 @@ internal fun CompanionPersonMemoryScreen(
             item(key = "notice") {
                 Text(
                     text = notice,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.primary,
+                    style = LumenType.Footnote,
+                    color = Lumen.identityContent,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -220,20 +218,20 @@ private fun PersonCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MiuixTheme.colorScheme
-    Card(modifier = modifier.clickable(onClick = onClick)) {
+    val colors = Lumen.colors
+    LumenPageSection(modifier = modifier.clickable(onClick = onClick), contentPadding = 0.dp) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .background(colors.primary.copy(alpha = 0.12f), CircleShape),
+                        .background(Lumen.identity.soft, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = initials(card),
-                        style = MiuixTheme.textStyles.body1,
-                        color = colors.primary,
+                        style = LumenType.Body1,
+                        color = Lumen.identityContent,
                     )
                 }
                 Spacer(Modifier.width(10.dp))
@@ -242,9 +240,9 @@ private fun PersonCard(
                         text = card.displayTitle.ifBlank {
                             stringResource(R.string.memory_person_unknown_name)
                         },
-                        style = MiuixTheme.textStyles.body2,
+                        style = LumenType.Callout,
                         fontWeight = FontWeight.Medium,
-                        color = colors.onSurface,
+                        color = colors.label1,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -252,8 +250,8 @@ private fun PersonCard(
                         text = card.relationLabel.ifBlank {
                             stringResource(R.string.memory_person_unknown_relation)
                         },
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
+                        style = LumenType.Footnote,
+                        color = colors.label2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -269,14 +267,14 @@ private fun PersonCard(
             ) {
                 Text(
                     text = bandLabel(card.band),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.primary,
+                    style = LumenType.Footnote,
+                    color = Lumen.identityContent,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = card.memoryCount.toString(),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = colors.label2,
                 )
             }
         }
@@ -285,43 +283,44 @@ private fun PersonCard(
 
 @Composable
 private fun WeightBar(weight: Int, modifier: Modifier = Modifier) {
-    val colors = MiuixTheme.colorScheme
+    val colors = Lumen.colors
     Box(
         modifier = modifier
             .height(4.dp)
-            .background(colors.onSurface.copy(alpha = 0.1f), CircleShape),
+            .background(colors.fill2, CircleShape),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(weight.coerceIn(0, 100) / 100f)
                 .height(4.dp)
-                .background(colors.primary, CircleShape),
+                .background(Lumen.identity.solid, CircleShape),
         )
     }
 }
 
 @Composable
 private fun AnniversaryCard(anniversaries: List<PersonAnniversaryUi>) {
-    val colors = MiuixTheme.colorScheme
-    Card(
+    val colors = Lumen.colors
+    LumenPageSection(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PersonCardPadding)
             .padding(bottom = PersonGridSpacing),
+                contentPadding = 0.dp,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.companion_relationship_anniversaries),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = colors.label1,
             )
             anniversaries.forEach { anniversary ->
                 Text(
                     text = "• ${anniversary.month.toString().padStart(2, '0')}-" +
                         "${anniversary.day.toString().padStart(2, '0')} ${anniversary.label}",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = colors.label2,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -334,36 +333,35 @@ private fun RecallTestCard(
     state: CompanionPersonMemoryUiState,
     onAction: (CompanionPersonMemoryAction) -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
-    Card(
+    val colors = Lumen.colors
+    LumenPageSection(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PersonCardPadding)
             .padding(bottom = PersonGridSpacing),
+                contentPadding = 0.dp,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.person_memory_recall_test),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = colors.label1,
             )
             Text(
                 text = stringResource(R.string.person_memory_recall_hint),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = colors.label2,
                 modifier = Modifier.padding(top = 2.dp),
             )
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicTextField(
-                    state = rememberDraftTextFieldState(state.recallQuery) {
-                        onAction(CompanionPersonMemoryAction.RecallQueryChanged(it))
-                    },
-                    textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
+                LumenTextField(
+                    value = state.recallQuery,
+                    onValueChange = { onAction(CompanionPersonMemoryAction.RecallQueryChanged(it)) },
+                    placeholder = stringResource(R.string.person_memory_recall_placeholder),
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(
@@ -376,8 +374,8 @@ private fun RecallTestCard(
             if (state.recallResults.isEmpty()) {
                 Text(
                     text = stringResource(R.string.person_memory_recall_empty),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = colors.label2,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             } else {
@@ -388,14 +386,14 @@ private fun RecallTestCard(
                     ) {
                         Text(
                             text = if (hit.fromVector) "≈${hit.score}" else hit.score,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = colors.primary,
+                            style = LumenType.Footnote,
+                            color = Lumen.identityContent,
                             modifier = Modifier.width(40.dp),
                         )
                         Text(
                             text = hit.text,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = colors.onSurfaceVariantSummary,
+                            style = LumenType.Footnote,
+                            color = colors.label2,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -407,25 +405,26 @@ private fun RecallTestCard(
 
 @Composable
 private fun SummaryCard(state: CompanionPersonMemoryUiState) {
-    val colors = MiuixTheme.colorScheme
-    Card(
+    val colors = Lumen.colors
+    LumenPageSection(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PersonCardPadding)
             .padding(bottom = PersonGridSpacing),
+                contentPadding = 0.dp,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.person_memory_summaries),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = colors.label1,
             )
             if (state.summaries.isEmpty()) {
                 Text(
                     text = stringResource(R.string.person_memory_empty_summaries),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = colors.label2,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             } else {
@@ -437,20 +436,20 @@ private fun SummaryCard(state: CompanionPersonMemoryUiState) {
 
 @Composable
 private fun SummaryRow(summary: PersonSummaryUi) {
-    val colors = MiuixTheme.colorScheme
+    val colors = Lumen.colors
     val locale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
     Column(modifier = Modifier.padding(top = 8.dp)) {
         Text(
             text = summary.content,
-            style = MiuixTheme.textStyles.footnote1,
-            color = colors.onSurface,
+            style = LumenType.Footnote,
+            color = colors.label1,
         )
         val date = java.text.SimpleDateFormat("yyyy-MM-dd", locale)
             .format(java.util.Date(summary.windowEnd))
         Text(
             text = "$date · ${summary.state}",
-            style = MiuixTheme.textStyles.footnote2,
-            color = colors.onSurfaceVariantSummary,
+            style = LumenType.Footnote,
+            color = colors.label2,
         )
     }
 }
@@ -478,7 +477,7 @@ private fun PersonDetailSheet(
                 role = GlassDialogButtonRole.Normal,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(text = stringResource(R.string.action_cancel), style = MiuixTheme.textStyles.button)
+                Text(text = stringResource(R.string.action_cancel), style = LumenType.Callout)
             }
             GlassDialogButton(
                 onClick = {
@@ -488,7 +487,7 @@ private fun PersonDetailSheet(
                 role = GlassDialogButtonRole.Destructive,
                 modifier = Modifier.weight(1f),
             ) {
-                Text(text = stringResource(R.string.person_memory_remove_card), style = MiuixTheme.textStyles.button)
+                Text(text = stringResource(R.string.person_memory_remove_card), style = LumenType.Callout)
             }
         }
     }
@@ -522,7 +521,7 @@ private fun PersonDetailBody(
     onAction: (CompanionPersonMemoryAction) -> Unit,
     contentPadding: PaddingValues,
 ) {
-    val colors = MiuixTheme.colorScheme
+    val colors = Lumen.colors
     val displayName = card.displayTitle.ifBlank { stringResource(R.string.memory_person_unknown_name) }
     val facts = remember(card, state.facts) { factsForPerson(card, state.facts) }
     Column(
@@ -540,37 +539,37 @@ private fun PersonDetailBody(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .background(colors.primary.copy(alpha = 0.12f), CircleShape),
+                    .background(Lumen.identity.soft, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = initials(card),
-                    style = MiuixTheme.textStyles.title3,
-                    color = colors.primary,
+                    style = LumenType.Title2,
+                    color = Lumen.identityContent,
                 )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = displayName,
-                    style = MiuixTheme.textStyles.title3,
+                    style = LumenType.Title2,
                     fontWeight = FontWeight.Medium,
-                    color = colors.onSurface,
+                    color = colors.label1,
                 )
                 Text(
                     text = listOf(card.userId, card.relationLabel)
                         .filter { it.isNotBlank() }
                         .joinToString(" · "),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = colors.label2,
                 )
             }
         }
 
         Text(
             text = stringResource(R.string.memory_person_weight),
-            style = MiuixTheme.textStyles.footnote2,
-            color = colors.primary,
+            style = LumenType.Footnote,
+            color = Lumen.identityContent,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Slider(
@@ -582,15 +581,15 @@ private fun PersonDetailBody(
             )
             Text(
                 text = "${state.draftWeight} · ${bandLabel(bandOf(state.draftWeight))}",
-                style = MiuixTheme.textStyles.footnote1,
-                color = colors.onSurface,
+                style = LumenType.Footnote,
+                color = colors.label1,
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
         Text(
             text = stringResource(R.string.person_memory_weight_hint),
-            style = MiuixTheme.textStyles.footnote2,
-            color = colors.onSurfaceVariantSummary,
+            style = LumenType.Footnote,
+            color = colors.label2,
         )
 
         EditableField(
@@ -631,23 +630,23 @@ private fun PersonDetailBody(
 
         Text(
             text = stringResource(R.string.person_memory_memories_count, facts.size),
-            style = MiuixTheme.textStyles.body2,
+            style = LumenType.Callout,
             fontWeight = FontWeight.Medium,
-            color = colors.onSurface,
+            color = colors.label1,
             modifier = Modifier.padding(top = 4.dp),
         )
         if (!card.isLocal) {
             Text(
                 text = stringResource(R.string.person_memory_count_approx),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = colors.label2,
             )
         }
         if (facts.isEmpty()) {
             Text(
                 text = stringResource(R.string.person_memory_empty_facts),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = colors.label2,
             )
         } else {
             facts.take(MAX_DRAWER_FACTS).forEach { fact ->
@@ -658,8 +657,8 @@ private fun PersonDetailBody(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = fact.text,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = colors.onSurfaceVariantSummary,
+                            style = LumenType.Footnote,
+                            color = colors.label2,
                         )
                         val meta = buildList {
                             if (fact.pinned) add(stringResource(R.string.person_memory_pinned))
@@ -668,8 +667,8 @@ private fun PersonDetailBody(
                         if (meta.isNotBlank()) {
                             Text(
                                 text = meta,
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = colors.primary,
+                                style = LumenType.Footnote,
+                                color = Lumen.identityContent,
                             )
                         }
                     }
@@ -685,8 +684,8 @@ private fun PersonDetailBody(
             }
             Text(
                 text = stringResource(R.string.person_memory_forget_hint),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = colors.label2,
             )
         }
 
@@ -706,8 +705,8 @@ private fun PersonDetailBody(
             }
             Text(
                 text = stringResource(R.string.person_memory_remove_card_hint),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = colors.label2,
             )
         }
     }
@@ -715,28 +714,14 @@ private fun PersonDetailBody(
 
 @Composable
 private fun EditableField(label: String, value: String, onChange: (String) -> Unit) {
-    val colors = MiuixTheme.colorScheme
-    Column {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote2,
-            color = colors.primary,
-        )
-        BasicTextField(
-            state = rememberDraftTextFieldState(value, onChange),
-            textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
-            cursorBrush = SolidColor(colors.primary),
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    glassOverlayFieldBackgroundColor(),
-                    androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                )
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-        )
-    }
-}
+    LumenTextField(
+        value = value,
+        onValueChange = onChange,
+        placeholder = label,
+        modifier = Modifier.fillMaxWidth(),
+    )
 
+}
 private fun factsForPerson(card: PersonCardUi, facts: List<PersonFactUi>): List<PersonFactUi> {
     if (card.isLocal) return facts
     val tokens = listOf(card.displayName, card.addressName).filter { it.length >= 2 }

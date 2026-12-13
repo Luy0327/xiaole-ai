@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,7 @@ import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.ui.components.StatusIndicator
 import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.components.destructiveActionColors
 import ai.xiaole.app.ui.design.LumenSegmented
 import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.design.LumenSwitch
@@ -96,8 +98,8 @@ internal fun AuxiliaryPane(
         is AuxiliaryContent.Sources -> 3
         null -> selectedTab
     }
-    if (autoTab != selectedTab && content != null) {
-        selectedTab = autoTab
+    LaunchedEffect(content) {
+        if (content != null) selectedTab = autoTab
     }
 
     Box(
@@ -348,7 +350,7 @@ private fun TaskDetailPanel(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = if (isRunning) {
-                        ButtonDefaults.textButtonColors(textColor = Lumen.colors.status.error)
+                        destructiveActionColors()
                     } else {
                         ButtonDefaults.textButtonColorsPrimary()
                     },

@@ -1,0 +1,29 @@
+// Scope overrides to this Gradle invocation. Leave the project's version constraints intact.
+gradle.beforeProject { project ->
+    ['com.android.application', 'com.android.library'].each { plugin ->
+        project.pluginManager.withPlugin(plugin) {
+            project.androidComponents.finalizeDsl { android ->
+                def version = android.ndkVersion
+                if (android.externalNativeBuild.cmake.path || android.externalNativeBuild.ndkBuild.path) {
+                    def sdk = new File(System.getenv('ANDROID_HOME'))
+                    def ndk = new File(sdk, "ndk/${version}")
+                    if (!version || !new File(ndk, 'source.properties').isFile()) {
+                        throw new GradleException("NDK_VERSION_UNAVAILABLE ${version}")
+                    }
+                    if (android.ndkPath && project.file(android.ndkPath).canonicalFile != ndk.canonicalFile) {
+                        throw new GradleException('CONFLICTING_NDK_PATH')
+                    }
+                    android.ndkPath = ndk.absolutePath
+                    def cmake = android.externalNativeBuild.cmake
+                    if (cmake.path) {
+                        def installed = project.providers.exec { commandLine 'cmake', '--version' }.standardOutput.asText.get().readLines().first().tokenize().last()
+                        if (cmake.version && cmake.version != installed) {
+                            throw new GradleException("CMAKE_VERSION_UNAVAILABLE ${cmake.version} (installed ${installed})")
+                        }
+                        cmake.version = installed
+                    }
+                }
+            }
+        }
+    }
+}

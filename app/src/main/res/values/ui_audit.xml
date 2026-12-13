@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="ui_hold_to_confirm">Hold to confirm</string>
+    <string name="ui_expand_navigation">Expand navigation</string>
+    <string name="ui_collapse_navigation">Collapse navigation</string>
+    <string name="ui_show_all_items">Show all %1$d items</string>
+    <string name="ui_show_fewer_items">Show fewer</string>
+</resources>

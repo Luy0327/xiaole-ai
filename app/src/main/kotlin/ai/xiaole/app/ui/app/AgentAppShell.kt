@@ -3,6 +3,10 @@ package ai.xiaole.app.ui.app
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,12 +39,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.focusProperties
 import ai.xiaole.app.R
 import ai.xiaole.app.data.model.TtsProvider
 import ai.xiaole.app.data.repository.SpeechSettingsRepository
@@ -144,6 +156,7 @@ internal fun AgentAppShell(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val windowSizeClass = rememberWindowSizeClass()
+    val availableWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
 
     // 辅助栏内容状态（P7 §13 宽屏规范）
     // 默认显示工作过程面板（Process），用户可通过Tab切换
@@ -212,10 +225,10 @@ internal fun AgentAppShell(
                         onSearchChange = onSearchConversations,
                         onNewConversation = onNewConversation,
                         onConversationSelected = onSelectConversation,
-                        onConversationTogglePin = onConversationTogglePin,
-                        onConversationRename = onConversationRename,
-                        onConversationExport = onConversationExport,
-                        onConversationDelete = onConversationDelete,
+                         onConversationTogglePin = onConversationTogglePin,
+                         onConversationRename = onConversationRename,
+                         onConversationExport = onConversationExport,
+                         onConversationDelete = onConversationDelete,
                         onOpenSettings = onOpenSettings,
                         onOpenModelProviders = onOpenModelProviders,
                         onOpenCapabilities = onOpenCapabilities,
@@ -232,11 +245,14 @@ internal fun AgentAppShell(
                     }
                 }
                 WindowSizeClass.Medium -> {
-                    // 600-839dp：双栏，会话面板常驻 320dp（可折叠为 76dp）+ 内容
+                    // Keep chat usable; a narrow rail can open full navigation as a modal panel.
                     val panelListState = rememberLazyListState()
                     var paneCollapsed by rememberSaveable { mutableStateOf(false) }
+                    var showFullNavigation by rememberSaveable { mutableStateOf(false) }
+                    val canExpandPane = availableWidth >= AdaptiveLayoutMetrics.ConversationPaneWidth + AdaptiveLayoutMetrics.ChatContentMinWidth
+                    val compactPane = paneCollapsed || !canExpandPane
                     val paneWidth by animateDpAsState(
-                        targetValue = if (paneCollapsed) {
+                        targetValue = if (compactPane) {
                             AdaptiveLayoutMetrics.ConversationPaneCollapsedWidth
                         } else {
                             AdaptiveLayoutMetrics.ConversationPaneWidth
@@ -244,43 +260,43 @@ internal fun AgentAppShell(
                         animationSpec = spring(dampingRatio = 1f, stiffness = 146f),
                         label = "conversationPaneWidth",
                     )
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        Box {
-                            ConversationPanePanel(
-                                state = conversationPaneState,
-                                width = paneWidth,
-                                listState = panelListState,
-                                isRevealed = true, // 常驻模式，面板始终显示
+                    val navigationPanel: @Composable (Dp, Boolean, () -> Unit, () -> Unit) -> Unit = { width, compact, expand, collapse ->
+                        ConversationPanePanel(
+                                 state = conversationPaneState,
+                                 width = width,
+                                 listState = panelListState,
+                                 isRevealed = true,
+                                 compact = compact,
+                                 onExpand = expand,
+                                 onCollapse = collapse,
                             activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
                             hasPermissionAttention = hasPermissionAttention,
                             onSearchChange = onSearchConversations,
-                            onNewConversation = onNewConversation,
-                            onConversationSelected = onSelectConversation,
-                            onConversationTogglePin = onConversationTogglePin,
-                            onConversationRename = onConversationRename,
-                            onConversationExport = onConversationExport,
-                            onConversationDelete = onConversationDelete,
-                            onOpenSettings = onOpenSettings,
-                            onOpenModelProviders = onOpenModelProviders,
-                            onOpenCapabilities = onOpenCapabilities,
-                            onOpenSkills = onOpenSkills,
-                            onOpenTaskInbox = onOpenTaskInbox,
+                             onNewConversation = { showFullNavigation = false; onNewConversation() },
+                              onConversationSelected = { showFullNavigation = false; onSelectConversation(it) },
+                             onConversationTogglePin = onConversationTogglePin,
+                             onConversationRename = { showFullNavigation = false; onConversationRename(it) },
+                             onConversationExport = { showFullNavigation = false; onConversationExport(it) },
+                             onConversationDelete = { showFullNavigation = false; onConversationDelete(it) },
+                             onOpenSettings = { showFullNavigation = false; onOpenSettings() },
+                             onOpenModelProviders = { showFullNavigation = false; onOpenModelProviders() },
+                             onOpenCapabilities = { showFullNavigation = false; onOpenCapabilities() },
+                             onOpenSkills = { showFullNavigation = false; onOpenSkills() },
+                             onOpenTaskInbox = { showFullNavigation = false; onOpenTaskInbox() },
                             taskAttentionCount = taskAttentionCount,
-                            onOpenCharacters = onOpenCharacters,
-                            onOpenPermissions = onOpenPermissions,
-                            onOpenCompanion = onOpenCompanion,
-                        )
-                        // §13 折叠手柄：贴面板右缘，点击在 320dp ↔ 76dp 之间切换
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .width(6.dp)
-                                .fillMaxHeight()
-                                .pointerInput(paneCollapsed) {
-                                    detectTapGestures { paneCollapsed = !paneCollapsed }
-                                },
-                        )
-                        }
+                             onOpenCharacters = { showFullNavigation = false; onOpenCharacters() },
+                             onOpenPermissions = { showFullNavigation = false; onOpenPermissions() },
+                             onOpenCompanion = { showFullNavigation = false; onOpenCompanion() },
+                         )
+                    }
+                    Row(modifier = Modifier.fillMaxSize().focusProperties {
+                        onEnter = { if (showFullNavigation) cancelFocusChange() }
+                    }.focusGroup().then(
+                        if (showFullNavigation) Modifier.clearAndSetSemantics {} else Modifier,
+                    )) {
+                        navigationPanel(paneWidth, compactPane,
+                            { if (canExpandPane) paneCollapsed = false else showFullNavigation = true },
+                            { paneCollapsed = true })
                         Box(
                             modifier = Modifier.weight(1f).fillMaxSize(),
                             contentAlignment = Alignment.Center,
@@ -294,9 +310,25 @@ internal fun AgentAppShell(
                             }
                         }
                     }
+                    if (showFullNavigation) {
+                        val focusManager = LocalFocusManager.current
+                        val keyboard = LocalSoftwareKeyboardController.current
+                        LaunchedEffect(Unit) { focusManager.clearFocus(); keyboard?.hide() }
+                        BackHandler(enabled = isCurrentRoute) { showFullNavigation = false }
+                        // Keep navigation, its menus and root confirmations in one window.
+                        TopLayer {
+                            Box(Modifier.fillMaxSize()) {
+                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
+                                    .clickable(interactionSource = null, indication = null,
+                                        onClickLabel = stringResource(R.string.action_close)) { showFullNavigation = false })
+                                navigationPanel(AdaptiveLayoutMetrics.ConversationPaneWidth, false,
+                                    {}, { showFullNavigation = false })
+                            }
+                        }
+                    }
                 }
                 WindowSizeClass.Expanded -> {
-                    // ≥ 840dp：三栏，会话面板 + 聊天 + 右侧辅助栏 360dp
+                    // At least 1040dp: navigation + usable chat + auxiliary pane.
                     val panelListState = rememberLazyListState()
                     Row(modifier = Modifier.fillMaxSize()) {
                         ConversationPanePanel(

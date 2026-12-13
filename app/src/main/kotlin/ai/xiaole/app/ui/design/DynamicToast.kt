@@ -29,10 +29,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,9 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.xiaole.app.ui.app.LocalUi2ColorTokens
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -116,11 +114,11 @@ internal fun BoxScope.DynamicToastHost() {
     val progress = remember { Animatable(1f) }
     val dismissSignal = remember { Channel<Boolean>(Channel.CONFLATED) }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(Unit) {
         // 只在前台 Activity 消费：主界面与浏览器同时存在时，提示出现在用户正在看的窗口；
         // 后台期间的提示排队，回到前台再显示。
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        val collector = scope.launch {
             LumenToast.requests.collect { request ->
                 // 清掉上一条残留的关闭信号（如上滑与计时同时触发）。
                 dismissSignal.tryReceive()
@@ -149,6 +147,7 @@ internal fun BoxScope.DynamicToastHost() {
                 delay(220)
             }
         }
+        onPauseOrDispose { collector.cancel() }
     }
 
     val level = LocalMotionLevel.current

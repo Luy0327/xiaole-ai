@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070911" />
+    <title>AGI · Motion Study</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, "SF Pro Display", "Noto Sans SC", system-ui, sans-serif;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        --ink: #f4f6ff;
+        --muted: rgba(218, 224, 255, 0.46);
+        --cyan: #90edff;
+        --blue: #6085ff;
+        --violet: #bd8aff;
+        --glass: rgba(255, 255, 255, 0.055);
+        --line: rgba(229, 235, 255, 0.11);
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body { width: 100%; min-width: 320px; height: 100%; margin: 0; }
+
+      body {
+        overflow: hidden;
+        color: var(--ink);
+        background:
+          radial-gradient(ellipse at 50% 43%, rgba(47, 68, 145, 0.24), transparent 34%),
+          radial-gradient(ellipse at 50% 105%, rgba(62, 44, 112, 0.2), transparent 43%),
+          #070911;
+      }
+
+      button { color: inherit; font: inherit; }
+
+      .stage {
+        --pointer-x: 0;
+        --pointer-y: 0;
+        position: relative;
+        display: grid;
+        width: 100%;
+        height: 100%;
+        place-items: center;
+        overflow: hidden;
+        isolation: isolate;
+      }
+
+      .stage::before,
+      .stage::after {
+        position: absolute;
+        z-index: -1;
+        width: 46rem;
+        height: 46rem;
+        border-radius: 50%;
+        content: "";
+        pointer-events: none;
+        filter: blur(2px);
+      }
+
+      .stage::before {
+        top: 50%;
+        left: 50%;
+        background: conic-gradient(from 20deg, transparent 0 17%, rgba(74, 117, 255, 0.11) 22%, transparent 31% 60%, rgba(191, 128, 255, 0.09) 69%, transparent 82%);
+        opacity: 0.75;
+        transform: translate(calc(-50% + var(--pointer-x) * 12px), calc(-50% + var(--pointer-y) * 12px));
+        animation: backdrop-turn 54s linear infinite;
+      }
+
+      .stage::after {
+        top: 52%;
+        left: 50%;
+        background: radial-gradient(circle, rgba(85, 119, 255, 0.13), transparent 67%);
+        transform: translate(-50%, -50%) scale(1.2);
+        animation: backdrop-breathe 9s ease-in-out infinite alternate;
+      }
+
+      .grain {
+        position: absolute;
+        z-index: 3;
+        inset: 0;
+        opacity: 0.12;
+        pointer-events: none;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E");
+        mix-blend-mode: soft-light;
+      }
+
+      .phone {
+        position: relative;
+        width: min(402px, 100vw);
+        height: min(868px, 100dvh);
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid transparent;
+        border-radius: 0;
+        background: #090b14;
+        box-shadow: 0 44px 140px rgba(0, 0, 0, 0.45);
+        animation: frame-arrive 950ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+
+      .screen {
+        position: relative;
+        display: flex;
+        width: 100%;
+        height: 100%;
+        flex-direction: column;
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse at 49% 46%, rgba(57, 77, 153, 0.13), transparent 38%),
+          radial-gradient(ellipse at 50% 92%, rgba(97, 63, 146, 0.1), transparent 40%),
+          linear-gradient(160deg, #0a0d17 0%, #080a12 48%, #090a13 100%);
+      }
+
+      .screen::before {
+        position: absolute;
+        inset: 0;
+        content: "";
+        pointer-events: none;
+        background-image: radial-gradient(rgba(223, 230, 255, 0.3) 0.65px, transparent 0.8px);
+        background-position: 12px 20px;
+        background-size: 27px 27px;
+        mask-image: linear-gradient(to bottom, transparent 8%, #000 27%, #000 72%, transparent 97%);
+        opacity: 0.15;
+      }
+
+      .system-bar {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        min-height: 58px;
+        align-items: center;
+        justify-content: space-between;
+        padding: max(14px, env(safe-area-inset-top)) 24px 8px;
+        color: rgba(246, 248, 255, 0.86);
+        font-size: 11px;
+        letter-spacing: 0.02em;
+      }
+
+      .system-time { font-weight: 650; }
+
+      .system-glyphs { display: flex; align-items: center; gap: 6px; opacity: 0.84; }
+      .signal { display: flex; height: 12px; align-items: end; gap: 2px; }
+      .signal i { display: block; width: 2px; border-radius: 2px; background: currentColor; }
+      .signal i:nth-child(1) { height: 4px; }
+      .signal i:nth-child(2) { height: 6px; }
+      .signal i:nth-child(3) { height: 9px; }
+      .signal i:nth-child(4) { height: 11px; }
+      .wifi { width: 13px; height: 11px; border: 1.4px solid transparent; border-top-color: currentColor; border-radius: 50%; transform: scaleX(1.08); }
+      .battery { position: relative; width: 19px; height: 9px; border: 1px solid currentColor; border-radius: 3px; }
+      .battery::before { position: absolute; inset: 1.5px 3px 1.5px 1.5px; border-radius: 1px; background: currentColor; content: ""; }
+      .battery::after { position: absolute; top: 2px; right: -3px; width: 2px; height: 3px; border-radius: 0 2px 2px 0; background: currentColor; content: ""; }
+
+      .topbar {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 23px 0;
+        animation: rise-in 780ms 120ms cubic-bezier(0.18, 0.8, 0.2, 1) both;
+      }
+
+      .brand { display: flex; align-items: center; gap: 10px; }
+
+      .brand-mark {
+        position: relative;
+        display: grid;
+        width: 33px;
+        height: 33px;
+        place-items: center;
+        overflow: hidden;
+        border: 1px solid rgba(210, 225, 255, 0.2);
+        border-radius: 12px;
+        background: linear-gradient(140deg, rgba(126, 160, 255, 0.2), rgba(214, 161, 255, 0.09));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 20px rgba(99, 121, 255, 0.15);
+      }
+
+      .brand-mark::before {
+        width: 13px;
+        height: 13px;
+        border: 1.5px solid rgba(229, 242, 255, 0.95);
+        border-radius: 5px 8px 5px 8px;
+        box-shadow: 0 0 12px rgba(126, 220, 255, 0.75);
+        content: "";
+        transform: rotate(45deg);
+      }
+
+      .brand-name { font-size: 13px; font-weight: 660; letter-spacing: 0.19em; }
+      .brand-dot { display: inline-block; width: 4px; height: 4px; margin-left: 3px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); vertical-align: 2px; }
+
+      .top-action {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        place-items: center;
+        border: 1px solid rgba(231, 237, 255, 0.1);
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.035);
+        color: rgba(231, 237, 255, 0.72);
+        transition: background 220ms ease, border-color 220ms ease, transform 220ms ease;
+      }
+
+      .top-action:hover { border-color: rgba(179, 199, 255, 0.28); background: rgba(255, 255, 255, 0.08); transform: rotate(8deg); }
+      .top-action svg { width: 17px; height: 17px; }
+
+      .visual-field {
+        position: relative;
+        display: grid;
+        min-height: 0;
+        flex: 1;
+        place-items: center;
+        margin: 4px 0 0;
+        perspective: 900px;
+      }
+
+      .visual-field::before {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 285px;
+        height: 285px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(85, 132, 255, 0.18), rgba(146, 96, 250, 0.07) 42%, transparent 70%);
+        content: "";
+        filter: blur(15px);
+        transform: translate(calc(-50% + var(--pointer-x) * 8px), calc(-50% + var(--pointer-y) * 8px));
+        animation: halo-pulse 6.5s ease-in-out infinite alternate;
+      }
+
+      .orbit-system {
+        position: relative;
+        width: min(88vw, 356px);
+        aspect-ratio: 1;
+        transform: translate3d(calc(var(--pointer-x) * 4px), calc(var(--pointer-y) * 4px), 0);
+        transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      .orbit {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 100%;
+        height: 100%;
+        border: 1px solid transparent;
+        border-radius: 50%;
+        background: conic-gradient(from 0deg, transparent 0 13%, rgba(116, 149, 255, 0.07) 17%, rgba(159, 207, 255, 0.9) 19%, rgba(133, 136, 255, 0.25) 23%, transparent 28% 58%, rgba(190, 148, 255, 0.12) 62%, rgba(190, 148, 255, 0.7) 64%, transparent 68% 100%);
+        mask: radial-gradient(circle, transparent 68.7%, #000 69%, #000 69.35%, transparent 69.7%);
+        transform: translate(-50%, -50%);
+        animation: orbit-spin 26s linear infinite;
+      }
+
+      .orbit--inner {
+        width: 81%;
+        height: 81%;
+        background: conic-gradient(from 110deg, transparent 0 21%, rgba(88, 232, 255, 0.66) 24%, rgba(105, 128, 255, 0.14) 27%, transparent 33% 67%, rgba(186, 130, 255, 0.7) 72%, transparent 77% 100%);
+        mask: radial-gradient(circle, transparent 66%, #000 66.4%, #000 66.8%, transparent 67.2%);
+        animation-duration: 19s;
+        animation-direction: reverse;
+      }
+
+      .orbit--tilt {
+        width: 96%;
+        height: 56%;
+        border: 1px solid rgba(172, 192, 255, 0.105);
+        background: linear-gradient(90deg, transparent, rgba(149, 178, 255, 0.2), transparent 68%);
+        mask: none;
+        transform: translate(-50%, -50%) rotate(-28deg);
+        animation: tilt-drift 16s ease-in-out infinite alternate;
+      }
+
+      .orbit-core {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        display: grid;
+        width: 188px;
+        aspect-ratio: 1;
+        place-items: center;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        animation: core-float 7s ease-in-out infinite;
+      }
+
+      .core-aura {
+        position: absolute;
+        inset: -19px;
+        border-radius: 50%;
+        background: conic-gradient(from 20deg, transparent, rgba(98, 158, 255, 0.24), transparent 32%, rgba(204, 141, 255, 0.21), transparent 70%);
+        filter: blur(19px);
+        opacity: 0.8;
+        animation: orbit-spin 18s linear infinite;
+      }
+
+      .core-shell {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        border: 1px solid rgba(211, 229, 255, 0.4);
+        border-radius: 50%;
+        background:
+          radial-gradient(ellipse at 36% 25%, rgba(242, 253, 255, 0.95) 0%, rgba(179, 228, 255, 0.73) 7%, transparent 23%),
+          radial-gradient(ellipse at 69% 36%, rgba(165, 157, 255, 0.94) 0%, rgba(145, 143, 255, 0.6) 13%, transparent 36%),
+          radial-gradient(ellipse at 35% 75%, rgba(69, 156, 255, 0.9), transparent 43%),
+          radial-gradient(ellipse at 70% 80%, rgba(198, 111, 255, 0.85), transparent 43%),
+          radial-gradient(ellipse at 50% 49%, #324bba 0%, #18285c 48%, #101628 75%);
+        box-shadow:
+          inset -16px -22px 45px rgba(6, 9, 24, 0.68),
+          inset 8px 8px 29px rgba(217, 240, 255, 0.2),
+          0 0 32px rgba(80, 153, 255, 0.48),
+          0 0 86px rgba(125, 94, 255, 0.26);
+        animation: core-glow 5.5s ease-in-out infinite alternate;
+      }
+
+      .core-shell::before {
+        position: absolute;
+        inset: 7%;
+        border: 1px solid rgba(223, 242, 255, 0.28);
+        border-radius: 47% 53% 56% 44% / 43% 46% 54% 57%;
+        content: "";
+        filter: blur(0.2px);
+        transform: rotate(-25deg) scale(0.88);
+        animation: inner-morph 8s ease-in-out infinite alternate;
+      }
+
+      .core-shell::after {
+        position: absolute;
+        top: 11%;
+        left: 14%;
+        width: 48%;
+        height: 22%;
+        border-radius: 50%;
+        background: rgba(228, 251, 255, 0.54);
+        content: "";
+        filter: blur(12px);
+        transform: rotate(-32deg);
+      }
+
+      .core-filament {
+        position: absolute;
+        inset: 20% 7%;
+        border: 1px solid rgba(163, 217, 255, 0.38);
+        border-radius: 50%;
+        box-shadow: 0 0 12px rgba(108, 216, 255, 0.3), inset 0 0 12px rgba(129, 193, 255, 0.12);
+        transform: rotate(37deg) scaleY(0.72);
+        animation: filament-turn 13s linear infinite;
+      }
+
+      .core-filament--two {
+        inset: 11% 19%;
+        border-color: rgba(223, 169, 255, 0.35);
+        transform: rotate(-42deg) scaleY(0.72);
+        animation-direction: reverse;
+        animation-duration: 17s;
+      }
+
+      .core-point {
+        position: absolute;
+        top: 48%;
+        left: 51%;
+        width: 8px;
+        height: 8px;
+        border: 1px solid rgba(245, 254, 255, 0.95);
+        border-radius: 50%;
+        background: #c9f7ff;
+        box-shadow: 0 0 10px 3px rgba(117, 224, 255, 0.9), 0 0 28px 8px rgba(114, 147, 255, 0.55);
+        transform: translate(-50%, -50%);
+        animation: point-beat 2.7s ease-in-out infinite;
+      }
+
+      .satellite {
+        position: absolute;
+        z-index: 1;
+        display: grid;
+        width: 35px;
+        height: 35px;
+        place-items: center;
+        border: 1px solid rgba(216, 231, 255, 0.25);
+        border-radius: 50%;
+        background: linear-gradient(145deg, rgba(215, 234, 255, 0.13), rgba(74, 82, 146, 0.12));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.19), 0 0 19px rgba(116, 158, 255, 0.2);
+        backdrop-filter: blur(12px);
+        animation: satellite-drift 6s ease-in-out infinite;
+      }
+
+      .satellite::before { width: 5px; height: 5px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 9px 2px rgba(112, 224, 255, 0.75); content: ""; }
+      .satellite--one { top: 19%; left: 17%; animation-delay: -2s; }
+      .satellite--two { top: 68%; right: 14%; animation-delay: -4.5s; }
+      .satellite--three { right: 12%; bottom: 22%; width: 23px; height: 23px; animation-delay: -1s; }
+      .satellite--three::before { width: 4px; height: 4px; background: #d5a7ff; box-shadow: 0 0 9px 2px rgba(203, 144, 255, 0.7); }
+
+      .spark {
+        position: absolute;
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: rgba(221, 240, 255, 0.9);
+        box-shadow: 0 0 9px 2px rgba(120, 194, 255, 0.65);
+        animation: twinkle 3.2s ease-in-out infinite;
+      }
+
+      .spark--one { top: 24%; right: 22%; animation-delay: -1.5s; }
+      .spark--two { bottom: 18%; left: 23%; width: 2px; height: 2px; animation-delay: -0.4s; }
+      .spark--three { top: 35%; left: 10%; width: 2px; height: 2px; animation-delay: -2.1s; }
+
+      .under-core {
+        position: absolute;
+        bottom: 17%;
+        left: 50%;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        transform: translateX(-50%);
+      }
+
+      .under-core i {
+        display: block;
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: rgba(203, 222, 255, 0.5);
+        box-shadow: 0 0 8px rgba(124, 187, 255, 0.55);
+        animation: dot-wave 1.9s ease-in-out infinite;
+      }
+
+      .under-core i:nth-child(2) { animation-delay: 140ms; }
+      .under-core i:nth-child(3) { animation-delay: 280ms; }
+      .under-core i:nth-child(4) { animation-delay: 420ms; }
+      .under-core i:nth-child(5) { animation-delay: 560ms; }
+
+      .lower-ui {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding: 0 22px max(18px, env(safe-area-inset-bottom));
+        animation: rise-in 850ms 360ms cubic-bezier(0.18, 0.8, 0.2, 1) both;
+      }
+
+      .glyph-row { display: flex; justify-content: center; gap: 14px; }
+
+      .glyph-button {
+        position: relative;
+        display: grid;
+        width: 49px;
+        height: 49px;
+        place-items: center;
+        border: 1px solid rgba(220, 229, 255, 0.1);
+        border-radius: 17px;
+        background: linear-gradient(150deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+        color: rgba(224, 231, 255, 0.69);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 26px rgba(0, 0, 0, 0.18);
+        backdrop-filter: blur(18px);
+        transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 240ms ease, color 240ms ease;
+      }
+
+      .glyph-button:hover { transform: translateY(-4px); border-color: rgba(179, 201, 255, 0.28); color: #fff; }
+      .glyph-button svg { width: 18px; height: 18px; }
+
+      .composer {
+        display: flex;
+        height: 59px;
+        align-items: center;
+        gap: 12px;
+        padding: 0 10px 0 15px;
+        border: 1px solid rgba(224, 233, 255, 0.14);
+        border-radius: 22px;
+        background: linear-gradient(115deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.035));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 34px rgba(1, 3, 11, 0.32), 0 0 30px rgba(102, 130, 255, 0.06);
+        backdrop-filter: blur(24px);
+      }
+
+      .composer-leading, .composer-trailing {
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 0;
+        background: transparent;
+        color: rgba(223, 231, 255, 0.75);
+      }
+
+      .composer-leading { width: 27px; height: 27px; }
+      .composer-leading svg { width: 19px; height: 19px; }
+      .composer-space { min-width: 0; flex: 1; }
+      .composer-trailing { width: 38px; height: 38px; border: 1px solid rgba(202, 220, 255, 0.2); border-radius: 14px; background: linear-gradient(145deg, rgba(119, 151, 255, 0.34), rgba(175, 123, 255, 0.3)); color: #f4f7ff; box-shadow: 0 0 19px rgba(108, 126, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+      .composer-trailing svg { width: 18px; height: 18px; }
+
+      .nav-row {
+        display: flex;
+        height: 34px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 25px 2px;
+      }
+
+      .nav-item { display: grid; width: 35px; height: 30px; place-items: center; color: rgba(217, 225, 255, 0.37); }
+      .nav-item svg { width: 19px; height: 19px; }
+      .nav-item--active { color: rgba(192, 211, 255, 0.95); }
+      .nav-item--active::after { position: absolute; bottom: 12px; width: 3px; height: 3px; border-radius: 50%; background: #a6dfff; box-shadow: 0 0 9px 2px rgba(110, 206, 255, 0.65); content: ""; }
+
+      .home-indicator {
+        position: absolute;
+        bottom: max(6px, env(safe-area-inset-bottom));
+        left: 50%;
+        z-index: 3;
+        width: 106px;
+        height: 4px;
+        border-radius: 4px;
+        background: rgba(244, 247, 255, 0.76);
+        transform: translateX(-50%);
+      }
+
+      @keyframes backdrop-turn { to { transform: translate(-50%, -50%) rotate(360deg); } }
+      @keyframes backdrop-breathe { from { opacity: 0.45; transform: translate(-50%, -50%) scale(0.9); } to { opacity: 0.85; transform: translate(-50%, -50%) scale(1.2); } }
+      @keyframes frame-arrive { from { transform: translateY(18px) scale(0.985); } to { transform: translateY(0) scale(1); } }
+      @keyframes rise-in { from { transform: translateY(16px); } to { transform: translateY(0); } }
+      @keyframes orbit-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+      @keyframes tilt-drift { from { transform: translate(-50%, -50%) rotate(-33deg) scaleY(0.92); } to { transform: translate(-50%, -50%) rotate(-23deg) scaleY(1.06); } }
+      @keyframes core-float { 0%, 100% { transform: translate(-50%, -50%) scale(0.985); } 50% { transform: translate(-50%, calc(-50% - 6px)) scale(1.025); } }
+      @keyframes core-glow { from { filter: saturate(0.92) brightness(0.92); } to { filter: saturate(1.14) brightness(1.12); } }
+      @keyframes inner-morph { from { border-radius: 47% 53% 56% 44% / 43% 46% 54% 57%; transform: rotate(-25deg) scale(0.88); } to { border-radius: 58% 42% 46% 54% / 51% 58% 42% 49%; transform: rotate(28deg) scale(0.94); } }
+      @keyframes filament-turn { to { transform: rotate(397deg) scaleY(0.72); } }
+      @keyframes point-beat { 0%, 100% { opacity: 0.8; transform: translate(-50%, -50%) scale(0.8); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); } }
+      @keyframes satellite-drift { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-9px) scale(1.04); } }
+      @keyframes twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.65); } 50% { opacity: 1; transform: scale(1.3); } }
+      @keyframes halo-pulse { from { opacity: 0.65; transform: translate(-50%, -50%) scale(0.86); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.12); } }
+      @keyframes dot-wave { 0%, 100% { opacity: 0.36; transform: translateY(0) scale(0.85); } 50% { opacity: 1; transform: translateY(-4px) scale(1.25); } }
+
+      @media (min-width: 520px) and (min-height: 720px) {
+        .phone {
+          width: 402px;
+          height: min(868px, calc(100dvh - 48px));
+          padding: 8px;
+          border: 1px solid rgba(229, 234, 255, 0.16);
+          border-radius: 52px;
+          background: linear-gradient(150deg, #242735, #10121b 36%, #282b37 72%, #151721);
+          box-shadow: 0 55px 150px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.035), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+        }
+
+        .screen { border-radius: 44px; }
+        .home-indicator { bottom: 8px; }
+      }
+
+      @media (max-height: 720px) {
+        .visual-field { margin-top: -8px; }
+        .orbit-system { width: min(74vw, 300px); }
+        .orbit-core { width: 154px; }
+        .lower-ui { gap: 12px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+        .glyph-button { width: 43px; height: 43px; border-radius: 15px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage" id="stage">
+      <main class="phone" aria-label="AGI mobile interface visual study">
+        <section class="screen">
+          <div class="grain" aria-hidden="true"></div>
+
+          <div class="system-bar" aria-hidden="true">
+            <span class="system-time">9:41</span>
+            <div class="system-glyphs">
+              <span class="signal"><i></i><i></i><i></i><i></i></span>
+              <span class="wifi"></span>
+              <span class="battery"></span>
+            </div>
+          </div>
+
+          <header class="topbar">
+            <div class="brand" aria-label="AGI">
+              <span class="brand-mark" aria-hidden="true"></span>
+              <span class="brand-name">AGI<span class="brand-dot"></span></span>
+            </div>
+            <button class="top-action" type="button" aria-label="More">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5" cy="12" r="1.25" fill="currentColor"/><circle cx="12" cy="12" r="1.25" fill="currentColor"/><circle cx="19" cy="12" r="1.25" fill="currentColor"/></svg>
+            </button>
+          </header>
+
+          <div class="visual-field" aria-hidden="true">
+            <div class="orbit-system">
+              <div class="orbit orbit--one"></div>
+              <div class="orbit orbit--inner"></div>
+              <div class="orbit orbit--tilt"></div>
+              <span class="satellite satellite--one"></span>
+              <span class="satellite satellite--two"></span>
+              <span class="satellite satellite--three"></span>
+              <span class="spark spark--one"></span>
+              <span class="spark spark--two"></span>
+              <span class="spark spark--three"></span>
+              <div class="orbit-core">
+                <div class="core-aura"></div>
+                <div class="core-shell">
+                  <span class="core-filament"></span>
+                  <span class="core-filament core-filament--two"></span>
+                  <span class="core-point"></span>
+                </div>
+              </div>
+              <div class="under-core"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+          </div>
+
+          <footer class="lower-ui">
+            <nav class="glyph-row" aria-label="Visual controls">
+              <button class="glyph-button" type="button" aria-label="Voice">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><path d="M12 3v11"/><rect x="8.5" y="3" width="7" height="12" rx="3.5"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"/></svg>
+              </button>
+              <button class="glyph-button" type="button" aria-label="Explore">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m15.6 8.4-2.3 5-4.9 2.2 2.2-4.9 5-2.3Z"/></svg>
+              </button>
+              <button class="glyph-button" type="button" aria-label="Library">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5 12 3l7 3.5-7 3.5-7-3.5Z"/><path d="m5 12 7 3.5 7-3.5M5 17.5 12 21l7-3.5"/></svg>
+              </button>
+            </nav>
+
+            <div class="composer" aria-hidden="true">
+              <span class="composer-leading">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>
+              </span>
+              <span class="composer-space"></span>
+              <span class="composer-trailing">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+              </span>
+            </div>
+
+            <div class="nav-row" aria-hidden="true">
+              <span class="nav-item nav-item--active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.3 12 4l8 7.3V20h-6v-5h-4v5H4v-8.7Z"/></svg></span>
+              <span class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0M19 5.5v4m-2-2h4"/></svg></span>
+              <span class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3.2 2"/></svg></span>
+            </div>
+          </footer>
+          <div class="home-indicator" aria-hidden="true"></div>
+        </section>
+      </main>
+      <div class="grain" aria-hidden="true"></div>
+    </div>
+    <script>
+      const stage = document.getElementById("stage");
+      const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      if (!motionPreference.matches) {
+        stage.addEventListener("pointermove", (event) => {
+          const bounds = stage.getBoundingClientRect();
+          const x = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
+          const y = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
+          stage.style.setProperty("--pointer-x", x.toFixed(3));
+          stage.style.setProperty("--pointer-y", y.toFixed(3));
+        });
+        stage.addEventListener("pointerleave", () => {
+          stage.style.setProperty("--pointer-x", "0");
+          stage.style.setProperty("--pointer-y", "0");
+        });
+      }
+    </script>
+  </body>
+</html>

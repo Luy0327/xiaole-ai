@@ -295,6 +295,15 @@ internal class AgentRuntimeRunExecutor(
                         owner = roleplayContext?.characterId?.let(MemoryOwnerKey::character)
                             ?: MemoryOwnerKey.Assistant,
                         writable = roleplayContext == null,
+                        explicitCurrentUserIntent = request.operation == AgentRuntimeWire.OP_CHAT &&
+                            scheduledRunContext == null && originUserPrompt.isNotBlank(),
+                        chatOperation = request.operation == AgentRuntimeWire.OP_CHAT && scheduledRunContext == null,
+                        runId = request.runId,
+                        taskId = uiPayload.taskIdOrFallback(request.runId),
+                        originUserPrompt = originUserPrompt,
+                        remoteReflectEventsEnabled = ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository(appContext)
+                            .isRemoteReflectEventsEnabled(roleplayContext?.characterId?.let(MemoryOwnerKey::character) ?: MemoryOwnerKey.Assistant),
+                        providerLocal = false,
                     )
                 },
                 companionToolsEnabled = true,

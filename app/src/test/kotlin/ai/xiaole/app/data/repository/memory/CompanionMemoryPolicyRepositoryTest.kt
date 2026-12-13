@@ -34,6 +34,19 @@ class CompanionMemoryPolicyRepositoryTest {
     }
 
     @Test
+    fun remoteReflectEventConsentDefaultsOffAndIsOwnerScoped() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val policy = CompanionMemoryPolicyRepository(context)
+        val firstOwner = MemoryOwnerKey.character("reflect-c1")
+        val otherOwner = MemoryOwnerKey.character("reflect-c2")
+
+        assertFalse(policy.isRemoteReflectEventsEnabled(firstOwner))
+        policy.setRemoteReflectEventsEnabled(firstOwner, true)
+        assertTrue(policy.isRemoteReflectEventsEnabled(firstOwner))
+        assertFalse(policy.isRemoteReflectEventsEnabled(otherOwner))
+    }
+
+    @Test
     fun journalRetentionIsShorterThanProjectMetadataRetention() {
         assertEquals(30, CompanionMemoryDomain.JOURNAL.retentionDays)
         assertEquals(365, CompanionMemoryDomain.CREATIVE.retentionDays)

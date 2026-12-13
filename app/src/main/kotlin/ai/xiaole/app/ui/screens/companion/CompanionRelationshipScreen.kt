@@ -13,26 +13,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import ai.xiaole.app.ui.layout.horizontalCutoutPadding
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.PageScaffold
-import ai.xiaole.app.ui.components.rememberDraftTextFieldState
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
+import ai.xiaole.app.ui.design.LumenPageSection
+import ai.xiaole.app.ui.design.LumenTextField
 import ai.xiaole.app.ui.model.CompanionRelationshipAction
 import ai.xiaole.app.ui.model.CompanionRelationshipUiState
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun CompanionRelationshipScreen(
@@ -44,13 +47,17 @@ internal fun CompanionRelationshipScreen(
     PageScaffold(
         title = stringResource(R.string.companion_relationship_title),
         onBack = { onAction(CompanionRelationshipAction.NavigateBack) },
-    ) { innerPadding, _, _ ->
+    ) { innerPadding, scrollBehavior, sidePadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(top = innerPadding.calculateTopPadding())
+                .horizontalCutoutPadding()
+                .imePadding()
+                .navigationBarsPadding()
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = sidePadding + 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ProfileCard(state, onAction)
@@ -60,8 +67,8 @@ internal fun CompanionRelationshipScreen(
             state.notice?.let { notice ->
                 Text(
                     text = notice,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.primary,
+                    style = LumenType.Footnote,
+                    color = Lumen.identityContent,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
             }
@@ -75,19 +82,19 @@ private fun ProfileCard(
     state: CompanionRelationshipUiState,
     onAction: (CompanionRelationshipAction) -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
+    val colors = Lumen.colors
+    LumenPageSection(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = state.ownerLabel.ifBlank { stringResource(R.string.companion_life_default_role) },
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = colors.label1,
             )
             Text(
                 text = stringResource(R.string.companion_relationship_owner),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = colors.label2,
                 modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
             )
             EditableRow(
@@ -134,8 +141,8 @@ private fun ProactiveEntryCard(
     state: CompanionRelationshipUiState,
     onAction: (CompanionRelationshipAction) -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
+    val colors = Lumen.colors
+    LumenPageSection(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -143,9 +150,9 @@ private fun ProactiveEntryCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.companion_proactive_settings),
-                    style = MiuixTheme.textStyles.body1,
+                    style = LumenType.Body1,
                     fontWeight = FontWeight.Medium,
-                    color = colors.onSurface,
+                    color = colors.label1,
                 )
                 Text(
                     text = if (state.proactiveEnabled) {
@@ -159,8 +166,8 @@ private fun ProactiveEntryCard(
                     } else {
                         stringResource(R.string.companion_proactive_off_summary)
                     },
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = colors.label2,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -178,44 +185,39 @@ private fun AnniversaryCard(
     state: CompanionRelationshipUiState,
     onAction: (CompanionRelationshipAction) -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
+    val colors = Lumen.colors
+    LumenPageSection(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.companion_relationship_anniversaries),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = colors.label1,
             )
             state.anniversaries.forEach { anniversary ->
                 Text(
                     text = "• ${anniversary.month.toString().padStart(2, '0')}-" +
                         "${anniversary.day.toString().padStart(2, '0')} ${anniversary.label}",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = colors.label2,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                BasicTextField(
-                    state = rememberDraftTextFieldState(state.draftLabel) {
-                        onAction(CompanionRelationshipAction.AnniversaryLabelChanged(it))
-                    },
-                    textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
-                    modifier = Modifier.weight(1f),
+                LumenTextField(
+                    value = state.draftLabel,
+                    onValueChange = { onAction(CompanionRelationshipAction.AnniversaryLabelChanged(it)) },
+                    placeholder = stringResource(R.string.companion_relationship_anniversaries),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                BasicTextField(
-                    state = rememberDraftTextFieldState(state.draftDate) {
-                        onAction(CompanionRelationshipAction.AnniversaryDateChanged(it))
-                    },
-                    textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
-                    modifier = Modifier.weight(0.4f),
+                LumenTextField(
+                    value = state.draftDate,
+                    onValueChange = { onAction(CompanionRelationshipAction.AnniversaryDateChanged(it)) },
+                    placeholder = stringResource(R.string.companion_relationship_anniversary_hint),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(
                     text = stringResource(R.string.companion_relationship_add),
@@ -225,8 +227,8 @@ private fun AnniversaryCard(
             }
             Text(
                 text = stringResource(R.string.companion_relationship_anniversary_hint),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                style = LumenType.Footnote,
+                color = colors.label2,
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
@@ -236,20 +238,20 @@ private fun AnniversaryCard(
 @Composable
 private fun RelationshipChangesCard(state: CompanionRelationshipUiState) {
     if (state.relationshipChanges.isEmpty()) return
-    val colors = MiuixTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
+    val colors = Lumen.colors
+    LumenPageSection(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.companion_relationship_changes),
-                style = MiuixTheme.textStyles.body1,
+                style = LumenType.Body1,
                 fontWeight = FontWeight.Medium,
-                color = colors.onSurface,
+                color = colors.label1,
             )
             state.relationshipChanges.forEach { change ->
                 Text(
                     text = "• $change",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
+                    style = LumenType.Footnote,
+                    color = colors.label2,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -259,18 +261,10 @@ private fun RelationshipChangesCard(state: CompanionRelationshipUiState) {
 
 @Composable
 private fun EditableRow(label: String, value: String, onChange: (String) -> Unit) {
-    val colors = MiuixTheme.colorScheme
-    Column(modifier = Modifier.padding(top = 8.dp)) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote2,
-            color = colors.primary,
-        )
-        BasicTextField(
-            state = rememberDraftTextFieldState(value, onChange),
-            textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
-            cursorBrush = SolidColor(colors.primary),
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-        )
-    }
+    LumenTextField(
+        value = value,
+        onValueChange = onChange,
+        placeholder = label,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }

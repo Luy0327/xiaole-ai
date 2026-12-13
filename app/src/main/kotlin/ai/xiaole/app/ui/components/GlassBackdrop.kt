@@ -15,6 +15,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Density
 import ai.xiaole.app.ui.app.LocalGlassPageBackdrop
 import ai.xiaole.app.ui.app.LocalGlassSceneBackdrop
+import ai.xiaole.app.ui.design.Lumen
 import top.yukonga.miuix.kmp.basic.TextFieldColors
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
@@ -107,7 +108,7 @@ internal class DemandSceneBackdrop(
 
 @Composable
 internal fun currentGlassOverlayBackdrop(): Backdrop? =
-    LocalGlassSceneBackdrop.current ?: LocalGlassPageBackdrop.current
+    if (Lumen.reduceTransparency) null else LocalGlassSceneBackdrop.current ?: LocalGlassPageBackdrop.current
 
 /**
  * 玻璃弹窗 / 底部抽屉内输入框与嵌套容器的通透底色：直接复用 `GlassTextFieldDefaults`

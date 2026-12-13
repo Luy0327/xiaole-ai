@@ -90,6 +90,16 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
+## 可选端侧语义记忆模型
+
+Xiaole 集成 Google AI Edge LiteRT-LM Android 运行时（Maven 版本 0.20.1），采用 Apache License 2.0。运行时随 APK 分发；其许可证与源代码见 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM)。依赖哈希由 Gradle verification metadata 固定。
+
+EmbeddingGemma 2 Text 270M（LiteRT-LM 格式）是可选用户下载模型，不包含在 APK。用户点选下载后，应用从固定的 Hugging Face revision 获取文件并校验大小与 SHA-256；模型采用 Apache License 2.0，版权与许可见 [模型卡](https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm)。模型文件只保存在应用私有目录，移除模型时同时删除该模型派生的记忆向量缓存。
+
+| 模型文件 | Revision | 大小 | SHA-256 |
+| --- | --- | ---: | --- |
+| embeddinggemma-2-text-270m.litertlm | 9be6e8b90982095dc05c2bd162e4b954ee4dbac7 | 164,626,432 bytes | 2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb |
+
 ## Android Hidden API Bypass
 
 Xiaole 使用 [Android Hidden API Bypass](https://github.com/LSPosed/AndroidHiddenApiBypass) 应用用户选择的预测性返回设置。该库采用 [Apache License 2.0](https://github.com/LSPosed/AndroidHiddenApiBypass/blob/main/LICENSE)。

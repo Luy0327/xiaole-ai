@@ -7,6 +7,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.pow
 
 class LumenFoundationTest {
     @Test
@@ -109,5 +110,41 @@ class LumenFoundationTest {
     fun concentricRadius() {
         assertEquals(14f, LumenRadius.concentric(LumenRadius.L, LumenSpace.X12).value, 0f)
         assertEquals(0f, LumenRadius.concentric(LumenRadius.Xs, LumenSpace.X12).value, 0f)
+    }
+
+    @Test
+    fun scaledAlphaPreservesTokenAlpha() {
+        val token = Color.Black.copy(alpha = 0.04f)
+        assertEquals(0.04f, token.scaledAlpha(1f).alpha, 0.001f)
+        assertEquals(0.02f, token.scaledAlpha(0.5f).alpha, 0.001f)
+    }
+
+    @Test
+    fun interactiveLightAndDarkLayersMeetAaAfterAlphaComposition() {
+        for (colors in listOf(LumenColors.Light, LumenColors.Dark)) {
+            val fill = composite(colors.fill1, colors.canvas)
+            val secondary = composite(colors.label2, fill)
+            assertTrue("${colors.isDark}: primary text contrast", contrast(colors.label1, fill) >= 4.5f)
+            assertTrue("${colors.isDark}: secondary text contrast", contrast(secondary, fill) >= 4.5f)
+        }
+    }
+
+    private fun composite(foreground: Color, background: Color): Color = Color(
+        foreground.red * foreground.alpha + background.red * (1f - foreground.alpha),
+        foreground.green * foreground.alpha + background.green * (1f - foreground.alpha),
+        foreground.blue * foreground.alpha + background.blue * (1f - foreground.alpha),
+        1f,
+    )
+
+    private fun contrast(first: Color, second: Color): Float {
+        fun luminance(color: Color): Float = listOf(color.red, color.green, color.blue)
+            .map { channel ->
+                if (channel <= 0.03928f) channel / 12.92f else ((channel + 0.055f) / 1.055f).pow(2.4f)
+            }
+            .let { values -> 0.2126f * values[0] + 0.7152f * values[1] + 0.0722f * values[2] }
+        val firstLuminance = luminance(first)
+        val secondLuminance = luminance(second)
+        return (maxOf(firstLuminance, secondLuminance) + 0.05f) /
+            (minOf(firstLuminance, secondLuminance) + 0.05f)
     }
 }

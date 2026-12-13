@@ -1,0 +1,24 @@
+<resources>
+    <string name="env_report">建構報告 %1$s · 點按重新整理</string>
+    <string name="env_apk_checked">報告顯示驗簽與對齊通過，點按核對摘要並匯出</string>
+    <string name="env_apk_unchecked">驗簽或對齊未通過檢查，點按核對摘要並匯出</string>
+    <string name="env_artifact_changed">產物已變更，請更新建構報告後再匯出。</string>
+    <string name="env_debian_required">請在 Debian 環境中安裝 Android 建構工具。</string>
+    <string name="env_build_required">請先安裝 Android 建構工具並通過檢查。</string>
+    <string name="env_repair_native">請從原生建構入口一併修復兩個元件。</string>
+    <string name="env_install_info">SDK 36 和 Build-Tools 37。最多下載 %1$s 壓縮檔及額外的 Debian 相依套件，至少預留 %2$s。請閱讀 Android SDK 授權條款後再安裝。安裝時檢查本機工具，Gradle 專案需另行驗證。</string>
+    <string name="env_native">Linux 原生開發依賴</string>
+    <string name="env_native_info">Debian 編譯器、CMake、Ninja 和系統 Python 標頭檔。Android JNI 需另裝 NDK。</string>
+    <string name="env_repair">修復</string>
+    <string name="env_check">檢查元件</string>
+    <string name="env_cancel">取消工作</string>
+    <string name="env_network">檢查軟體源連線</string>
+    <string name="env_space">Android HTTP 與 Linux curl · 可用空間 %1$s</string>
+    <string name="env_zip">匯入 ZIP 專案</string>
+    <string name="env_workspace">切換工作區 · %1$s</string>
+    <string name="env_build">Android 建置工具</string>
+    <string name="env_ndk">Android 原生建置 · NDK r31 測試版 1</string>
+    <string name="env_license">檢視 SDK 授權條款</string>
+    <string name="env_accept">同意並安裝</string>
+    <string name="env_unsupported">目前裝置暫不支援</string>
+</resources>

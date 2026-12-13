@@ -61,8 +61,9 @@ internal class LinuxApkAnalysisInstaller(
     private val context: Context,
     private val distribution: LinuxDistribution,
     private val artifactDownloader: VerifiedArtifactDownloader = VerifiedArtifactDownloader(),
+    private val rootfs: File = LinuxEnvironmentPaths.rootfsDir(context, distribution),
+    private val repair: Boolean = false,
 ) {
-    private val rootfs = LinuxEnvironmentPaths.rootfsDir(context, distribution)
 
     fun isReady(): Boolean = linuxApkAnalysisReady(rootfs)
 
@@ -80,7 +81,7 @@ internal class LinuxApkAnalysisInstaller(
     private suspend fun installLocked(
         onProgress: suspend (ApkAnalysisInstallProgress) -> Unit,
     ): ApkAnalysisInstallResult = withContext(Dispatchers.IO) {
-        if (isReady()) return@withContext ApkAnalysisInstallResult.AlreadyReady
+        if (!repair && isReady()) return@withContext ApkAnalysisInstallResult.AlreadyReady
         onProgress(ApkAnalysisInstallProgress(ApkAnalysisInstallStage.CHECKING))
         if (!LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath) ||
             !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile
@@ -469,7 +470,9 @@ internal class LinuxApkAnalysisInstaller(
             #!/bin/sh
             case "${'$'}{1:-}" in
               b|build)
-                echo "APKTOOL_BUILD_UNAVAILABLE: Xiaole APK 分析档案暂不包含 ARM64 AAPT2，仅支持解码与检查。" >&2
+                cli=/opt/xiaole/android/current/xiaole-android.py
+                if [ -x "${'$'}cli" ]; then exec "${'$'}cli" apktool "${'$'}@"; fi
+                echo "APKTOOL_BUILD_UNAVAILABLE: Debian android_build required" >&2
                 exit 64
                 ;;
             esac

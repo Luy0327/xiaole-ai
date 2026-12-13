@@ -455,7 +455,7 @@ internal fun DshPluginMarketScreen(
                     marketError != null && market == null -> Text(
                         text = marketError.orEmpty(),
                         style = LumenType.Footnote,
-                        color = Lumen.colors.status.error,
+                        color = Lumen.colors.statusContent.error,
                     )
                     marketItems.isEmpty() -> Text(
                         text = stringResource(R.string.dsh_market_empty),
@@ -472,7 +472,6 @@ internal fun DshPluginMarketScreen(
                                 append(" · ★").append(plugin.stars)
                                 append("\n").append(plugin.description.ifBlank { context.getString(R.string.dsh_market_no_description) })
                             },
-                            enabled = !operationPending,
                             onClick = { marketDetail = plugin },
                             trailing = {
                                 TextButton(

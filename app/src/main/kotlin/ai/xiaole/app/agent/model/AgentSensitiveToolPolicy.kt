@@ -51,6 +51,7 @@ internal object AgentSensitiveToolPolicy {
         "memory_source",
         "memory_remember",
         "memory_forget",
+        "memory_reflect",
         "character_memory_get",
         "character_memory_write",
         "companion_device_context",

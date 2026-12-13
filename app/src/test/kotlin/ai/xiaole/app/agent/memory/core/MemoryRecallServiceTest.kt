@@ -91,6 +91,150 @@ class MemoryRecallServiceTest {
     }
 
     @Test
+    fun installedLocalSemanticSearchCanRecallWithoutLexicalOverlap(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "我很喜欢手冲咖啡")
+        writeFact(sourceIds.getValue("m1"), "用户长期偏好手冲咖啡")
+        val localSearch = object : MemoryLocalEmbeddingSearch {
+            override suspend fun search(
+                owner: MemoryOwnerKey,
+                query: String,
+                atoms: List<MemoryAtom>,
+                limit: Int,
+            ): List<Pair<MemoryAtom, Double>>? {
+                assertEquals(MemoryOwnerKey.Assistant, owner)
+                assertEquals("平时喜欢喝什么", query)
+                return atoms.filter { it.representation == "用户长期偏好手冲咖啡" }
+                    .map { it to 0.9 }
+            }
+        }
+        val recallWithLocalEmbedding = MemoryRecallService(
+            repository = repository,
+            sources = sources,
+            clock = { 1_000_000_000L },
+            localEmbeddingSearch = localSearch,
+        )
+
+        val result = recallWithLocalEmbedding.recall(
+            conversationId = "c1",
+            owner = MemoryOwnerKey.Assistant,
+            query = "平时喜欢喝什么",
+            coreItems = 0,
+            coreChars = 0,
+        )
+
+        assertEquals(listOf("用户长期偏好手冲咖啡"), result.relevant.map { it.text })
+        assertEquals(1, result.trace.vectorCandidateCount)
+    }
+
+    @Test
+    fun unavailableLocalModelFallsBackToTheExistingVectorRetriever(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "手冲咖啡")
+        writeFact(sourceIds.getValue("m1"), "手冲咖啡")
+        val service = recallWithLocalResult(null)
+
+        val result = service.recall("c1", MemoryOwnerKey.Assistant, "平时爱喝什么", coreItems = 0)
+
+        assertEquals(0, result.trace.keywordCandidateCount)
+        assertEquals(listOf("手冲咖啡"), result.relevant.map { it.text })
+    }
+
+    @Test
+    fun emptySemanticResultsDoNotFallBackToHashMatches(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "手冲咖啡")
+        writeFact(sourceIds.getValue("m1"), "手冲咖啡")
+        val service = recallWithLocalResult(emptyList())
+
+        val result = service.recall("c1", MemoryOwnerKey.Assistant, "平时爱喝什么", coreItems = 0)
+
+        assertEquals(0, result.trace.keywordCandidateCount)
+        assertEquals(0, result.trace.vectorCandidateCount)
+        assertTrue(result.relevant.isEmpty())
+    }
+
+    @Test
+    fun factsForgottenDuringInferenceAreRemovedFromCoreKeywordsAndTrace(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "上海偏好", "m2" to "上海经历")
+        writeFact(sourceIds.getValue("m1"), "用户喜欢上海生煎")
+        writeFact(sourceIds.getValue("m2"), "用户去过上海外滩")
+        val first = repository.activeAtoms(MemoryOwnerKey.Assistant).first()
+        val entity = database.memoryDao().atom("assistant", first.atomId)!!
+        database.memoryDao().updateAtom(entity.copy(pinned = true))
+        val service = recallDuringMemoryChange { atoms ->
+            atoms.forEach { atom -> assertTrue(repository.forget(atom.owner, atom.atomId, atom.revision)) }
+        }
+
+        val result = service.recall("c1", MemoryOwnerKey.Assistant, "上海")
+
+        assertTrue(result.core.isEmpty())
+        assertTrue(result.relevant.isEmpty())
+        assertTrue(result.trace.selected.isEmpty())
+        assertTrue(result.trace.comparisonSelected.isEmpty())
+        assertEquals(repository.revision(MemoryOwnerKey.Assistant), result.revision)
+    }
+
+    @Test
+    fun factsCorrectedDuringInferenceDoNotReturnTheirOldRevision(): Unit = runBlocking(Dispatchers.IO) {
+        val sourceIds = seedConversation("c1", "m1" to "上海偏好")
+        writeFact(sourceIds.getValue("m1"), "用户喜欢上海生煎")
+        val service = recallDuringMemoryChange { atoms ->
+            val atom = atoms.single()
+            assertTrue(repository.write(MemoryWriteRequest(
+                owner = atom.owner,
+                subject = atom.subject,
+                predicate = atom.predicate,
+                objectText = "用户改为喜欢北京烤鸭",
+                representation = "用户改为喜欢北京烤鸭",
+                confidence = 0.9,
+                operation = MemoryOperation.CORRECT,
+                targetAtomId = atom.atomId,
+                expectedRevision = atom.revision,
+                sourceIds = listOf(sourceIds.getValue("m1")),
+            )) is MemoryWriteResult.Committed)
+        }
+
+        val result = service.recall("c1", MemoryOwnerKey.Assistant, "上海", coreItems = 0)
+
+        assertTrue(result.relevant.isEmpty())
+        assertTrue(result.trace.selected.isEmpty())
+        assertEquals(repository.revision(MemoryOwnerKey.Assistant), result.revision)
+    }
+
+    private fun recallDuringMemoryChange(change: suspend (List<MemoryAtom>) -> Unit) = MemoryRecallService(
+        repository = repository,
+        sources = sources,
+        clock = { 1_000_000_000L },
+        localEmbeddingSearch = object : MemoryLocalEmbeddingSearch {
+            override suspend fun search(
+                owner: MemoryOwnerKey,
+                query: String,
+                atoms: List<MemoryAtom>,
+                limit: Int,
+            ): List<Pair<MemoryAtom, Double>> {
+                change(atoms)
+                return atoms.map { it to 0.9 }
+            }
+        },
+    )
+
+    private fun recallWithLocalResult(localResult: List<Pair<MemoryAtom, Double>>?) = MemoryRecallService(
+        repository = repository,
+        sources = sources,
+        clock = { 1_000_000_000L },
+        localEmbeddingSearch = object : MemoryLocalEmbeddingSearch {
+            override suspend fun search(
+                owner: MemoryOwnerKey,
+                query: String,
+                atoms: List<MemoryAtom>,
+                limit: Int,
+            ) = localResult
+        },
+        vectorEncoder = object : MemoryVectorEncoder {
+            override val id = "fallback-test-encoder"
+            override fun encode(text: String) = floatArrayOf(1f, 0f)
+        },
+    )
+
+    @Test
     fun longerChineseQueryStillMatchesBigramIndex(): Unit = runBlocking(Dispatchers.IO) {
         val sourceIds = seedConversation("c1", "m1" to "喜欢上海")
         writeFact(sourceIds.getValue("m1"), "用户喜欢上海的生煎")

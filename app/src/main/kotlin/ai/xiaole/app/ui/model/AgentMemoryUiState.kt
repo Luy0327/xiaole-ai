@@ -74,6 +74,17 @@ data class ExternalMemoryGroupUi(
 )
 
 @Immutable
+data class LocalMemoryEmbeddingUiState(
+    val phase: String = "available",
+    val installed: Boolean = false,
+    val downloadedBytes: Long = 0,
+    val totalBytes: Long = 0,
+    val indexedAtoms: Int = 0,
+    val totalAtoms: Int = 0,
+    val errorCode: String? = null,
+)
+
+@Immutable
 data class AgentMemoryUiState(
     val scope: MemoryScopeUi = MemoryScopeUi.Assistant,
     val availableRoleScope: MemoryScopeUi? = null,
@@ -108,7 +119,9 @@ data class AgentMemoryUiState(
     val isCorrectingMemory: Boolean = false,
     val isPolicyUpdating: Boolean = false,
     val layeredRecallEnabled: Boolean = false,
+    val localEmbedding: LocalMemoryEmbeddingUiState = LocalMemoryEmbeddingUiState(),
     val memoryDomainConsents: List<MemoryDomainConsentUi> = emptyList(),
+    val remoteReflectEventsEnabled: Boolean = false,
     val memoryRecallPreview: MemoryRecallPreviewUi? = null,
     val proposals: List<MemoryProposalUi> = emptyList(),
     val auditInjections: List<String> = emptyList(),

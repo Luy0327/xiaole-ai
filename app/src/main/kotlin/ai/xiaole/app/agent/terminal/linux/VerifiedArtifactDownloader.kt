@@ -8,6 +8,7 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -35,78 +36,84 @@ internal class VerifiedArtifactDownloader(
     ): Boolean {
         target.parentFile?.mkdirs()
         if (verify(artifact, target)) return true
+        val transfer = ArtifactTransferRecord(target, artifact)
         val candidates = (artifact.preferredUrls + artifact.url + artifact.fallbackUrls).distinct()
-        for ((attempt, url) in candidates.withIndex()) {
-            target.delete()
-            if (downloadOnce(artifact, target, url, attempt + 1, onProgress)) return true
+        for (url in candidates) {
+            coroutineContext.ensureActive()
+            try {
+                if (transfer.part.length() == artifact.sizeBytes && verify(artifact, transfer.part)) return transfer.publish()
+                val validator = transfer.validator(url)
+                val result = request(artifact, transfer, url, validator, onProgress)
+                if (result == Transfer.RESTART && validator != null) {
+                    transfer.discard()
+                    if (request(artifact, transfer, url, null, onProgress) != Transfer.COMPLETE) continue
+                } else if (result != Transfer.COMPLETE) continue
+                coroutineContext.ensureActive()
+                if (verify(artifact, transfer.part)) return transfer.publish()
+                transfer.discard()
+                logger.warn("Artifact digest mismatch: ${artifact.id}")
+            } catch (e: CancellationException) { throw e }
+            catch (e: java.io.IOException) {
+                coroutineContext.ensureActive()
+                logger.warn("Artifact ${artifact.id} transfer failed: ${e.safeLogType()}")
+            }
         }
-        target.delete()
         return false
     }
 
-    private suspend fun downloadOnce(
-        artifact: VerifiedArtifact,
-        target: File,
-        url: String,
-        attempt: Int,
-        onProgress: suspend (downloadedBytes: Long, totalBytes: Long) -> Unit,
-    ): Boolean {
-        val request = Request.Builder().url(url).get().build()
-        val valid = try {
-            httpClient.newCall(request).execute().use responseUse@ { response ->
-                if (!response.isSuccessful) {
-                    logger.warn(
-                        "Verified artifact action=download id=${artifact.id} attempt=$attempt " +
-                            "outcome=failed httpCode=${response.code}",
-                    )
-                    return@responseUse false
+    private enum class Transfer { COMPLETE, RESTART, INCOMPLETE }
+
+    private suspend fun request(
+        artifact: VerifiedArtifact, transfer: ArtifactTransferRecord, url: String, validator: String?,
+        onProgress: suspend (Long, Long) -> Unit,
+    ): Transfer = kotlinx.coroutines.coroutineScope {
+        val start = if (validator == null) 0L else transfer.part.length()
+        val builder = Request.Builder().url(url).header("Accept-Encoding", "identity")
+        if (validator != null) builder.header("Range", "bytes=$start-").header("If-Range", validator)
+        val call = httpClient.newCall(builder.build())
+        val seconds = (artifact.sizeBytes / 65536 + 120).coerceIn(600L, 10800L)
+        call.timeout().timeout(seconds, TimeUnit.SECONDS)
+        val cancellation = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            try { kotlinx.coroutines.awaitCancellation() } finally { call.cancel() }
+        }
+        try {
+            call.execute().use { response ->
+                val tag = response.header("ETag")?.takeIf { it.startsWith('"') && it.endsWith('"') }
+                    ?: response.header("Last-Modified")?.takeIf { it.isNotBlank() }
+                val append = response.code == 206
+                when (response.code) {
+                    416 -> return@use Transfer.RESTART
+                    206 -> {
+                        val range = "bytes $start-${artifact.sizeBytes - 1}/${artifact.sizeBytes}"
+                        if (validator == null || tag != validator || response.header("Content-Range") != range) return@use Transfer.RESTART
+                    }
+                    200 -> transfer.discard()
+                    else -> return@use Transfer.INCOMPLETE
                 }
-                val declaredLength = response.body.contentLength()
-                if (declaredLength > artifact.sizeBytes) return@responseUse false
-                val digest = MessageDigest.getInstance("SHA-256")
-                var bytesRead = 0L
-                var lastReported = 0L
-                var tooLarge = false
-                target.outputStream().buffered().use { output ->
-                    response.body.byteStream().use { input ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        while (true) {
-                            coroutineContext.ensureActive()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            bytesRead += count.toLong()
-                            if (bytesRead > artifact.sizeBytes) {
-                                tooLarge = true
-                                break
-                            }
-                            digest.update(buffer, 0, count)
-                            output.write(buffer, 0, count)
-                            if (bytesRead - lastReported >= PROGRESS_INTERVAL_BYTES) {
-                                lastReported = bytesRead
-                                onProgress(bytesRead, artifact.sizeBytes)
-                            }
+                var offset = if (append) start else 0L
+                val remaining = artifact.sizeBytes - offset
+                if (response.body.contentLength() > remaining || transfer.part.parentFile!!.usableSpace < remaining) return@use Transfer.INCOMPLETE
+                if (tag != null) transfer.record(url, tag)
+                var reported = offset
+                java.io.FileOutputStream(transfer.part, append).buffered().use write@{ output ->
+                    val input = response.body.byteStream()
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count > artifact.sizeBytes - offset) return@write Transfer.RESTART
+                        output.write(buffer, 0, count)
+                        offset += count
+                        if (offset - reported >= PROGRESS_INTERVAL_BYTES || offset == artifact.sizeBytes) {
+                            onProgress(offset, artifact.sizeBytes)
+                            reported = offset
                         }
                     }
+                    if (offset == artifact.sizeBytes) Transfer.COMPLETE else Transfer.INCOMPLETE
                 }
-                if (tooLarge) return@responseUse false
-                val actualSha256 = digest.digest().toHexString()
-                val accepted = bytesRead == artifact.sizeBytes && actualSha256 == artifact.sha256
-                logger.info(
-                    "Verified artifact action=download id=${artifact.id} attempt=$attempt " +
-                        "outcome=${if (accepted) "succeeded" else "rejected"} bytes=$bytesRead",
-                )
-                accepted
             }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (throwable: Throwable) {
-            logger.warn(
-                "Verified artifact action=download id=${artifact.id} attempt=$attempt outcome=failed " +
-                    "errorType=${throwable.safeLogType()}",
-            )
-            false
-        }
-        return valid
+        } finally { cancellation.cancel() }
     }
 
     fun verify(artifact: VerifiedArtifact, file: File): Boolean {

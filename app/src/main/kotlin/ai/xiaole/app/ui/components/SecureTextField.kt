@@ -20,11 +20,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Text
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenType
 import top.yukonga.miuix.kmp.basic.TextFieldColors
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun SecureTextField(
@@ -46,22 +47,22 @@ internal fun SecureTextField(
         interactionSource = interaction,
         inputTransformation = inputTransformation,
         textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
-        textStyle = MiuixTheme.textStyles.main.copy(color = MiuixTheme.colorScheme.onSurface),
-        cursorBrush = SolidColor(colors.borderColor),
+        textStyle = LumenType.Body1.copy(color = Lumen.colors.label1),
+        cursorBrush = SolidColor(Lumen.identity.solid),
         decorator = { inner ->
             Row(
                 modifier = Modifier
-                    .squircleBackground(color = colors.backgroundColor, cornerRadius = TextFieldDefaults.CornerRadius)
+                    .squircleBackground(color = Lumen.colors.fill1, cornerRadius = TextFieldDefaults.CornerRadius)
                     .squircleBorder(
-                        width = if (focused) 2.dp else 0.dp,
-                        color = if (focused) colors.borderColor else colors.backgroundColor,
+                        width = if (focused) 2.dp else 1.dp,
+                        color = if (focused) Lumen.identityContent else Lumen.colors.controlOutline,
                         cornerRadius = TextFieldDefaults.CornerRadius,
                     )
                     .padding(horizontal = TextFieldDefaults.InsideMargin.width, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(text = label, style = MiuixTheme.textStyles.footnote1, color = colors.labelColor)
+                    Text(text = label, style = LumenType.Footnote, color = Lumen.colors.label2)
                     inner()
                 }
                 trailingIcon?.invoke()

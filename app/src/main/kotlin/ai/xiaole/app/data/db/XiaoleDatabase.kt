@@ -29,6 +29,7 @@ import ai.xiaole.app.data.db.companion.CompanionProactiveLogEntity
 import ai.xiaole.app.data.db.memory.MemorySourceEntity
 import ai.xiaole.app.data.db.memory.MemorySourceSyncStateEntity
 import ai.xiaole.app.data.db.memory.ForgottenMemorySourceEntity
+import ai.xiaole.app.data.db.memory.MemoryEmbeddingEntity
 
 @Database(
     entities = [
@@ -69,8 +70,9 @@ import ai.xiaole.app.data.db.memory.ForgottenMemorySourceEntity
         CompanionProactiveLogEntity::class,
         CompanionLifeEventEntity::class,
         MemoryInjectionLogEntity::class,
+        MemoryEmbeddingEntity::class,
     ],
-    version = 41,
+    version = 42,
     exportSchema = false,
 )
 internal abstract class XiaoleDatabase : RoomDatabase() {
@@ -133,6 +135,7 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
                         MIGRATION_38_39,
                         MIGRATION_39_40,
                         MIGRATION_40_41,
+                        MIGRATION_41_42,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
@@ -592,6 +595,19 @@ internal abstract class XiaoleDatabase : RoomDatabase() {
         internal val MIGRATION_39_40 = Migration(39, 40) { database ->
             database.execSQL(
                 "ALTER TABLE companion_relationships ADD COLUMN boundary TEXT NOT NULL DEFAULT ''"
+            )
+        }
+
+        internal val MIGRATION_41_42 = Migration(41, 42) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS memory_embeddings (" +
+                    "owner_key TEXT NOT NULL, atom_id TEXT NOT NULL, revision INTEGER NOT NULL, " +
+                    "model_id TEXT NOT NULL, dimensions INTEGER NOT NULL, vector_bytes BLOB NOT NULL, " +
+                    "created_at INTEGER NOT NULL, PRIMARY KEY(owner_key, atom_id, revision, model_id))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_memory_embeddings_owner_key_model_id_atom_id " +
+                    "ON memory_embeddings(owner_key, model_id, atom_id)"
             )
         }
 

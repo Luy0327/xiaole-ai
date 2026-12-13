@@ -24,6 +24,8 @@ import ai.xiaole.app.data.repository.CharacterMemoryRepository
 import ai.xiaole.app.data.repository.CharacterRepository
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.data.repository.memory.MemoryArchiveRepository
+import ai.xiaole.app.data.repository.memory.MemoryEmbeddingModelRepository
+import ai.xiaole.app.data.repository.memory.MemoryEmbeddingModelStatus
 import ai.xiaole.app.data.repository.memory.CompanionMemoryDomain
 import ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository
 import ai.xiaole.app.data.repository.memory.CompanionMemoryEventBackfillRepository
@@ -32,6 +34,7 @@ import ai.xiaole.app.data.repository.memory.MemoryPersonRepository
 import ai.xiaole.app.data.repository.memory.MemoryRepository
 import ai.xiaole.app.data.repository.memory.MemorySourceRepository
 import ai.xiaole.app.ui.model.AgentMemoryUiState
+import ai.xiaole.app.ui.model.LocalMemoryEmbeddingUiState
 import ai.xiaole.app.ui.model.MemoryScopeUi
 import ai.xiaole.app.ui.model.MemoryProposalUi
 import ai.xiaole.app.ui.model.StructuredFactUi
@@ -59,6 +62,7 @@ private data class LoadedMemory(
     val factItems: List<StructuredFactUi>,
     val timeline: List<MemoryTimelineItemUi>,
     val domainConsents: List<MemoryDomainConsentUi>,
+    val remoteReflectEventsEnabled: Boolean,
     val layeredRecallEnabled: Boolean,
     val proposals: List<MemoryProposalUi>,
     val auditInjections: List<String>,
@@ -91,6 +95,7 @@ internal class AgentMemoryStore(
 ) {
     private val appContext = context.applicationContext
     private val sourceSync = MemorySourceSyncCoordinator(appContext)
+    private val embeddingModel = MemoryEmbeddingModelRepository.get(appContext)
 
     private var hasLoadedOnce = false
     private var lastLoadedScope: MemoryScopeUi? = null
@@ -126,6 +131,7 @@ internal class AgentMemoryStore(
                 val memoryRepository = MemoryRepository.get(appContext)
                 val sourceRepository = MemorySourceRepository.get(appContext)
                 val policy = CompanionMemoryPolicyRepository(appContext)
+                embeddingModel.refreshStatus()
                 policy.maintain(owner, sourceRepository, memoryRepository)
                 val domainConsents = CompanionMemoryDomain.userConfigurable.map { domain ->
                     MemoryDomainConsentUi(
@@ -135,6 +141,7 @@ internal class AgentMemoryStore(
                     )
                 }
                 val layeredRecallEnabled = policy.isLayeredRecallEnabled(owner)
+                val remoteReflectEventsEnabled = policy.isRemoteReflectEventsEnabled(owner)
                 val timeline = sourceRepository
                     .recentCompanionEvents(owner)
                     .map { source ->
@@ -192,6 +199,7 @@ internal class AgentMemoryStore(
                     factItems = factItems,
                     timeline = timeline,
                     domainConsents = domainConsents,
+                    remoteReflectEventsEnabled = remoteReflectEventsEnabled,
                     layeredRecallEnabled = layeredRecallEnabled,
                     proposals = proposals,
                     auditInjections = injections,
@@ -233,7 +241,9 @@ internal class AgentMemoryStore(
                             structuredFactItems = loaded.factItems,
                             memoryTimeline = loaded.timeline,
                             memoryDomainConsents = loaded.domainConsents,
+                            remoteReflectEventsEnabled = loaded.remoteReflectEventsEnabled,
                             layeredRecallEnabled = loaded.layeredRecallEnabled,
+                            localEmbedding = embeddingModel.status.value.toUiState(),
                             proposals = if (loaded.scope.isAssistant) loaded.proposals else emptyList(),
                             auditInjections = if (loaded.scope.isAssistant) loaded.auditInjections else emptyList(),
                             auditChanges = if (loaded.scope.isAssistant) loaded.auditChanges else emptyList(),
@@ -269,6 +279,16 @@ internal class AgentMemoryStore(
         }
     }
 
+    fun downloadLocalEmbeddingModel() {
+        if (memoryState.readOnly) return
+        embeddingModel.startDownloadAndIndex()
+    }
+
+    fun removeLocalEmbeddingModel() {
+        if (memoryState.readOnly) return
+        embeddingModel.removeDownloadedModel()
+    }
+
     fun searchMemory(query: String) {
         val cleanQuery = query.trim().take(500)
         memoryState = memoryState.copy(memorySearchQuery = cleanQuery, memoryRecallPreview = null)
@@ -277,15 +297,16 @@ internal class AgentMemoryStore(
         val revision = scopeRevision
         val conversationId = currentConversationId()
         memoryState = memoryState.copy(isMemorySearching = true, notice = null)
+        val memoryRepository = MemoryRepository.get(appContext)
         scope.launch(Dispatchers.IO) {
             val result = try {
-                val memoryRepository = MemoryRepository.get(appContext)
                 val memorySources = MemorySourceRepository.get(appContext)
                 val memoryPolicy = CompanionMemoryPolicyRepository(appContext)
                 Result.success(
                     MemoryRecallService(
                         repository = memoryRepository,
                         sources = memorySources,
+                        localEmbeddingSearch = embeddingModel,
                         routingEnabled = memoryPolicy::isLayeredRecallEnabled,
                         beforeRecall = { recallOwner ->
                             memoryPolicy.maintain(recallOwner, memorySources, memoryRepository)
@@ -402,6 +423,30 @@ internal class AgentMemoryStore(
                 memoryState = memoryState.copy(
                     isPolicyUpdating = false,
                     layeredRecallEnabled = result.isSuccess && enabled,
+                    notice = appContext.getString(
+                        if (result.isSuccess) R.string.memory_workbench_routing_saved
+                        else R.string.memory_workbench_policy_failed,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun setRemoteReflectEventsEnabled(enabled: Boolean) {
+        if (memoryState.isPolicyUpdating) return
+        val owner = memoryState.scope.ownerKey()
+        val startRevision = scopeRevision
+        val conversationId = currentConversationId()
+        memoryState = memoryState.copy(isPolicyUpdating = true, notice = null)
+        scope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                CompanionMemoryPolicyRepository(appContext).setRemoteReflectEventsEnabled(owner, enabled)
+            }
+            withContext(Dispatchers.Main) {
+                if (!isCurrent(startRevision, conversationId)) return@withContext
+                memoryState = memoryState.copy(
+                    isPolicyUpdating = false,
+                    remoteReflectEventsEnabled = result.isSuccess && enabled,
                     notice = appContext.getString(
                         if (result.isSuccess) R.string.memory_workbench_routing_saved
                         else R.string.memory_workbench_policy_failed,
@@ -1077,3 +1122,13 @@ internal class AgentMemoryStore(
         memoryState = memoryState.copy(notice = null)
     }
 }
+
+private fun MemoryEmbeddingModelStatus.toUiState() = LocalMemoryEmbeddingUiState(
+    phase = phase.name.lowercase(),
+    installed = installed,
+    downloadedBytes = downloadedBytes,
+    totalBytes = totalBytes,
+    indexedAtoms = indexedAtoms,
+    totalAtoms = totalAtoms,
+    errorCode = errorCode,
+)

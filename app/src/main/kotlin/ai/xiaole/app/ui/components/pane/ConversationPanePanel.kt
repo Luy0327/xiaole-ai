@@ -92,9 +92,12 @@ import top.yukonga.miuix.kmp.icon.glass.More
 import top.yukonga.miuix.kmp.icon.glass.Pin
 import top.yukonga.miuix.kmp.icon.glass.Processor
 import top.yukonga.miuix.kmp.icon.glass.Search
+import top.yukonga.miuix.kmp.icon.glass.SettingsFill
+import top.yukonga.miuix.kmp.icon.glass.SecurityStatus
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenType
+import ai.xiaole.app.ui.design.scaledAlpha
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import ai.xiaole.app.ui.components.CharacterAvatar
@@ -138,7 +141,28 @@ internal fun ConversationPanePanel(
     onOpenPermissions: () -> Unit,
     onOpenCompanion: () -> Unit = {},
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    onExpand: (() -> Unit)? = null,
+    onCollapse: (() -> Unit)? = null,
 ) {
+    if (compact) {
+        ConversationPaneRail(
+            state = state, width = width, onExpand = onExpand,
+            onNewConversation = onNewConversation, onConversationSelected = onConversationSelected,
+            actions = listOf(
+                ConversationRailAction(MiuixIcons.Glass.Processor, stringResource(R.string.conversation_dock_models), onOpenModelProviders),
+                ConversationRailAction(MiuixIcons.Glass.Contacts, stringResource(R.string.conversation_dock_characters), onOpenCharacters),
+                ConversationRailAction(MiuixIcons.Glass.FavoriteOutline, stringResource(R.string.conversation_dock_companion), onOpenCompanion),
+                ConversationRailAction(MiuixIcons.Glass.GridView, stringResource(R.string.ui2_capability_title), onOpenCapabilities),
+                ConversationRailAction(MiuixIcons.Glass.BookOutline, stringResource(R.string.route_skills), onOpenSkills),
+                ConversationRailAction(MiuixIcons.Glass.ClockOutline, stringResource(R.string.route_tasks), onOpenTaskInbox),
+                ConversationRailAction(MiuixIcons.Glass.SecurityStatus, stringResource(R.string.route_permissions), onOpenPermissions),
+                ConversationRailAction(MiuixIcons.Glass.SettingsFill, stringResource(R.string.route_settings), onOpenSettings),
+            ),
+            modifier = modifier,
+        )
+        return
+    }
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
     val query = state.searchQuery.trim()
     val isSearching = query.isNotBlank()
@@ -246,6 +270,7 @@ internal fun ConversationPanePanel(
                         containerColor = containerColor,
                         backdrop = paneBackdrop,
                         onNewConversation = onNewConversation,
+                        onCollapse = onCollapse,
                     )
                     ConversationPaneBottomDock(
                         query = state.searchQuery,
@@ -478,7 +503,7 @@ private fun ConversationHistoryRow(
     val isHovered by hoverInteraction.collectIsHoveredAsState()
 
     val rowBackground = when {
-        selected -> colors.fill1.copy(alpha = if (isDark) 0.72f else 0.90f)
+        selected -> colors.fill1.scaledAlpha(if (isDark) 0.72f else 0.90f)
         isHovered -> colors.fill1
         else -> Color.Transparent
     }
@@ -677,7 +702,7 @@ private fun ConversationHistoryRow(
             GlassPopupItem(
                 text = deleteText,
                 icon = MiuixIcons.Glass.Delete,
-                contentColor = Lumen.colors.status.error,
+                contentColor = Lumen.colors.statusContent.error,
                 onClick = {
                     showActionMenu = false
                     onDelete()

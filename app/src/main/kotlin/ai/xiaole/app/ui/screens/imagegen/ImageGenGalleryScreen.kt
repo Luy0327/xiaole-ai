@@ -2,6 +2,10 @@ package ai.xiaole.app.ui.screens.imagegen
 
 import ai.xiaole.app.ui.design.ToastKind
 import ai.xiaole.app.ui.design.LumenToast
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenRadius
+import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenType
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +45,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.imagegen.GeneratedImageRecord
 import ai.xiaole.app.agent.imagegen.GeneratedImageStore
@@ -65,7 +68,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Delete
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -118,7 +120,7 @@ internal fun ImageGenGalleryScreen(
             initialIndex = idx,
             groupKey = "image_gen_gallery",
             sourceBoundsProvider = { page -> itemBounds[page] },
-            sourceCornerRadius = 14.dp,
+            sourceCornerRadius = LumenRadius.M,
         )
     }
 
@@ -241,9 +243,8 @@ internal fun ImageGenGalleryScreen(
                             records.size,
                             formatImageStorageSize(totalBytes),
                         ),
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = LumenType.Footnote.copy(color = Lumen.colors.label2),
+                        modifier = Modifier.padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X8),
                     )
                 }
                 items(rows.size, key = { idx -> rows[idx].first().id }) { rowIdx ->
@@ -251,8 +252,8 @@ internal fun ImageGenGalleryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+                        horizontalArrangement = Arrangement.spacedBy(LumenSpace.X12),
                     ) {
                         rowItems.forEachIndexed { colIdx, item ->
                             val globalIdx = rowIdx * 2 + colIdx
@@ -287,14 +288,12 @@ private fun GalleryImageTile(
     val dateLabel = remember(record.createdAt) {
         SimpleDateFormat("MM/dd HH:mm", Locale.getDefault()).format(Date(record.createdAt))
     }
-    val cardBg = MiuixTheme.colorScheme.surfaceContainerHigh
-    val titleColor = MiuixTheme.colorScheme.onSurface
-    val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val colors = Lumen.colors
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(cardBg),
+            .clip(RoundedCornerShape(LumenRadius.M))
+            .background(colors.surfaceSolid),
     ) {
         Box(
             modifier = Modifier
@@ -319,8 +318,8 @@ private fun GalleryImageTile(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .size(26.dp)
+                    .padding(LumenSpace.X8)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.45f))
                     .clickable(onClick = onDelete),
@@ -336,13 +335,12 @@ private fun GalleryImageTile(
             }
         }
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+            verticalArrangement = Arrangement.spacedBy(LumenSpace.X2),
         ) {
             Text(
                 text = record.prompt.ifBlank { stringResource(R.string.imagegen_gallery_no_prompt) },
-                fontSize = 12.sp,
-                color = titleColor,
+                style = LumenType.Subhead.copy(color = colors.label1),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -351,8 +349,7 @@ private fun GalleryImageTile(
                     record.model.takeIf { it.isNotBlank() },
                     dateLabel,
                 ).joinToString(" · "),
-                fontSize = 10.sp,
-                color = summaryColor,
+                style = LumenType.Caption.copy(color = colors.label2),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

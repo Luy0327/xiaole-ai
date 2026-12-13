@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
@@ -20,19 +21,22 @@ import ai.xiaole.app.autonomy.AutonomyMode
 import ai.xiaole.app.autonomy.AutonomyPolicy
 import ai.xiaole.app.autonomy.AutonomyRule
 import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenPageSection
+import ai.xiaole.app.ui.design.LumenSectionLabel
+import ai.xiaole.app.ui.design.LumenSettingRow
+import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenSwitch
+import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.rememberDraftTextFieldState
 import java.text.DateFormat
 import java.util.Date
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -61,56 +65,63 @@ internal fun AutonomyPolicyScreen(
         modifier = modifier,
     ) {
         item(key = "autonomy-mode") {
-            Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(text = autonomyModeLabel(policy), style = MiuixTheme.textStyles.title1)
-                    Text(
-                        text = stringResource(R.string.ui2_autonomy_explanation),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            LumenPageSection(modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8)) {
+                BasicText(
+                    text = autonomyModeLabel(policy),
+                    style = LumenType.Title2.copy(color = Lumen.colors.label1),
+                )
+                BasicText(
+                    text = stringResource(R.string.ui2_autonomy_explanation),
+                    modifier = Modifier.padding(top = LumenSpace.X4),
+                    style = LumenType.Footnote.copy(color = Lumen.colors.label2),
+                )
+            }
+        }
+        item(key = "autonomy-delegable-title") {
+            LumenSectionLabel(stringResource(R.string.ui2_autonomy_delegable))
+        }
+        item(key = "autonomy-delegable") {
+            LumenPageSection(
+                modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X4),
+                contentPadding = LumenSpace.X8,
+            ) {
+                AutonomyPolicy.delegableDomains.forEach { domain ->
+                    val auto = policy.ruleFor(domain) == AutonomyRule.AUTO
+                    LumenSettingRow(
+                        title = stringResource(domain.titleRes()),
+                        summary = stringResource(domain.summaryRes()),
+                        trailing = {
+                            LumenSwitch(
+                                checked = auto,
+                                onCheckedChange = { enabled ->
+                                    onSetRule(domain, if (enabled) AutonomyRule.AUTO else AutonomyRule.CONFIRM)
+                                },
+                            )
+                        },
+                    )
+                    LumenSettingRow(
+                        title = stringResource(R.string.ui2_autonomy_scope_edit),
+                        summary = autonomyScopeSummary(policy, domain, now),
+                        onClick = { scopeEditDomain = domain },
+                        trailing = { NavigationChevron() },
                     )
                 }
             }
         }
-        item(key = "autonomy-delegable-title") {
-            SmallTitle(stringResource(R.string.ui2_autonomy_delegable))
-        }
-        AutonomyPolicy.delegableDomains.forEach { domain ->
-            item(key = "autonomy-domain-${domain.name}") {
-                Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
-                    Column {
-                        SwitchPreference(
-                            checked = policy.ruleFor(domain) == AutonomyRule.AUTO,
-                            onCheckedChange = { auto ->
-                                onSetRule(domain, if (auto) AutonomyRule.AUTO else AutonomyRule.CONFIRM)
-                            },
-                            title = stringResource(domain.titleRes()),
-                            summary = stringResource(domain.summaryRes()),
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.ui2_autonomy_scope_edit),
-                            summary = autonomyScopeSummary(policy, domain, now),
-                            onClick = { scopeEditDomain = domain },
-                        )
-                    }
-                }
-            }
-        }
         item(key = "autonomy-readonly-title") {
-            SmallTitle(stringResource(R.string.ui2_autonomy_readonly))
+            LumenSectionLabel(stringResource(R.string.ui2_autonomy_readonly))
         }
-        item(key = "autonomy-readonly-network") {
-            Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
-                ArrowPreference(
+        item(key = "autonomy-readonly") {
+            LumenPageSection(
+                modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X4),
+                contentPadding = LumenSpace.X8,
+            ) {
+                LumenSettingRow(
                     title = stringResource(R.string.ui2_autonomy_domain_network),
                     summary = stringResource(R.string.ui2_autonomy_domain_network_summary),
                     enabled = false,
                 )
-            }
-        }
-        item(key = "autonomy-readonly-payments") {
-            Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
-                ArrowPreference(
+                LumenSettingRow(
                     title = stringResource(R.string.ui2_autonomy_domain_payments),
                     summary = stringResource(R.string.ui2_autonomy_domain_payments_summary),
                     enabled = false,
@@ -118,63 +129,57 @@ internal fun AutonomyPolicyScreen(
             }
         }
         item(key = "autonomy-shortcuts") {
-            Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Column(modifier = Modifier.padding(8.dp)) {
-                    TextButton(
-                        text = stringResource(R.string.ui2_autonomy_set_all_auto),
-                        onClick = { showAutoAllDialog = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.ui2_autonomy_set_all_confirm),
-                        onClick = { onSetAllDelegable(AutonomyRule.CONFIRM) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.ui2_autonomy_restore_defaults),
-                        onClick = onRestoreDefaults,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+            LumenPageSection(
+                modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+                contentPadding = LumenSpace.X8,
+            ) {
+                TextButton(
+                    text = stringResource(R.string.ui2_autonomy_set_all_auto),
+                    onClick = { showAutoAllDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(
+                    text = stringResource(R.string.ui2_autonomy_set_all_confirm),
+                    onClick = { onSetAllDelegable(AutonomyRule.CONFIRM) },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = LumenSpace.X8),
+                )
+                TextButton(
+                    text = stringResource(R.string.ui2_autonomy_restore_defaults),
+                    onClick = onRestoreDefaults,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         item(key = "autonomy-exceptions-title") {
-            SmallTitle(stringResource(R.string.ui2_autonomy_exceptions))
+            LumenSectionLabel(stringResource(R.string.ui2_autonomy_exceptions))
         }
         if (policy.exceptions.isEmpty()) {
             item(key = "autonomy-exceptions-empty") {
-                Text(
+                BasicText(
                     text = stringResource(R.string.ui2_autonomy_exceptions_empty),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X8),
+                    style = LumenType.Footnote.copy(color = Lumen.colors.label2),
                 )
             }
         }
         policy.exceptions.forEach { exception ->
             item(key = "autonomy-exception-${exception.id}") {
-                Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = exception.label.ifBlank { exception.id }, style = MiuixTheme.textStyles.body1)
-                            Text(
-                                text = listOf(stringResource(exception.domain.titleRes()), exception.scope)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" · "),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                LumenPageSection(
+                    modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X4),
+                    contentPadding = LumenSpace.X8,
+                ) {
+                    LumenSettingRow(
+                        title = exception.label.ifBlank { exception.id },
+                        summary = listOf(stringResource(exception.domain.titleRes()), exception.scope)
+                            .filter(String::isNotBlank)
+                            .joinToString(" · "),
+                        trailing = {
+                            TextButton(
+                                text = stringResource(R.string.ui2_autonomy_exception_revoke),
+                                onClick = { onRevokeException(exception.id) },
                             )
-                        }
-                        TextButton(
-                            text = stringResource(R.string.ui2_autonomy_exception_revoke),
-                            onClick = { onRevokeException(exception.id) },
-                        )
-                    }
+                        },
+                    )
                 }
             }
         }
@@ -316,4 +321,12 @@ private fun AutonomyDomain.summaryRes(): Int = when (this) {
     AutonomyDomain.BACKGROUND_CONTROL -> R.string.ui2_autonomy_domain_background_summary
     AutonomyDomain.NETWORK -> R.string.ui2_autonomy_domain_network_summary
     AutonomyDomain.PAYMENTS -> R.string.ui2_autonomy_domain_payments_summary
+}
+
+@Composable
+private fun NavigationChevron() {
+    BasicText(
+        text = "›",
+        style = LumenType.Title1.copy(color = Lumen.colors.label3),
+    )
 }

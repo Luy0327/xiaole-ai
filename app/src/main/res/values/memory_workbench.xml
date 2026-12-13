@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="memory_workbench_title">Memory workbench</string>
     <string name="memory_workbench_search_hint">Search across role memory</string>
     <string name="memory_workbench_search">Search</string>
@@ -38,6 +38,8 @@
     <string name="memory_workbench_shadow_mode">Shadow mode: baseline ranking is still used. The routed ranking is shown for comparison.</string>
     <string name="memory_workbench_shadow_preview">Shadow selection: %1$s</string>
     <string name="memory_workbench_routing_enable">Enable layered ranking</string>
+    <string name="memory_reflect_remote_events_title">Allow remote Reflect to use events</string>
+    <string name="memory_reflect_remote_events_summary">When enabled, authorized event text may be sent to the selected remote model for Reflect. Off by default.</string>
     <string name="memory_workbench_routing_summary">Starts in shadow mode; enabling applies intent-based layer ranking.</string>
     <string name="memory_workbench_backfill_result">Backfill indexed %1$d of %2$d events; %3$d were skipped.</string>
     <string name="memory_workbench_domain_disabled">Source disabled; removed %1$d derived memory records.</string>

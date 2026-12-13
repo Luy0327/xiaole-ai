@@ -3,6 +3,8 @@ package ai.xiaole.app.agent.terminal
 import java.io.File
 import org.json.JSONObject
 import ai.xiaole.app.agent.terminal.linux.AlpineEnvironmentPaths
+import ai.xiaole.app.agent.terminal.linux.AndroidToolchainManifest
+import ai.xiaole.app.agent.terminal.linux.EnvironmentCapabilityStore
 import ai.xiaole.app.agent.terminal.linux.LinuxEnvironmentPaths
 import ai.xiaole.app.agent.terminal.linux.LinuxPackageProfiles
 import ai.xiaole.app.agent.terminal.linux.SharedFolderMount
@@ -75,6 +77,18 @@ internal data class TerminalExecutionContext(
         append(linuxCommonToolsReady)
         append("，profiles=")
         append(linuxInstalledProfiles.ifEmpty { listOf("none") }.joinToString("/"))
+        if (linuxReady && linuxRootfsPath != null) {
+            val store = EnvironmentCapabilityStore(File(linuxRootfsPath), requireNotNull(linuxEnvironment.linuxDistribution))
+            append("。以上是安装记录。最近组件检查（仅代表检查当时，Android 完整构建需另验收）=")
+            val checks = store.installed()
+            append(checks.joinToString { "${it.id}:${it.state}@${it.time}" })
+            if (checks.any { it.id == "android_build" && it.state == "PASSED" }) {
+                append("。Android 工具链 ${AndroidToolchainManifest.bundleId}")
+                if (checks.any { it.id == "android_native" && it.state == "PASSED" }) {
+                    append("，NDK ${AndroidToolchainManifest.ndkVersion} 预发布版")
+                }
+            }
+        }
         append("。Linux 工作区 ")
         append(JSONObject.quote(linuxWorkspacePath))
         append(" 映射宿主目录 ")

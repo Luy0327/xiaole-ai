@@ -45,6 +45,13 @@ internal class CompanionMemoryPolicyRepository(context: Context) {
         check(preferences.edit().putBoolean(layeredRecallKey(owner), enabled).commit())
     }
 
+    fun isRemoteReflectEventsEnabled(owner: MemoryOwnerKey): Boolean =
+        preferences.getBoolean(remoteReflectEventsKey(owner), false)
+
+    fun setRemoteReflectEventsEnabled(owner: MemoryOwnerKey, enabled: Boolean) {
+        check(preferences.edit().putBoolean(remoteReflectEventsKey(owner), enabled).commit())
+    }
+
     suspend fun initialize(owner: MemoryOwnerKey, memory: MemoryRepository) {
         for (domain in CompanionMemoryDomain.userConfigurable) {
             val key = eventKey(owner, domain)
@@ -80,6 +87,9 @@ internal class CompanionMemoryPolicyRepository(context: Context) {
 
     private fun layeredRecallKey(owner: MemoryOwnerKey): String =
         "layered-recall:${ownerDigest(owner)}"
+
+    private fun remoteReflectEventsKey(owner: MemoryOwnerKey): String =
+        "reflect-remote-events:${ownerDigest(owner)}"
 
     private fun ownerDigest(owner: MemoryOwnerKey): String =
         MessageDigest.getInstance("SHA-256")

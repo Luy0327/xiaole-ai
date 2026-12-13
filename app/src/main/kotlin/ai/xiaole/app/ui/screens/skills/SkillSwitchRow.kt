@@ -140,7 +140,7 @@ internal fun SkillSwitchRow(
                     text = stringResource(R.string.ui_delete_3755f5),
                     icon = MiuixIcons.Glass.Delete,
                     enabled = enabled,
-                    contentColor = Lumen.colors.status.error,
+                    contentColor = Lumen.colors.statusContent.error,
                     onClick = {
                         showMenu = false
                         if (enabled) onDelete()

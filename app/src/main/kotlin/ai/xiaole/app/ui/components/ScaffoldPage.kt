@@ -1,6 +1,7 @@
 package ai.xiaole.app.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.ui.app.LocalGlassPageBackdrop
 import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.layout.WidePageContent
 import ai.xiaole.app.ui.layout.horizontalCutoutPadding
 import ai.xiaole.app.ui.layout.rememberIsWideScreen
@@ -90,6 +92,7 @@ fun ScaffoldPage(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = surfaceColor,
         topBar = {
             AdaptiveTopAppBar(
                 title = title,
@@ -108,6 +111,7 @@ fun ScaffoldPage(
                 // 保留 MiuixTheme 注入的默认越界工厂，并同步回弹偏移给顶栏。
                 LazyColumn(
                     state = listState,
+                    verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
                     modifier = Modifier
                         .fillMaxSize()
                         .captureGlassBackdrop(
@@ -185,6 +189,7 @@ fun PageScaffold(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = surfaceColor,
         topBar = {
             AdaptiveTopAppBar(
                 title = title,

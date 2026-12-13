@@ -14,6 +14,7 @@ internal class MemoryRecallService(
     private val clock: () -> Long = System::currentTimeMillis,
     private val routingEnabled: (MemoryOwnerKey) -> Boolean = { true },
     private val beforeRecall: suspend (MemoryOwnerKey) -> Unit = {},
+    private val localEmbeddingSearch: MemoryLocalEmbeddingSearch? = null,
     private val vectorEncoder: MemoryVectorEncoder = MemoryHashingVectorEncoder,
 ) {
     suspend fun recall(
@@ -117,18 +118,32 @@ internal class MemoryRecallService(
             }
             .sortedWith(compareByDescending<MemoryKeywordCandidate> { it.keywordScore }.thenBy { it.atom.atomId })
             .toList()
-        val vectorCandidates = MemoryVectorRetriever.search(
+        val semanticCandidates = localEmbeddingSearch?.search(
+            owner = owner,
+            query = query,
+            atoms = active,
+            limit = VECTOR_CANDIDATES,
+        ) ?: MemoryVectorRetriever.search(
             query = query,
             atoms = active,
             limit = VECTOR_CANDIDATES,
             encoder = vectorEncoder,
-        ).asSequence()
-            .filter { (atom, _) -> atom.atomId !in coreIds }
+        )
+        val (currentRevision, currentAtoms) = repository.activeSnapshot(owner)
+        val currentById = currentAtoms
+            .filter { it.confidence >= MIN_CONFIDENCE && it.isValidAt(clock()) }
+            .associateBy { it.atomId }
+        fun MemoryAtom.isCurrent(): Boolean =
+            this.owner == owner && currentById[atomId]?.revision == this.revision
+        val currentCore = core.filter { currentById[it.atomId]?.revision == it.revision }
+        val currentKeywordCandidates = keywordCandidates.filter { it.atom.isCurrent() }
+        val vectorCandidates = semanticCandidates.asSequence()
+            .filter { (atom, _) -> atom.atomId !in coreIds && atom.isCurrent() }
             .sortedWith(compareByDescending<Pair<MemoryAtom, Double>> { it.second }.thenBy { it.first.atomId })
             .toList()
         val fusedCandidates = MemoryRankFusion.fuse(
             listOf(
-                keywordCandidates.map { it.atom },
+                currentKeywordCandidates.map { it.atom },
                 vectorCandidates.map { it.first },
             ),
         )
@@ -167,17 +182,17 @@ internal class MemoryRecallService(
         val relevant = if (useRoutedRanking) routedRelevant else unroutedRelevant
         val comparison = if (useRoutedRanking) unroutedRelevant else routedRelevant
         return MemoryRecallResult(
-            core = core,
+            core = currentCore,
             relevant = relevant,
-            revision = revision,
+            revision = currentRevision,
             trace = MemoryRecallTrace(
                 intent = route.intent,
                 orderedLayers = route.orderedLayers,
-                keywordCandidateCount = keywordCandidates.size,
+                keywordCandidateCount = currentKeywordCandidates.size,
                 vectorCandidateCount = vectorCandidates.size,
                 routingEnabled = useRoutedRanking,
-                selected = (core + relevant).map { MemoryRecallTraceItem(it.atomId, it.layer, it.score, it.text, it.revision) },
-                comparisonSelected = (core + comparison).map { MemoryRecallTraceItem(it.atomId, it.layer, it.score, it.text, it.revision) },
+                selected = (currentCore + relevant).map { MemoryRecallTraceItem(it.atomId, it.layer, it.score, it.text, it.revision) },
+                comparisonSelected = (currentCore + comparison).map { MemoryRecallTraceItem(it.atomId, it.layer, it.score, it.text, it.revision) },
             ),
         )
     }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import ai.xiaole.app.data.model.AppearanceMotionLevel
 import ai.xiaole.app.data.model.AppearanceSettings
 
@@ -84,6 +85,8 @@ private fun rememberSystemAnimationsOff(): Boolean {
 internal fun LumenDesignProvider(
     isDark: Boolean,
     appearance: AppearanceSettings,
+    colors: LumenColors = LumenColors.of(isDark),
+    accent: Color = LumenColors.Brand,
     content: @Composable () -> Unit,
 ) {
     val powerSave = rememberPowerSaveMode()
@@ -94,17 +97,19 @@ internal fun LumenDesignProvider(
     )
     val reduceTransparency = resolveReduceTransparency(appearance.reduceTransparency, rememberSystemHighContrast())
     val light = remember { LumenLightSource() }
+    val identity = remember(accent) { IdentityColors.derive(accent, normalize = false) }
     LumenLightSensorEffect(
         source = light,
         isDark = isDark,
         enabled = appearance.tiltLightEnabled && !powerSave && LumenMotion.decorative(motion),
     )
     CompositionLocalProvider(
-        LocalLumenColors provides LumenColors.of(isDark),
+        LocalLumenColors provides colors,
+        LocalIdentityPalette provides animateIdentityPalette(identity),
         LocalReduceTransparency provides reduceTransparency,
         LocalMotionLevel provides motion,
         LocalLightSource provides light,
     ) {
-        ProvideIdentity(seed = null, content = content)
+        content()
     }
 }

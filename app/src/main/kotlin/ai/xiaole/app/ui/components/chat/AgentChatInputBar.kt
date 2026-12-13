@@ -433,7 +433,7 @@ internal fun AgentChatInputBar(
                             },
                             style = inputTextStyle,
                             color = hintColor,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -622,7 +622,7 @@ internal fun AgentChatInputBar(
                                         modifier = Modifier.size(if (stopIcon) 12.dp else 17.dp),
                                         tint = when {
                                             stopIcon -> lumenColors.canvas
-                                            canSend -> lumenColors.canvas
+                                             canSend -> lumenIdentity.onSolid
                                             else -> lumenColors.label3
                                         },
                                     )
@@ -673,7 +673,7 @@ private fun ThinkingEffortChip(
     val isDark = lumenColors.isDark
     val contentColor by animateColorAsState(
         targetValue = if (active) {
-            lumenIdentity.solid
+             Lumen.identityContent
         } else {
             lumenColors.label3
         },

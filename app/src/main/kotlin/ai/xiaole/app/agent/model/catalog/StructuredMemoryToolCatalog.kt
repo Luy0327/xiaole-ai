@@ -10,7 +10,7 @@ import org.json.JSONObject
 
 internal object StructuredMemoryToolCatalog {
     val TOOL_NAMES = setOf(
-        "memory_search", "memory_source", "memory_remember", "memory_forget", "memory_note", "memory_navigate",
+        "memory_search", "memory_source", "memory_remember", "memory_forget", "memory_note", "memory_navigate", "memory_reflect",
     )
 
     fun appendTo(tools: JSONArray, writable: Boolean) {
@@ -107,6 +107,20 @@ internal object StructuredMemoryToolCatalog {
                         .put("atom_id", JSONObject().put("type", "string"))
                         .put("expected_revision", JSONObject().put("type", "integer").put("minimum", 1)))
                     .put("required", JSONArray().put("atom_id").put("expected_revision"))
+                    .put("additionalProperties", false),
+            ),
+        )
+        tools.put(
+            AgentToolSchema.function(
+                name = "memory_reflect",
+                description = "在用户明确要求综合、分析或比较时，基于已审核事实和当前已授权事件进行一次有来源的综合。不得把结果当作已保存记忆。",
+                parameters = JSONObject()
+                    .put("type", "object")
+                    .put("properties", JSONObject()
+                        .put("query", JSONObject().put("type", "string").put("minLength", 1).put("maxLength", 500))
+                        .put("focus", JSONObject().put("type", "string").put("maxLength", 240))
+                        .put("time_range", JSONObject().put("type", "string").put("maxLength", 180)))
+                    .put("required", JSONArray().put("query"))
                     .put("additionalProperties", false),
             ),
         )

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_hold_to_confirm">按住确认</string>
+    <string name="ui_expand_navigation">展开导航</string>
+    <string name="ui_collapse_navigation">收起导航</string>
+    <string name="ui_show_all_items">查看全部 %1$d 项</string>
+    <string name="ui_show_fewer_items">收起</string>
+</resources>

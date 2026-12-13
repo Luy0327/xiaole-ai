@@ -14,6 +14,19 @@ class AgentPatchApplierTest {
 
     private fun applier(): AgentPatchApplier = AgentPatchApplier(LocalFileToolBackend(temporary.root))
 
+    @Test fun laterConflictLeavesEarlierFilesUntouched() {
+        val file = temporary.newFile("a").apply { writeText("original\n") }
+        assertEquals("MATCH_NOT_FOUND", failure(patch("*** Add File: b", "+new", "*** Update File: a", "@@", "-missing", "+bad")))
+        assertFalse(File(temporary.root, "b").exists())
+        assertEquals("original\n", file.readText())
+    }
+
+    @Test fun preflightSeesPriorEditsAndMoves() {
+        applier().apply(patch("*** Add File: a", "+one", "*** Update File: a", "*** Move to: b", "@@", "-one", "+two",
+            "*** Update File: b", "@@", "-two", "+three"))
+        assertEquals("three\n", File(temporary.root, "b").readText())
+    }
+
     private fun patch(vararg body: String): String =
         (listOf("*** Begin Patch") + body + "*** End Patch").joinToString("\n")
 

@@ -9,6 +9,15 @@ import org.junit.Test
 
 class AdaptivePageLayoutTest {
     @Test
+    fun threeColumnsAreNotChosenUntilAllThreeHaveUsableWidth() {
+        for (width in listOf(840, 900, 1024)) {
+            assertEquals("$width dp must not squeeze chat between 680 dp of panels", WindowSizeClass.Medium,
+                windowSizeClass(width, Density(1f)))
+        }
+        assertEquals(WindowSizeClass.Expanded, windowSizeClass(1040, Density(1f)))
+    }
+
+    @Test
     fun wideScreenDecisionUsesWindowDensity() {
         val widthPx = 1200
 

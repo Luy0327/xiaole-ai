@@ -137,6 +137,9 @@ internal fun DshPluginSwitchRow(
             onDismissRequest = { showMenu = false },
             anchor = moreAnchor,
             backdrop = overlayBackdrop,
+            visuals = if (Lumen.reduceTransparency) {
+                GlassPopupDefaults.visuals(containerColor = Lumen.colors.surfaceRaised)
+            } else GlassPopupDefaults.visuals(),
             anchorContent = {
                 Icon(
                     imageVector = MiuixIcons.Glass.More,
@@ -158,9 +161,10 @@ internal fun DshPluginSwitchRow(
                 GlassPopupItem(
                     text = stringResource(R.string.dsh_plugin_update),
                     icon = MiuixIcons.Glass.Refresh,
+                    enabled = enabled,
                     onClick = {
                         showMenu = false
-                        onUpdate()
+                        if (enabled) onUpdate()
                     },
                 )
             }
@@ -175,7 +179,7 @@ internal fun DshPluginSwitchRow(
                 text = stringResource(R.string.dsh_plugin_uninstall),
                 icon = MiuixIcons.Glass.Delete,
                 enabled = enabled,
-                contentColor = Lumen.colors.status.error,
+                contentColor = Lumen.colors.statusContent.error,
                 onClick = {
                     showMenu = false
                     if (enabled) onUninstall()

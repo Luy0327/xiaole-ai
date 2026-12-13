@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -23,12 +22,12 @@ import ai.xiaole.app.data.model.OpenAiEndpointMode
 import ai.xiaole.app.data.model.ProviderAuthModes
 import ai.xiaole.app.data.model.ProviderSetting
 import ai.xiaole.app.ui.components.GlassSpinnerPreference
+import ai.xiaole.app.ui.components.OutlinedFormField
 import ai.xiaole.app.ui.components.SecureTextField
 import ai.xiaole.app.ui.components.rememberDraftTextFieldState
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -79,12 +78,10 @@ internal fun ProviderConnectionFields(
     )
 
     Column(modifier = Modifier.padding(16.dp)) {
-        TextField(
+        OutlinedFormField(
             state = nameState,
-            lineLimits = TextFieldLineLimits.SingleLine,
             label = stringResource(R.string.ui_name_1be7ae),
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
         )
     }
     if (provider is GeminiProviderSetting) {
@@ -131,12 +128,10 @@ internal fun ProviderConnectionFields(
         )
     } else {
         Column(modifier = Modifier.padding(16.dp)) {
-            TextField(
+            OutlinedFormField(
                 state = baseUrlState,
-                lineLimits = TextFieldLineLimits.SingleLine,
                 label = "Base URL",
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(modifier = Modifier.height(12.dp))
             SecureTextField(
@@ -156,30 +151,24 @@ internal fun ProviderConnectionFields(
             )
             if (isGeminiVertex) {
                 Spacer(modifier = Modifier.height(12.dp))
-                TextField(
+                OutlinedFormField(
                     state = vertexProjectState,
-                    lineLimits = TextFieldLineLimits.SingleLine,
                     label = "Project ID / Number",
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                TextField(
+                OutlinedFormField(
                     state = vertexLocationState,
-                    lineLimits = TextFieldLineLimits.SingleLine,
                     label = "Location",
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (provider is AnthropicProviderSetting) {
                 Spacer(modifier = Modifier.height(12.dp))
-                TextField(
+                OutlinedFormField(
                     state = anthropicVersionState,
-                    lineLimits = TextFieldLineLimits.SingleLine,
                     label = "anthropic-version",
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

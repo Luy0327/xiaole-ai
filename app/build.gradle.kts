@@ -226,6 +226,9 @@ dependencies {
     // Coroutines：显式引入，避免依赖传递版本不确定
     implementation(libs.kotlinx.coroutines.android)
 
+    // LiteRT-LM 提供端侧文本嵌入引擎；模型文件由用户在记忆设置中单独下载。
+    implementation(libs.litertlm.android)
+
     testImplementation(libs.junit)
     testImplementation(libs.json)
     testImplementation(libs.room.testing)

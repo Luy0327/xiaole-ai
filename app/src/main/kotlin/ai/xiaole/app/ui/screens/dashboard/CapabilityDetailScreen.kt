@@ -1,5 +1,6 @@
 package ai.xiaole.app.ui.screens.dashboard
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,15 +17,17 @@ import ai.xiaole.app.R
 import ai.xiaole.app.agent.tool.AgentToolCapabilities
 import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenPageSection
+import ai.xiaole.app.ui.design.LumenSectionLabel
+import ai.xiaole.app.ui.design.LumenSettingRow
+import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenSwitch
 import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /**
  * P41 能力详情：能力开关唯一主入口。
@@ -55,23 +58,27 @@ internal fun CapabilityDetailScreen(
         modifier = modifier,
     ) {
         item(key = "capability-detail-header") {
-            Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(text = card.title, style = LumenType.Title1)
-                    Text(
-                        text = capabilityDetailStatus(card, enabledTools),
-                        style = LumenType.Footnote,
-                        color = Lumen.colors.label2,
-                    )
-                }
+            LumenPageSection(
+                modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+            ) {
+                Text(text = card.title, style = LumenType.Title1, color = Lumen.colors.label1)
+                Text(
+                    text = capabilityDetailStatus(card, enabledTools),
+                    style = LumenType.Footnote,
+                    color = Lumen.colors.label2,
+                )
             }
         }
         item(key = "capability-detail-what") {
-            SmallTitle(stringResource(R.string.ui2_capability_what_it_does))
-            Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            LumenSectionLabel(stringResource(R.string.ui2_capability_what_it_does))
+            LumenPageSection(
+                modifier = Modifier
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X8),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(LumenSpace.X12)) {
                     card.tools.forEach { tool ->
-                        Text(text = tool.title, style = LumenType.Body1)
+                        Text(text = tool.title, style = LumenType.Body1, color = Lumen.colors.label1)
                         Text(
                             text = tool.summary,
                             style = LumenType.Footnote,
@@ -82,13 +89,18 @@ internal fun CapabilityDetailScreen(
             }
         }
         item(key = "capability-detail-permissions") {
-            SmallTitle(stringResource(R.string.ui2_capability_permissions))
-            Card(modifier = Modifier.padding(horizontal = 12.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            LumenSectionLabel(stringResource(R.string.ui2_capability_permissions))
+            LumenPageSection(
+                modifier = Modifier
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X8),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(LumenSpace.X8)) {
                     if (card.requiresRoot) {
                         Text(
                             text = stringResource(R.string.ui2_capability_root_required),
                             style = LumenType.Body1,
+                            color = Lumen.colors.label1,
                         )
                     }
                     Text(
@@ -100,51 +112,69 @@ internal fun CapabilityDetailScreen(
             }
         }
         item(key = "capability-detail-risk") {
-            SmallTitle(stringResource(R.string.ui2_capability_risks))
-            Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+            LumenSectionLabel(stringResource(R.string.ui2_capability_risks))
+            LumenPageSection(
+                modifier = Modifier
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X8),
+            ) {
                 Text(
                     text = stringResource(
                         if (card.advanced) R.string.ui2_capability_risk_advanced else R.string.ui2_capability_risk_common,
                     ),
                     style = LumenType.Footnote,
                     color = Lumen.colors.label2,
-                    modifier = Modifier.padding(16.dp),
                 )
             }
         }
         item(key = "capability-detail-tools") {
-            SmallTitle(stringResource(R.string.ui2_capability_tools))
-            Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+            LumenSectionLabel(stringResource(R.string.ui2_capability_tools))
+            LumenPageSection(
+                modifier = Modifier
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X8),
+                contentPadding = 0.dp,
+            ) {
                 Column {
                     card.tools.forEach { tool ->
-                        SwitchPreference(
-                            checked = tool.id in enabledTools,
-                            onCheckedChange = { enabled ->
-                                grants.setEnabled(listOf(tool.id), enabled)
-                                grantRevision++
-                            },
+                        LumenSettingRow(
                             title = tool.title,
                             summary = tool.summary + " · " + stringResource(
                                 toolAvailabilityLabel(toolAvailability(tool.id, runtimeCapabilities)),
                             ),
+                            trailing = {
+                                LumenSwitch(
+                                    checked = tool.id in enabledTools,
+                                    onCheckedChange = { enabled ->
+                                        grants.setEnabled(listOf(tool.id), enabled)
+                                        grantRevision++
+                                    },
+                                )
+                            },
                         )
                     }
                 }
             }
         }
         item(key = "capability-detail-usage") {
-            SmallTitle(stringResource(R.string.ui2_capability_usage))
-            Card(modifier = Modifier.padding(horizontal = 12.dp)) {
+            LumenSectionLabel(stringResource(R.string.ui2_capability_usage))
+            LumenPageSection(
+                modifier = Modifier
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X8),
+            ) {
                 Text(
                     text = stringResource(R.string.ui2_capability_usage_empty),
                     style = LumenType.Footnote,
                     color = Lumen.colors.label2,
-                    modifier = Modifier.padding(16.dp),
                 )
             }
         }
         item(key = "capability-detail-toggle") {
-            Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            LumenPageSection(
+                modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+                contentPadding = 0.dp,
+            ) {
                 TextButton(
                     text = stringResource(
                         if (allEnabled) R.string.ui2_capability_revoke else R.string.ui2_capability_enable,
@@ -154,7 +184,7 @@ internal fun CapabilityDetailScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(8.dp),
+                        .padding(LumenSpace.X8),
                 )
             }
         }

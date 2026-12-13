@@ -1,0 +1,24 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="env_report">Build report %1$s · Refresh</string>
+    <string name="env_apk_checked">Report shows signature and alignment verified. Tap to check the digest and export.</string>
+    <string name="env_apk_unchecked">Signature or alignment not verified. Tap to check the digest and export.</string>
+    <string name="env_artifact_changed">The artifact changed. Refresh the build report before exporting.</string>
+    <string name="env_debian_required">Select Debian to install Android build tools.</string>
+    <string name="env_build_required">Install and check Android build tools first.</string>
+    <string name="env_repair_native">Repair both components from the native tools entry.</string>
+    <string name="env_install_info">SDK 36 and Build-Tools 37. Up to %1$s of archives plus Debian dependencies. Reserve at least %2$s. Review the Android SDK license before installing. Installation checks local tools. Gradle projects require separate verification.</string>
+    <string name="env_native">Linux native dependencies</string>
+    <string name="env_native_info">C/C++, CMake, Ninja and system Python headers for Debian. Android JNI requires the NDK.</string>
+    <string name="env_repair">Repair</string>
+    <string name="env_check">Check components</string>
+    <string name="env_cancel">Cancel task</string>
+    <string name="env_network">Test repository connection</string>
+    <string name="env_space">Android HTTP and Linux curl · %1$s available</string>
+    <string name="env_zip">Import ZIP project</string>
+    <string name="env_workspace">Switch workspace · %1$s</string>
+    <string name="env_build">Android build tools</string>
+    <string name="env_ndk">Android native tools · NDK r31 beta 1</string>
+    <string name="env_license">Review SDK license</string>
+    <string name="env_accept">Accept and install</string>
+    <string name="env_unsupported">Unavailable on this device</string>
+</resources>

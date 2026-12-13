@@ -133,7 +133,7 @@ internal fun DecisionSheet(
                         Text(
                             text = stringResource(R.string.ui2_decision_payment_notice),
                             style = LumenType.Footnote,
-                            color = lumenColors.status.error,
+                            color = lumenColors.statusContent.error,
                         )
                     }
                 }

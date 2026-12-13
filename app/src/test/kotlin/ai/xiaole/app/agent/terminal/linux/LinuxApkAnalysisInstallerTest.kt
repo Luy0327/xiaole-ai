@@ -65,13 +65,19 @@ class LinuxApkAnalysisInstallerTest {
     }
 
     @Test
-    fun apktoolWrapperRejectsBuildWithoutArm64Aapt2() {
-        val wrapper = LinuxApkAnalysisInstaller.APKTOOL_WRAPPER
-
-        assertTrue(wrapper.contains("b|build"))
-        assertTrue(wrapper.contains("APKTOOL_BUILD_UNAVAILABLE"))
-        assertTrue(wrapper.contains("exit 64"))
-        assertTrue(wrapper.contains("exec java -jar"))
+    fun wrapperOnlyDelegatesBuildWithManagedToolsAndPreservesArguments() {
+        val tools = temporaryFolder.newFolder("sdk")
+        val cli = File(tools, "xiaole-android.py")
+        val wrapper = LinuxApkAnalysisInstaller.APKTOOL_WRAPPER.replace("/opt/xiaole/android/current", tools.path)
+        fun execute(vararg args: String): Pair<Int, String> {
+            val process = ProcessBuilder("sh", "-c", wrapper, "apktool", *args).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().readText()
+            return process.waitFor() to output
+        }
+        assertEquals(64, execute("b", "project").first)
+        cli.writeText("#!/bin/sh\nprintf '%s\\n' \"${'$'}@\"\n")
+        assertTrue(cli.setExecutable(true))
+        assertEquals(0 to "apktool\nbuild\nproject '名\n-o\nnew apk\n", execute("build", "project '名", "-o", "new apk"))
     }
 
     @Test
@@ -146,6 +152,28 @@ class LinuxApkAnalysisInstallerTest {
 
         assertTrue(VerifiedArtifactDownloader(client, NoopLogger).download(artifact, target))
         assertEquals(listOf("mirror.invalid"), requestedHosts)
+    }
+
+    @Test fun interruptedDownloadResumesOnlyAtValidatedOffset() = runBlocking {
+        val requests = mutableListOf<Request>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            requests += request
+            if (requests.size == 1) response(request, 200, "ab".encodeToByteArray()).newBuilder()
+                .header("ETag", "\"one\"").build()
+            else response(request, 206, "c".encodeToByteArray()).newBuilder()
+                .header("Content-Range", "bytes 2-2/3").header("ETag", "\"one\"").build()
+        }.build()
+        val downloader = VerifiedArtifactDownloader(client, NoopLogger)
+        val artifact = VerifiedArtifact("test", "1", "test.zip", "https://example.invalid/test",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 3)
+        val target = File(temporaryFolder.root, artifact.fileName)
+        assertFalse(downloader.download(artifact, target))
+        assertFalse(target.exists())
+        assertTrue(downloader.download(artifact, target))
+        assertEquals("bytes=2-", requests.last().header("Range"))
+        assertEquals("\"one\"", requests.last().header("If-Range"))
+        assertEquals("abc", target.readText())
     }
 
     private fun response(request: Request, code: Int, body: ByteArray): Response =

@@ -80,7 +80,7 @@ internal fun CapabilityCatalogScreen(
                         Text(
                             text = stringResource(candidate.labelRes()),
                             style = LumenType.Footnote,
-                            color = if (selected) Lumen.identity.solid else Lumen.colors.label2,
+                            color = if (selected) Lumen.identityContent else Lumen.colors.label2,
                             modifier = Modifier.padding(LumenSpace.X12),
                         )
                     }

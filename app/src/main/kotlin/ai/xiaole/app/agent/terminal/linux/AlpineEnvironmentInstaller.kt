@@ -65,10 +65,11 @@ internal sealed interface AlpineInstallResult {
 internal class AlpineEnvironmentInstaller(
     private val context: Context,
     httpClient: OkHttpClient = VerifiedArtifactDownloader.defaultHttpClient(),
+    private val fixedRootfs: File = LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.ALPINE),
 ) {
     private val artifactDownloader = VerifiedArtifactDownloader(httpClient)
     fun status(): AlpineEnvironmentStatus {
-        val rootfs = AlpineEnvironmentPaths.rootfsDir(context)
+        val rootfs = fixedRootfs
         val version = readInstalledVersion(rootfs)
         val state = when {
             AlpineEnvironmentPaths.commonToolsReady(rootfs.absolutePath) -> AlpineEnvironmentState.READY
@@ -103,7 +104,7 @@ internal class AlpineEnvironmentInstaller(
     private suspend fun installBaseLocked(
         onProgress: suspend (AlpineInstallProgress) -> Unit,
     ): AlpineInstallResult = withContext(Dispatchers.IO) {
-        val rootfs = AlpineEnvironmentPaths.rootfsDir(context)
+        val rootfs = fixedRootfs
         if (AlpineEnvironmentPaths.rootfsReady(rootfs.absolutePath)) {
             return@withContext AlpineInstallResult.AlreadyReady
         }
@@ -153,7 +154,7 @@ internal class AlpineEnvironmentInstaller(
     private suspend fun installToolsLocked(
         onProgress: suspend (AlpineInstallProgress) -> Unit,
     ): AlpineInstallResult = withContext(Dispatchers.IO) {
-        val rootfs = AlpineEnvironmentPaths.rootfsDir(context)
+        val rootfs = fixedRootfs
         if (!AlpineEnvironmentPaths.rootfsReady(rootfs.absolutePath)) {
             return@withContext AlpineInstallResult.BaseNotInstalled
         }
@@ -180,7 +181,7 @@ internal class AlpineEnvironmentInstaller(
     }
 
     private suspend fun runPreflight(): InstallerCommandResult {
-        if (LinuxEnvironmentPaths.backendOf(AlpineEnvironmentPaths.rootfsDir(context).absolutePath) == LinuxExecutionBackend.PROOT) {
+        if (LinuxEnvironmentPaths.backendOf(fixedRootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
             return InstallerCommandResult(if (ProotCommandBuilder.available()) 0 else PREFLIGHT_ENVIRONMENT_UNAVAILABLE, "")
         }
         if (!TerminalRuntime.rootAvailable) return InstallerCommandResult(PREFLIGHT_ROOT_UNAVAILABLE, "")

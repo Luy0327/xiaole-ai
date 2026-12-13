@@ -80,6 +80,7 @@ class XiaoleDatabaseMigrationTest {
                     db.execSQL("INSERT INTO memory_atom_evidence VALUES ('atom-1', 1, 'legacy-src', 0, 2, 'hash', 'user')")
                 },
                 XiaoleDatabase.MIGRATION_40_41,
+                XiaoleDatabase.MIGRATION_41_42,
             )
             .build()
         try {

@@ -94,7 +94,7 @@ internal fun CharacterPortraitCard(
             Box(
                 modifier = Modifier
                     .size(28.dp)
-                    .background(Color.Black.copy(alpha = 0.28f), CircleShape),
+                    .background(Color.Black.copy(alpha = 0.76f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

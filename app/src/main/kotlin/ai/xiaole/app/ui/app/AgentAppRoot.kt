@@ -938,7 +938,11 @@ fun AgentAppRoot(
                                     is AgentMemoryAction.SearchMemory -> memory.searchMemory(action.query)
                                     is AgentMemoryAction.SetMemoryDomainEnabled ->
                                         memory.setMemoryDomainEnabled(action.domain, action.enabled)
+                                    is AgentMemoryAction.SetRemoteReflectEventsEnabled ->
+                                        memory.setRemoteReflectEventsEnabled(action.enabled)
                                     is AgentMemoryAction.ToggleLayeredRecall -> memory.setLayeredRecallEnabled(action.enabled)
+                                    AgentMemoryAction.DownloadLocalEmbeddingModel -> memory.downloadLocalEmbeddingModel()
+                                    AgentMemoryAction.RemoveLocalEmbeddingModel -> memory.removeLocalEmbeddingModel()
                                     is AgentMemoryAction.CorrectStructuredFact ->
                                         memory.correctStructuredFact(action.atomId, action.revision, action.text)
                                     is AgentMemoryAction.ConfigureExternalSource ->

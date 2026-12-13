@@ -57,6 +57,7 @@ import ai.xiaole.app.ui.components.PageBottomSpacer
 import ai.xiaole.app.ui.components.PageScaffold
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.StatusError
+import ai.xiaole.app.ui.components.destructiveActionColors
 import ai.xiaole.app.ui.components.StatusSuccess
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.rememberDraftTextFieldState
@@ -72,7 +73,7 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
+import ai.xiaole.app.ui.components.OutlinedFormField
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -454,8 +455,9 @@ private fun ProviderConfigTab(
                 )
             }
             SmallTitle(text = stringResource(R.string.ui_system_prompt_word_193981))
-            TextField(
+            OutlinedFormField(
                 state = rememberDraftTextFieldState(draft.systemPrompt) { onDraftChange(draft.copy(systemPrompt = it)) },
+                enabled = true,
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4),
                 label = stringResource(R.string.ui_leave_blank_to_use_the_default_mobile_agent_prompt_w_21e7c8),
                 useLabelAsPlaceholder = true,
@@ -503,9 +505,7 @@ private fun ProviderConfigTab(
                         text = removeText,
                         enabled = !isWorking && !loginState.isBusy,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColors(
-                            textColor = MiuixTheme.colorScheme.error,
-                        ),
+                        colors = destructiveActionColors(),
                         onClick = {
                             if (provider.isBuiltIn) showResetDialog = true else showDeleteDialog = true
                         },

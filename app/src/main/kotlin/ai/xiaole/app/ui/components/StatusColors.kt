@@ -8,13 +8,21 @@ import ai.xiaole.app.ui.app.Ui2ColorTokens
 import ai.xiaole.app.ui.model.PermissionStatusUi
 import ai.xiaole.app.ui.model.RunStatusUi
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import ai.xiaole.app.ui.design.Lumen
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 
-// 语义状态色（对齐 Google 标准色系，饱和度克制柔和）
-val StatusSuccess = Color(0xFF34A853)
-val StatusWarning = Color(0xFFF9AB00)
-val StatusError: Color @Composable get() = MiuixTheme.colorScheme.error
-val StatusRunning: Color @Composable get() = MiuixTheme.colorScheme.primary
-val StatusIdle: Color @Composable get() = MiuixTheme.colorScheme.onSurfaceVariantSummary
+// All status text resolves through the same readable Lumen roles as page content.
+val StatusSuccess: Color @Composable get() = Lumen.colors.statusContent.done
+val StatusWarning: Color @Composable get() = Lumen.colors.statusContent.waiting
+val StatusError: Color @Composable get() = Lumen.colors.statusContent.error
+val StatusRunning: Color @Composable get() = Lumen.identityContent
+val StatusIdle: Color @Composable get() = Lumen.colors.label2
+
+@Composable
+internal fun destructiveActionColors() = ButtonDefaults.textButtonColors(
+    color = Lumen.colors.status.error.copy(alpha = 0.14f),
+    textColor = Lumen.colors.statusContent.error,
+)
 
 // ── RunStatusUi 映射 ──────────────────────────────────────────────────
 

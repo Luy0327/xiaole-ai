@@ -12,4 +12,11 @@ internal data class StructuredMemoryToolContext(
     val currentUserMessageId: String?,
     val owner: MemoryOwnerKey,
     val writable: Boolean,
+    val explicitCurrentUserIntent: Boolean = false,
+    val chatOperation: Boolean = true,
+    val runId: String = "",
+    val taskId: String = "",
+    val originUserPrompt: String = "",
+    val remoteReflectEventsEnabled: Boolean = false,
+    val providerLocal: Boolean = false,
 )

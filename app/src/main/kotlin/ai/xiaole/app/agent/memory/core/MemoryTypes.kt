@@ -98,6 +98,15 @@ internal data class RecalledMemory(
     val layer: MemoryLayer get() = MemoryLayer.from(kind, dimension)
 }
 
+internal interface MemoryLocalEmbeddingSearch {
+    suspend fun search(
+        owner: MemoryOwnerKey,
+        query: String,
+        atoms: List<MemoryAtom>,
+        limit: Int,
+    ): List<Pair<MemoryAtom, Double>>?
+}
+
 internal data class MemoryKeywordCandidate(
     val atom: MemoryAtom,
     val keywordScore: Double,

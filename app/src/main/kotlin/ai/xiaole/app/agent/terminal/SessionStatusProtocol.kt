@@ -13,16 +13,15 @@ internal object SessionStatusProtocol {
 
     fun newMarker(): String = "__XIAOLE_STATUS_${UUID.randomUUID().toString().replace("-", "")}"
 
-    fun statusCommand(marker: String): String =
-        "printf '\\n$marker:%s:%s\\n' \"\$?\" \"\$PWD\""
-
     /**
      * 单逻辑行协议：命令经 eval 执行，状态 printf 与命令在同一行，由 shell 在命令退出后自己输出。
      * 状态行不作为独立行进入 stdin——交互式命令（read、REPL 等）读 stdin 时不会吃掉标记，
      * 会话运行期间写入的用户输入也完整留给前台进程。
      */
-    fun commandLine(marker: String, command: String): String =
-        "eval ${shellQuote(command)}; xiaole_ec=\$?; printf '\\n$marker:%s:%s\\n' \"\$xiaole_ec\" \"\$PWD\""
+    fun commandLine(marker: String, command: String, separateStderr: Boolean = false): String {
+        val barrier = if (separateStderr) "printf '\\n$marker:0:\\n' >&2; " else ""
+        return "eval ${shellQuote(command)}; xiaole_ec=\$?; ${barrier}printf '\\n$marker:%s:%s\\n' \"\$xiaole_ec\" \"\$PWD\""
+    }
 
     fun isStatusLine(line: String, marker: String): Boolean = line.startsWith("$marker:")
 

@@ -113,7 +113,13 @@ internal object LinuxPackageProfiles {
             ),
         ),
     )
-    val ALL = listOf(PYTHON, NODE, DSH, SSH)
+    val NATIVE_DEPENDENCIES = LinuxPackageProfile(
+        id = "native_dependencies", markerName = ".xiaole-native-dependencies-ready", revision = 1,
+        specs = mapOf(LinuxDistribution.DEBIAN to LinuxPackageSpec(packages = listOf(
+            "build-essential", "pkg-config", "cmake", "ninja-build", "python3", "python3-dev",
+        ))),
+    )
+    val ALL = listOf(PYTHON, NODE, DSH, SSH, NATIVE_DEPENDENCIES)
 
     private fun dshSetupScript(): String =
         "npm install --global --no-audit --no-fund pnpm@$DSH_PNPM_VERSION @deepseek-ai/dsh@$DSH_CLI_VERSION"
@@ -135,8 +141,9 @@ internal class LinuxPackageProfileInstaller(
     private val context: Context,
     private val distribution: LinuxDistribution,
     private val profile: LinuxPackageProfile,
+    private val rootfs: File = LinuxEnvironmentPaths.rootfsDir(context, distribution),
+    private val repair: Boolean = false,
 ) {
-    private val rootfs = LinuxEnvironmentPaths.rootfsDir(context, distribution)
     private val managedToolInstaller = PinnedLinuxToolInstaller(context)
 
     fun isReady(): Boolean = linuxPackageProfileReady(rootfs, profile)
@@ -155,7 +162,8 @@ internal class LinuxPackageProfileInstaller(
     private suspend fun installLocked(
         onProgress: suspend (PackageProfileInstallProgress) -> Unit,
     ): PackageProfileInstallResult = withContext(Dispatchers.IO) {
-        if (isReady()) return@withContext PackageProfileInstallResult.AlreadyReady
+        if (distribution !in profile.specs) return@withContext PackageProfileInstallResult.Failed(PackageProfileInstallStage.CHECKING)
+        if (!repair && isReady()) return@withContext PackageProfileInstallResult.AlreadyReady
         onProgress(PackageProfileInstallProgress(PackageProfileInstallStage.CHECKING))
         if (!LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath) ||
             !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile

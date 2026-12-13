@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
+import ai.xiaole.app.agent.terminal.BuildArtifactReport
 import ai.xiaole.app.ui.state.WorkspaceEntry
 import ai.xiaole.app.ui.state.WorkspaceFileStore
 import ai.xiaole.app.ui.design.LumenEmptyCard
@@ -54,10 +55,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun WorkspaceScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val store = remember(context.applicationContext) { WorkspaceFileStore(context) }
+    var chroot by rememberSaveable { mutableStateOf(false) }
+    val store = remember(context.applicationContext, chroot) { WorkspaceFileStore(context, chroot) }
     val scope = rememberCoroutineScope()
     var path by rememberSaveable { mutableStateOf("") }
     var pendingExport by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingDigest by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSize by rememberSaveable { mutableStateOf<Long?>(null) }
+    var report by remember(store, path) { mutableStateOf<BuildArtifactReport?>(null) }
     var entries by remember { mutableStateOf<List<WorkspaceEntry>?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
@@ -65,6 +70,18 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
     var publicAccess by remember { mutableStateOf(Environment.isExternalStorageManager()) }
     val accessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         publicAccess = Environment.isExternalStorageManager()
+    }
+    val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !chroot) scope.launch {
+            busy = true
+            try {
+                path = ai.xiaole.app.ui.state.ProjectArchiveImporter.importZip(context.applicationContext, uri)
+                message = WorkspaceMessage(resources.getString(R.string.capability_workspace_imported), isError = false)
+                revision++
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true) }
+            finally { busy = false }
+        }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
@@ -93,29 +110,39 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val source = pendingExport
+        val digest = pendingDigest
+        val size = pendingSize
         pendingExport = null
+        pendingDigest = null
+        pendingSize = null
         if (uri != null && source != null) scope.launch {
             busy = true
             try {
-                store.exportFile(source, uri)
+                store.exportFile(source, uri, digest, size)
                 message = WorkspaceMessage(resources.getString(R.string.capability_workspace_exported), isError = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true)
+            } catch (error: Exception) {
+                val reason = if (error.message == "WORKSPACE_FILE_CHANGED") R.string.env_artifact_changed else R.string.capability_workspace_failed
+                message = WorkspaceMessage(resources.getString(reason), isError = true)
             } finally {
                 busy = false
             }
         }
     }
     LaunchedEffect(path) { entries = null }
-    LaunchedEffect(path, revision) {
+    LaunchedEffect(path, revision, store) {
         try {
-            entries = store.list(path)
+            val listed = store.list(path)
+            entries = listed
+            report = if (path.isEmpty() && listed.any { it.name == BuildArtifactReport.FILE_NAME && !it.directory }) {
+                store.buildReport()
+            } else null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            entries = emptyList()
+            if (entries == null) entries = emptyList()
+            report = null
             message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true)
         }
     }
@@ -143,8 +170,13 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                     .padding(top = 8.dp, bottom = 12.dp),
             ) {
                 BasicComponent(
-                    title = stringResource(R.string.capability_workspace_private),
-                    summary = stringResource(R.string.capability_workspace_private_summary),
+                    title = if (chroot) "chroot · /workspace" else stringResource(R.string.capability_workspace_private),
+                    summary = if (chroot) ai.xiaole.app.agent.terminal.TerminalRuntime.ROOT_WORKSPACE_PATH else stringResource(R.string.capability_workspace_private_summary),
+                )
+                if (chroot || ai.xiaole.app.agent.device.RootAccess.isGranted) ArrowPreference(
+                    title = stringResource(R.string.env_workspace, if (chroot) "PRoot" else "chroot"),
+                    enabled = !busy && pendingExport == null,
+                    onClick = { entries = null; path = ""; message = null; chroot = !chroot },
                 )
             }
         }
@@ -159,7 +191,11 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
-                ArrowPreference(
+                if (!chroot) ArrowPreference(
+                    title = stringResource(R.string.env_zip), enabled = !busy,
+                    onClick = { zipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed")) },
+                )
+                if (!chroot) ArrowPreference(
                     title = stringResource(R.string.capability_workspace_import),
                     enabled = !busy,
                     endActions = {
@@ -200,6 +236,34 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                             }
                         },
                     )
+                }
+            }
+        }
+        report?.let { result ->
+            item(key = "build-report") {
+                Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    ArrowPreference(
+                        title = stringResource(R.string.env_report, result.jobId.take(8)),
+                        summary = "${result.outcome} · ${result.artifacts.size} APK",
+                        enabled = !busy && pendingExport == null,
+                        onClick = { revision++ },
+                    )
+                    result.artifacts.forEach { artifact ->
+                        val status = if (artifact.signatureVerified && artifact.alignmentVerified) R.string.env_apk_checked else R.string.env_apk_unchecked
+                        ArrowPreference(
+                            title = artifact.path,
+                            summary = listOf(stringResource(status), artifact.targetAbis.joinToString(),
+                                Formatter.formatShortFileSize(context, artifact.size), "SHA-256 ${artifact.sha256}")
+                                .filter(String::isNotBlank).joinToString(" · "),
+                            enabled = !busy && pendingExport == null,
+                            onClick = {
+                                pendingExport = artifact.path
+                                pendingDigest = artifact.sha256
+                                pendingSize = artifact.size
+                                exportLauncher.launch(artifact.path.substringAfterLast('/'))
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -276,7 +340,7 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                                 tint = if (entry.directory) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions,
                             )
                         },
-                        enabled = !busy,
+                        enabled = !busy && pendingExport == null,
                         onClick = onEntryClick,
                     )
                 }

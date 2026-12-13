@@ -52,6 +52,7 @@ import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.components.destructiveActionColors
 import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.StatusIndicator
@@ -660,9 +661,7 @@ internal fun TaskDetailScreen(
                     TextButton(
                         text = stringResource(R.string.scheduled_action_delete_task),
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColors(
-                            textColor = Lumen.colors.status.error,
-                        ),
+                        colors = destructiveActionColors(),
                         onClick = { showDeleteConfirm = true },
                     )
                 }
@@ -893,7 +892,7 @@ private fun TaskControlCard(
                     enabled = !stopping,
                     modifier = Modifier.fillMaxWidth(),
                     colors = if (isRunning) {
-                        ButtonDefaults.textButtonColors(textColor = Lumen.colors.status.error)
+                        destructiveActionColors()
                     } else {
                         ButtonDefaults.textButtonColorsPrimary()
                     },

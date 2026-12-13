@@ -3,11 +3,13 @@ package ai.xiaole.app.ui.screens.scheduled
 import ai.xiaole.app.ui.design.ToastKind
 import ai.xiaole.app.ui.design.LumenToast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.InputTransformation
@@ -44,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -68,6 +68,8 @@ import ai.xiaole.app.data.repository.ProviderRepository
 import ai.xiaole.app.data.repository.RuntimeConfigRepository
 import ai.xiaole.app.data.repository.ScheduledTaskRepository
 import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.components.OutlinedFormField
 import ai.xiaole.app.ui.components.OptionalModelPickerContent
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.TopBarActionButton
@@ -80,7 +82,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -458,14 +459,16 @@ internal fun ScheduledTaskEditorScreen(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    TextField(
+                    OutlinedFormField(
                         state = nameState,
+                        enabled = true,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         inputTransformation = InputTransformation.maxLengthTrim(80),
                         label = stringResource(R.string.scheduled_editor_name_label_with_example),
                     )
-                    TextField(
+                    OutlinedFormField(
                         state = promptState,
+                        enabled = true,
                         lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 4, maxHeightInLines = 10),
                         inputTransformation = InputTransformation.maxLengthTrim(8000),
                         label = stringResource(R.string.scheduled_editor_prompt_label),
@@ -488,13 +491,7 @@ internal fun ScheduledTaskEditorScreen(
                 Text(
                     text = nextRunPreview,
                     style = MiuixTheme.textStyles.footnote1,
-                    color = if (scheduleError != null) {
-                        MiuixTheme.colorScheme.error
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    color = if (scheduleError != null) Lumen.colors.statusContent.error else Lumen.colors.label2,
                     textAlign = TextAlign.End,
                     modifier = Modifier
                         .weight(1f)
@@ -565,8 +562,9 @@ internal fun ScheduledTaskEditorScreen(
                     }
                     ScheduledTaskTriggerKind.CRON -> {
                         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            TextField(
+                            OutlinedFormField(
                                 state = cronExpressionState,
+                                enabled = true,
                                 lineLimits = TextFieldLineLimits.SingleLine,
                                 inputTransformation = InputTransformation.maxLengthTrim(80),
                                 label = stringResource(R.string.scheduled_editor_cron_label),
@@ -764,11 +762,12 @@ private fun WeekdaySelectorRow(
     val inactiveBg = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
     val inactiveFg = MiuixTheme.colorScheme.onSurface
 
-    Row(
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         labels.forEach { (day, label) ->
             val selected = day in selectedDays
@@ -777,14 +776,14 @@ private fun WeekdaySelectorRow(
                     .size(36.dp)
                     .clip(CircleShape)
                     .background(if (selected) accent else inactiveBg)
-                    .clickable(role = Role.Checkbox) { onToggleDay(day) },
+                    .toggleable(value = selected, role = Role.Checkbox) { onToggleDay(day) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
                     fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) androidx.compose.ui.graphics.Color.White else inactiveFg,
+                    color = if (selected) MiuixTheme.colorScheme.onPrimary else inactiveFg,
                 )
             }
         }
@@ -815,11 +814,10 @@ private fun <T> QuickOptionPillsRow(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEach { (value, label) ->
                 val isSelected = value == selected
@@ -827,14 +825,14 @@ private fun <T> QuickOptionPillsRow(
                     modifier = Modifier
                         .clip(RoundedCornerShape(18.dp))
                         .background(if (isSelected) accent else inactiveBg)
-                        .clickable(role = Role.RadioButton) { onSelect(value) }
+                        .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(value) }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     Text(
                         text = label,
                         fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                        color = if (isSelected) androidx.compose.ui.graphics.Color.White else inactiveFg,
+                        color = if (isSelected) MiuixTheme.colorScheme.onPrimary else inactiveFg,
                     )
                 }
             }

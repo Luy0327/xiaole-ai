@@ -1,5 +1,6 @@
 package ai.xiaole.app.ui.components.pane
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,4 +61,21 @@ class ConversationPaneMotionTest {
         assertEquals(compact.progress, wide.progress, 0f)
         assertEquals(compact.panelOffset / 280f, wide.panelOffset / 340f, 0.00001f)
     }
+
+    @Test
+    fun paneWidthKeepsAUsableChatPeekAndRespectsMaximumWidth() {
+        assertEquals(280f, conversationPaneWidth(320.dp).value, 0.01f)
+        assertEquals(387f, conversationPaneWidth(430.dp).value, 0.01f)
+        assertEquals(400f, conversationPaneWidth(900.dp).value, 0.01f)
+    }
+
+    @Test
+    fun paneWidthNeverExceedsTheViewportOrBecomesNegative() {
+        for (viewport in listOf(0.dp, 24.dp, 40.dp, 80.dp)) {
+            val pane = conversationPaneWidth(viewport)
+            assertTrue(pane.value >= 0f)
+            assertTrue(pane <= viewport)
+        }
+    }
+
 }

@@ -15,6 +15,7 @@ class AgentSensitiveTranscriptTest {
         assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_source"))
         assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_remember"))
         assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_forget"))
+        assertTrue(AgentSensitiveToolPolicy.isSensitive("memory_reflect"))
         assertTrue(AgentSensitiveToolPolicy.isSensitive("search_system_memories"))
         assertTrue(AgentSensitiveToolPolicy.isSensitive("search_coloros_memories"))
         assertTrue(AgentSensitiveToolPolicy.isSensitive("search_notes"))

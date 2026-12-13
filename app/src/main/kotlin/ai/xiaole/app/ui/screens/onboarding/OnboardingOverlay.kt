@@ -14,9 +14,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -83,7 +84,7 @@ internal fun OnboardingOverlay(
     var step by rememberSaveable { mutableIntStateOf(0) }
     BackHandler { if (step > 0) step -= 1 else onFinish() }
     val motion = LocalMotionLevel.current
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
             .background(Lumen.colors.canvas)
@@ -91,6 +92,11 @@ internal fun OnboardingOverlay(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
+        TextButton(
+            text = stringResource(R.string.onboarding_skip),
+            onClick = onFinish,
+            modifier = Modifier.align(Alignment.End),
+        )
         AnimatedContent(
             targetState = step,
             transitionSpec = {
@@ -102,7 +108,7 @@ internal fun OnboardingOverlay(
                         (slideOutHorizontally { -it * dir / 4 } + fadeOut())
                 }
             },
-            modifier = Modifier.fillMaxSize().padding(top = 48.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp),
             label = "onboarding",
         ) { page ->
             when (page) {
@@ -138,11 +144,6 @@ internal fun OnboardingOverlay(
                 }
             }
         }
-        TextButton(
-            text = stringResource(R.string.onboarding_skip),
-            onClick = onFinish,
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
     }
 }
 
@@ -157,7 +158,7 @@ private fun OnboardingPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -173,7 +174,7 @@ private fun OnboardingPage(
         )
         Spacer(modifier = Modifier.padding(top = 4.dp))
         content()
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.padding(top = 12.dp))
         TextButton(
             text = primaryText,
             modifier = Modifier.fillMaxWidth(),

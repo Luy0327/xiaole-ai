@@ -340,6 +340,7 @@ internal class CompanionPersonMemoryStore(
                     val result = MemoryRecallService(
                         repository = repository,
                         sources = sources,
+                        localEmbeddingSearch = ai.xiaole.app.data.repository.memory.MemoryEmbeddingModelRepository.get(appContext),
                         routingEnabled = policy::isLayeredRecallEnabled,
                         beforeRecall = { recallOwner -> policy.maintain(recallOwner, sources, repository) },
                     ).recall(

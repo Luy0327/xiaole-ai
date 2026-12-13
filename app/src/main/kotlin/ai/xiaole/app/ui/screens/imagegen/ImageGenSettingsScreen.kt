@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
@@ -36,7 +36,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ai.xiaole.app.R
 import ai.xiaole.app.agent.imagegen.ImageGenModelCapability
 import ai.xiaole.app.data.model.GeminiEndpointMode
@@ -48,25 +47,25 @@ import ai.xiaole.app.data.model.SpeechRegion
 import ai.xiaole.app.ui.components.LocalChatImagePreviewer
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.SecureTextField
-import ai.xiaole.app.ui.components.StatusError
-import ai.xiaole.app.ui.components.StatusSuccess
-import ai.xiaole.app.ui.components.StatusWarning
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.components.chat.rememberChatImageBitmap
 import ai.xiaole.app.ui.components.rememberDraftTextFieldState
+import ai.xiaole.app.ui.design.Lumen
+import ai.xiaole.app.ui.design.LumenPageSection
+import ai.xiaole.app.ui.design.LumenRadius
+import ai.xiaole.app.ui.design.LumenSectionLabel
+import ai.xiaole.app.ui.design.LumenSettingRow
+import ai.xiaole.app.ui.design.LumenSpace
+import ai.xiaole.app.ui.design.LumenSwitch
+import ai.xiaole.app.ui.design.LumenType
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
+import ai.xiaole.app.ui.components.OutlinedFormField
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -262,27 +261,34 @@ internal fun ImageGenSettingsScreen(
         }
 
         item(key = "enable_card") {
-            Card(
+            LumenPageSection(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 6.dp, bottom = 12.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(top = LumenSpace.X8, bottom = LumenSpace.X12),
+                contentPadding = 0.dp,
             ) {
-                SwitchPreference(
+                LumenSettingRow(
                     title = stringResource(R.string.imagegen_enable_title),
-                    checked = settings.enabled,
-                    onCheckedChange = { store.edit(settings.copy(enabled = it)) },
+                    summary = stringResource(R.string.imagegen_enable_summary),
+                    trailing = {
+                        LumenSwitch(
+                            checked = settings.enabled,
+                            onCheckedChange = { store.edit(settings.copy(enabled = it)) },
+                        )
+                    },
                 )
             }
         }
 
         item(key = "backend_section") {
-            SmallTitle(text = stringResource(R.string.imagegen_section_service))
-            Card(
+            LumenSectionLabel(stringResource(R.string.imagegen_section_service))
+            LumenPageSection(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X12),
+                contentPadding = 0.dp,
             ) {
                 GlassDropdownPreference(
                     title = stringResource(R.string.imagegen_provider_channel),
@@ -326,42 +332,40 @@ internal fun ImageGenSettingsScreen(
             if (usingLinkedProvider) {
                 Text(
                     text = stringResource(R.string.imagegen_linked_provider_footer, resolvedLink.name),
-                    fontSize = 12.sp,
-                    color = StatusSuccess,
+                    style = LumenType.Footnote.copy(color = Lumen.colors.statusContent.done),
                     modifier = Modifier
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 12.dp),
+                        .padding(horizontal = LumenSpace.X20)
+                        .padding(bottom = LumenSpace.X12),
                 )
             }
             capability.deprecationNotice?.let { notice ->
                 Text(
                     text = notice,
-                    fontSize = 12.sp,
-                    color = StatusWarning,
+                    style = LumenType.Footnote.copy(color = Lumen.colors.statusContent.waiting),
                     modifier = Modifier
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 12.dp),
+                        .padding(horizontal = LumenSpace.X20)
+                        .padding(bottom = LumenSpace.X12),
                 )
             }
         }
 
         item(key = "connection_section") {
-            SmallTitle(text = stringResource(R.string.imagegen_section_connection))
-            Card(
+            LumenSectionLabel(stringResource(R.string.imagegen_section_connection))
+            LumenPageSection(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X12),
+                contentPadding = 0.dp,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X12),
+                    verticalArrangement = Arrangement.spacedBy(LumenSpace.X12),
                 ) {
-                    TextField(
+                    OutlinedFormField(
                         state = modelField,
-                        lineLimits = TextFieldLineLimits.SingleLine,
                         label = stringResource(
                             if (backend == ImageGenBackend.DOUBAO) {
                                 R.string.imagegen_field_model_or_endpoint_id
@@ -390,57 +394,51 @@ internal fun ImageGenSettingsScreen(
                                     },
                                     backdrop = currentGlassOverlayBackdrop(),
                                 )
-                                TextField(
+                                OutlinedFormField(
                                     state = rememberDraftTextFieldState(settings.gemini.baseUrl) {
                                         store.edit(settings.copy(gemini = settings.gemini.copy(baseUrl = it)))
                                     },
-                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.imagegen_field_base_url_optional),
                                 )
                                 if (GeminiEndpointMode.normalize(settings.gemini.endpointMode) == GeminiEndpointMode.VERTEX_AI) {
-                                    TextField(
+                                    OutlinedFormField(
                                         state = rememberDraftTextFieldState(settings.gemini.vertexProject) {
                                             store.edit(settings.copy(gemini = settings.gemini.copy(vertexProject = it)))
                                         },
-                                        lineLimits = TextFieldLineLimits.SingleLine,
                                         label = stringResource(R.string.imagegen_field_vertex_project),
                                     )
-                                    TextField(
+                                    OutlinedFormField(
                                         state = rememberDraftTextFieldState(settings.gemini.vertexLocation) {
                                             store.edit(settings.copy(gemini = settings.gemini.copy(vertexLocation = it)))
                                         },
-                                        lineLimits = TextFieldLineLimits.SingleLine,
                                         label = stringResource(R.string.imagegen_field_vertex_location_default),
                                     )
                                 }
                             }
 
                             ImageGenBackend.OPENAI_COMPATIBLE -> {
-                                TextField(
+                                OutlinedFormField(
                                     state = rememberDraftTextFieldState(settings.openAi.baseUrl) {
                                         store.edit(settings.copy(openAi = settings.openAi.copy(baseUrl = it)))
                                     },
-                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.imagegen_field_openai_base_url),
                                 )
                             }
 
                             ImageGenBackend.XAI -> {
-                                TextField(
+                                OutlinedFormField(
                                     state = rememberDraftTextFieldState(settings.xai.baseUrl) {
                                         store.edit(settings.copy(xai = settings.xai.copy(baseUrl = it)))
                                     },
-                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.imagegen_field_xai_base_url),
                                 )
                             }
 
                             ImageGenBackend.DOUBAO -> {
-                                TextField(
+                                OutlinedFormField(
                                     state = rememberDraftTextFieldState(settings.doubao.baseUrl) {
                                         store.edit(settings.copy(doubao = settings.doubao.copy(baseUrl = it)))
                                     },
-                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.imagegen_field_doubao_base_url),
                                 )
                             }
@@ -460,21 +458,19 @@ internal fun ImageGenSettingsScreen(
                                     },
                                     backdrop = currentGlassOverlayBackdrop(),
                                 )
-                                TextField(
+                                OutlinedFormField(
                                     state = rememberDraftTextFieldState(settings.qwen.baseUrl) {
                                         store.edit(settings.copy(qwen = settings.qwen.copy(baseUrl = it)))
                                     },
-                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.imagegen_field_qwen_base_url),
                                 )
                             }
 
                             ImageGenBackend.SILICONFLOW -> {
-                                TextField(
+                                OutlinedFormField(
                                     state = rememberDraftTextFieldState(settings.siliconFlow.baseUrl) {
                                         store.edit(settings.copy(siliconFlow = settings.siliconFlow.copy(baseUrl = it)))
                                     },
-                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     label = stringResource(R.string.imagegen_field_siliconflow_base_url),
                                 )
                             }
@@ -499,12 +495,13 @@ internal fun ImageGenSettingsScreen(
         }
 
         item(key = "defaults_section") {
-            SmallTitle(text = stringResource(R.string.imagegen_section_defaults))
-            Card(
+            LumenSectionLabel(stringResource(R.string.imagegen_section_defaults))
+            LumenPageSection(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X12),
+                contentPadding = 0.dp,
             ) {
                 GlassDropdownPreference(
                     title = stringResource(R.string.imagegen_default_aspect_ratio),
@@ -533,29 +530,41 @@ internal fun ImageGenSettingsScreen(
                     )
                 }
                 if (backend == ImageGenBackend.DOUBAO) {
-                    SwitchPreference(
+                    LumenSettingRow(
                         title = stringResource(R.string.imagegen_doubao_watermark_title),
                         summary = stringResource(R.string.imagegen_doubao_watermark_summary),
-                        checked = settings.doubao.watermark,
-                        onCheckedChange = {
-                            store.edit(settings.copy(doubao = settings.doubao.copy(watermark = it)))
+                        trailing = {
+                            LumenSwitch(
+                                checked = settings.doubao.watermark,
+                                onCheckedChange = {
+                                    store.edit(settings.copy(doubao = settings.doubao.copy(watermark = it)))
+                                },
+                            )
                         },
                     )
                 }
                 if (backend == ImageGenBackend.QWEN) {
-                    SwitchPreference(
+                    LumenSettingRow(
                         title = stringResource(R.string.imagegen_qwen_prompt_extend_title),
                         summary = stringResource(R.string.imagegen_qwen_prompt_extend_summary),
-                        checked = settings.qwen.promptExtend,
-                        onCheckedChange = {
-                            store.edit(settings.copy(qwen = settings.qwen.copy(promptExtend = it)))
+                        trailing = {
+                            LumenSwitch(
+                                checked = settings.qwen.promptExtend,
+                                onCheckedChange = {
+                                    store.edit(settings.copy(qwen = settings.qwen.copy(promptExtend = it)))
+                                },
+                            )
                         },
                     )
-                    SwitchPreference(
+                    LumenSettingRow(
                         title = stringResource(R.string.imagegen_qwen_watermark_title),
-                        checked = settings.qwen.watermark,
-                        onCheckedChange = {
-                            store.edit(settings.copy(qwen = settings.qwen.copy(watermark = it)))
+                        trailing = {
+                            LumenSwitch(
+                                checked = settings.qwen.watermark,
+                                onCheckedChange = {
+                                    store.edit(settings.copy(qwen = settings.qwen.copy(watermark = it)))
+                                },
+                            )
                         },
                     )
                 }
@@ -570,9 +579,9 @@ internal fun ImageGenSettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X12),
+                horizontalArrangement = Arrangement.spacedBy(LumenSpace.X12),
             ) {
                 TextButton(
                     text = stringResource(
@@ -595,17 +604,25 @@ internal fun ImageGenSettingsScreen(
         }
 
         item(key = "gallery_section") {
-            SmallTitle(text = stringResource(R.string.imagegen_section_local_images))
-            Card(
+            LumenSectionLabel(stringResource(R.string.imagegen_section_local_images))
+            LumenPageSection(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
+                    .padding(horizontal = LumenSpace.X12)
+                    .padding(bottom = LumenSpace.X12),
+                contentPadding = 0.dp,
             ) {
-                ArrowPreference(
+                LumenSettingRow(
                     title = stringResource(R.string.imagegen_open_gallery),
                     summary = gallerySummary,
                     onClick = onOpenGallery,
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = Lumen.colors.label3,
+                        )
+                    },
                 )
             }
         }
@@ -617,6 +634,7 @@ private fun ImageGenFeedbackBlock(
     store: ImageGenSettingsStore,
     onPreviewTestImage: (String) -> Unit,
 ) {
+    val colors = Lumen.colors
     val error = store.errorMessage
     val status = store.statusMessage
     val previewRecord = store.testPreviewRecord
@@ -625,50 +643,48 @@ private fun ImageGenFeedbackBlock(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
+        verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
     ) {
         if (!error.isNullOrBlank()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(StatusError.copy(alpha = 0.12f))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .clip(RoundedCornerShape(LumenRadius.S))
+                    .background(colors.status.error.copy(alpha = 0.12f))
+                    .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
             ) {
-                Text(text = error, fontSize = 13.sp, color = StatusError)
+                Text(text = error, style = LumenType.Footnote.copy(color = colors.statusContent.error))
             }
         }
         if (!status.isNullOrBlank()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(StatusSuccess.copy(alpha = 0.12f))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .clip(RoundedCornerShape(LumenRadius.S))
+                    .background(colors.status.done.copy(alpha = 0.12f))
+                    .padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),
             ) {
-                Text(text = status, fontSize = 13.sp, color = StatusSuccess)
+                Text(text = status, style = LumenType.Footnote.copy(color = colors.statusContent.done))
             }
         }
         if (previewRecord != null) {
             val bitmap = rememberChatImageBitmap(previewRecord.filePath, maxDimensionPx = 800)
-            val previewCardBg = MiuixTheme.colorScheme.surfaceContainerHigh
-            val previewTitleColor = MiuixTheme.colorScheme.onSurface
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(previewCardBg)
+                    .clip(RoundedCornerShape(LumenRadius.M))
+                    .background(colors.surfaceSolid)
                     .clickable { onPreviewTestImage(previewRecord.filePath) }
-                    .padding(12.dp),
+                    .padding(LumenSpace.X12),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(LumenSpace.X12),
             ) {
                 Box(
                     modifier = Modifier
                         .size(64.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MiuixTheme.colorScheme.surfaceContainer),
+                        .clip(RoundedCornerShape(LumenRadius.S))
+                        .background(colors.fill1),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (bitmap != null) {
@@ -682,21 +698,19 @@ private fun ImageGenFeedbackBlock(
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = null,
-                            tint = MiuixTheme.colorScheme.primary,
+                            tint = colors.statusContent.info,
                         )
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(LumenSpace.X2)) {
                     Text(
                         text = stringResource(R.string.imagegen_test_preview_title),
-                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
-                        color = previewTitleColor,
+                        style = LumenType.Subhead.copy(color = colors.label1),
                     )
                     Text(
                         text = "${previewRecord.model} · ${previewRecord.width}×${previewRecord.height}",
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = LumenType.Footnote.copy(color = colors.label2),
                     )
                 }
             }

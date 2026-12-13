@@ -1,10 +1,12 @@
 package ai.xiaole.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import ai.xiaole.app.ui.app.LocalAppearanceSettings
+import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.layout.rememberIsWideScreen
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -32,15 +34,18 @@ fun AdaptiveTopAppBar(
     bottomContent: @Composable () -> Unit = {},
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
+    val opaque = Lumen.reduceTransparency || !isRuntimeShaderSupported()
+    val barModifier = if (opaque) modifier.background(surfaceColor) else modifier
+    val barBackdrop = if (opaque) null else backdrop
     val bandBrush = remember(surfaceColor) { GlassTopAppBarDefaults.bandBrush(surfaceColor) }
     if (isContentScrolled != null) {
         GlassTopAppBar(
             title = title,
             isContentScrolled = isContentScrolled,
-            modifier = modifier,
+            modifier = barModifier,
             expandable = expandable,
-            progressiveBlur = progressiveBlur,
-            backdrop = backdrop,
+            progressiveBlur = progressiveBlur && !opaque,
+            backdrop = barBackdrop,
             subtitle = subtitle,
             scrollBehavior = scrollBehavior,
             bandBrush = bandBrush,
@@ -51,10 +56,10 @@ fun AdaptiveTopAppBar(
     } else {
         GlassTopAppBar(
             title = title,
-            modifier = modifier,
+            modifier = barModifier,
             expandable = expandable,
-            progressiveBlur = progressiveBlur,
-            backdrop = backdrop,
+            progressiveBlur = progressiveBlur && !opaque,
+            backdrop = barBackdrop,
             subtitle = subtitle,
             scrollBehavior = scrollBehavior,
             bandBrush = bandBrush,

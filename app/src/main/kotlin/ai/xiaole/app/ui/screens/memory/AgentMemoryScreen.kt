@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -49,14 +49,17 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.collect
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.design.LumenDialogActions
 import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.design.LumenType
+import ai.xiaole.app.ui.design.LumenTextField
 import ai.xiaole.app.ui.components.PageScaffold
 import ai.xiaole.app.ui.components.TopBarActionButton
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
@@ -94,6 +97,21 @@ internal fun AgentMemoryScreen(
     onAction: (AgentMemoryAction) -> Unit,
     onOpenAllFacts: () -> Unit = {},
 ) {
+    val appContext = LocalContext.current.applicationContext
+    var embeddingState by remember(state.scope) { mutableStateOf(state.localEmbedding) }
+    LaunchedEffect(state.scope) {
+        if (state.scope.isAssistant) {
+            val model = ai.xiaole.app.data.repository.memory.MemoryEmbeddingModelRepository.get(appContext)
+            model.refreshStatus()
+            model.status.collect { status ->
+                embeddingState = ai.xiaole.app.ui.model.LocalMemoryEmbeddingUiState(
+                    phase = status.phase.name.lowercase(), installed = status.installed,
+                    downloadedBytes = status.downloadedBytes, totalBytes = status.totalBytes,
+                    indexedAtoms = status.indexedAtoms, totalAtoms = status.totalAtoms, errorCode = status.errorCode,
+                )
+            }
+        }
+    }
     var showClearDialog by remember { mutableStateOf(false) }
     var sourceToForget by remember { mutableStateOf<String?>(null) }
     var forgetAdapter by remember { mutableStateOf(false) }
@@ -222,7 +240,8 @@ internal fun AgentMemoryScreen(
                 .padding(horizontal = sidePadding)
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .imePadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState()),
         ) {
             MemoryScopeSelector(
                 state = state,
@@ -236,6 +255,9 @@ internal fun AgentMemoryScreen(
                 ) {
                     MemorySettingsGroup(state = state, onAction = onAction)
                 }
+            }
+            if (state.scope.isAssistant && !imeVisible) {
+                LocalMemoryEmbeddingCard(state = state.copy(localEmbedding = embeddingState), onAction = onAction)
             }
             if (state.scope.isAssistant && !imeVisible && state.externalMemoryGroups.isNotEmpty()) {
                 ExternalMemorySourcesCard(
@@ -284,7 +306,7 @@ internal fun AgentMemoryScreen(
                     onModeChange = { mode = it },
                     onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
                     modifier = Modifier
-                        .weight(1f)
+                        .height(400.dp)
                         .padding(horizontal = 12.dp),
                 )
                 MemorySaveBar(
@@ -292,8 +314,6 @@ internal fun AgentMemoryScreen(
                     onDiscard = { onAction(AgentMemoryAction.DraftChanged(state.savedContent)) },
                     onSave = { onAction(AgentMemoryAction.Save) },
                 )
-            } else {
-                Spacer(Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -302,6 +322,7 @@ internal fun AgentMemoryScreen(
 
 @Composable
 private fun CharacterMemoryFactsCard(state: AgentMemoryUiState) {
+    var showAll by rememberSaveable(state.scope.characterId) { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8)) {
         Column(Modifier.padding(LumenSpace.X16)) {
             Text(
@@ -317,12 +338,19 @@ private fun CharacterMemoryFactsCard(state: AgentMemoryUiState) {
                     modifier = Modifier.padding(top = LumenSpace.X8),
                 )
             } else {
-                state.structuredFactItems.take(8).forEach { fact ->
+                (if (showAll) state.structuredFactItems else state.structuredFactItems.take(8)).forEach { fact ->
                     Text(
                         text = "• ${fact.text}",
                         style = LumenType.Footnote,
                         color = Lumen.colors.label2,
                         modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+                if (state.structuredFactItems.size > 8) {
+                    TextButton(
+                        text = stringResource(if (showAll) R.string.ui_show_fewer_items else R.string.ui_show_all_items,
+                            state.structuredFactItems.size),
+                        onClick = { showAll = !showAll },
                     )
                 }
             }
@@ -341,7 +369,11 @@ private fun MemoryScopeSelector(
         modifier = Modifier.fillMaxWidth().padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X8),
         verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             LumenChip(
                 text = assistantLabel,
                 selected = state.scope.isAssistant,
@@ -366,6 +398,7 @@ private fun MemoryScopeSelector(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExternalMemorySourcesCard(
     state: AgentMemoryUiState,
@@ -374,49 +407,72 @@ private fun ExternalMemorySourcesCard(
     onForget: (String) -> Unit,
     onForgetAll: () -> Unit,
 ) {
+    val editable = !state.isLoading && !state.externalMemoryBusy
     Card(modifier = Modifier.padding(horizontal = LumenSpace.X12, vertical = 6.dp)) {
-        Column(Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState())) {
+        Column {
             BasicComponent(title = stringResource(R.string.memory_external_title))
-            val editable = !state.isLoading && !state.externalMemoryBusy
-            for (group in state.externalMemoryGroups) {
-                val label = stringResource(when (group.type) {
-                    "xiaobu_order" -> R.string.memory_external_orders
-                    "xiaobu_place" -> R.string.memory_external_places
-                    else -> R.string.memory_external_records
-                })
-                val status = when {
-                    group.errorCode == "ROOT_REQUIRED" -> stringResource(R.string.memory_external_root_required)
-                    group.errorCode == "MEMORY_MODEL_UNAVAILABLE" -> stringResource(R.string.memory_external_model_unavailable)
-                    group.errorCode != null -> stringResource(R.string.memory_external_error)
-                    group.lastSyncAt != null -> java.text.DateFormat.getDateTimeInstance().format(java.util.Date(group.lastSyncAt))
-                    else -> null
-                }
-                SwitchPreference(title = label, summary = status, checked = group.enabled, enabled = editable,
-                    onCheckedChange = { enabled ->
-                        if (enabled) onEnable(group.type)
-                        else onAction(AgentMemoryAction.ConfigureExternalSource(group.type, enabled = false))
+            Column {
+                for (group in state.externalMemoryGroups) {
+                    val label = stringResource(when (group.type) {
+                        "xiaobu_order" -> R.string.memory_external_orders
+                        "xiaobu_place" -> R.string.memory_external_places
+                        else -> R.string.memory_external_records
                     })
-                if (group.enabled) {
-                    SwitchPreference(
-                        title = stringResource(R.string.memory_external_auto_accept, label),
-                        checked = group.autoAccept,
-                        enabled = editable,
-                        onCheckedChange = { onAction(AgentMemoryAction.ConfigureExternalSource(group.type, autoAccept = it)) },
-                    )
-                }
-                for (source in group.sources) {
-                    BasicComponent(
-                        title = source.text.take(100),
-                        summary = source.occurredAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) }
-                            ?: stringResource(R.string.memory_external_unknown_time),
-                        endActions = {
-                            TextButton(text = stringResource(R.string.memory_external_forget), enabled = editable,
-                                onClick = { onForget(source.id) })
-                        },
-                    )
+                    val status = when {
+                        group.errorCode == "ROOT_REQUIRED" -> stringResource(R.string.memory_external_root_required)
+                        group.errorCode == "MEMORY_MODEL_UNAVAILABLE" -> stringResource(R.string.memory_external_model_unavailable)
+                        group.errorCode != null -> stringResource(R.string.memory_external_error)
+                        group.lastSyncAt != null -> java.text.DateFormat.getDateTimeInstance().format(java.util.Date(group.lastSyncAt))
+                        else -> null
+                    }
+                    SwitchPreference(title = label, summary = status, checked = group.enabled, enabled = editable,
+                        onCheckedChange = { enabled ->
+                            if (enabled) onEnable(group.type)
+                            else onAction(AgentMemoryAction.ConfigureExternalSource(group.type, enabled = false))
+                        })
+                    if (group.enabled) {
+                        SwitchPreference(
+                            title = stringResource(R.string.memory_external_auto_accept, label),
+                            checked = group.autoAccept,
+                            enabled = editable,
+                            onCheckedChange = { onAction(AgentMemoryAction.ConfigureExternalSource(group.type, autoAccept = it)) },
+                        )
+                    }
+                    for (source in group.sources) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = source.text.take(100),
+                                style = LumenType.Body1,
+                                color = Lumen.colors.label1,
+                            )
+                            Text(
+                                text = source.occurredAt?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) }
+                                    ?: stringResource(R.string.memory_external_unknown_time),
+                                style = LumenType.Footnote,
+                                color = Lumen.colors.label2,
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                TextButton(
+                                    text = stringResource(R.string.memory_external_forget),
+                                    enabled = editable,
+                                    onClick = { onForget(source.id) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 TextButton(text = stringResource(R.string.memory_external_sync),
                     enabled = editable && state.enabled && state.externalMemoryGroups.any { it.enabled },
                     onClick = { onAction(AgentMemoryAction.SyncExternalSources) })
@@ -494,6 +550,13 @@ private fun MemoryWorkbenchCard(
                 )
             }
             SwitchPreference(
+                title = stringResource(R.string.memory_reflect_remote_events_title),
+                summary = stringResource(R.string.memory_reflect_remote_events_summary),
+                checked = state.remoteReflectEventsEnabled,
+                enabled = !state.isPolicyUpdating,
+                onCheckedChange = { onAction(AgentMemoryAction.SetRemoteReflectEventsEnabled(it)) },
+            )
+            SwitchPreference(
                 title = stringResource(R.string.memory_workbench_routing_enable),
                 summary = stringResource(R.string.memory_workbench_routing_summary),
                 checked = state.layeredRecallEnabled,
@@ -510,27 +573,11 @@ private fun MemoryWorkbenchCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicTextField(
+                LumenTextField(
                     value = searchText,
                     onValueChange = { searchText = it.take(500) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                    singleLine = true,
-                    textStyle = LumenType.Footnote.copy(color = Lumen.colors.label1),
-                    cursorBrush = SolidColor(Lumen.identity.solid),
-                    decorationBox = { innerTextField ->
-                        Box {
-                            if (searchText.isBlank()) {
-                                Text(
-                                    text = stringResource(R.string.memory_workbench_search_hint),
-                                    style = LumenType.Footnote,
-                                    color = Lumen.colors.label2,
-                                )
-                            }
-                            innerTextField()
-                        }
-                    },
+                    placeholder = stringResource(R.string.memory_workbench_search_hint),
+                    modifier = Modifier.weight(1f),
                 )
                 TextButton(
                     text = stringResource(R.string.memory_workbench_search),
@@ -584,7 +631,7 @@ private fun MemoryWorkbenchCard(
                 Text(
                     text = stringResource(R.string.memory_workbench_results),
                     style = LumenType.Footnote,
-                    color = Lumen.identity.solid,
+                    color = Lumen.identityContent,
                 )
                 if (recall.items.isEmpty()) {
                     Text(
@@ -604,7 +651,7 @@ private fun MemoryWorkbenchCard(
                                 Text(
                                     text = memoryLayerLabel(item.layer),
                                     style = LumenType.Caption,
-                                    color = Lumen.identity.solid,
+                                    color = Lumen.identityContent,
                                     modifier = Modifier.weight(1f),
                                 )
                                 if (!state.readOnly) {
@@ -623,27 +670,12 @@ private fun MemoryWorkbenchCard(
                                 }
                             }
                             if (editingAtomId == item.atomId) {
-                                BasicTextField(
+                                LumenTextField(
                                     value = correctionText,
                                     onValueChange = { correctionText = it.take(8_192) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 6.dp),
-                                    minLines = 2,
-                                    textStyle = LumenType.Footnote.copy(color = Lumen.colors.label1),
-                                    cursorBrush = SolidColor(Lumen.identity.solid),
-                                    decorationBox = { innerTextField ->
-                                        Box {
-                                            if (correctionText.isBlank()) {
-                                                Text(
-                                                    text = stringResource(R.string.memory_workbench_correction_hint),
-                                                    style = LumenType.Footnote,
-                                                    color = Lumen.colors.label2,
-                                                )
-                                            }
-                                            innerTextField()
-                                        }
-                                    },
+                                    placeholder = stringResource(R.string.memory_workbench_correction_hint),
+                                    singleLine = false,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                                 Row {
                                     TextButton(
@@ -667,7 +699,7 @@ private fun MemoryWorkbenchCard(
             Text(
                 text = stringResource(R.string.memory_workbench_timeline),
                 style = LumenType.Footnote,
-                color = Lumen.identity.solid,
+                color = Lumen.identityContent,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 layers.forEach { layer ->
@@ -691,7 +723,7 @@ private fun MemoryWorkbenchCard(
                             Text(
                                 text = memoryLayerLabel(item.layer),
                                 style = LumenType.Caption,
-                                color = Lumen.identity.solid,
+                                color = Lumen.identityContent,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
@@ -712,6 +744,75 @@ private fun MemoryWorkbenchCard(
                             color = Lumen.colors.label2,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalMemoryEmbeddingCard(
+    state: AgentMemoryUiState,
+    onAction: (AgentMemoryAction) -> Unit,
+) {
+    val model = state.localEmbedding
+    val busy = model.phase == "downloading" || model.phase == "indexing" || model.phase == "removing"
+    val progressText = when (model.phase) {
+        "downloading" -> stringResource(
+            R.string.memory_embedding_download_progress,
+            model.downloadedBytes / (1024 * 1024),
+            (model.totalBytes / (1024 * 1024)).coerceAtLeast(1),
+        )
+        "indexing" -> stringResource(
+            R.string.memory_embedding_index_progress,
+            model.indexedAtoms,
+            model.totalAtoms,
+        )
+        "ready" -> stringResource(R.string.memory_embedding_ready)
+        "error" -> stringResource(R.string.memory_embedding_error)
+        "removing" -> stringResource(R.string.memory_embedding_removing)
+        else -> stringResource(R.string.memory_embedding_not_downloaded)
+    }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = LumenSpace.X12)
+            .padding(bottom = LumenSpace.X12),
+    ) {
+        Column(
+            modifier = Modifier.padding(LumenSpace.X16),
+            verticalArrangement = Arrangement.spacedBy(LumenSpace.X8),
+        ) {
+            Text(
+                text = stringResource(R.string.memory_embedding_title),
+                style = LumenType.Body1,
+                fontWeight = FontWeight.Medium,
+                color = Lumen.colors.label1,
+            )
+            Text(
+                text = stringResource(R.string.memory_embedding_summary),
+                style = LumenType.Caption,
+                color = Lumen.colors.label2,
+            )
+            Text(text = progressText, style = LumenType.Caption, color = Lumen.identityContent)
+            Row(horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8)) {
+                TextButton(
+                    text = stringResource(
+                        if (model.installed && model.phase == "error") R.string.memory_embedding_retry
+                        else R.string.memory_embedding_download,
+                    ),
+                    enabled = !busy,
+                    onClick = { onAction(AgentMemoryAction.DownloadLocalEmbeddingModel) },
+                )
+                if (model.installed || model.phase == "downloading") {
+                    TextButton(
+                        text = stringResource(
+                            if (model.phase == "downloading") R.string.memory_embedding_cancel_download
+                            else R.string.memory_embedding_remove,
+                        ),
+                        enabled = model.phase != "removing",
+                        onClick = { onAction(AgentMemoryAction.RemoveLocalEmbeddingModel) },
+                    )
                 }
             }
         }
@@ -780,7 +881,7 @@ private fun MemoryAuditCard(
             Text(
                 text = stringResource(R.string.memory_audit_injected, state.injectionCount7d),
                 style = LumenType.Caption,
-                color = Lumen.identity.solid,
+                color = Lumen.identityContent,
                 modifier = Modifier.padding(top = 2.dp),
             )
             AuditList(
@@ -810,7 +911,7 @@ private fun AuditList(title: String, items: List<String>) {
     Text(
         text = title,
         style = LumenType.Caption,
-        color = Lumen.identity.solid,
+        color = Lumen.identityContent,
         modifier = Modifier.padding(top = LumenSpace.X8, bottom = 2.dp),
     )
     if (items.isEmpty()) {
@@ -889,6 +990,7 @@ private fun MemoryProposalCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StructuredMemorySummaryCard(
     state: AgentMemoryUiState,
@@ -939,7 +1041,7 @@ private fun StructuredMemorySummaryCard(
                     Text(
                         text = stringResource(R.string.memory_person_weight),
                         style = LumenType.Caption,
-                        color = Lumen.identity.solid,
+                        color = Lumen.identityContent,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(
@@ -1008,7 +1110,7 @@ private fun StructuredMemorySummaryCard(
                 Text(
                     text = stringResource(R.string.ui_structured_memory_facts),
                     style = LumenType.Caption,
-                    color = Lumen.identity.solid,
+                    color = Lumen.identityContent,
                     modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
                 )
                 state.structuredFactItems.take(5).forEach { fact ->
@@ -1027,7 +1129,7 @@ private fun StructuredMemorySummaryCard(
                                 Text(
                                     text = label,
                                     style = LumenType.Caption,
-                                    color = Lumen.identity.solid,
+                                    color = Lumen.identityContent,
                                 )
                             }
                         }
@@ -1043,14 +1145,17 @@ private fun StructuredMemorySummaryCard(
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 TextButton(
                     text = stringResource(
                         if (state.isSummarizing) R.string.ui_memory_summarizing else R.string.ui_memory_summarize_now,
                     ),
                     onClick = onSummarize,
                     enabled = !state.readOnly && !state.isSummarizing,
-                    modifier = Modifier.padding(top = 8.dp),
                 )
                 TextButton(
                     text = stringResource(
@@ -1058,27 +1163,23 @@ private fun StructuredMemorySummaryCard(
                     ),
                     onClick = { onAction(AgentMemoryAction.MaintainMemory) },
                     enabled = !state.readOnly && !state.isMaintaining,
-                    modifier = Modifier.padding(top = 8.dp),
                 )
                 TextButton(
                     text = stringResource(R.string.memory_export),
                     onClick = onExport,
                     enabled = !state.isLoading,
-                    modifier = Modifier.padding(top = 8.dp),
                 )
                 if (!state.readOnly) {
                     TextButton(
                         text = stringResource(R.string.memory_import),
                         onClick = onImport,
                         enabled = !state.isLoading,
-                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
                 TextButton(
                     text = stringResource(R.string.person_memory_open),
                     onClick = onOpenAllFacts,
                     enabled = !state.isLoading,
-                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
@@ -1091,13 +1192,13 @@ private fun EditablePersonRow(label: String, value: String, onChange: (String) -
         Text(
             text = label,
             style = LumenType.Caption,
-            color = Lumen.identity.solid,
+            color = Lumen.identityContent,
         )
-        BasicTextField(
-            state = rememberDraftTextFieldState(value, onChange),
-            textStyle = LumenType.Footnote.copy(color = Lumen.colors.label1),
-            cursorBrush = SolidColor(Lumen.identity.solid),
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        LumenTextField(
+            value = value,
+            onValueChange = onChange,
+            placeholder = label,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -1112,38 +1213,42 @@ private fun MemoryDocumentCard(
 ) {
     val overLimit = state.draftBytes > state.maxBytes
     Card(modifier = modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    start = LumenSpace.X16,
-                    end = 10.dp,
-                    top = LumenSpace.X12,
-                    bottom = LumenSpace.X12,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.Notes,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = Lumen.identity.solid,
-            )
-            Spacer(Modifier.width(LumenSpace.X8))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "MEMORY.md",
-                    style = LumenType.Body1,
-                    fontWeight = FontWeight.Medium,
-                    color = Lumen.colors.label1,
-                )
-                Text(
-                    text = "${formatBytes(state.draftBytes)} / ${formatBytes(state.maxBytes)}",
-                    style = LumenType.Caption,
-                    color = if (overLimit) Lumen.colors.status.error else Lumen.colors.label2,
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 340.dp) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = LumenSpace.X16,
+                            end = 10.dp,
+                            top = LumenSpace.X12,
+                            bottom = LumenSpace.X12,
+                        ),
+                ) {
+                    MemoryDocumentIdentity(state)
+                    MemoryModeSwitch(
+                        mode = mode,
+                        enabled = !state.isLoading,
+                        onModeChange = onModeChange,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = LumenSpace.X16,
+                            end = 10.dp,
+                            top = LumenSpace.X12,
+                            bottom = LumenSpace.X12,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MemoryDocumentIdentity(modifier = Modifier.weight(1f), state = state)
+                    MemoryModeSwitch(mode = mode, enabled = !state.isLoading, onModeChange = onModeChange)
+                }
             }
-            MemoryModeSwitch(mode = mode, enabled = !state.isLoading, onModeChange = onModeChange)
         }
         Box(
             modifier = Modifier
@@ -1170,6 +1275,38 @@ private fun MemoryDocumentCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MemoryDocumentIdentity(
+    state: AgentMemoryUiState,
+    modifier: Modifier = Modifier,
+) {
+    val overLimit = state.draftBytes > state.maxBytes
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.Notes,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = Lumen.identity.solid,
+        )
+        Spacer(Modifier.width(LumenSpace.X8))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "MEMORY.md",
+                style = LumenType.Body1,
+                fontWeight = FontWeight.Medium,
+                color = Lumen.colors.label1,
+                maxLines = 1,
+            )
+            Text(
+                text = "${formatBytes(state.draftBytes)} / ${formatBytes(state.maxBytes)}",
+                style = LumenType.Caption,
+                color = if (overLimit) Lumen.colors.statusContent.error else Lumen.colors.label2,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -1250,6 +1387,7 @@ private fun MemoryModeSwitch(
     mode: MemoryViewMode,
     enabled: Boolean,
     onModeChange: (MemoryViewMode) -> Unit,
+    modifier: Modifier = Modifier.width(156.dp),
 ) {
     val backdrop = rememberLayerBackdrop()
     val previewLabel = stringResource(R.string.memory_mode_preview)
@@ -1264,7 +1402,7 @@ private fun MemoryModeSwitch(
             }
         },
         backdrop = backdrop,
-        modifier = Modifier.width(156.dp),
+        modifier = modifier,
         surfaceAlpha = 0f,
         shadow = null,
         height = 34.dp,
@@ -1308,7 +1446,7 @@ private fun MemorySaveBar(
                 Text(
                     text = stringResource(if (overLimit) R.string.memory_over_limit else R.string.memory_unsaved_changes),
                     style = LumenType.Footnote,
-                    color = if (overLimit) Lumen.colors.status.error else Lumen.colors.label2,
+                    color = if (overLimit) Lumen.colors.statusContent.error else Lumen.colors.label2,
                     maxLines = 2,
                 )
             }

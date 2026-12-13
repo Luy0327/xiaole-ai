@@ -73,7 +73,10 @@ sealed interface AgentMemoryAction {
     data class ForgetStructuredFact(val atomId: String, val revision: Int) : AgentMemoryAction
     data class SearchMemory(val query: String) : AgentMemoryAction
     data class SetMemoryDomainEnabled(val domain: String, val enabled: Boolean) : AgentMemoryAction
+    data class SetRemoteReflectEventsEnabled(val enabled: Boolean) : AgentMemoryAction
     data class ToggleLayeredRecall(val enabled: Boolean) : AgentMemoryAction
+    data object DownloadLocalEmbeddingModel : AgentMemoryAction
+    data object RemoveLocalEmbeddingModel : AgentMemoryAction
     data class CorrectStructuredFact(val atomId: String, val revision: Int, val text: String) : AgentMemoryAction
     data class ConfigureExternalSource(val type: String, val enabled: Boolean? = null, val autoAccept: Boolean? = null) : AgentMemoryAction
     data object SyncExternalSources : AgentMemoryAction

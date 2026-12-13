@@ -193,6 +193,7 @@ internal class MemoryRepository(
                     state = MemoryAtomState.SUPERSEDED.name.lowercase(),
                 )
                 dao.updateAtom(atom)
+                dao.deleteStaleEmbeddings(atom.ownerKey, atom.atomId, atom.revision)
             } else {
                 dao.insertAtom(atom)
             }
@@ -276,6 +277,10 @@ internal class MemoryRepository(
 
     suspend fun activeAtoms(owner: MemoryOwnerKey): List<MemoryAtom> =
         dao.activeAtoms(MemoryOwners.storageKey(owner)).map { it.toDomain() }
+
+    suspend fun activeSnapshot(owner: MemoryOwnerKey): Pair<Long, List<MemoryAtom>> = database.withTransaction {
+        revision(owner) to activeAtoms(owner)
+    }
 
     suspend fun revision(owner: MemoryOwnerKey): Long =
         dao.memoryRevision(MemoryOwners.storageKey(owner))
@@ -456,6 +461,7 @@ internal class MemoryRepository(
                 val revised = atom.copy(revision = atom.revision + 1, updatedAt = now)
                 dao.updateRevisionState(atom.atomId, atom.revision, "superseded")
                 dao.updateAtom(revised)
+                dao.deleteStaleEmbeddings(owner.value, revised.atomId, revised.revision)
                 dao.insertRevision(revisionEntity(revised, now))
                 dao.insertEvidence(evidence.map { it.copy(revision = revised.revision) })
                 dao.insertChange(MemoryChangeEntity(ownerKey = owner.value, atomId = atom.atomId,
@@ -647,6 +653,7 @@ internal class MemoryRepository(
             updatedAt = now,
         )
         dao.updateAtom(updated)
+        dao.deleteEmbeddingsForAtom(updated.ownerKey, updated.atomId)
         dao.insertRevision(revisionEntity(updated, now))
         dao.insertChange(
             MemoryChangeEntity(

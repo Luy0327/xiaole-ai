@@ -64,6 +64,7 @@ internal sealed interface DebianInstallResult {
 internal class DebianEnvironmentInstaller(
     private val context: Context,
     httpClient: OkHttpClient = VerifiedArtifactDownloader.defaultHttpClient(),
+    private val fixedRootfs: File = LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.DEBIAN),
 ) {
     private val artifactDownloader = VerifiedArtifactDownloader(httpClient)
 
@@ -288,7 +289,7 @@ internal class DebianEnvironmentInstaller(
         return result
     }
 
-    private fun rootfsDir(): File = LinuxEnvironmentPaths.rootfsDir(context, LinuxDistribution.DEBIAN)
+    private fun rootfsDir(): File = fixedRootfs
 
     private fun commonToolsReady(rootfs: File): Boolean {
         val marker = File(rootfs, COMMON_TOOLS_MARKER)

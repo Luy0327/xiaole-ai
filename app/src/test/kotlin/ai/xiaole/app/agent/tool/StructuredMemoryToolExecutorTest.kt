@@ -13,7 +13,15 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import ai.xiaole.app.agent.memory.core.MemoryEvidence
+import ai.xiaole.app.agent.memory.core.MemoryWriteRequest
+import ai.xiaole.app.agent.memory.core.MemoryWriteResult
+import ai.xiaole.app.agent.memory.reflect.MemoryReflectService
+import ai.xiaole.app.agent.memory.reflect.ReflectStatus
+import ai.xiaole.app.data.repository.memory.MemoryReflectCandidateRepository
+import ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +66,143 @@ class StructuredMemoryToolExecutorTest {
         assertEquals("committed", remembered.getString("state"))
         assertTrue(found.toString(), found.getJSONArray("items").length() > 0)
         assertTrue(found.getJSONArray("items").getJSONObject(0).getString("text").contains("上海的生煎"))
+    }
+
+    @Test
+    fun reflectRequiresExplicitCurrentChatIntentAndDeduplicatesTask() = runBlocking(Dispatchers.IO) {
+        addConversation(withUserMessage = true)
+        val first = executor(
+            currentUserMessageId = "m1",
+            explicitPrompt = "比较过去几个月的活动，找找规律",
+            taskId = "task-reflect",
+            candidateRepository = MemoryReflectCandidateRepository(
+                database,
+                repository,
+                sources,
+                CompanionMemoryPolicyRepository(RuntimeEnvironment.getApplication()),
+            ),
+        )
+        val accepted = JSONObject(first.execute("memory_reflect", JSONObject().put("query", "过去几个月的活动有什么规律")))
+        val duplicate = JSONObject(first.execute("memory_reflect", JSONObject().put("query", "再总结一次")))
+
+        assertFalse(accepted.getBoolean("ok"))
+        assertEquals("insufficient_evidence", accepted.getString("status"))
+        assertFalse(duplicate.getBoolean("ok"))
+        assertEquals("MEMORY_REFLECT_ALREADY_USED", duplicate.getString("code"))
+    }
+
+    @Test
+    fun reflectRejectsScheduledOrUnrelatedIntentWithoutCallingProvider() = runBlocking(Dispatchers.IO) {
+        addConversation(withUserMessage = true)
+        val scheduled = executor(
+            currentUserMessageId = "m1",
+            explicitPrompt = "比较过去几个月的活动",
+            chatOperation = false,
+        )
+        val unrelated = executor(currentUserMessageId = "m1", explicitPrompt = "我喜欢什么饮料？")
+
+        assertEquals("MEMORY_REFLECT_NOT_EXPLICIT", JSONObject(scheduled.execute("memory_reflect", JSONObject().put("query", "compare events"))).getString("code"))
+        assertEquals("MEMORY_REFLECT_NOT_NEEDED", JSONObject(unrelated.execute("memory_reflect", JSONObject().put("query", "过去几个月的活动"))).getString("code"))
+    }
+
+    @Test
+    fun reflectRejectsMissingCurrentUserMessageAndReadOnlyScope() = runBlocking(Dispatchers.IO) {
+        addConversation(withUserMessage = true)
+        val missingMessage = executor(currentUserMessageId = null, explicitPrompt = "比较过去几个月的活动")
+        val readOnly = executor(currentUserMessageId = "m1", writable = false, explicitPrompt = "比较过去几个月的活动")
+
+        assertEquals("MEMORY_REFLECT_NOT_EXPLICIT", JSONObject(missingMessage.execute("memory_reflect", JSONObject().put("query", "活动"))).getString("code"))
+        assertEquals("REAL_MEMORY_READ_ONLY", JSONObject(readOnly.execute("memory_reflect", JSONObject().put("query", "活动"))).getString("code"))
+    }
+
+    @Test
+    fun explicitReflectCallsOneCompletionAndPersistsNoGeneratedContent(): Unit = runBlocking(Dispatchers.IO) {
+        addConversation(withUserMessage = true)
+        val source = requireNotNull(sources.captureMessage("c1", "m1"))
+        val text = "用户喜欢安静散步"
+        val saved = repository.write(
+            MemoryWriteRequest(
+                owner = MemoryOwnerKey.Assistant,
+                subject = "user",
+                predicate = "prefers",
+                objectText = text,
+                representation = text,
+                confidence = 0.9,
+                sourceIds = listOf(source),
+                evidence = listOf(MemoryEvidence(source, 0, "请记住我喜欢上海生煎".length)),
+            ),
+        ) as MemoryWriteResult.Committed
+        var calls = 0
+        val candidateRepository = MemoryReflectCandidateRepository(
+            database,
+            repository,
+            sources,
+            CompanionMemoryPolicyRepository(RuntimeEnvironment.getApplication()),
+        )
+        val reflect = MemoryReflectService(
+            complete = { prompt ->
+                calls++
+                val token = Regex("F:[A-Za-z0-9-]+:[0-9]+").find(prompt)?.value ?: error("missing fact reference")
+                """{"answer":"该用户喜欢安静散步","claims":[{"text":"喜欢安静散步","support_refs":["$token"],"confidence_label":"medium"}]}"""
+            },
+            revalidate = candidateRepository::revalidate,
+        )
+        val executor = executor(
+            currentUserMessageId = "m1",
+            explicitPrompt = "综合我长期的散步习惯",
+            taskId = "reflect-integration",
+            reflectService = reflect,
+            candidateRepository = candidateRepository,
+        )
+
+        val result = JSONObject(executor.execute("memory_reflect", JSONObject().put("query", "散步习惯")))
+
+        assertTrue(result.toString(), result.getBoolean("ok"))
+        assertEquals(1, calls)
+        assertEquals(ReflectStatus.SUCCESS.name.lowercase(), result.getString("status"))
+        assertEquals(text, repository.atom(MemoryOwnerKey.Assistant, saved.atom.atomId)?.representation)
+        assertTrue(repository.activeAtoms(MemoryOwnerKey.Assistant).none { it.representation.contains("该用户喜欢安静散步") })
+    }
+
+    @Test
+    fun insufficientReflectReturnsLightweightRecallFallbackAndExplanation(): Unit = runBlocking(Dispatchers.IO) {
+        addConversation(withUserMessage = true)
+        val source = requireNotNull(sources.captureMessage("c1", "m1"))
+        val text = "用户喜欢安静散步"
+        repository.write(
+            MemoryWriteRequest(
+                owner = MemoryOwnerKey.Assistant,
+                subject = "user",
+                predicate = "prefers",
+                objectText = text,
+                representation = text,
+                confidence = 0.9,
+                sourceIds = listOf(source),
+                evidence = listOf(MemoryEvidence(source, 0, text.length)),
+            ),
+        )
+        val candidateRepository = MemoryReflectCandidateRepository(
+            database,
+            repository,
+            sources,
+            CompanionMemoryPolicyRepository(RuntimeEnvironment.getApplication()),
+        )
+        val service = MemoryReflectService(
+            complete = { "not valid JSON" },
+            revalidate = candidateRepository::revalidate,
+        )
+        val executor = executor(
+            currentUserMessageId = "m1",
+            explicitPrompt = "比较过去几个月的活动",
+            candidateRepository = candidateRepository,
+            reflectService = service,
+        )
+
+        val result = JSONObject(executor.execute("memory_reflect", JSONObject().put("query", "散步")))
+
+        assertEquals("insufficient_evidence", result.getString("status"))
+        assertTrue(result.getString("explanation").contains("没有足够有效证据"))
+        assertTrue(result.getJSONArray("fallback_items").toString().contains(text))
     }
 
     @Test
@@ -277,7 +422,15 @@ class StructuredMemoryToolExecutorTest {
         assertEquals(0, repository.activeAtoms(MemoryOwnerKey.Assistant).size)
     }
 
-    private fun executor(currentUserMessageId: String?, writable: Boolean = true) =
+    private fun executor(
+        currentUserMessageId: String?,
+        writable: Boolean = true,
+        explicitPrompt: String = "",
+        chatOperation: Boolean = true,
+        taskId: String = "task-default",
+        reflectService: MemoryReflectService? = null,
+        candidateRepository: MemoryReflectCandidateRepository? = null,
+    ) =
         StructuredMemoryToolExecutor(
             repository = repository,
             sources = sources,
@@ -286,7 +439,13 @@ class StructuredMemoryToolExecutorTest {
                 currentUserMessageId = currentUserMessageId,
                 owner = MemoryOwnerKey.Assistant,
                 writable = writable,
+                explicitCurrentUserIntent = chatOperation && explicitPrompt.isNotBlank(),
+                chatOperation = chatOperation,
+                originUserPrompt = explicitPrompt,
+                taskId = taskId,
             ),
+            reflectService = reflectService,
+            reflectCandidates = candidateRepository,
         )
 
     private suspend fun addConversation(withUserMessage: Boolean) {

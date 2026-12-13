@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,19 +26,32 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Text
 
 /**
  * 琉光 v2 §9.4 Chip 选择标签。
  *
  * 高 34dp，r.full；
  * 未选中：fill.1 底，label.2 文字；
- * 选中：id.soft 底 + 身份色文字 + 左侧勾从 0 宽展开（spring.snappy）。
+ * 选中：id.soft 底 + 高对比正文文字 + 左侧身份色勾从 0 宽展开（spring.snappy）。
  * 可删除 Chip：删除时缩小 + 模糊消失，后续平移补位。
  * 横向 Chip 组边缘渐进模糊（LumenChipRow）。
  */
+internal fun lumenChipTextStyle(
+    colors: LumenColors,
+    identity: IdentityPalette,
+    selected: Boolean,
+    enabled: Boolean,
+): TextStyle = LumenType.Callout.copy(
+    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+    color = when {
+        !enabled -> colors.disabledContent
+        selected -> colors.label1
+        else -> colors.label2
+    },
+)
+
 @Composable
 internal fun LumenChip(
     text: String,
@@ -52,6 +66,7 @@ internal fun LumenChip(
 
     val bgColor = if (selected) identity.soft else colors.fill1
     val textColor = if (selected) identity.solid else colors.label2
+    val textStyle = lumenChipTextStyle(colors, identity, selected, enabled)
     val shape = RoundedCornerShape(999.dp)
 
     Box(
@@ -59,7 +74,7 @@ internal fun LumenChip(
             .defaultMinSize(minHeight = 34.dp)
             .drawWithContent {
                 drawRoundRect(
-                    color = bgColor.copy(alpha = if (enabled) 1f else 0.38f),
+                    color = bgColor.scaledAlpha(if (enabled) 1f else 0.38f),
                     cornerRadius = CornerRadius(size.height / 2f),
                 )
                 drawContent()
@@ -99,19 +114,16 @@ internal fun LumenChip(
                         .size(16.dp)
                         .drawWithContent {
                             drawCircle(
-                                color = identity.solid.copy(alpha = if (enabled) 1f else 0.38f),
+                                color = identity.solid.scaledAlpha(if (enabled) 1f else 0.38f),
                                 radius = size.minDimension / 4f,
                             )
                         },
                 )
             }
 
-            Text(
+            BasicText(
                 text = text,
-                style = LumenType.Callout.copy(
-                    fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                ),
-                color = textColor.copy(alpha = if (enabled) 1f else 0.38f),
+                style = textStyle,
             )
 
             // 删除按钮

@@ -11,6 +11,7 @@ import ai.xiaole.app.data.repository.memory.MemoryPersonRepository
 import ai.xiaole.app.data.repository.memory.MemoryRepository
 import ai.xiaole.app.data.repository.memory.MemorySourceRepository
 import ai.xiaole.app.data.repository.memory.CompanionMemoryPolicyRepository
+import ai.xiaole.app.data.repository.memory.MemoryEmbeddingModelRepository
 
 internal object StructuredMemoryRuntime {
     data class RunContext(
@@ -37,6 +38,7 @@ internal object StructuredMemoryRuntime {
         val result = MemoryRecallService(
             repository = repository,
             sources = sources,
+            localEmbeddingSearch = MemoryEmbeddingModelRepository.get(context.applicationContext),
             routingEnabled = policy::isLayeredRecallEnabled,
             beforeRecall = { recallOwner ->
                 policy.maintain(recallOwner, sources, repository)

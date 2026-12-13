@@ -127,7 +127,7 @@ private fun DaemonTaskRow(
                 RowIconAction(
                     icon = Icons.Rounded.Stop,
                     contentDescription = stringResource(R.string.terminal_stop),
-                    tint = Lumen.colors.status.error,
+                    tint = Lumen.colors.statusContent.error,
                     onClick = { onStop(task.id) },
                 )
             }

@@ -51,6 +51,7 @@ import ai.xiaole.app.ui.design.LumenEmptyCard
 import ai.xiaole.app.ui.components.OptionalModelPickerContent
 import ai.xiaole.app.ui.components.ScaffoldPage
 import ai.xiaole.app.ui.components.StatusError
+import ai.xiaole.app.ui.components.destructiveActionColors
 import ai.xiaole.app.ui.components.TopBarActionButton
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import ai.xiaole.app.ui.model.AgentModelPickerProjector
@@ -644,9 +645,7 @@ private fun SubagentProfileDetailContent(
                     TextButton(
                         text = stringResource(R.string.action_delete),
                         onClick = onDelete,
-                        colors = ButtonDefaults.textButtonColors(
-                            textColor = StatusError,
-                        ),
+                        colors = destructiveActionColors(),
                         modifier = Modifier.weight(1f),
                     )
                 }

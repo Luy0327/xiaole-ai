@@ -26,10 +26,10 @@ import ai.xiaole.app.data.repository.AppearanceSettingsRepository
 import ai.xiaole.app.ui.app.LocalAppearanceSettings
 import ai.xiaole.app.ui.app.LocalUi2Density
 import ai.xiaole.app.ui.components.ScaffoldPage
+import ai.xiaole.app.ui.design.LumenLegacySection
+import ai.xiaole.app.ui.design.LumenSectionLabel
 import ai.xiaole.app.ui.components.currentGlassOverlayBackdrop
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -99,8 +99,8 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
     ) {
         item(key = "appearance_color") {
             val backdrop = currentGlassOverlayBackdrop()
-            SmallTitle(text = stringResource(R.string.appearance_group_color))
-            Card(
+            LumenSectionLabel(text = stringResource(R.string.appearance_group_color))
+            LumenLegacySection(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
@@ -187,8 +187,8 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
 
         item(key = "appearance_interface") {
             val density = LocalUi2Density.current
-            SmallTitle(text = stringResource(R.string.appearance_group_interface))
-            Card(
+            LumenSectionLabel(text = stringResource(R.string.appearance_group_interface))
+            LumenLegacySection(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),

@@ -31,6 +31,13 @@ internal class AgentPatchApplier(
     private val backend: FileToolBackend,
 ) {
     fun apply(patch: String, expectedRevision: String? = null): String {
+        val preflight = PatchPreflight(backend)
+        val result = AgentPatchApplier(preflight).prepare(patch, expectedRevision)
+        preflight.commit(result.getJSONArray("files"))
+        return result.toString()
+    }
+
+    private fun prepare(patch: String, expectedRevision: String?): JSONObject {
         val operations = PatchParser.parse(patch)
         val files = JSONArray()
         var created = 0
@@ -77,7 +84,6 @@ internal class AgentPatchApplier(
             .put("deleted", deleted)
             .put("moved", moved)
             .put("files", files)
-            .toString()
     }
 
     private fun addFile(operation: PatchOperation.Add): FileToolWriteResult {

@@ -79,6 +79,8 @@ import ai.xiaole.app.data.update.AppUpdateChecker
 import ai.xiaole.app.ui.state.EnhancementSettingsHistory
 import ai.xiaole.app.ui.design.Lumen
 import ai.xiaole.app.ui.design.LumenDialogActions
+import ai.xiaole.app.ui.design.LumenPageSection
+import ai.xiaole.app.ui.design.LumenSectionLabel
 import ai.xiaole.app.ui.design.LumenSpace
 import ai.xiaole.app.ui.design.LumenType
 import ai.xiaole.app.ui.components.LanguagePreference
@@ -92,9 +94,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -114,10 +114,11 @@ private fun SettingsGroupCard(
     } else {
         LumenSpace.X12
     }
-    Card(
+    LumenPageSection(
         modifier = Modifier
             .padding(horizontal = horizontalPadding)
             .padding(bottom = LumenSpace.X12),
+        contentPadding = 0.dp,
     ) {
         content()
     }
@@ -457,7 +458,7 @@ private fun SettingsPageContent(
         },
     ) {
         item(key = "section_diagnostics_title") {
-            SmallTitle(stringResource(R.string.ui2_settings_system_diagnostics))
+            LumenSectionLabel(stringResource(R.string.ui2_settings_system_diagnostics))
         }
         item(key = "section_diagnostics") {
             SettingsGroupCard {
@@ -475,7 +476,7 @@ private fun SettingsPageContent(
             }
         }
         item(key = "section_conversation_memory_title") {
-            SmallTitle(stringResource(R.string.settings_conversation_memory))
+            LumenSectionLabel(stringResource(R.string.settings_conversation_memory))
         }
         item(key = "section_conversation_memory") {
             SettingsGroupCard(densityAware = true) {
@@ -533,7 +534,7 @@ private fun SettingsPageContent(
         }
 
         item(key = "section_extensions_title") {
-            SmallTitle(stringResource(R.string.ui2_settings_model_and_extensions))
+            LumenSectionLabel(stringResource(R.string.ui2_settings_model_and_extensions))
         }
         item(key = "section_extensions") {
             SettingsGroupCard(densityAware = true) {
@@ -572,7 +573,7 @@ private fun SettingsPageContent(
         }
 
         item(key = "section_tasks_title") {
-            SmallTitle(stringResource(R.string.ui2_settings_tasks_and_automation))
+            LumenSectionLabel(stringResource(R.string.ui2_settings_tasks_and_automation))
         }
         item(key = "section_tasks") {
             SettingsGroupCard(densityAware = true) {
@@ -590,7 +591,7 @@ private fun SettingsPageContent(
         }
 
         item(key = "section_tools_title") {
-            SmallTitle(stringResource(R.string.ui2_settings_capabilities_and_tools))
+            LumenSectionLabel(stringResource(R.string.ui2_settings_capabilities_and_tools))
         }
         item(key = "section_tools") {
             SettingsGroupCard(densityAware = true) {
@@ -626,7 +627,7 @@ private fun SettingsPageContent(
         }
 
         item(key = "section_general_title") {
-            SmallTitle(stringResource(R.string.ui2_settings_appearance_and_voice))
+            LumenSectionLabel(stringResource(R.string.ui2_settings_appearance_and_voice))
         }
         item(key = "section_general") {
             SettingsGroupCard(densityAware = true) {
@@ -655,7 +656,7 @@ private fun SettingsPageContent(
         }
 
         item(key = "section_assistant_takeover_title") {
-            SmallTitle(stringResource(R.string.ui2_settings_system_assistant))
+            LumenSectionLabel(stringResource(R.string.ui2_settings_system_assistant))
         }
         item(key = "section_assistant_takeover") {
             SettingsGroupCard(densityAware = true) {
@@ -705,7 +706,7 @@ private fun SettingsPageContent(
         }
 
         item(key = "section_permissions_title") {
-            SmallTitle(stringResource(R.string.ui2_settings_permissions))
+            LumenSectionLabel(stringResource(R.string.ui2_settings_permissions))
         }
         item(key = "section_permissions") {
             SettingsGroupCard(densityAware = true) {
@@ -752,7 +753,7 @@ private fun SettingsPageContent(
         }
 
         item(key = "section_about_title") {
-            SmallTitle(stringResource(R.string.ui2_settings_data_and_about))
+            LumenSectionLabel(stringResource(R.string.ui2_settings_data_and_about))
         }
         item(key = "section_about") {
             SettingsGroupCard {

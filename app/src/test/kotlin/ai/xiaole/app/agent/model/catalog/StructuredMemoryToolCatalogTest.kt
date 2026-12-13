@@ -8,12 +8,12 @@ import org.junit.Test
 
 class StructuredMemoryToolCatalogTest {
     @Test
-    fun writableCatalogContainsSixTools() {
+    fun writableCatalogContainsSevenTools() {
         val tools = JSONArray()
         StructuredMemoryToolCatalog.appendTo(tools, writable = true)
 
         assertEquals(
-            setOf("memory_search", "memory_source", "memory_navigate", "memory_remember", "memory_note", "memory_forget"),
+            setOf("memory_search", "memory_source", "memory_navigate", "memory_remember", "memory_note", "memory_forget", "memory_reflect"),
             names(tools),
         )
     }
@@ -47,6 +47,23 @@ class StructuredMemoryToolCatalogTest {
         val operationEnum = remember.getJSONObject("parameters")
             .getJSONObject("properties").getJSONObject("operation").getJSONArray("enum")
         assertEquals(listOf("add", "correct"), (0 until operationEnum.length()).map(operationEnum::getString))
+    }
+
+    @Test
+    fun reflectSchemaIsWritableOnlyAndBoundsItsInputs() {
+        val writable = JSONArray()
+        StructuredMemoryToolCatalog.appendTo(writable, writable = true)
+        val reflect = function(writable, "memory_reflect")
+        val parameters = reflect.getJSONObject("parameters")
+        val properties = parameters.getJSONObject("properties")
+        assertEquals(500, properties.getJSONObject("query").getInt("maxLength"))
+        assertEquals(240, properties.getJSONObject("focus").getInt("maxLength"))
+        assertEquals(180, properties.getJSONObject("time_range").getInt("maxLength"))
+        assertEquals(false, parameters.getBoolean("additionalProperties"))
+
+        val readOnly = JSONArray()
+        StructuredMemoryToolCatalog.appendTo(readOnly, writable = false)
+        assertTrue(names(readOnly).none { it == "memory_reflect" })
     }
 
     private fun names(tools: JSONArray): Set<String> = (0 until tools.length()).mapTo(mutableSetOf()) { index ->

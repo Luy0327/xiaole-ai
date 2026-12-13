@@ -8,11 +8,31 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import ai.xiaole.app.agent.model.provider.openai.OpenAiResponsesProvider
 
 class ProviderConnectionProfileTest {
+    @Test
+    fun titleGenerationPurposeDisablesToolsHostedSearchAndUserCustomPayloads() {
+        val request = ProviderRequest(
+            config().copy(
+                hostedWebSearchEnabled = true,
+                extraBodyJson = """{"custom":"must-not-leak"}""",
+                customBody = listOf(ai.xiaole.app.data.model.CustomBody("custom", kotlinx.serialization.json.JsonPrimitive("must-not-leak"))),
+            ),
+            messages = JSONArray(),
+            tools = JSONArray().put(JSONObject().put("type", "function")),
+            purpose = ProviderRequestPurpose.TITLE_GENERATION,
+        )
+
+        assertEquals(0, request.effectiveTools.length())
+        assertFalse(request.effectiveConfig.hostedWebSearchEnabled)
+        assertEquals("", request.effectiveConfig.extraBodyJson)
+        assertTrue(request.effectiveConfig.customBody.isEmpty())
+    }
+
     @Test
     fun OAuthProjectionBindsProtocolAndHostWithoutPuttingTokensIntoConfig() {
         val original = config().copy(

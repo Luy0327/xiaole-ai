@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.onSizeChanged
 import ai.xiaole.app.data.model.AppearanceAccentColor
 import ai.xiaole.app.data.model.AppearancePaletteStyle
@@ -26,6 +27,9 @@ import ai.xiaole.app.ui.components.TopLayerHost
 import ai.xiaole.app.ui.design.DynamicToastHost
 import ai.xiaole.app.ui.design.LumenDesignProvider
 import ai.xiaole.app.ui.design.LumenType
+import ai.xiaole.app.ui.design.LumenColors
+import ai.xiaole.app.ui.design.readableContent
+import ai.xiaole.app.ui.design.readableAccent
 import ai.xiaole.app.ui.components.TopLayerState
 import ai.xiaole.app.ui.components.captureGlassBackdrop
 import ai.xiaole.app.ui.components.rememberGlassBackdrop
@@ -93,8 +97,7 @@ fun AgentAppTheme(
     MiuixTheme(controller = controller) {
         val baseColors = MiuixTheme.colorScheme
         val pureBlack = appearance.monetEnabled && appearance.pureBlackEnabled && isDark
-        // UI 2.0 六变体令牌（design_draft §9.1）：非动态取色时整套色彩语义来自 Ui2Tokens。
-        // 动态取色（Monet）保留既有行为，其 R23 确定性回退在后续批次接入。
+        // Appearance preferences resolve once; Lumen and legacy controls share the resulting roles.
         val nightHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val tokens = remember(appearance.themeFamily, appearance.nightComfort, isDark, nightHour) {
             Ui2Tokens.of(
@@ -144,17 +147,45 @@ fun AgentAppTheme(
                     onError = tokens.onPrimary,
                     outline = tokens.borderSubtle,
                 )
-            }
+            }.withReadableDisabledActions()
         }
 
+        val lumenColors = remember(themedColors, isDark) {
+            val base = LumenColors.of(isDark)
+            val surfaces = listOf(themedColors.background, themedColors.surfaceContainer, themedColors.surfaceContainerHighest)
+                .flatMap { listOf(it, base.fill1.compositeOver(it), base.fill2.compositeOver(it)) }
+            base.copy(
+                canvas = themedColors.background,
+                surfaceSolid = themedColors.surfaceContainer,
+                surfaceRaised = themedColors.surfaceContainerHighest,
+                label1 = themedColors.onSurface,
+                label2 = readableContent(themedColors.onSurfaceVariantSummary, surfaces),
+                label3 = readableContent(base.label3, surfaces),
+            )
+        }
+        val unifiedTokens = remember(tokens, lumenColors, themedColors) {
+            tokens.copy(
+                bgPage = lumenColors.canvas,
+                surface1 = lumenColors.surfaceSolid,
+                primaryFill = themedColors.primary,
+                primaryContent = lumenColors.readableAccent(themedColors.primary),
+                onPrimary = themedColors.onPrimary,
+                textPrimary = lumenColors.label1,
+                textSecondary = lumenColors.label2,
+                success = lumenColors.statusContent.done,
+                warning = lumenColors.statusContent.waiting,
+                danger = lumenColors.statusContent.error,
+                info = lumenColors.statusContent.info,
+            )
+        }
         MiuixTheme(colors = themedColors, textStyles = rememberLumenMiuixTextStyles()) {
             CompositionLocalProvider(
                 LocalContentColor provides themedColors.onBackground,
                 LocalAppearanceSettings provides appearance,
                 LocalUi2Density provides appearance.density,
-                LocalUi2ColorTokens provides tokens,
+                LocalUi2ColorTokens provides unifiedTokens,
             ) {
-              LumenDesignProvider(isDark = isDark, appearance = appearance) {
+              LumenDesignProvider(isDark = isDark, appearance = appearance, colors = lumenColors, accent = themedColors.primary) {
                 if (provideGlassHost) {
                     val surfaceColor = themedColors.surface
                     val delegateBackdrop = rememberGlassBackdrop(surfaceColor)
@@ -246,6 +277,20 @@ internal fun lumenMiuixTextStyles(): TextStyles =
         LumenType.Callout,
     )
 
+private fun Colors.withReadableDisabledActions(): Colors {
+    val surfaces = listOf(background, surface, surfaceContainer, surfaceContainerHighest)
+    val fill = primary.copy(alpha = 0.12f)
+    val muted = readableContent(onSurface.copy(alpha = 0.52f),
+        surfaces + surfaces.map { fill.compositeOver(it) }, 4.8f)
+    return copy(
+        disabledPrimary = fill, disabledOnPrimary = muted,
+        disabledPrimaryButton = fill, disabledOnPrimaryButton = muted,
+        disabledSecondary = fill, disabledOnSecondary = muted,
+        disabledSecondaryVariant = fill, disabledOnSecondaryVariant = muted,
+        disabledOnSurface = muted,
+    )
+}
+
 private fun Colors.withUi2Roles(
     background: Color,
     surface: Color,
@@ -278,15 +323,7 @@ private fun Colors.withUi2Roles(
     onError = onError,
     errorContainer = error.copy(alpha = 0.14f),
     onErrorContainer = content,
-    disabledPrimary = primary.copy(alpha = 0.38f),
-    disabledOnPrimary = onPrimary.copy(alpha = 0.38f),
-    disabledPrimaryButton = primary.copy(alpha = 0.38f),
-    disabledOnPrimaryButton = onPrimary.copy(alpha = 0.38f),
     disabledPrimarySlider = primary.copy(alpha = 0.38f),
-    disabledSecondary = primary.copy(alpha = 0.38f),
-    disabledOnSecondary = onPrimary.copy(alpha = 0.38f),
-    disabledSecondaryVariant = primary.copy(alpha = 0.38f),
-    disabledOnSecondaryVariant = secondaryContent.copy(alpha = 0.38f),
     background = background,
     onBackground = content,
     onBackgroundVariant = secondaryContent,
@@ -296,7 +333,6 @@ private fun Colors.withUi2Roles(
     onSurfaceSecondary = secondaryContent,
     onSurfaceVariantSummary = secondaryContent,
     onSurfaceVariantActions = primary,
-    disabledOnSurface = secondaryContent.copy(alpha = 0.38f),
     surfaceContainer = containerSurface,
     onSurfaceContainer = content,
     onSurfaceContainerVariant = secondaryContent,

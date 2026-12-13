@@ -250,7 +250,7 @@ internal fun CharacterDetailScreen(
             ) {
                 ArrowPreference(
                     title = deleteCharacterTitle,
-                    titleColor = BasicComponentDefaults.titleColor(color = Color(0xFFFF3B30)),
+                    titleColor = BasicComponentDefaults.titleColor(color = Lumen.colors.statusContent.error),
                     enabled = !store.busy,
                     onClick = { showDeleteConfirm = true },
                 )

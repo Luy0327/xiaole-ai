@@ -24,7 +24,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -135,7 +141,12 @@ internal fun LumenSwitch(
                 enabled = enabled,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
                 haptics = false, // 已手动触发
+                role = Role.Switch,
             )
+            .semantics(mergeDescendants = true) {
+                role = Role.Switch
+                toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+            }
             .drawWithContent {
                 drawSwitch(
                     thumbPos = thumbPos.value,
@@ -166,19 +177,18 @@ private fun DrawScope.drawSwitch(
     // 轨道（从拇指位置向外扩散颜色）
     // 底层：关闭色
     drawRoundRect(
-        color = trackOff.copy(alpha = alpha),
+        color = trackOff.scaledAlpha(alpha),
         size = size,
         cornerRadius = cornerRadius,
     )
     // 叠层：开启色（按扩散进度裁剪）
     if (colorExpand > 0f) {
         val expandW = trackW * colorExpand
-        val expandStart = thumbPos * (trackW - 28.dp.toPx()) + 2.dp.toPx()
-        drawRoundRect(
-            color = trackOn.copy(alpha = alpha),
-            size = size,
-            cornerRadius = cornerRadius,
-        )
+        val expandStart = (thumbPos * (trackW - 28.dp.toPx()) + 2.dp.toPx()).coerceIn(0f, trackW)
+        clipRect(left = (expandStart - expandW).coerceAtLeast(0f),
+            right = (expandStart + expandW).coerceAtMost(trackW)) {
+            drawRoundRect(color = trackOn.scaledAlpha(alpha), size = size, cornerRadius = cornerRadius)
+        }
     }
 
     // 拇指（白色玻璃，Rim + 投影）

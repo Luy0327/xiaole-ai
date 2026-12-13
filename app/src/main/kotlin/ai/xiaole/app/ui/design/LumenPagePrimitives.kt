@@ -93,7 +93,7 @@ internal fun LumenSettingRow(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LumenSpace.X2)) {
             BasicText(
                 text = title,
-                style = LumenType.Body1.copy(color = colors.label1.scaledAlpha(if (enabled) 1f else 0.52f)),
+                style = LumenType.Body1.copy(color = if (enabled) colors.label1 else colors.disabledContent),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -101,9 +101,9 @@ internal fun LumenSettingRow(
                 BasicText(
                     text = summary,
                     style = LumenType.Footnote.copy(
-                        color = colors.label2.scaledAlpha(if (enabled) 1f else 0.52f),
+                        color = if (enabled) colors.label2 else colors.disabledContent,
                     ),
-                    maxLines = 3,
+                    maxLines = if (onClick == null) Int.MAX_VALUE else 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

@@ -63,6 +63,7 @@ import ai.xiaole.app.R
 import ai.xiaole.app.ui.app.LocalAppearanceSettings
 import ai.xiaole.app.ui.layout.rememberFloatingBottomBarInsets
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.Text
@@ -82,6 +83,7 @@ import top.yukonga.miuix.kmp.icon.glass.NewMessage
 import top.yukonga.miuix.kmp.icon.glass.Search
 import top.yukonga.miuix.kmp.icon.glass.SecurityStatus
 import top.yukonga.miuix.kmp.icon.glass.SettingsFill
+import top.yukonga.miuix.kmp.icon.glass.Sidebar
 import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
@@ -161,6 +163,7 @@ internal fun ConversationPaneTopBar(
     backdrop: LayerBackdrop?,
     onNewConversation: () -> Unit,
     modifier: Modifier = Modifier,
+    onCollapse: (() -> Unit)? = null,
 ) {
     val fallbackBandBrush = remember(containerColor) {
         Brush.verticalGradient(
@@ -185,6 +188,12 @@ internal fun ConversationPaneTopBar(
                 .height(ConversationPanelMetrics.TopBarHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onCollapse != null) {
+                IconButton(onClick = onCollapse, minWidth = 44.dp, minHeight = 44.dp) {
+                    Icon(MiuixIcons.Glass.Sidebar, contentDescription = stringResource(R.string.ui_collapse_navigation),
+                        modifier = Modifier.size(24.dp), tint = Lumen.colors.label1)
+                }
+            }
             PaneBrandHeader(modifier = Modifier.weight(1f))
             PaneNewChatButton(
                 backdrop = backdrop,

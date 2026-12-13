@@ -116,6 +116,9 @@ internal interface MemoryDao {
     )
     suspend fun activeAtoms(ownerKey: String): List<MemoryAtomEntity>
 
+    @Query("SELECT DISTINCT owner_key FROM memory_atoms WHERE state = 'active'")
+    suspend fun activeMemoryOwners(): List<String>
+
     @Query(
         "SELECT * FROM memory_atoms WHERE owner_key = :ownerKey AND canonical_key = :canonicalKey " +
             "AND state = 'active' ORDER BY confidence DESC, updated_at DESC LIMIT 1"
@@ -127,6 +130,39 @@ internal interface MemoryDao {
             "AND state = 'active' LIMIT 1"
     )
     suspend fun activeFact(ownerKey: String, factKey: String): MemoryAtomEntity?
+
+    @Upsert
+    suspend fun upsertEmbedding(embedding: MemoryEmbeddingEntity)
+
+    @Upsert
+    suspend fun upsertEmbeddings(embeddings: List<MemoryEmbeddingEntity>)
+
+    @Query(
+        "SELECT * FROM memory_embeddings WHERE owner_key = :ownerKey AND atom_id = :atomId " +
+            "AND revision = :revision AND model_id = :modelId"
+    )
+    suspend fun embedding(ownerKey: String, atomId: String, revision: Int, modelId: String): MemoryEmbeddingEntity?
+
+    @Query("SELECT * FROM memory_embeddings WHERE owner_key = :ownerKey AND model_id = :modelId AND atom_id IN (:atomIds)")
+    suspend fun embeddingsForAtoms(ownerKey: String, modelId: String, atomIds: List<String>): List<MemoryEmbeddingEntity>
+
+    @Query("SELECT * FROM memory_embeddings WHERE owner_key = :ownerKey AND model_id = :modelId")
+    suspend fun embeddingsForOwner(ownerKey: String, modelId: String): List<MemoryEmbeddingEntity>
+
+    @Query("DELETE FROM memory_embeddings WHERE model_id = :modelId")
+    suspend fun deleteEmbeddingsForModel(modelId: String)
+
+    @Query("DELETE FROM memory_embeddings WHERE owner_key = :ownerKey AND model_id = :modelId")
+    suspend fun deleteEmbeddingsForOwner(ownerKey: String, modelId: String)
+
+    @Query("DELETE FROM memory_embeddings WHERE owner_key = :ownerKey AND model_id = :modelId AND atom_id NOT IN (:atomIds)")
+    suspend fun deleteEmbeddingsForOwnerExceptAtoms(ownerKey: String, modelId: String, atomIds: List<String>)
+
+    @Query("DELETE FROM memory_embeddings WHERE owner_key = :ownerKey AND atom_id = :atomId")
+    suspend fun deleteEmbeddingsForAtom(ownerKey: String, atomId: String)
+
+    @Query("DELETE FROM memory_embeddings WHERE owner_key = :ownerKey AND atom_id = :atomId AND revision != :revision")
+    suspend fun deleteStaleEmbeddings(ownerKey: String, atomId: String, revision: Int)
 
     @Query("SELECT COALESCE(MAX(sequence), 0) FROM memory_changes WHERE owner_key = :ownerKey")
     suspend fun memoryRevision(ownerKey: String): Long
@@ -148,6 +184,12 @@ internal interface MemoryDao {
             "ORDER BY source_id, span_start"
     )
     suspend fun evidence(atomId: String, revision: Int): List<MemoryAtomEvidenceEntity>
+
+    @Query("SELECT * FROM memory_atom_evidence WHERE atom_id = :atomId AND revision = :revision ORDER BY source_id, span_start")
+    suspend fun reflectEvidence(atomId: String, revision: Int): List<MemoryAtomEvidenceEntity>
+
+    @Query("SELECT * FROM memory_sources WHERE conversation_id = :conversationId AND source_type = 'xiaole_conversation' AND message_id = :messageId AND superseded_at IS NULL")
+    suspend fun currentConversationSources(conversationId: String, messageId: String): List<MemorySourceEntity>
 
     @Query("SELECT DISTINCT atom_id FROM memory_atom_evidence WHERE source_id IN (:sourceIds)")
     suspend fun atomIdsForSources(sourceIds: List<String>): List<String>

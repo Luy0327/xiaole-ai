@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +53,20 @@ internal data class LumenColors(
     /** 玻璃着色底色（§2.1-4），不透明度由玻璃等级决定。 */
     val glassTint: Color,
 ) {
+    /** Readable status text, separate from the decorative orb/fill palette. */
+    val statusContent: LumenStatusColors = run {
+        fun content(color: Color): Color {
+            val surfaces = listOf(canvas, surfaceSolid, surfaceRaised)
+            return readableContent(color, surfaces + surfaces.map { color.copy(alpha = 0.14f).compositeOver(it) }, 5f)
+        }
+        LumenStatusColors(content(status.acting), content(status.waiting), content(status.done),
+            content(status.error), content(status.info))
+    }
+
+    /** Input boundaries must remain identifiable when the field is empty and unfocused. */
+    val controlOutline: Color = readableContent(label2, listOf(canvas, surfaceSolid, surfaceRaised), 3f)
+    val disabledContent: Color = readableContent(label3, contentSurfaces(), 4.8f)
+
     companion object {
         /** 无 Agent 上下文页面的品牌色（§4.3）。 */
         val Brand = Color(0xFF6A55FF)
@@ -72,7 +87,7 @@ internal data class LumenColors(
             separator = Color.Black.copy(alpha = 0.08f),
             label1 = InkLight,
             label2 = InkLight.copy(alpha = 0.62f),
-            label3 = InkLight.copy(alpha = 0.50f),
+            label3 = InkLight.copy(alpha = 0.62f),
             status = LumenStatusColors(
                 acting = Color(0xFF0FB57E),
                 waiting = Color(0xFFD98E00),
@@ -93,7 +108,7 @@ internal data class LumenColors(
             separator = Color.White.copy(alpha = 0.08f),
             label1 = InkDark,
             label2 = InkDark.copy(alpha = 0.62f),
-            label3 = InkDark.copy(alpha = 0.52f),
+            label3 = InkDark.copy(alpha = 0.56f),
             status = LumenStatusColors(
                 acting = Color(0xFF3DF5B0),
                 waiting = Color(0xFFFFC44D),
@@ -127,6 +142,10 @@ internal object LumenType {
 
 /** 计时、token 数、进度用等宽数字（§5.1）。 */
 internal fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+/** 保留语义色自身的透明度，只叠加状态层透明度。 */
+internal fun Color.scaledAlpha(multiplier: Float): Color =
+    copy(alpha = (alpha * multiplier).coerceIn(0f, 1f))
 
 /** §5.2 间距：4dp 网格。 */
 internal object LumenSpace {
@@ -194,6 +213,9 @@ internal object Lumen {
 
     val identity: IdentityPalette
         @Composable @ReadOnlyComposable get() = LocalIdentityPalette.current
+
+    val identityContent: Color
+        @Composable @ReadOnlyComposable get() = colors.readableAccent(identity.solid)
 
     val reduceTransparency: Boolean
         @Composable @ReadOnlyComposable get() = LocalReduceTransparency.current

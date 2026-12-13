@@ -5,6 +5,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,9 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -27,7 +30,19 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import ai.xiaole.app.R
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 
 /**
@@ -61,7 +76,7 @@ internal enum class ButtonVariant {
  * 按压缩放 0.96 + 亮度 -8% + 触摸光，spring.bouncy 回弹。
  *
  * Destructive 变体：长按 700ms 液体从左填满后触发 + REJECT 触感。
- * Loading 变体：宽度 spring 收缩为圆，中央 S 号 Thinking 光球（待集成 LumenOrb）。
+ * Loading 变体：中央 S 号 Thinking 光球，禁止重复触发。
  */
 @Composable
 internal fun LumenButton(
@@ -75,19 +90,21 @@ internal fun LumenButton(
     val colors = Lumen.colors
     val identity = Lumen.identity
     val haptics = rememberLumenHaptics()
-    val scope = rememberCoroutineScope()
+    val currentClick by rememberUpdatedState(onClick)
+    val interactive = enabled && !isLoading && variant != ButtonVariant.Loading
+    val shape = if (variant == ButtonVariant.Icon) CircleShape else RoundedCornerShape(999.dp)
+    val holdHint = stringResource(R.string.ui_hold_to_confirm)
 
     // Destructive 长按填充进度（0f = 无，1f = 填满）
     val destructiveFill = remember { Animatable(0f) }
-    var isLongPressing by remember { mutableStateOf(false) }
 
     // 根据变体确定颜色
     val (backgroundColor, textColor) = when (variant) {
         ButtonVariant.Primary -> identity.solid to identity.onSolid
         ButtonVariant.Glass -> colors.fill1 to colors.label1
-        ButtonVariant.Tinted -> identity.soft to identity.solid
-        ButtonVariant.Plain -> Color.Transparent to identity.solid
-        ButtonVariant.Destructive -> colors.status.error to Color.White
+        ButtonVariant.Tinted -> identity.soft to colors.readableAccent(identity.solid)
+        ButtonVariant.Plain -> Color.Transparent to colors.readableAccent(identity.solid)
+        ButtonVariant.Destructive -> colors.status.error to IdentityColors.onColor(colors.status.error)
         ButtonVariant.Loading -> identity.solid to identity.onSolid
         else -> identity.solid to identity.onSolid
     }
@@ -95,10 +112,11 @@ internal fun LumenButton(
     Box(
         modifier = modifier
             .defaultMinSize(minHeight = 52.dp)
+            .clip(shape)
             .drawWithContent {
                 // 绘制背景
                 if (variant != ButtonVariant.Plain) {
-                    drawRect(backgroundColor)
+                    drawRect(backgroundColor.scaledAlpha(if (enabled) 1f else 0.38f))
                 }
 
                 // 糖果玻璃效果（仅 Primary）
@@ -115,28 +133,37 @@ internal fun LumenButton(
             }
             .then(
                 if (variant == ButtonVariant.Destructive) {
-                    Modifier.pointerInput(enabled) {
-                        if (!enabled) return@pointerInput
+                    Modifier.semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        if (!interactive) disabled()
+                        onClick(label = text) {
+                            if (interactive) currentClick()
+                            interactive
+                        }
+                    }.pointerInput(interactive) {
+                        if (!interactive) return@pointerInput
                         detectTapGestures(
-                            onLongPress = {
-                                isLongPressing = true
-                                scope.launch {
-                                    destructiveFill.animateTo(
-                                        1f,
-                                        tween(700, easing = LinearEasing),
-                                    )
-                                    if (isLongPressing) {
-                                        haptics.reject()
-                                        onClick()
-                                    }
-                                }
-                            },
                             onPress = {
-                                val press = tryAwaitRelease()
-                                if (!press) {
-                                    isLongPressing = false
-                                    scope.launch {
-                                        destructiveFill.animateTo(0f, tween(200))
+                                coroutineScope {
+                                    val progress = launch {
+                                        destructiveFill.snapTo(0f)
+                                        destructiveFill.animateTo(1f, tween(700, easing = LinearEasing))
+                                    }
+                                    val confirmation = launch {
+                                        // Confirmation is elapsed time; system animation scale
+                                        // changes only the progress drawing, never the hold gate.
+                                        delay(700L)
+                                        haptics.reject()
+                                        currentClick()
+                                    }
+                                    try {
+                                        tryAwaitRelease()
+                                    } finally {
+                                        withContext(NonCancellable) {
+                                            confirmation.cancelAndJoin()
+                                            progress.cancelAndJoin()
+                                            destructiveFill.snapTo(0f)
+                                        }
                                     }
                                 }
                             },
@@ -145,11 +172,8 @@ internal fun LumenButton(
                 } else {
                     Modifier.pressable(
                         onClick = onClick,
-                        enabled = enabled && !isLoading,
-                        shape = when (variant) {
-                            ButtonVariant.Icon -> CircleShape
-                            else -> RoundedCornerShape(999.dp)
-                        },
+                        enabled = interactive,
+                        shape = shape,
                     )
                 }
             )
@@ -165,11 +189,14 @@ internal fun LumenButton(
                 size = OrbSize.S,
             )
         } else {
-            Text(
-                text = text,
-                style = LumenType.Body1.copy(fontWeight = FontWeight.Medium),
-                color = if (enabled) textColor else textColor.copy(alpha = 0.38f),
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = text, style = LumenType.Body1.copy(fontWeight = FontWeight.Medium),
+                    color = if (enabled) textColor else colors.label2)
+                if (variant == ButtonVariant.Destructive) {
+                    Text(text = holdHint, style = LumenType.Caption,
+                        color = if (enabled) textColor else colors.label2)
+                }
+            }
         }
     }
 }
@@ -277,6 +304,7 @@ internal fun LumenIconButton(
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+            .clip(CircleShape)
             .drawWithContent {
                 drawRect(fill1)
                 drawContent()

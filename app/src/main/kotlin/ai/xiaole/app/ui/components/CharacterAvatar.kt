@@ -143,12 +143,12 @@ internal fun CharacterMonogram(name: String, size: Dp, modifier: Modifier = Modi
 
 /** 字标配色：低饱和的双色渐变，深浅色主题下白字都清晰；按名字散列取色，结果稳定。 */
 private val MonogramPalette = listOf(
-    listOf(Color(0xFFF58FA8), Color(0xFFC56CD6)),
-    listOf(Color(0xFF7FA7F5), Color(0xFF6A6FE0)),
-    listOf(Color(0xFF6CC9B4), Color(0xFF3E9FB8)),
-    listOf(Color(0xFFF5B36C), Color(0xFFE07A5F)),
-    listOf(Color(0xFFA48BEB), Color(0xFF6C63C9)),
-    listOf(Color(0xFF8CC97A), Color(0xFF4FA37C)),
+    listOf(Color(0xFFA46071), Color(0xFFA057AD)),
+    listOf(Color(0xFF5873A9), Color(0xFF6468D3)),
+    listOf(Color(0xFF437D70), Color(0xFF307C90)),
+    listOf(Color(0xFF936B41), Color(0xFFAC5E49)),
+    listOf(Color(0xFF7B68B0), Color(0xFF6C63C9)),
+    listOf(Color(0xFF577D4C), Color(0xFF3E7F61)),
 )
 
 internal fun monogramGradient(name: String): List<Color> =

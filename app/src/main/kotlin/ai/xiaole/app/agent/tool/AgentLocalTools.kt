@@ -74,6 +74,7 @@ import ai.xiaole.app.data.repository.memory.MemorySourceRepository
 import ai.xiaole.app.data.repository.WebToolsSettingsRepository
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.Collections
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.json.JSONException
@@ -144,6 +145,7 @@ internal class AgentLocalTools(
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
     private val closed = AtomicBoolean(false)
+    private val activeReflectTasks: MutableSet<ReflectTaskKey> = Collections.synchronizedSet(mutableSetOf())
 
     @Volatile
     private var activeDisplayId: Int = Display.DEFAULT_DISPLAY
@@ -484,10 +486,18 @@ internal class AgentLocalTools(
                                 repository = memoryRepository,
                                 sources = memorySources,
                                 contextInfo = memoryContext,
+                                localEmbeddingSearch = ai.xiaole.app.data.repository.memory.MemoryEmbeddingModelRepository.get(context),
                                 routingEnabled = memoryPolicy::isLayeredRecallEnabled,
                                 beforeRecall = { owner ->
                                     memoryPolicy.maintain(owner, memorySources, memoryRepository)
                                 },
+                                activeReflectTasks = activeReflectTasks,
+                                reflectCandidates = ai.xiaole.app.data.repository.memory.MemoryReflectCandidateRepository(
+                                    database = ai.xiaole.app.data.db.XiaoleDatabase.get(context.applicationContext),
+                                    memory = memoryRepository,
+                                    sources = memorySources,
+                                    policy = memoryPolicy,
+                                ),
                             ).execute(toolCall.name, args, operationKey = stableOperationKey)
                         }
                         AgentModelClient.ToolResult(content = result, sensitive = true)
@@ -841,7 +851,7 @@ internal class AgentLocalTools(
             DEVICE_DIRECT_TOOL_NAMES + DEVICE_SENSITIVE_READ_TOOL_NAMES +
                 DEVICE_SENSITIVE_ACTION_TOOL_NAMES
         val MEMORY_TOOL_NAMES = setOf("memory_get", "memory_write") + StructuredMemoryToolCatalog.TOOL_NAMES
-        val STRUCTURED_MEMORY_WRITE_TOOL_NAMES = setOf("memory_remember", "memory_forget")
+        val STRUCTURED_MEMORY_WRITE_TOOL_NAMES = setOf("memory_remember", "memory_forget", "memory_reflect")
         val ROLEPLAY_ONLY_TOOL_NAMES = CompanionToolCatalog.TOOL_NAMES +
             CreativeToolCatalog.TOOL_NAMES + setOf(CompanionTogetherToolCatalog.TOOL_NAME) +
             CompanionScreenToolCatalog.TOOL_NAMES + setOf(CompanionDeviceContextCatalog.TOOL_NAME)

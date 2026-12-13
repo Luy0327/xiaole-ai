@@ -4,14 +4,17 @@ import android.content.Context
 import android.net.Uri
 import ai.xiaole.app.agent.device.AgentFileReferenceGateway
 import ai.xiaole.app.agent.device.RootAccess
+import ai.xiaole.app.agent.terminal.BuildArtifactReport
 import ai.xiaole.app.agent.terminal.files.FileToolBackend
 import ai.xiaole.app.agent.terminal.files.FileToolKind
 import ai.xiaole.app.agent.terminal.files.LocalFileToolBackend
 import ai.xiaole.app.agent.terminal.files.ShellFileToolBackend
 import ai.xiaole.app.agent.terminal.ShellProcessSupervisor
 import ai.xiaole.app.agent.terminal.TerminalPrivateStorage
+import ai.xiaole.app.agent.terminal.TerminalRuntime
 import ai.xiaole.app.agent.terminal.runOneShotShell
 import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -20,14 +23,20 @@ internal data class WorkspaceEntry(val path: String, val name: String, val direc
 
 internal class WorkspaceFileStore(
     context: Context,
+    private val chroot: Boolean = false,
     private val backendFor: (File) -> FileToolBackend = ::workspaceBackend,
 ) {
     private val appContext = context.applicationContext
-    private val root: File get() = TerminalPrivateStorage.workspace(appContext.filesDir).canonicalFile
+    private val root = if (chroot) File(TerminalRuntime.ROOT_WORKSPACE_PATH) else TerminalPrivateStorage.workspace(appContext.filesDir).canonicalFile
+
+    private fun backend(): FileToolBackend {
+        check(!chroot || RootAccess.isGranted) { "ROOT_REQUIRED" }
+        return backendFor(root).also { check(!chroot || it.identity == "root") { "ROOT_REQUIRED" } }
+    }
 
     suspend fun list(path: String): List<WorkspaceEntry> = withContext(Dispatchers.IO) {
-        if (!root.mkdirs() && !root.isDirectory) throw java.io.IOException("WORKSPACE_DIRECTORY_UNAVAILABLE")
-        val backend = backendFor(root)
+        if (!chroot && !root.mkdirs() && !root.isDirectory) throw java.io.IOException("WORKSPACE_DIRECTORY_UNAVAILABLE")
+        val backend = backend()
         val directory = resolve(backend, path)
         val entries = mutableListOf<WorkspaceEntry>()
         var offset = 0
@@ -54,20 +63,43 @@ internal class WorkspaceFileStore(
         AgentFileReferenceGateway.importDocumentUri(appContext, uri) is AgentFileReferenceGateway.Resolution.Success
     }
 
-    suspend fun exportFile(path: String, destination: Uri) = withContext(Dispatchers.IO) {
-        val backend = backendFor(root)
+    suspend fun buildReport(): BuildArtifactReport = withContext(Dispatchers.IO) {
+        val backend = backend()
+        val source = resolve(backend, BuildArtifactReport.FILE_NAME)
+        val stat = backend.stat(source)
+        require(stat.kind == FileToolKind.FILE && stat.sizeBytes in 1..BuildArtifactReport.MAX_BYTES.toLong())
+        val data = java.io.ByteArrayOutputStream()
+        while (data.size() < stat.sizeBytes) {
+            ensureActive()
+            val bytes = backend.readBytes(source, data.size().toLong(), minOf(16384, stat.sizeBytes.toInt() - data.size()))
+            check(bytes.isNotEmpty()) { "WORKSPACE_FILE_CHANGED" }
+            data.write(bytes)
+        }
+        check(backend.stat(source).revision == stat.revision) { "WORKSPACE_FILE_CHANGED" }
+        BuildArtifactReport.parse(data.toString("UTF-8"))
+    }
+
+    suspend fun exportFile(
+        path: String,
+        destination: Uri,
+        expectedSha256: String? = null,
+        expectedSize: Long? = null,
+    ) = withContext(Dispatchers.IO) {
+        require((expectedSha256 == null) == (expectedSize == null))
+        val backend = backend()
         val source = resolve(backend, path)
         val stat = backend.stat(source)
         check(stat.kind == FileToolKind.FILE) { "WORKSPACE_NOT_FILE" }
-        val output = appContext.contentResolver.openOutputStream(destination, "wt")
+        check(expectedSize == null || stat.sizeBytes == expectedSize) { "WORKSPACE_FILE_CHANGED" }
+        fun openDestination() = appContext.contentResolver.openOutputStream(destination, "wt")
             ?: throw java.io.IOException("EXPORT_UNAVAILABLE")
-        output.use {
+        suspend fun copySource(output: java.io.OutputStream) {
             val file = File(source)
-            if (file.canRead()) {
+            if (!chroot && file.canRead()) {
                 file.inputStream().use { input ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
-                        ensureActive()
+                        coroutineContext.ensureActive()
                         val count = input.read(buffer)
                         if (count < 0) break
                         output.write(buffer, 0, count)
@@ -77,17 +109,44 @@ internal class WorkspaceFileStore(
                 var offset = 0L
                 while (offset < stat.sizeBytes) {
                     ensureActive()
-                    val bytes = backend.readBytes(source, offset, 16 * 1024)
+                    check(!chroot || RootAccess.isGranted) { "ROOT_REQUIRED" }
+                    val bytes = backend.readBytes(source, offset, minOf(stat.sizeBytes - offset, 16L * 1024).toInt())
                     check(bytes.isNotEmpty()) { "WORKSPACE_FILE_CHANGED" }
                     output.write(bytes)
                     offset += bytes.size
                 }
             }
+            check(!chroot || RootAccess.isGranted) { "ROOT_REQUIRED" }
+            check(resolve(backend, path) == source && backend.stat(source).revision == stat.revision) { "WORKSPACE_FILE_CHANGED" }
         }
+        if (expectedSha256 == null) {
+            openDestination().use { copySource(it) }
+        } else {
+            val staged = File.createTempFile("export-", ".apk", appContext.cacheDir)
+            try {
+                val hash = MessageDigest.getInstance("SHA-256")
+                java.security.DigestOutputStream(staged.outputStream(), hash).use { copySource(it) }
+                val digest = hash.digest().joinToString("") { "%02x".format(it) }
+                check(digest == expectedSha256 && staged.length() == stat.sizeBytes) { "WORKSPACE_FILE_CHANGED" }
+                ensureActive()
+                openDestination().use { output ->
+                    staged.inputStream().use { input ->
+                        val buffer = ByteArray(65536)
+                        while (true) {
+                            ensureActive()
+                            val count = input.read(buffer)
+                            if (count == -1) break
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+            } finally { staged.delete() }
+        }
+        Unit
     }
 
     private fun resolve(backend: FileToolBackend, path: String): String = backend.resolve(path).also {
-        require(File(it).toPath().startsWith(root.toPath())) { "WORKSPACE_PATH_OUTSIDE_ROOT" }
+        require(File(it).toPath().normalize().startsWith(root.toPath())) { "WORKSPACE_PATH_OUTSIDE_ROOT" }
     }
 }
 

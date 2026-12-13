@@ -14,7 +14,7 @@ internal object AlpineEnvironmentPaths {
     const val DSH_TOOLS_MARKER = ".xiaole-dsh-tools-ready"
     const val SSH_TOOLS_MARKER = ".xiaole-ssh-tools-ready"
     const val TOOLSET_REVISION = 1
-    const val APK_ANALYSIS_REVISION = 1
+    const val APK_ANALYSIS_REVISION = 2
     const val PYTHON_TOOLS_REVISION = 1
     // revision 2：Debian 规格补装 libatomic1，已就绪环境需重走安装补齐依赖。
     const val NODE_TOOLS_REVISION = 2

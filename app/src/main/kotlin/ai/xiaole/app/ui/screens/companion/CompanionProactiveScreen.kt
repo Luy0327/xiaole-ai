@@ -7,12 +7,15 @@ package ai.xiaole.app.ui.screens.companion
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -20,15 +23,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import ai.xiaole.app.ui.layout.horizontalCutoutPadding
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ai.xiaole.app.R
 import ai.xiaole.app.ui.components.GlassSpinnerPreference
 import ai.xiaole.app.ui.components.PageScaffold
+import ai.xiaole.app.ui.design.LumenLegacySection
+import ai.xiaole.app.ui.design.LumenChip
 import ai.xiaole.app.ui.model.CompanionRelationshipAction
 import ai.xiaole.app.ui.model.CompanionRelationshipUiState
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
@@ -55,13 +61,16 @@ internal fun CompanionProactiveScreen(
     PageScaffold(
         title = stringResource(R.string.companion_proactive_settings),
         onBack = { onAction(CompanionRelationshipAction.NavigateBack) },
-    ) { innerPadding, _, _ ->
+    ) { innerPadding, scrollBehavior, sidePadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(top = innerPadding.calculateTopPadding())
+                .horizontalCutoutPadding()
+                .navigationBarsPadding()
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = sidePadding + 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SwitchCard(state, onAction)
@@ -90,7 +99,7 @@ private fun SwitchCard(
     onAction: (CompanionRelationshipAction) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
+    LumenLegacySection(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -123,33 +132,34 @@ private fun SwitchCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IntensityCard(
     state: CompanionRelationshipUiState,
     onAction: (CompanionRelationshipAction) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
+    LumenLegacySection(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.companion_proactive_intensity),
                 style = MiuixTheme.textStyles.footnote2,
                 color = colors.primary,
             )
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(
                     R.string.companion_proactive_low,
                     R.string.companion_proactive_standard,
                     R.string.companion_proactive_high,
                 ).forEachIndexed { index, label ->
-                    TextButton(
+                    LumenChip(
                         text = stringResource(label),
+                        selected = state.proactiveIntensity == index,
                         onClick = { onAction(CompanionRelationshipAction.ProactiveIntensityChanged(index)) },
-                        enabled = state.proactiveIntensity != index,
-                        minHeight = 30.dp,
                     )
                 }
             }
@@ -176,7 +186,7 @@ private fun GatesCard(
     val budgetItems = remember(budgetLabels) { budgetLabels.map { DropdownItem(text = it) } }
     val intervalLabels = INTERVAL_RANGE.map { stringResource(R.string.companion_proactive_interval_item, it) }
     val intervalItems = remember(intervalLabels) { intervalLabels.map { DropdownItem(text = it) } }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    LumenLegacySection(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(vertical = 8.dp)) {
             Text(
                 text = stringResource(R.string.companion_proactive_quiet_hours),
@@ -221,7 +231,7 @@ private fun DeliveryCard(
     state: CompanionRelationshipUiState,
     onAction: (CompanionRelationshipAction) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    LumenLegacySection(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SwitchRow(
                 label = stringResource(R.string.companion_proactive_in_app),
@@ -256,7 +266,7 @@ private fun ContactsCard(
     onAction: (CompanionRelationshipAction) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
+    LumenLegacySection(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = stringResource(R.string.companion_relationship_recent_contacts),

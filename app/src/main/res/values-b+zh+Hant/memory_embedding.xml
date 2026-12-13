@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_embedding_title">端側語義記憶檢索</string>
+    <string name="memory_embedding_summary">EmbeddingGemma 2 文字版（通用 CPU）· 下載約 165 MB · 多語言、可離線。記憶文字保留在本機。Apache-2.0 授權。</string>
+    <string name="memory_embedding_not_downloaded">尚未下載模型；現有記憶檢索仍可使用。</string>
+    <string name="memory_embedding_download_progress">正在下載 %1$d / %2$d MB</string>
+    <string name="memory_embedding_index_progress">正在索引記憶 %1$d / %2$d</string>
+    <string name="memory_embedding_ready">已就緒 · 語義檢索在本機執行。</string>
+    <string name="memory_embedding_error">模型載入或索引失敗；現有檢索仍可使用。</string>
+    <string name="memory_embedding_removing">正在移除模型及其衍生向量…</string>
+    <string name="memory_embedding_download">下載模型</string>
+    <string name="memory_embedding_retry">重試索引</string>
+    <string name="memory_embedding_cancel_download">取消下載</string>
+    <string name="memory_embedding_remove">移除模型</string>
+</resources>

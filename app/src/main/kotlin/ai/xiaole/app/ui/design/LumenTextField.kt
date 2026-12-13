@@ -5,6 +5,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,6 +45,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.launch
 
 /**
@@ -69,7 +78,6 @@ internal fun LumenTextField(
     val colors = Lumen.colors
     val identity = Lumen.identity
     val haptics = rememberLumenHaptics()
-    val scope = rememberCoroutineScope()
     val level = Lumen.motion
 
     var isFocused by remember { mutableStateOf(false) }
@@ -80,34 +88,18 @@ internal fun LumenTextField(
     // 错误时抖动偏移
     val shakeOffset = remember { Animatable(0f) }
 
-    // 占位标签上浮进度（0f = 在内部，1f = 上浮）
-    val labelFloat = remember { Animatable(if (value.isNotEmpty()) 1f else 0f) }
-
-    LaunchedEffect(isFocused) {
+    LaunchedEffect(isFocused, isError) {
         rimExpand.animateTo(
-            if (isFocused) 1f else 0f,
-            spring(stiffness = Spring.StiffnessMedium),
+            if (isFocused || isError) 1f else 0f,
+            LumenMotion.enter(LumenSpring.Snappy, level),
         )
-        if (isFocused && value.isEmpty()) {
-            labelFloat.animateTo(1f, LumenMotion.enter(LumenSpring.Snappy, level))
-        } else if (!isFocused && value.isEmpty()) {
-            labelFloat.animateTo(0f, LumenMotion.exit(LumenSpring.Snappy, level))
-        }
-    }
-
-    LaunchedEffect(value) {
-        if (value.isNotEmpty()) {
-            labelFloat.animateTo(1f, LumenMotion.enter(LumenSpring.Snappy, level))
-        } else if (!isFocused) {
-            labelFloat.animateTo(0f, LumenMotion.exit(LumenSpring.Snappy, level))
-        }
     }
 
     // 错误时触发抖动
     LaunchedEffect(isError) {
         if (isError) {
             haptics.reject()
-            repeat(2) {
+            if (level != MotionLevel.Off) repeat(2) {
                 shakeOffset.animateTo(4f, tween(60))
                 shakeOffset.animateTo(-4f, tween(60))
             }
@@ -115,107 +107,73 @@ internal fun LumenTextField(
         }
     }
 
-    val rimColor = if (isError) colors.status.error else identity.solid
+    val rimColor = if (isError) colors.statusContent.error else colors.readableAccent(identity.solid)
     val showCounter = maxLength < Int.MAX_VALUE && value.length >= maxLength * 0.8f
     val overLimit = value.length > maxLength
 
-    Box(
+    val floated = isFocused || value.isNotEmpty()
+    val shape = RoundedCornerShape(LumenRadius.M)
+    Column(
         modifier = modifier
             .graphicsLayer { translationX = shakeOffset.value.dp.toPx() }
-            .defaultMinSize(minHeight = 52.dp)
-            .fillMaxWidth()
-            .drawWithContent {
-                // 背景（fill.1，聚焦变深）
-                val bg = if (isFocused) colors.fill2 else colors.fill1
-                drawRoundRect(
-                    color = bg.copy(alpha = if (enabled) 1f else 0.38f),
-                    cornerRadius = CornerRadius(LumenRadius.M.toPx()),
-                )
-
-                // Rim（聚焦从中央向两侧展开）
-                if (rimExpand.value > 0f) {
-                    drawTextFieldRim(
-                        expand = rimExpand.value,
-                        color = rimColor,
-                        strokeWidth = 1.5.dp.toPx(),
-                    )
-                }
-
-                drawContent()
-            }
-            .clip(RoundedCornerShape(LumenRadius.M))
-            .onFocusChanged { isFocused = it.isFocused }
-            .padding(horizontal = 16.dp, vertical = if (placeholder.isNotEmpty()) 6.dp else 14.dp),
+            .fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(LumenSpace.X4),
     ) {
-        // 占位标签（上浮动画）
-        if (placeholder.isNotEmpty()) {
-            val floatProgress = labelFloat.value
-            val labelScale = 1f - floatProgress * 0.2f
-            val labelOffsetY = -floatProgress * 10.dp.value
-            androidx.compose.ui.layout.Layout(
-                content = {
-                    top.yukonga.miuix.kmp.basic.Text(
-                        text = placeholder,
-                        style = LumenType.Body1,
-                        color = (if (isFocused) identity.solid else colors.label3)
-                            .copy(alpha = if (enabled) 1f else 0.38f),
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = labelScale
-                            scaleY = labelScale
-                            translationY = labelOffsetY * density
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .defaultMinSize(minHeight = 52.dp)
+                .clip(shape)
+                .background((if (isFocused) colors.fill2 else colors.fill1).scaledAlpha(if (enabled) 1f else 0.38f))
+                .border(1.dp, if (isError) colors.statusContent.error else colors.controlOutline, shape)
+                .drawWithContent {
+                    if (rimExpand.value > 0f) drawTextFieldRim(rimExpand.value, rimColor, 1.5.dp.toPx())
+                    drawContent()
+                }
+                .padding(horizontal = LumenSpace.X16, vertical = LumenSpace.X8),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8),
+        ) {
+            leadingIcon?.invoke()
+            Column(Modifier.weight(1f)) {
+                if (floated && placeholder.isNotEmpty()) {
+                    BasicText(placeholder, style = LumenType.Caption.copy(color = colors.label2))
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = { new -> if (new.length <= maxLength) onValueChange(new) },
+                    enabled = enabled,
+                    textStyle = LumenType.Body1.copy(color = if (enabled) colors.label1 else colors.label3),
+                    cursorBrush = SolidColor(rimColor),
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
+                    visualTransformation = visualTransformation,
+                    singleLine = singleLine,
+                    modifier = Modifier.fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused }
+                        .semantics {
+                            if (placeholder.isNotEmpty()) contentDescription = placeholder
+                            if (isError) error(errorMessage ?: placeholder)
                         },
-                    )
-                },
-            ) { measurables, constraints ->
-                val placeable = measurables.first().measure(constraints)
-                layout(placeable.width, placeable.height) {
-                    placeable.place(0, 0)
-                }
+                    decorationBox = { inner ->
+                        Box {
+                            if (!floated && value.isEmpty()) BasicText(placeholder,
+                                style = LumenType.Body1.copy(color = colors.label2))
+                            inner()
+                        }
+                    },
+                )
             }
+            trailingIcon?.invoke()
         }
-
-        // 实际输入框
-        BasicTextField(
-            value = value,
-            onValueChange = { new ->
-                if (new.length <= maxLength || maxLength == Int.MAX_VALUE) {
-                    onValueChange(new)
+        if ((isError && !errorMessage.isNullOrBlank()) || showCounter) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LumenSpace.X8)) {
+                Box(Modifier.weight(1f)) {
+                    if (isError && !errorMessage.isNullOrBlank()) BasicText(errorMessage,
+                        style = LumenType.Footnote.copy(color = colors.statusContent.error))
                 }
-            },
-            enabled = enabled,
-            textStyle = LumenType.Body1.copy(
-                color = if (enabled) colors.label1 else colors.label3,
-                fontWeight = FontWeight.Normal,
-            ),
-            cursorBrush = SolidColor(identity.solid),
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            visualTransformation = visualTransformation,
-            singleLine = singleLine,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = if (placeholder.isNotEmpty() && labelFloat.value > 0.5f) 14.dp else 0.dp),
-        )
-
-        // 字符计数（接近上限时显示）
-        if (showCounter) {
-            top.yukonga.miuix.kmp.basic.Text(
-                text = "${value.length}/$maxLength",
-                style = LumenType.Caption,
-                color = if (overLimit) colors.status.error else colors.label3,
-                modifier = Modifier.align(Alignment.BottomEnd),
-            )
-        }
-
-        // 前置图标
-        leadingIcon?.let {
-            Box(Modifier.align(Alignment.CenterStart)) { it() }
-        }
-
-        // 后置图标
-        trailingIcon?.let {
-            Box(Modifier.align(Alignment.CenterEnd)) { it() }
+                if (showCounter) BasicText("${value.length}/$maxLength", style = LumenType.Caption.copy(
+                    color = if (overLimit) colors.statusContent.error else colors.label3))
+            }
         }
     }
 }

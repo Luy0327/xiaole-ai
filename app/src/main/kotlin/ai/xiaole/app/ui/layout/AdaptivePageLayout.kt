@@ -30,7 +30,8 @@ import ai.xiaole.app.ui.app.Ui2DensityTable
 import kotlin.math.roundToInt
 
 private val WideScreenMinWidth = 600.dp
-private val ExtraWideScreenMinWidth = 840.dp
+// 320dp navigation + 360dp chat + 360dp auxiliary content must all fit.
+private val ExtraWideScreenMinWidth = 1040.dp
 private const val FLOATING_BOTTOM_CORNER_LIFT_RATIO = 0.42f
 private val FloatingBottomMinTotalPadding = 12.dp
 private val FloatingBottomMaxCornerTotalPadding = 26.dp
@@ -38,8 +39,8 @@ private val FloatingBottomMaxCornerTotalPadding = 26.dp
 /**
  * §13 宽屏断点（琉光 v2 视觉规范）：
  * - Compact: < 600dp，单栏，会话面板为抽屉
- * - Medium: 600-839dp，双栏，会话面板常驻 320dp（可折叠为 76dp）
- * - Expanded: ≥ 840dp，三栏，会话面板 + 聊天 + 右侧辅助栏 360dp
+ * - Medium: 600-1039dp，双栏；不足以容纳完整导航时自动使用 76dp 导航栏
+ * - Expanded: ≥ 1040dp，三栏，保留至少 360dp 的聊天区域
  */
 enum class WindowSizeClass {
     Compact,
@@ -53,6 +54,7 @@ enum class WindowSizeClass {
 object AdaptiveLayoutMetrics {
     /** 聊天内容最大宽度（§13）。 */
     val ChatContentMaxWidth = 720.dp
+    val ChatContentMinWidth = 360.dp
     /** 会话面板常驻宽度（Medium/Expanded，§13）。 */
     val ConversationPaneWidth = 320.dp
     /** 会话面板折叠宽度（Medium，§13）。 */

@@ -38,6 +38,8 @@
     <string name="memory_workbench_shadow_mode">影子模式：回答仍使用原排序；下方路由仅用于对照。</string>
     <string name="memory_workbench_shadow_preview">影子召回候选：%1$s</string>
     <string name="memory_workbench_routing_enable">启用分层排序</string>
+    <string name="memory_reflect_remote_events_title">允许远程 Reflect 使用事件</string>
+    <string name="memory_reflect_remote_events_summary">开启后，已授权的事件正文可能随 Reflect 发送给当前远程模型。默认关闭。</string>
     <string name="memory_workbench_routing_summary">默认影子模式；启用后按意图调整记忆层排序。</string>
     <string name="memory_workbench_backfill_result">回填成功索引 %1$d/%2$d 条，跳过 %3$d 条。</string>
     <string name="memory_workbench_domain_disabled">来源已关闭，删除了 %1$d 条派生记忆。</string>

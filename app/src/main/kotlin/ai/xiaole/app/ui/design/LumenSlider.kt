@@ -155,7 +155,7 @@ private fun DrawScope.drawSlider(
 
     // 轨道背景
     drawRoundRect(
-        color = trackBg.copy(alpha = alpha),
+        color = trackBg.scaledAlpha(alpha),
         topLeft = Offset(trackStart, trackY),
         size = Size(trackW, trackH),
         cornerRadius = CornerRadius(trackH / 2f),

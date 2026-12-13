@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +94,27 @@ internal fun GlassSpinnerPreference(
         MiuixTheme.colorScheme.disabledOnSecondaryVariant
     }
 
+    val value = items.getOrNull(selectedIndex)?.text?.takeIf { showValue && it.isNotBlank() }
+    // Keep explanatory text and the selected API name from competing for half a row each.
+    val stackValue = value != null && !summary.isNullOrBlank() && bottomAction == null
+    val selection: @Composable () -> Unit = {
+        Row(
+            modifier = (if (stackValue) Modifier.fillMaxWidth().padding(top = 4.dp) else Modifier)
+                .glassPopupAnchorValue(anchor),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (value != null) {
+                Text(
+                    text = value,
+                    modifier = Modifier.padding(end = 8.dp).weight(1f, fill = stackValue),
+                    fontSize = MiuixTheme.textStyles.body2.fontSize,
+                    color = actionColor,
+                    textAlign = if (stackValue) TextAlign.Start else TextAlign.End,
+                )
+            }
+            DropdownArrowEndAction(actionColor = actionColor)
+        }
+    }
     BasicComponent(
         modifier = modifier
             .glassPopupAnchorRow(anchor)
@@ -102,25 +124,8 @@ internal fun GlassSpinnerPreference(
         summary = summary,
         summaryColor = summaryColor,
         startAction = startAction,
-        endActions = {
-            Row(
-                modifier = Modifier.glassPopupAnchorValue(anchor),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val value = items.getOrNull(selectedIndex)?.text
-                if (showValue && !value.isNullOrEmpty()) {
-                    Text(
-                        text = value,
-                        modifier = Modifier.padding(end = 8.dp).weight(1f, fill = false),
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                        color = actionColor,
-                        textAlign = TextAlign.End,
-                    )
-                }
-                DropdownArrowEndAction(actionColor = actionColor)
-            }
-        },
-        bottomAction = bottomAction,
+        endActions = if (stackValue) null else ({ selection() }),
+        bottomAction = if (stackValue) selection else bottomAction,
         insideMargin = insideMargin,
         onClick = {
             expanded = !expanded

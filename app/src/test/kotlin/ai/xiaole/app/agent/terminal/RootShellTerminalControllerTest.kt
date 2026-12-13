@@ -16,6 +16,44 @@ class RootShellTerminalControllerTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 
+    private fun session(command: String, dir: File = temporaryFolder.root): JSONObject =
+        RootShellTerminalController(NoopLogger, outputDir = dir, rootAvailable = { false }).use { controller ->
+            val id = JSONObject(controller.executeTool("terminal", JSONObject().put("action", "open")
+                .put("cwd", temporaryFolder.root.path))).getString("session_id")
+            JSONObject(controller.executeTool("terminal", JSONObject().put("session_id", id)
+                .put("command", command).put("timeout_ms", 10000)))
+        }
+
+    @Test fun multilineCommandPreservesCwdAndExitCode() {
+        val result = session("mkdir '中文 dir'\ncd '中文 dir'\nprintf '%s' \"a'b\"\nfalse")
+        assertEquals(1, result.getInt("exit_code"))
+        assertEquals("a'b", result.getString("stdout"))
+        assertTrue(result.getString("cwd").endsWith("/中文 dir"))
+    }
+
+    @Test fun earlyExitReportsClosedSession() {
+        val result = session("exit 7")
+        assertTrue(result.getBoolean("session_closed"))
+        assertEquals(7, result.getInt("exit_code"))
+    }
+
+    @Test fun statusSurvivesLargeOutputAndBrokenSpillDirectory() {
+        val result = session("head -c 1048576 /dev/zero; false", temporaryFolder.newFile())
+        assertEquals(1, result.getInt("exit_code"))
+        assertTrue(result.getBoolean("output_truncated"))
+        assertFalse(result.getBoolean("output_complete"))
+        assertEquals("LOG_IO", result.getString("output_error"))
+    }
+
+    @Test fun bothStreamsAreFullyDrainedWithoutProtocolBytes() {
+        val result = session("printf '中文'; head -c 1048576 /dev/zero >&2; printf 'end' >&2")
+        assertEquals("中文", result.getString("stdout"))
+        assertTrue(result.getBoolean("output_complete"))
+        val log = File(result.getString("output_path")).readText()
+        assertTrue(log.endsWith("end"))
+        assertFalse(log.contains("__XIAOLE_STATUS_"))
+    }
+
     @Test
     fun sessionExecKeepsShellEnvironment() {
         val controller = RootShellTerminalController(NoopLogger)

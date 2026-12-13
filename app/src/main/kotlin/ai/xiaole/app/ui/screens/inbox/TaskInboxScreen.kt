@@ -62,7 +62,7 @@ import ai.xiaole.app.ui.state.TaskInboxTask
 import ai.xiaole.app.ui.state.taskInboxVisible
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
+import ai.xiaole.app.ui.components.OutlinedFormField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Add
 
@@ -127,8 +127,9 @@ internal fun TaskInboxScreen(
         }
         item(key = "search") {
             val searchState = rememberDraftTextFieldState(query) { query = it }
-            TextField(
+            OutlinedFormField(
                 state = searchState,
+                enabled = true,
                 label = stringResource(R.string.ui2_inbox_search),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = LumenSpace.X12, vertical = LumenSpace.X8),

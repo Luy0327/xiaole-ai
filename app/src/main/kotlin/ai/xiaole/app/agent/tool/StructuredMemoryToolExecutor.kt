@@ -6,25 +6,38 @@
 package ai.xiaole.app.agent.tool
 
 import ai.xiaole.app.agent.memory.core.MemoryLayer
+import ai.xiaole.app.agent.memory.core.MemoryLocalEmbeddingSearch
 import ai.xiaole.app.agent.memory.core.MemoryOwnerKey
 import ai.xiaole.app.agent.memory.core.MemoryOperation
 import ai.xiaole.app.agent.memory.core.MemoryQueryIntent
 import ai.xiaole.app.agent.memory.core.MemoryRecallService
+import ai.xiaole.app.agent.memory.reflect.MemoryReflectRouter
+import ai.xiaole.app.agent.memory.reflect.ReflectRoute
+import ai.xiaole.app.agent.memory.reflect.MemoryReflectService
+import ai.xiaole.app.agent.memory.reflect.ReflectStatus
+import ai.xiaole.app.agent.memory.reflect.reflectService
+import ai.xiaole.app.data.repository.memory.MemoryReflectCandidateRepository
+import ai.xiaole.app.data.repository.memory.ReflectRef
 import ai.xiaole.app.agent.memory.core.MemoryWriteRequest
 import ai.xiaole.app.agent.memory.core.MemoryWriteResult
 import ai.xiaole.app.data.repository.memory.MemoryRepository
 import ai.xiaole.app.data.repository.memory.MemorySourceRepository
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 
 internal class StructuredMemoryToolExecutor(
     private val repository: MemoryRepository,
     private val sources: MemorySourceRepository,
     private val contextInfo: StructuredMemoryToolContext,
+    localEmbeddingSearch: MemoryLocalEmbeddingSearch? = null,
     routingEnabled: (MemoryOwnerKey) -> Boolean = { true },
     beforeRecall: suspend (MemoryOwnerKey) -> Unit = {},
+    private val activeReflectTasks: MutableSet<ReflectTaskKey> = mutableSetOf(),
+    private val reflectService: MemoryReflectService? = null,
+    private val reflectCandidates: MemoryReflectCandidateRepository? = null,
 ) {
-    private val recall = MemoryRecallService(repository, sources, routingEnabled = routingEnabled, beforeRecall = beforeRecall)
+    private val recall = MemoryRecallService(repository, sources, routingEnabled = routingEnabled, beforeRecall = beforeRecall, localEmbeddingSearch = localEmbeddingSearch)
 
     suspend fun execute(toolName: String, args: JSONObject, operationKey: String = ""): String {
         if (toolName in WRITE_TOOLS && !contextInfo.writable) {
@@ -32,6 +45,7 @@ internal class StructuredMemoryToolExecutor(
         }
         return when (toolName) {
             "memory_search" -> search(args)
+            "memory_reflect" -> reflectIntent(args)
             "memory_source" -> readSource(args)
             "memory_remember" -> remember(args, operationKey)
             "memory_note" -> note(args, operationKey)
@@ -39,6 +53,84 @@ internal class StructuredMemoryToolExecutor(
             "memory_forget" -> forget(args, operationKey)
             else -> error("UNKNOWN_TOOL", "未知结构化记忆工具")
         }
+    }
+
+    private suspend fun reflectIntent(args: JSONObject): String {
+        if (!contextInfo.chatOperation || !contextInfo.explicitCurrentUserIntent || contextInfo.currentUserMessageId.isNullOrBlank()) {
+            return error("MEMORY_REFLECT_NOT_EXPLICIT", "Reflect 需要当前聊天中的明确用户请求")
+        }
+        val query = args.optString("query").trim()
+        if (query.isBlank() || query.length > 500) return error("MEMORY_REFLECT_QUERY_INVALID", "Reflect 查询为空或过长")
+        val intent = MemoryReflectRouter.classify(contextInfo.originUserPrompt)
+        if (intent.route == ReflectRoute.LIGHT_RECALL) {
+            return error("MEMORY_REFLECT_NOT_NEEDED", "此问题适合使用普通记忆检索")
+        }
+        val key = ReflectTaskKey(contextInfo.conversationId, contextInfo.taskId.ifBlank { contextInfo.runId }, contextInfo.owner.value)
+        val firstInvocation = synchronized(activeReflectTasks) { activeReflectTasks.add(key) }
+        if (!firstInvocation) return error("MEMORY_REFLECT_ALREADY_USED", "本轮任务已使用过 Reflect")
+        val candidateRepository = reflectCandidates ?: return error("MEMORY_REFLECT_UNAVAILABLE", "Reflect 服务当前不可用")
+        val service = reflectService ?: candidateRepository.reflectService()
+        val snapshot = candidateRepository.candidates(
+            owner = contextInfo.owner,
+            query = listOf(query, args.optString("focus"), args.optString("time_range")).filter(String::isNotBlank).joinToString(" "),
+            remoteEventsConsented = contextInfo.remoteReflectEventsEnabled,
+            providerLocal = contextInfo.providerLocal,
+        )
+        val result = service.reflect(
+            snapshot = snapshot,
+            query = query,
+            focus = args.optString("focus").take(240),
+            turnKey = contextInfo.taskId.ifBlank { contextInfo.runId },
+        )
+        val fallbackItems = if (result.status == ReflectStatus.INSUFFICIENT_EVIDENCE) {
+            val fallback = recall.recall(
+                contextInfo.conversationId,
+                contextInfo.owner,
+                query,
+                contextItems = SEARCH_WINDOW,
+            )
+            JSONArray().apply {
+                (fallback.core + fallback.relevant).distinctBy { it.atomId }.take(8).forEach { item ->
+                    put(JSONObject()
+                        .put("atom_id", item.atomId)
+                        .put("revision", item.revision)
+                        .put("text", item.text)
+                        .put("kind", item.kind))
+                }
+            }
+        } else {
+            JSONArray()
+        }
+        return JSONObject()
+            .put("ok", result.status == ReflectStatus.SUCCESS)
+            .put("status", result.status.name.lowercase())
+            .put("answer", result.answer)
+            .put(
+                "explanation",
+                if (result.status == ReflectStatus.INSUFFICIENT_EVIDENCE) {
+                    "没有足够有效证据完成综合；以下是普通记忆检索结果。"
+                } else JSONObject.NULL,
+            )
+            .put("fallback_items", fallbackItems)
+            .put("claims", JSONArray().apply {
+                result.claims.forEach { claim ->
+                    put(JSONObject()
+                        .put("text", claim.text)
+                        .put("supporting_text", claim.supportingText)
+                        .put("confidence", claim.confidenceLabel)
+                        .put("time_scope", claim.timeScope ?: JSONObject.NULL)
+                        .put("references", JSONArray().apply {
+                            claim.refs.forEach { ref ->
+                                put(when (ref) {
+                                    is ReflectRef.Fact -> JSONObject().put("kind", "fact").put("atom_id", ref.atomId).put("revision", ref.revision)
+                                    is ReflectRef.Event -> JSONObject().put("kind", "event").put("source_id", ref.sourceId).put("occurred_at", snapshot.events.firstOrNull { it.ref == ref }?.occurredAt ?: JSONObject.NULL)
+                                })
+                            }
+                        }))
+                }
+            })
+            .put("route_class", intent.route.name.lowercase())
+            .toString()
     }
 
     private suspend fun search(args: JSONObject): String {
@@ -284,9 +376,12 @@ internal class StructuredMemoryToolExecutor(
             ?: throw IllegalArgumentException("缺少 $name")
 
     companion object {
-        val WRITE_TOOLS = setOf("memory_remember", "memory_note", "memory_forget")
+        // Reflect is read-only in storage but must be unavailable in read-only roleplay scope per invocation policy.
+        val WRITE_TOOLS = setOf("memory_remember", "memory_note", "memory_forget", "memory_reflect")
         private const val SEARCH_WINDOW = 20
         private const val DEFAULT_SOURCE_CHARS = 2_400
         private const val MAX_SOURCE_CHARS = 8_000
     }
 }
+
+internal data class ReflectTaskKey(val conversationId: String, val taskId: String, val ownerKey: String)
