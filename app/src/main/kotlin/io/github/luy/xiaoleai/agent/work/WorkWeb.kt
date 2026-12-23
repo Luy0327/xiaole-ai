@@ -26,14 +26,23 @@ internal object WorkWeb {
 
     fun url(workId: String, path: String = ENTRY): String = "${origin(workId)}/$path"
 
+    /** 检查/验证使用独立子域，隔离 localStorage，避免检查脚本改到用户的作品数据。 */
+    fun checkHost(workId: String): String = "check-${originHost(workId)}"
+
+    fun checkUrl(workId: String, path: String = ENTRY): String = "https://${checkHost(workId)}/$path"
+
     /**
      * 把备份里恢复的作品数据作为 localStorage 种子注入页面：只在页面 localStorage 还没有该键时写入，
      * 不覆盖同设备上更新的数据。
      */
-    fun localStorageSeedScript(seed: Map<String, String>): String {
-        if (seed.isEmpty()) return ""
+    fun localStorageSeedScript(seed: Map<String, String>, replace: Boolean = false): String {
+        if (seed.isEmpty() && !replace) return ""
         val json = JSONObject(seed).toString().replace("</", "<\\/")
-        return "<script>(function(){try{var s=$json;for(var k in s){if(localStorage.getItem(k)===null)localStorage.setItem(k,s[k]);}}catch(e){}})();</script>"
+        val overwrite = if (replace) "localStorage.clear();" else ""
+        val force = if (replace) "true" else "false"
+        return "<script>(function(){try{$overwrite var s=$json;" +
+            "for(var k in s){($force || localStorage.getItem(k)===null) && localStorage.setItem(k,s[k]);}" +
+            "}catch(e){}})();</script>"
     }
 
     /**

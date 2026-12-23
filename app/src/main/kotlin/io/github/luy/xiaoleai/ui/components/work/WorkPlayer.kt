@@ -65,6 +65,9 @@ internal class WorkPlayerView(context: Context) : WebView(context) {
         if (firstLoadForWork) {
             seedHtml = WorkWeb.localStorageSeedScript(seedData)
             lastSavedJson = null
+        } else {
+            // 同一作品内切换版本不再注入种子：本地 localStorage 已是用户最新数据，避免复活已删除的键。
+            seedHtml = ""
         }
         loadUrl(WorkWeb.url(workId))
     }

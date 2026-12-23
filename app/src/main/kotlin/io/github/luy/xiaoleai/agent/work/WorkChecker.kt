@@ -81,7 +81,7 @@ internal class WorkChecker(
                     mediaPlaybackRequiresUserGesture = false
                 }
                 val files = version.files.associate { it.path to it.content }
-                val hostName = WorkWeb.originHost(workId)
+                val hostName = WorkWeb.checkHost(workId)
                 view.webChromeClient = object : WebChromeClient() {
                     override fun onConsoleMessage(message: ConsoleMessage): Boolean {
                         if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
@@ -96,7 +96,7 @@ internal class WorkChecker(
                             request.url.toString(),
                             hostName,
                             files,
-                            WorkWeb.localStorageSeedScript(seedData),
+                            WorkWeb.localStorageSeedScript(seedData, replace = true),
                         )
 
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
@@ -121,7 +121,7 @@ internal class WorkChecker(
                         addError(consoleErrors, "HTTP ${errorResponse.statusCode} ${request.url}")
                     }
                 }
-                view.loadUrl(WorkWeb.url(workId))
+                view.loadUrl(WorkWeb.checkUrl(workId))
             } catch (failure: Throwable) {
                 pageReady.completeExceptionally(failure)
             }
