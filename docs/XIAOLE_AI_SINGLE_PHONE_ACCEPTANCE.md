@@ -37,7 +37,7 @@
 
 ## 3. 当前已知局限与待补
 
-1. **作品数据备份**：作品自己的 localStorage 数据不在整库备份中；`work_data` 表存在但播放器未接入，升级/换机时这部分数据会丢。
+1. **作品数据**：播放器每 1.5 秒（及页面隐藏/离开）把 localStorage 镜像到 `work_data`，备份恢复后会作为种子注入页面；`check_work` 脚本直接改 localStorage 不会同步回 `work_data`。
 2. **自动修复依赖模型**：没有“一键自动测试并修复”的独立按钮；`check_work` 的脚本要模型给出，触控测试靠模型构造的 script。
 3. **检查工具未真机验证**：`WorkCheckHost` 复用私有渲染面，若某机型的 `BrowserLiveSurfaceHost` 无法启动，`check_work` 会返回 `WORK_CHECK_UNAVAILABLE`（明确说明不是 bug）。
 4. **版本冲突会另存作品**：`WORK_VERSION_CONFLICT` 时把候选文件另存为独立作品并保留当前版本，需模型/用户合并；测试前建议避免两处同时改同一作品。
