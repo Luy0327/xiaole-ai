@@ -21,6 +21,7 @@ import io.github.luy.xiaoleai.agent.question.UserQuestion
 import io.github.luy.xiaoleai.agent.question.UserQuestionSnapshot
 import io.github.luy.xiaoleai.agent.widget.InlineWidget
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetSnapshot
+import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
 
 /** 工具摘要面向用户展示，不包含敏感参数；终端命令通过独立字段提供给用户核对。 */
 internal class AgentTraceFormatter {
@@ -29,6 +30,7 @@ internal class AgentTraceFormatter {
             "runtime_inspect" -> AppStrings.get(R.string.maple_artseek_title, "应用运行时透视")
             UserQuestion.TOOL_NAME -> AppStrings.get(R.string.maple_question_tool_name, "询问用户")
             InlineWidget.TOOL_NAME -> summarizeWidgetArguments(toolCall.argumentsJson)
+            WorkToolCatalog.TOOL_NAME -> summarizeWorkArguments(toolCall.argumentsJson)
             "tool_search" -> AppStrings.get(R.string.maple_tool_search, "查找工具")
             "tool_invoke" -> AppStrings.get(R.string.maple_tool_invoke, "调用工具")
             BROWSER_TOOL_NAME -> summarizeBrowserArguments(toolCall.argumentsJson)
@@ -201,6 +203,13 @@ internal class AgentTraceFormatter {
         } else {
             null
         }
+
+    private fun summarizeWorkArguments(argumentsJson: String): String {
+        val label = AppStrings.get(R.string.maple_work_tool_name, "作品")
+        val title = runCatching { JSONObject(argumentsJson).optString("title") }.getOrDefault("")
+            .let { sanitizeSummaryValue(it, MAX_QUERY_SUMMARY_CHARS) }
+        return if (title.isBlank()) label else "$label · $title"
+    }
 
     private fun summarizeWidgetArguments(argumentsJson: String): String {
         val label = AppStrings.get(R.string.maple_widget_tool_name, "交互图示")
@@ -445,6 +454,8 @@ internal class AgentTraceFormatter {
                 ?: AppStrings.get(R.string.trace_res_browser_done, "浏览器操作完成")
             InlineWidget.TOOL_NAME -> json?.optString("message")?.takeIf { it.isNotBlank() }
                 ?: AppStrings.get(R.string.maple_widget_result_shown, "已显示交互图示")
+            WorkToolCatalog.TOOL_NAME -> json?.optString("message")?.takeIf { it.isNotBlank() }
+                ?: AppStrings.get(R.string.maple_work_tool_name, "作品")
             ImageGenToolCatalog.TOOL_NAME -> {
                 val count = json?.optInt("count", 0) ?: 0
                 if (count > 0) {

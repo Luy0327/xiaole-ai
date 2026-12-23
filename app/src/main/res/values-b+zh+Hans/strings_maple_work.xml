@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_work_tool_name">作品</string>
+    <string name="maple_work_tool_description">创建或修改保存在作品库中的应用，用户可直接打开、试玩。应用由 HTML、CSS 和 JavaScript 编写。</string>
+    <string name="maple_work_result_shown">已显示作品《%1$s》第 %2$d 版</string>
+    <string name="maple_work_result_invalid">作品未保存：%1$s</string>
+    <string name="maple_work_result_not_found">作品不存在，未保存新版本</string>
+    <string name="maple_work_result_failed">作品保存失败：%1$s</string>
+</resources>

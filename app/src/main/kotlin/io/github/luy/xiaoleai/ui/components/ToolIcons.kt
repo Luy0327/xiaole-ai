@@ -96,6 +96,7 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "update_plan" -> Icons.Rounded.TaskAlt
     "ask_user" -> Icons.Rounded.ChatBubble
     "show_widget" -> Icons.Rounded.AutoGraph
+    "show_work" -> Icons.Rounded.Apps
     "get_goal", "create_goal", "update_goal" -> Icons.Rounded.Flag
     "present_to_user" -> Icons.AutoMirrored.Rounded.OpenInNew
     "press_key" -> Icons.Rounded.KeyboardCommandKey

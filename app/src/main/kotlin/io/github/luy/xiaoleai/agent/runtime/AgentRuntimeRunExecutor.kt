@@ -48,6 +48,8 @@ import io.github.luy.xiaoleai.agent.widget.InlineWidget
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetToolCatalog
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetToolExecutor
 import io.github.luy.xiaoleai.agent.widget.WebViewInlineWidgetVerifier
+import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
+import io.github.luy.xiaoleai.agent.work.WorkToolExecutor
 import io.github.luy.xiaoleai.agent.model.catalog.AgentQuestionToolCatalog
 import io.github.luy.xiaoleai.agent.tool.AgentToolRequirements
 import io.github.luy.xiaoleai.agent.tool.AgentToolCapabilities
@@ -508,6 +510,10 @@ internal class AgentRuntimeRunExecutor(
                 verifier = WebViewInlineWidgetVerifier(appContext),
                 cancelled = { runController.isCancelled },
             )
+            // 作品卡片与交互图示同样依赖聊天时间线；写作品库需要会话标识把作品连回原对话。
+            val workToolInCatalog = widgetToolInCatalog
+            val workToolEnabled = workToolInCatalog && request.operation == AgentRuntimeWire.OP_CHAT
+            val workToolExecutor = WorkToolExecutor(conversationId = conversationId)
             val runTools = buildRunTools(
                 mcpTools = mcpTools,
                 subagentAllowed = subagentAllowed(),
@@ -521,6 +527,7 @@ internal class AgentRuntimeRunExecutor(
                 includeGoalTools = goalToolsEnabled,
                 includeQuestionTool = questionToolInCatalog,
                 includeWidgetTool = widgetToolInCatalog,
+                includeWorkTool = workToolInCatalog,
             )
             val scheduledToolFilter: ((JSONArray) -> JSONArray)? =
                 if (scheduledRunContext != null && !scheduledRunContext.capabilities.guiTools) {
@@ -557,6 +564,13 @@ internal class AgentRuntimeRunExecutor(
                             .put("message", "show_widget is not available in this run").toString())
                     } else {
                         widgetToolExecutor.execute(call)
+                    }
+                } else if (call.name == WorkToolCatalog.TOOL_NAME) {
+                    if (!workToolEnabled || !Prefs.isToolEnabled(call.name)) {
+                        AgentModelClient.ToolResult(JSONObject().put("ok", false).put("code", "TOOL_NOT_AVAILABLE")
+                            .put("message", "show_work is not available in this run").toString())
+                    } else {
+                        workToolExecutor.execute(call)
                     }
                 } else if (call.name in ImageGenToolCatalog.names) {
                     if (!Prefs.isToolEnabled(call.name)) {
@@ -877,11 +891,13 @@ internal class AgentRuntimeRunExecutor(
             includeGoalTools: Boolean = false,
             includeQuestionTool: Boolean = false,
             includeWidgetTool: Boolean = false,
+            includeWorkTool: Boolean = false,
         ): JSONArray = JSONArray(mcpTools.toString()).also { tools ->
             if (subagentAllowed) AgentSubagentToolCatalog.appendSchemas(tools)
             if (includeHistoryTool) tools.put(AgentConversationToolCatalog.schema())
             if (includeQuestionTool && isToolEnabled(UserQuestion.TOOL_NAME)) tools.put(AgentQuestionToolCatalog.schema())
             if (includeWidgetTool && isToolEnabled(InlineWidget.TOOL_NAME)) tools.put(InlineWidgetToolCatalog.schema())
+            if (includeWorkTool && isToolEnabled(WorkToolCatalog.TOOL_NAME)) tools.put(WorkToolCatalog.schema())
             if (includeTaskTools) AgentTaskToolCatalog.appendPlanTool(tools)
             if (includeTaskTools && includeGoalTools) AgentTaskToolCatalog.appendGoalTools(tools)
             if (includeScheduledManageTool) ScheduledTaskToolCatalog.appendManageTool(tools)

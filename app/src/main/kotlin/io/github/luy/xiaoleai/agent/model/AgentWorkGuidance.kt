@@ -9,6 +9,7 @@ import io.github.luy.xiaoleai.agent.scheduler.ScheduledTaskToolCatalog
 import io.github.luy.xiaoleai.agent.terminal.TerminalExecutionContext
 import io.github.luy.xiaoleai.agent.widget.InlineWidget
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetDesign
+import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
 import io.github.luy.xiaoleai.core.MapleBrand
 import org.json.JSONObject
 
@@ -38,6 +39,9 @@ internal object AgentWorkGuidance {
             if (InlineWidget.TOOL_NAME in tools) {
                 appendLine("讲解物理、机构、几何函数、概率统计、算法步骤或数据变化（含拍照题）时，若调参数或看动画更直观，不必等用户要求，简述后直接调用 ${InlineWidget.TOOL_NAME}，成功后结合控件继续讲解。先确认题目条件，按真实约束建模，核对端点和单位。图片、视频只用已知公开 HTTPS 直链，离线检查不验证媒体。按工具 next 修正代码，设备检查不可用时用文字讲解；成功后不重复插卡。仅要文字、闲聊、纯事实、表格和代码交付不使用。")
                 appendLine(InlineWidgetDesign.guidance)
+            }
+            if (WorkToolCatalog.TOOL_NAME in tools) {
+                appendLine("用户要游戏、工具、记账本、页面等会使用或反复修改的应用时，用 ${WorkToolCatalog.TOOL_NAME} 创建或更新作品：首次省略 work_id；修改已有作品传 work_id 和完整新版文件清单，index.html 为入口，样式和脚本放文件中、可离线运行。成功后用作品标题简要说明用法，不粘贴源码；用户可在侧栏「作品」中打开。")
             }
         }
         appendLine("当前配置的模型：${JSONObject.quote(config.model)}。被问及时按当前配置回答；服务商别名和历史身份不证明实际版本、知识截止日期或能力。")

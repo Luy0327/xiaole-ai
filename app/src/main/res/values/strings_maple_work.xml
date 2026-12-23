@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_work_tool_name">Work</string>
+    <string name="maple_work_tool_description">Create or update an HTML, CSS and JavaScript app saved in the work library for the user to open and use.</string>
+    <string name="maple_work_result_shown">Shown work “%1$s” version %2$d</string>
+    <string name="maple_work_result_invalid">Work not saved: %1$s</string>
+    <string name="maple_work_result_not_found">That work does not exist; no new version was saved.</string>
+    <string name="maple_work_result_failed">Saving the work failed: %1$s</string>
+</resources>
