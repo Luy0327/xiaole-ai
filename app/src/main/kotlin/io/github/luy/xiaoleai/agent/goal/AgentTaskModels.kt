@@ -1,5 +1,6 @@
 package io.github.luy.xiaoleai.agent.goal
 
+import kotlinx.serialization.Serializable
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,6 +20,7 @@ internal enum class AgentGoalStatus(val wireValue: String) {
  * 一个会话的持续目标。目标处于 [AgentGoalStatus.ACTIVE] 时，模型每次自然结束回答后由 Runtime
  * 自动续跑，直到模型核对完成后标记 complete、标记 blocked，或用户暂停。
  */
+@Serializable
 internal data class AgentGoal(
     val id: String,
     val objective: String,
@@ -47,12 +49,14 @@ internal enum class AgentPlanStepStatus(val wireValue: String) {
     }
 }
 
+@Serializable
 internal data class AgentPlanStep(
     val text: String,
     val status: AgentPlanStepStatus,
 )
 
 /** 模型用 update_plan 维护的任务列表；每次更新都是完整列表。 */
+@Serializable
 internal data class AgentTaskPlan(
     val steps: List<AgentPlanStep>,
     val explanation: String = "",
@@ -64,6 +68,7 @@ internal data class AgentTaskPlan(
 }
 
 /** 一个会话的目标、任务列表与自动续跑设置，按会话持久化。 */
+@Serializable
 internal data class ConversationTaskState(
     val goal: AgentGoal? = null,
     val plan: AgentTaskPlan? = null,

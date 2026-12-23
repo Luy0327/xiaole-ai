@@ -13,6 +13,7 @@ import io.github.luy.xiaoleai.data.db.ProviderWithModelsSeed
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
 import io.github.luy.xiaoleai.data.lore.ContextExtensionsData
 import io.github.luy.xiaoleai.data.lore.ContextExtensionsRepository
+import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.data.model.ExperienceRecord
 import io.github.luy.xiaoleai.data.model.ProviderAuthModes
 import io.github.luy.xiaoleai.data.model.RequestTaskRecord
@@ -29,6 +30,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import java.io.InputStream
@@ -37,6 +39,7 @@ import io.github.luy.xiaoleai.data.repository.AgentMemoryRepository
 import io.github.luy.xiaoleai.data.repository.CharacterMemoryRepository
 import io.github.luy.xiaoleai.data.repository.CharacterRepository
 import io.github.luy.xiaoleai.data.repository.ProviderCredentialRepository
+import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
 import io.github.luy.xiaoleai.data.repository.ExperienceRepository
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
@@ -67,6 +70,8 @@ internal data class EtaBackupDocument(
     val experiences: List<ExperienceRecord>? = null,
     /** 一次性请求任务记录；旧备份没有此字段，恢复时保留本机现有记录。 */
     val requestTasks: List<RequestTaskRecord>? = null,
+    /** 各会话的目标与任务列表；旧备份没有此字段，恢复时保留本机现有任务状态。 */
+    val conversationTasks: Map<String, ConversationTaskState>? = null,
 ) {
     companion object {
         const val FORMAT = "eta-backup"
@@ -124,10 +129,12 @@ internal object EtaBackupRepository {
                     var conversationCount = 0
                     var messageCount = 0
                     phase = "export_conversations"
+                    val conversationIdsForTasks = ArrayList<String>()
                     writer.beginArray(EtaBackupJsonStreams.CONVERSATIONS)
                     exportRows({ dao.conversationEntityRowsPage(EXPORT_PAGE_SIZE, it) }) { raw ->
                         val row = dao.restoreConversation(raw)
                         writer.record(ConversationEntity.serializer(), row)
+                        conversationIdsForTasks += row.id
                         CharacterBackupTransfer.avatarReference(row)?.let { (id, avatar) ->
                             if (id !in boundAvatars) boundAvatars[id] = avatar
                         }
@@ -184,6 +191,15 @@ internal object EtaBackupRepository {
                         "requestTasks",
                         ListSerializer(RequestTaskRecord.serializer()),
                         RequestTaskRepository.state.value,
+                    )
+                    phase = "export_conversation_tasks"
+                    writer.value(
+                        "conversationTasks",
+                        MapSerializer(String.serializer(), ConversationTaskState.serializer()).nullable,
+                        conversationIdsForTasks.mapNotNull { id ->
+                            val state = ConversationTaskRepository.get(appContext, id)
+                            if (state.goal == null && state.plan == null) null else id to state
+                        }.toMap(),
                     )
                     EtaBackupSummary(providers.size, providers.sumOf { it.models.size }, conversationCount,
                         messageCount, memory.toByteArray(Charsets.UTF_8).size, roleplay.characters.size)
@@ -287,6 +303,19 @@ internal object EtaBackupRepository {
                             document.experiences?.let { ExperienceRepository.replaceAll(it) }
                             phase = "restore_request_tasks"
                             document.requestTasks?.let { RequestTaskRepository.replaceAll(it) }
+                            phase = "restore_conversation_tasks"
+                            document.conversationTasks?.let { tasks ->
+                                val newIds = dao.conversationIdentities().map { it.id }
+                                val keys = (newIds + tasks.keys).toSet()
+                                keys.forEach { id ->
+                                    val state = tasks[id]
+                                    if (state != null) {
+                                        ConversationTaskRepository.update(appContext, id) { state }
+                                    } else {
+                                        ConversationTaskRepository.delete(appContext, id)
+                                    }
+                                }
+                            }
                             cancellation.ensureActive()
                         }
                     } catch (failure: Throwable) {
