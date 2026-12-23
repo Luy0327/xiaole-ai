@@ -64,10 +64,11 @@ internal fun BehaviorModesScreen(onBack: () -> Unit) {
                         AgentResourceMode.DAILY -> R.string.maple_resource_daily_summary
                         AgentResourceMode.AUTONOMOUS -> R.string.maple_resource_autonomous_summary
                     },
-                ) + " " + stringResource(
-                    R.string.maple_resource_round_cap,
-                    AgentResourceBudget.maxModelRounds(settings.resourceMode),
-                ),
+                ) + " " + AgentResourceBudget.maxModelRounds(settings.resourceMode)?.let { cap ->
+                    stringResource(R.string.maple_resource_round_cap, cap)
+                }.orEmpty().let { cap ->
+                    cap.ifEmpty { stringResource(R.string.maple_resource_round_uncapped) }
+                },
             )
         }
         item(key = "behavior_note") {

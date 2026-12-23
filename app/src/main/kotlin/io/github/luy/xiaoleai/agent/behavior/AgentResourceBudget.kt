@@ -8,11 +8,12 @@ import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
  * 模型回合数按一次运行里的模型请求计（含工具调用后的后续回合与目标续跑）。
  */
 internal object AgentResourceBudget {
-    fun maxModelRounds(mode: AgentResourceMode): Int = when (mode) {
+    /** 返回 null 表示不设模型回合上限（自主模式）。 */
+    fun maxModelRounds(mode: AgentResourceMode): Int? = when (mode) {
         AgentResourceMode.ECONOMY -> 30
         AgentResourceMode.DAILY -> 120
-        AgentResourceMode.AUTONOMOUS -> 240
+        AgentResourceMode.AUTONOMOUS -> null
     }
 
-    fun maxModelRounds(): Int = maxModelRounds(AgentBehaviorSettingsRepository.state.value.resourceMode)
+    fun maxModelRounds(): Int? = maxModelRounds(AgentBehaviorSettingsRepository.state.value.resourceMode)
 }

@@ -185,7 +185,7 @@ internal class AgentLoop(
 
         while (true) {
             runController.throwIfCancelled()
-            if (round > maxModelRounds) {
+            if (maxModelRounds != null && round > maxModelRounds) {
                 throw AgentModelFailure(
                     "RESOURCE_LIMIT",
                     false,

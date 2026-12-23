@@ -19,4 +19,5 @@
     <string name="maple_settings_sub_behavior">行為與授權</string>
 
     <string name="maple_resource_round_cap">每次執行最多 %1$d 輪模型請求。</string>
+    <string name="maple_resource_round_uncapped">不限制模型回合數。</string>
 </resources>
