@@ -39,6 +39,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun GrowthScreen(onBack: () -> Unit) {
     val experiences by ExperienceRepository.state.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<ExperienceRecord?>(null) }
+    var verifyTarget by remember { mutableStateOf<ExperienceRecord?>(null) }
     var revokeTarget by remember { mutableStateOf<ExperienceRecord?>(null) }
 
     ScaffoldPage(
@@ -129,7 +130,7 @@ internal fun GrowthScreen(onBack: () -> Unit) {
                     confirmText = stringResource(R.string.maple_growth_verify),
                     cancelText = stringResource(R.string.maple_growth_close),
                     onConfirm = {
-                        ExperienceRepository.verify(detail.id, "")
+                        verifyTarget = detail
                         selected = null
                     },
                     onCancel = { selected = null },
@@ -156,6 +157,27 @@ internal fun GrowthScreen(onBack: () -> Unit) {
                     )
                 }
             }
+        }
+    }
+
+    val toVerify = verifyTarget
+    if (toVerify != null) {
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = stringResource(R.string.maple_growth_verify_confirm_title),
+            summary = stringResource(R.string.maple_growth_verify_confirm_body),
+            onDismissRequest = { verifyTarget = null },
+        ) {
+            DialogActions(
+                confirmText = stringResource(R.string.maple_growth_verify),
+                cancelText = stringResource(R.string.maple_growth_close),
+                onConfirm = {
+                    ExperienceRepository.verify(toVerify.id, "")
+                    verifyTarget = null
+                },
+                onCancel = { verifyTarget = null },
+            )
         }
     }
 

@@ -40,4 +40,9 @@
     <string name="maple_task_clear_plan_confirm_title">清除这个计划？</string>
     <string name="maple_task_clear_plan_confirm_body">计划步骤会从该对话移除，对话内容保留。</string>
     <string name="maple_task_plan_explanation">计划说明</string>
+
+    <string name="maple_task_paused_toast">目标已暂停</string>
+    <string name="maple_task_resumed_toast">目标已恢复</string>
+    <string name="maple_task_cleared_toast">目标已清除</string>
+    <string name="maple_task_plan_cleared_toast">计划已清除</string>
 </resources>

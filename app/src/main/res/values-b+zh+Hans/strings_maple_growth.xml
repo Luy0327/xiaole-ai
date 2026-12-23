@@ -34,4 +34,7 @@
     <string name="maple_growth_revoke_confirm_body">后续任务不再引用这条经验，记录会保留在已撤回中。</string>
 
     <string name="maple_growth_revision">第 %1$d 版</string>
+
+    <string name="maple_growth_verify_confirm_title">标记为已验证？</string>
+    <string name="maple_growth_verify_confirm_body">已验证的经验会按适用条件注入后续任务的上下文，之后可以随时撤回。</string>
 </resources>

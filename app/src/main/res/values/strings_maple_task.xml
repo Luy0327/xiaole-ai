@@ -40,4 +40,9 @@
     <string name="maple_task_clear_plan_confirm_title">Clear this plan?</string>
     <string name="maple_task_clear_plan_confirm_body">The plan steps are removed from this conversation; messages stay.</string>
     <string name="maple_task_plan_explanation">Plan note</string>
+
+    <string name="maple_task_paused_toast">Goal paused</string>
+    <string name="maple_task_resumed_toast">Goal resumed</string>
+    <string name="maple_task_cleared_toast">Goal cleared</string>
+    <string name="maple_task_plan_cleared_toast">Plan cleared</string>
 </resources>

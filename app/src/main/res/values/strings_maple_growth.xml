@@ -34,4 +34,7 @@
     <string name="maple_growth_revoke_confirm_body">Later tasks will stop using it; the record stays under Revoked.</string>
 
     <string name="maple_growth_revision">Version %1$d</string>
+
+    <string name="maple_growth_verify_confirm_title">Mark as verified?</string>
+    <string name="maple_growth_verify_confirm_body">Verified experiences are added to later tasks' context under their conditions. You can revoke one at any time.</string>
 </resources>

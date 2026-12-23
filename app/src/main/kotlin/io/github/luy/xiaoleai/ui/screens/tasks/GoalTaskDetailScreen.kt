@@ -1,5 +1,6 @@
 package io.github.luy.xiaoleai.ui.screens.tasks
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -87,11 +88,17 @@ internal fun GoalTaskDetailScreen(
                         when (goal.status) {
                             AgentGoalStatus.ACTIVE -> MapleArrowPreference(
                                 title = stringResource(R.string.maple_task_pause),
-                                onClick = { ConversationTaskRepository.pauseGoal(context, conversationId) },
+                                onClick = {
+                                    ConversationTaskRepository.pauseGoal(context, conversationId)
+                                    Toast.makeText(context, R.string.maple_task_paused_toast, Toast.LENGTH_SHORT).show()
+                                },
                             )
                             AgentGoalStatus.PAUSED, AgentGoalStatus.BLOCKED -> MapleArrowPreference(
                                 title = stringResource(R.string.maple_task_resume),
-                                onClick = { ConversationTaskRepository.resumeGoal(context, conversationId) },
+                                onClick = {
+                                    ConversationTaskRepository.resumeGoal(context, conversationId)
+                                    Toast.makeText(context, R.string.maple_task_resumed_toast, Toast.LENGTH_SHORT).show()
+                                },
                             )
                             AgentGoalStatus.COMPLETE -> Unit
                         }
@@ -130,6 +137,7 @@ internal fun GoalTaskDetailScreen(
                 onConfirm = {
                     ConversationTaskRepository.clearGoal(context, conversationId)
                     showClearGoal = false
+                    Toast.makeText(context, R.string.maple_task_cleared_toast, Toast.LENGTH_SHORT).show()
                 },
                 onCancel = { showClearGoal = false },
             )
@@ -151,6 +159,7 @@ internal fun GoalTaskDetailScreen(
                 onConfirm = {
                     ConversationTaskRepository.clearPlan(context, conversationId)
                     showClearPlan = false
+                    Toast.makeText(context, R.string.maple_task_plan_cleared_toast, Toast.LENGTH_SHORT).show()
                 },
                 onCancel = { showClearPlan = false },
             )
