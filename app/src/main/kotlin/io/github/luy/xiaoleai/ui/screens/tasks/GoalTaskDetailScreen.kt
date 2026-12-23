@@ -80,6 +80,18 @@ internal fun GoalTaskDetailScreen(
                                 modifier = Modifier.padding(top = 4.dp),
                             )
                         }
+                        if (goal.acceptanceCriteria.isNotBlank()) {
+                            GoalField(stringResource(R.string.maple_task_goal_acceptance), goal.acceptanceCriteria)
+                        }
+                        if (goal.completedSummary.isNotBlank()) {
+                            GoalField(stringResource(R.string.maple_task_goal_completed), goal.completedSummary)
+                        }
+                        if (goal.openIssues.isNotBlank()) {
+                            GoalField(stringResource(R.string.maple_task_goal_open_issues), goal.openIssues)
+                        }
+                        if (goal.nextStep.isNotBlank()) {
+                            GoalField(stringResource(R.string.maple_task_goal_next_step), goal.nextStep)
+                        }
                     }
                 }
                 val plan = current.plan
@@ -138,6 +150,16 @@ internal fun GoalTaskDetailScreen(
             )
         }
     }
+}
+
+@Composable
+private fun GoalField(label: String, text: String) {
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.footnote1,
+        modifier = Modifier.padding(top = MapleDimens.PageTopSpacing),
+    )
+    Text(text = text, style = MiuixTheme.textStyles.body2)
 }
 
 @Composable

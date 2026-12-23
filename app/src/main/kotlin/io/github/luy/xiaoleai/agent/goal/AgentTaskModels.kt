@@ -35,6 +35,14 @@ internal data class AgentGoal(
     val turnsSinceActivation: Int = 0,
     /** 模型标记完成或受阻时写的说明。 */
     val statusNote: String = "",
+    /** 验收条件：要做到什么才算完成（用户原话优先）。 */
+    val acceptanceCriteria: String = "",
+    /** 已完成事项摘要（细化进度仍由计划步骤表达）。 */
+    val completedSummary: String = "",
+    /** 尚未解决的问题或风险。 */
+    val openIssues: String = "",
+    /** 下一步准备做什么。 */
+    val nextStep: String = "",
 ) {
     val isOpen: Boolean get() = status != AgentGoalStatus.COMPLETE
 }
@@ -125,6 +133,10 @@ internal object AgentTaskCodec {
         .put("continuation_turns", goal.continuationTurns)
         .put("turns_since_activation", goal.turnsSinceActivation)
         .put("status_note", goal.statusNote)
+        .put("acceptance_criteria", goal.acceptanceCriteria)
+        .put("completed_summary", goal.completedSummary)
+        .put("open_issues", goal.openIssues)
+        .put("next_step", goal.nextStep)
 
     fun planJson(plan: AgentTaskPlan): JSONObject = JSONObject()
         .put("explanation", plan.explanation)
@@ -149,6 +161,10 @@ internal object AgentTaskCodec {
             continuationTurns = json.optInt("continuation_turns").coerceAtLeast(0),
             turnsSinceActivation = json.optInt("turns_since_activation").coerceAtLeast(0),
             statusNote = json.optString("status_note"),
+            acceptanceCriteria = json.optString("acceptance_criteria"),
+            completedSummary = json.optString("completed_summary"),
+            openIssues = json.optString("open_issues"),
+            nextStep = json.optString("next_step"),
         )
     }
 

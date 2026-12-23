@@ -30,4 +30,9 @@
     <string name="maple_task_clear_confirm_body">目标和任务列表会从该对话移除，对话内容保留。</string>
     <string name="maple_task_continue_conversation">回到原对话继续处理</string>
     <string name="maple_task_retry_hint">点按可把原请求填回输入框</string>
+
+    <string name="maple_task_goal_acceptance">验收条件</string>
+    <string name="maple_task_goal_completed">已完成事项</string>
+    <string name="maple_task_goal_open_issues">未解决问题</string>
+    <string name="maple_task_goal_next_step">下一步</string>
 </resources>

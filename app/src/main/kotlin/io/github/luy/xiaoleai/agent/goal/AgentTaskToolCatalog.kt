@@ -22,6 +22,7 @@ internal object AgentTaskToolCatalog {
     const val MAX_EXPLANATION_CHARS = 500
     const val MAX_OBJECTIVE_CHARS = 4_000
     const val MAX_NOTE_CHARS = 2_000
+    const val MAX_GOAL_DETAIL_CHARS = 1_000
 
     fun appendPlanTool(tools: JSONArray) {
         tools.put(planSchema())
@@ -78,13 +79,18 @@ internal object AgentTaskToolCatalog {
                 .put("objective", JSONObject()
                     .put("type", "string")
                     .put("maxLength", MAX_OBJECTIVE_CHARS)
-                    .put("description", "完整的目标与验收要求，尽量保留用户的原话。")))
+                    .put("description", "完整的目标与验收要求，尽量保留用户的原话。"))
+                .put("acceptance_criteria", JSONObject()
+                    .put("type", "string")
+                    .put("maxLength", MAX_GOAL_DETAIL_CHARS)
+                    .put("description", "做到什么才算完成的验收条件，逐项可核验（用户明确给出时优先保留原话）。")))
             .put("required", JSONArray().put("objective")),
     )
 
     private fun updateGoalSchema(): JSONObject = AgentToolSchema.function(
         name = UPDATE_GOAL,
-        description = "更新会话目标状态。complete：逐条核对目标里的每项要求都已有直接证据证明达成后才使用，summary 写核对依据；" +
+        description = "更新会话目标：可以只更新进度字段（acceptance_criteria、completed_summary、open_issues、next_step 在目标进行中随时维护），" +
+            "也可以带 status 改变状态。complete：逐条核对验收条件都已有直接证据证明达成后才使用，summary 写核对依据；" +
             "blocked：同一个阻碍连续三轮目标回合都无法解决、必须由用户提供信息或操作时使用，summary 写明需要用户做什么；" +
             "paused：只在用户明确要求暂停目标时使用。不要因为任务难、慢或快要停下来就改状态。",
         parameters = JSONObject()
@@ -92,11 +98,28 @@ internal object AgentTaskToolCatalog {
             .put("properties", JSONObject()
                 .put("status", JSONObject()
                     .put("type", "string")
-                    .put("enum", JSONArray().put("complete").put("blocked").put("paused")))
+                    .put("enum", JSONArray().put("complete").put("blocked").put("paused"))
+                    .put("description", "省略时只更新进度字段，不改变状态。"))
                 .put("summary", JSONObject()
                     .put("type", "string")
                     .put("maxLength", MAX_NOTE_CHARS)
-                    .put("description", "complete 时写核对依据，blocked 时写需要用户做什么；paused 可省略。")))
-            .put("required", JSONArray().put("status")),
+                    .put("description", "complete 时写核对依据，blocked 时写需要用户做什么；paused 可省略。"))
+                .put("acceptance_criteria", JSONObject()
+                    .put("type", "string")
+                    .put("maxLength", MAX_GOAL_DETAIL_CHARS)
+                    .put("description", "更新验收条件；传空字符串表示清除。"))
+                .put("completed_summary", JSONObject()
+                    .put("type", "string")
+                    .put("maxLength", MAX_GOAL_DETAIL_CHARS)
+                    .put("description", "已完成事项摘要；传空字符串表示清除。"))
+                .put("open_issues", JSONObject()
+                    .put("type", "string")
+                    .put("maxLength", MAX_GOAL_DETAIL_CHARS)
+                    .put("description", "尚未解决的问题或风险；传空字符串表示清除。"))
+                .put("next_step", JSONObject()
+                    .put("type", "string")
+                    .put("maxLength", MAX_GOAL_DETAIL_CHARS)
+                    .put("description", "下一步要做什么；传空字符串表示清除。")))
+            .put("required", JSONArray()),
     )
 }

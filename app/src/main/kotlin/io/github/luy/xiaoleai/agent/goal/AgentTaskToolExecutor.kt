@@ -82,6 +82,7 @@ internal class AgentTaskToolExecutor(
         require(objective.length <= AgentTaskToolCatalog.MAX_OBJECTIVE_CHARS) {
             "objective 超过 ${AgentTaskToolCatalog.MAX_OBJECTIVE_CHARS} 字，请精简"
         }
+        val acceptance = args.optString("acceptance_criteria").trim().take(AgentTaskToolCatalog.MAX_GOAL_DETAIL_CHARS)
         val now = clock()
         var conflict: AgentGoal? = null
         val state = store.update { current ->
@@ -99,6 +100,7 @@ internal class AgentTaskToolExecutor(
                         createdAtMs = now,
                         updatedAtMs = now,
                         turnsSinceActivation = 1,
+                        acceptanceCriteria = acceptance,
                     ),
                 )
             }
@@ -119,7 +121,9 @@ internal class AgentTaskToolExecutor(
     }
 
     private fun updateGoal(args: JSONObject): AgentModelClient.ToolResult {
-        val target = when (args.optString("status").trim()) {
+        val rawStatus = args.optString("status").trim()
+        val target = when (rawStatus) {
+            "" -> null
             AgentGoalStatus.COMPLETE.wireValue -> AgentGoalStatus.COMPLETE
             AgentGoalStatus.BLOCKED.wireValue -> AgentGoalStatus.BLOCKED
             AgentGoalStatus.PAUSED.wireValue -> AgentGoalStatus.PAUSED
@@ -128,13 +132,25 @@ internal class AgentTaskToolExecutor(
         val summary = args.optString("summary").trim().take(AgentTaskToolCatalog.MAX_NOTE_CHARS)
         if (target == AgentGoalStatus.COMPLETE) require(summary.isNotEmpty()) { "标记完成时 summary 要写核对依据" }
         if (target == AgentGoalStatus.BLOCKED) require(summary.isNotEmpty()) { "标记受阻时 summary 要写明需要用户做什么" }
+        val acceptance = goalDetail(args, "acceptance_criteria")
+        val completed = goalDetail(args, "completed_summary")
+        val openIssues = goalDetail(args, "open_issues")
+        val nextStep = goalDetail(args, "next_step")
+        val detailsChanged = acceptance != null || completed != null || openIssues != null || nextStep != null
+        require(target != null || detailsChanged) {
+            "至少提供 status 或一个进展字段（acceptance_criteria、completed_summary、open_issues、next_step）"
+        }
         val now = clock()
         var rejection: AgentModelClient.ToolResult? = null
         val state = store.update { current ->
             val goal = current.goal
             val error = when {
                 goal == null -> failure("NO_GOAL", "当前会话没有目标")
-                goal.status == AgentGoalStatus.COMPLETE -> failure("GOAL_ALREADY_COMPLETE", "目标已经完成，不能再修改状态")
+                goal.status == AgentGoalStatus.COMPLETE -> failure("GOAL_ALREADY_COMPLETE", "目标已经完成，不能再修改状态或进度")
+                target == null && goal.status != AgentGoalStatus.ACTIVE ->
+                    failure("GOAL_NOT_ACTIVE", "只有进行中的目标可以更新进度")
+                target == AgentGoalStatus.PAUSED && goal.status != AgentGoalStatus.ACTIVE ->
+                    failure("GOAL_NOT_ACTIVE", "只有进行中的目标可以暂停")
                 target == AgentGoalStatus.BLOCKED && goal.status != AgentGoalStatus.ACTIVE ->
                     failure("GOAL_NOT_ACTIVE", "只有进行中的目标可以标记受阻")
                 target == AgentGoalStatus.BLOCKED && goal.turnsSinceActivation < BLOCKED_MIN_TURNS ->
@@ -151,8 +167,12 @@ internal class AgentTaskToolExecutor(
             } else {
                 current.copy(
                     goal = goal.copy(
-                        status = target,
-                        statusNote = if (target == AgentGoalStatus.PAUSED) goal.statusNote else summary,
+                        status = target ?: goal.status,
+                        statusNote = if (target == null || target == AgentGoalStatus.PAUSED) goal.statusNote else summary,
+                        acceptanceCriteria = acceptance ?: goal.acceptanceCriteria,
+                        completedSummary = completed ?: goal.completedSummary,
+                        openIssues = openIssues ?: goal.openIssues,
+                        nextStep = nextStep ?: goal.nextStep,
                         updatedAtMs = now,
                     ),
                 )
@@ -169,10 +189,17 @@ internal class AgentTaskToolExecutor(
                     when (target) {
                         AgentGoalStatus.COMPLETE -> "目标已标记完成，向用户简要说明结果与核对依据"
                         AgentGoalStatus.BLOCKED -> "目标已标记受阻，向用户说明需要他们做什么"
-                        else -> "目标已暂停，不再自动推进"
+                        AgentGoalStatus.PAUSED -> "目标已暂停，不再自动推进"
+                        else -> "目标进度已更新（验收条件、已完成事项、未解决问题、下一步）"
                     },
                 ),
         )
+    }
+
+    /** 只有参数里实际出现该字段时才更新；空字符串表示清除。 */
+    private fun goalDetail(args: JSONObject, key: String): String? {
+        if (!args.has(key) || args.isNull(key)) return null
+        return args.optString(key).trim().take(AgentTaskToolCatalog.MAX_GOAL_DETAIL_CHARS)
     }
 
     private fun success(json: JSONObject) = AgentModelClient.ToolResult(json.toString())
