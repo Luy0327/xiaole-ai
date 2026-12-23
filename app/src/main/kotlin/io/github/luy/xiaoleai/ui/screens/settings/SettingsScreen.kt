@@ -528,6 +528,14 @@ private fun SettingsCategoryRow(
 ) {
     val snapshot = host.snapshot
     when (rowKey) {
+        // 身份与人格：小乐的自我认识，独立页面编辑。
+        "identity" -> {
+            MapleArrowPreference(
+                title = stringResource(R.string.maple_identity_title),
+                summary = stringResource(R.string.maple_identity_summary),
+                onClick = { onNavigate(AppRoute.Identity) },
+            )
+        }
         // 行为模式与资源模式的当前摘要；详细设置在独立页面。
         "behavior_modes" -> {
             val settings by AgentBehaviorSettingsRepository.state.collectAsStateWithLifecycle()

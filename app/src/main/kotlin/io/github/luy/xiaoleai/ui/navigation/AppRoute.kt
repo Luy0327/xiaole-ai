@@ -53,6 +53,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object BehaviorModes : AppRoute
 
+    /** 身份与人格：小乐的自我认识。 */
+    @Serializable
+    data object Identity : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 

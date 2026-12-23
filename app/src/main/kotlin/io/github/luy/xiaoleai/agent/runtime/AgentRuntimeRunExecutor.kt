@@ -49,6 +49,7 @@ import io.github.luy.xiaoleai.agent.widget.InlineWidgetToolCatalog
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetToolExecutor
 import io.github.luy.xiaoleai.agent.widget.WebViewInlineWidgetVerifier
 import io.github.luy.xiaoleai.agent.behavior.BehaviorGuidance
+import io.github.luy.xiaoleai.agent.identity.AgentIdentityPrompt
 import io.github.luy.xiaoleai.agent.experience.ExperienceContextPrompt
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolExecutor
@@ -70,6 +71,7 @@ import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
 import io.github.luy.xiaoleai.data.repository.ConversationReferenceRepository
 import io.github.luy.xiaoleai.data.repository.ImageGenSettingsRepository
 import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
+import io.github.luy.xiaoleai.data.repository.AgentIdentityRepository
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -715,6 +717,9 @@ internal class AgentRuntimeRunExecutor(
                             roleplayContext == null && scheduledRunContext == null
                     },
                     BehaviorGuidance.build(AgentBehaviorSettingsRepository.state.value).takeIf {
+                        roleplayContext == null && request.operation != AgentRuntimeWire.OP_REWRITE_REPLY
+                    },
+                    AgentIdentityPrompt.build(AgentIdentityRepository.state.value).takeIf {
                         roleplayContext == null && request.operation != AgentRuntimeWire.OP_REWRITE_REPLY
                     },
                 ).filter(String::isNotBlank).joinToString(separator = "\n\n"),

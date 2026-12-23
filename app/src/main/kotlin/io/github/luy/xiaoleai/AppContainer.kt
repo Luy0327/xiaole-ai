@@ -16,6 +16,7 @@ import io.github.luy.xiaoleai.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.luy.xiaoleai.data.repository.McpServerRepository
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
+import io.github.luy.xiaoleai.data.repository.AgentIdentityRepository
 import io.github.luy.xiaoleai.data.repository.ExperienceRepository
 import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
 import io.github.luy.xiaoleai.data.repository.ScheduledTaskRepository
@@ -84,6 +85,7 @@ internal class AppContainer(
         RequestTaskRepository.init(appContext)
         ExperienceRepository.init(appContext)
         AgentBehaviorSettingsRepository.init(appContext)
+        AgentIdentityRepository.init(appContext)
 
         scheduleBackgroundWarmup()
     }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_identity_title">Identity and personality</string>
+    <string name="maple_identity_placeholder">Describe who xiaole-ai is, your relationship, what it is good at, what limits it has, and what it is working toward. This is background; it never overrides what you ask in a conversation.</string>
+    <string name="maple_identity_save">Save</string>
+    <string name="maple_identity_saved">Saved</string>
+    <string name="maple_identity_summary">How xiaole-ai sees itself; view and correct it</string>
+</resources>

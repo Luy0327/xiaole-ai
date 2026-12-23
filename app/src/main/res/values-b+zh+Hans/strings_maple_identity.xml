@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_identity_title">身份与人格</string>
+    <string name="maple_identity_placeholder">写下小乐是谁、和你的关系、擅长什么、有什么局限，以及现在的目标。这里的内容只作背景，不会覆盖你在对话里的要求。</string>
+    <string name="maple_identity_save">保存</string>
+    <string name="maple_identity_saved">已保存</string>
+    <string name="maple_identity_summary">小乐的自我认识，可查看和纠正</string>
+</resources>
