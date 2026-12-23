@@ -65,6 +65,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object MemoryRecords : AppRoute
 
+    /** 进化实验室：隔离对照实验与当前排序。 */
+    @Serializable
+    data object EvolutionLab : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 

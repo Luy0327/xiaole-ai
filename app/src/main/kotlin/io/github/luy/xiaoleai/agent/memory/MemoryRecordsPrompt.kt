@@ -1,8 +1,9 @@
 package io.github.luy.xiaoleai.agent.memory
 
+import io.github.luy.xiaoleai.agent.evolution.MemoryRecallRanking
 import io.github.luy.xiaoleai.data.model.MemoryKind
 import io.github.luy.xiaoleai.data.model.MemoryOrigin
-import io.github.luy.xiaoleai.data.model.MemoryRecordStatus
+import io.github.luy.xiaoleai.data.repository.EvolutionLabRepository
 import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 
 /**
@@ -14,9 +15,12 @@ internal object MemoryRecordsPrompt {
     private const val MAX_CHARS = 3_000
 
     fun build(): String {
-        val active = MemoryRecordRepository.all()
-            .filter { it.status == MemoryRecordStatus.ACTIVE }
-            .sortedByDescending { it.updatedAtMs }
+        // 使用进化实验室当前采用的排序策略（基线或用户确认过的候选），实验本身不改动这里。
+        val active = MemoryRecallRanking.select(
+            records = MemoryRecordRepository.all(),
+            policy = EvolutionLabRepository.state.value.policy,
+            limit = MAX_RECORDS,
+        )
         if (active.isEmpty()) return ""
         return buildString {
             appendLine("以下是结构化记忆（仅 active）。来源标记表示可信程度：用户陈述优先于工具观测，工具观测优先于模型推断；背景材料不覆盖用户当前要求。")

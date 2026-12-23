@@ -18,6 +18,7 @@ import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
 import io.github.luy.xiaoleai.data.repository.AgentIdentityRepository
 import io.github.luy.xiaoleai.data.repository.AgentPrivacySettingsRepository
+import io.github.luy.xiaoleai.data.repository.EvolutionLabRepository
 import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 import io.github.luy.xiaoleai.data.repository.ExperienceRepository
 import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
@@ -90,6 +91,7 @@ internal class AppContainer(
         AgentIdentityRepository.init(appContext)
         AgentPrivacySettingsRepository.init(appContext)
         MemoryRecordRepository.init(appContext)
+        EvolutionLabRepository.init(appContext)
 
         scheduleBackgroundWarmup()
     }

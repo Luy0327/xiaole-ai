@@ -61,6 +61,11 @@ private val ConversationGroups = listOf(
         titleRes = R.string.maple_settings_sub_behavior,
         rows = listOf("behavior_modes", "privacy_models"),
     ),
+    SettingsRowGroup(
+        key = "evolution",
+        titleRes = R.string.maple_settings_sub_evolution,
+        rows = listOf("evolution_lab"),
+    ),
 )
 
 private val RoleplayGroups = listOf(

@@ -550,6 +550,13 @@ private fun SettingsCategoryRow(
                 onClick = { onNavigate(AppRoute.Identity) },
             )
         }
+        "evolution_lab" -> {
+            MapleArrowPreference(
+                title = stringResource(R.string.maple_evolution_title),
+                summary = stringResource(R.string.maple_evolution_settings_summary),
+                onClick = { onNavigate(AppRoute.EvolutionLab) },
+            )
+        }
         "privacy_models" -> {
             val allowed by AgentPrivacySettingsRepository.state.collectAsStateWithLifecycle()
             MapleArrowPreference(

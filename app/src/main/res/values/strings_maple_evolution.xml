@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_evolution_title">Evolution lab</string>
+    <string name="maple_evolution_note">Compare the current version and a candidate on isolated copies. Experiments never rewrite the memory in use; the core is replaced only after you confirm, and can be rolled back at any time.</string>
+    <string name="maple_evolution_current_policy">Current memory recall ranking: %1$s</string>
+    <string name="maple_evolution_policy_baseline">Baseline (by update time)</string>
+    <string name="maple_evolution_policy_candidate">Candidate (durable kinds first)</string>
+    <string name="maple_evolution_run">Run experiment</string>
+    <string name="maple_evolution_no_report">No experiment yet. Run one above.</string>
+    <string name="maple_evolution_problem">Problem</string>
+    <string name="maple_evolution_acceptance">Acceptance criteria</string>
+    <string name="maple_evolution_results_section">Comparison</string>
+    <string name="maple_evolution_pass">Pass</string>
+    <string name="maple_evolution_fail">Fail</string>
+    <string name="maple_evolution_sample_summary">Baseline: %1$s · Candidate: %2$s%3$s</string>
+    <string name="maple_evolution_heldout"> · held-out sample</string>
+    <string name="maple_evolution_verdict_improved">The candidate passes every sample and the baseline does not. After you confirm, the candidate replaces the current ranking and you can restore the baseline at any time.</string>
+    <string name="maple_evolution_verdict_not_improved">The candidate does not pass every sample; keep the baseline ranking and keep the experiment record.</string>
+    <string name="maple_evolution_adopt">Adopt candidate ranking</string>
+    <string name="maple_evolution_restore">Restore baseline ranking</string>
+    <string name="maple_settings_sub_evolution">Evolution lab</string>
+    <string name="maple_evolution_settings_summary">Experiments and the current memory recall ranking</string>
+</resources>
