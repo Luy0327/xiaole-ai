@@ -14,4 +14,19 @@
     <string name="maple_task_request_failed">失败：%1$s</string>
     <string name="maple_task_request_failed_no_reason">失败</string>
     <string name="maple_task_request_stopped">已停止</string>
+
+    <string name="maple_task_detail_title">任务详情</string>
+    <string name="maple_task_plan_title">计划</string>
+    <string name="maple_task_no_task_title">这个对话没有任务记录</string>
+    <string name="maple_task_no_task_summary">任务可能已被清除，或对话被删除。</string>
+    <string name="maple_task_status_complete">已完成</string>
+    <string name="maple_task_step_pending">待办</string>
+    <string name="maple_task_step_in_progress">进行中</string>
+    <string name="maple_task_step_completed">已完成</string>
+    <string name="maple_task_pause">暂停目标</string>
+    <string name="maple_task_resume">恢复目标</string>
+    <string name="maple_task_clear">清除目标</string>
+    <string name="maple_task_clear_confirm_title">清除这个目标？</string>
+    <string name="maple_task_clear_confirm_body">目标和任务列表会从该对话移除，对话内容保留。</string>
+    <string name="maple_task_continue_conversation">回到原对话继续处理</string>
 </resources>

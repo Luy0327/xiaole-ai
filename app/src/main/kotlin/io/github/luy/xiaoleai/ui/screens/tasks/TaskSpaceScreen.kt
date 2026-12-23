@@ -47,6 +47,7 @@ internal fun TaskSpaceScreen(
     onBack: () -> Unit,
     onOpenConversation: (String) -> Unit,
     onOpenRun: (String) -> Unit = {},
+    onOpenTaskDetail: (String) -> Unit = onOpenConversation,
 ) {
     val context = LocalContext.current
     val ids = remember(conversations) { conversations.map { it.id } }
@@ -136,7 +137,7 @@ internal fun TaskSpaceScreen(
                 val history = tasks.filter { it.group == TaskGroup.HISTORY }
                 if (active.isNotEmpty()) {
                     settingsGroup(key = "tasks_active", titleRes = R.string.maple_task_section_active) {
-                        active.forEach { task -> TaskRowPreference(task, onOpenConversation) }
+                        active.forEach { task -> TaskRowPreference(task, onOpenTaskDetail) }
                     }
                 }
                 if (attention.isNotEmpty() || waiting.isNotEmpty() || handoffs.isNotEmpty()) {
@@ -155,17 +156,17 @@ internal fun TaskSpaceScreen(
                                 onClick = { onOpenRun(item.runId) },
                             )
                         }
-                        attention.forEach { task -> TaskRowPreference(task, onOpenConversation) }
+                        attention.forEach { task -> TaskRowPreference(task, onOpenTaskDetail) }
                     }
                 }
                 if (planned.isNotEmpty()) {
                     settingsGroup(key = "tasks_planned", titleRes = R.string.maple_task_section_planned) {
-                        planned.forEach { task -> TaskRowPreference(task, onOpenConversation) }
+                        planned.forEach { task -> TaskRowPreference(task, onOpenTaskDetail) }
                     }
                 }
                 if (history.isNotEmpty()) {
                     settingsGroup(key = "tasks_history", titleRes = R.string.maple_task_section_history) {
-                        history.forEach { task -> TaskRowPreference(task, onOpenConversation) }
+                        history.forEach { task -> TaskRowPreference(task, onOpenTaskDetail) }
                     }
                 }
             }

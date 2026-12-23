@@ -495,6 +495,7 @@ internal fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.PrivacyModels -> stringResource(R.string.maple_privacy_models_title)
     is AppRoute.MemoryRecords -> stringResource(R.string.maple_memory_records_route_title)
     is AppRoute.EvolutionLab -> stringResource(R.string.maple_evolution_title)
+    is AppRoute.GoalTaskDetail -> stringResource(R.string.maple_task_detail_title)
     is AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
     is AppRoute.ScheduledTaskDetail -> stringResource(R.string.route_scheduled_task_detail)
     is AppRoute.ScheduledTaskEditor -> stringResource(

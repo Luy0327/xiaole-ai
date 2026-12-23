@@ -1,0 +1,155 @@
+package io.github.luy.xiaoleai.ui.screens.tasks
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.goal.AgentGoalStatus
+import io.github.luy.xiaoleai.agent.goal.AgentPlanStepStatus
+import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
+import io.github.luy.xiaoleai.ui.components.DialogActions
+import io.github.luy.xiaoleai.ui.components.ListEmptyState
+import io.github.luy.xiaoleai.ui.components.ScaffoldPage
+import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
+import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
+import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
+import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 任务详情：目标、状态、计划步骤，以及暂停/恢复/清除与回到对话。 */
+@Composable
+internal fun GoalTaskDetailScreen(
+    conversationId: String,
+    onBack: () -> Unit,
+    onOpenConversation: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val state by remember(conversationId) { ConversationTaskRepository.observe(context, conversationId) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    var showClear by remember { mutableStateOf(false) }
+
+    ScaffoldPage(
+        title = stringResource(R.string.maple_task_detail_title),
+        onBack = onBack,
+    ) {
+        val current = state
+        val goal = current?.goal
+        when {
+            current == null -> item(key = "task_detail_loading") {
+                MapleLoadingState(text = stringResource(R.string.maple_task_loading))
+            }
+            goal == null -> item(key = "task_detail_empty") {
+                ListEmptyState(
+                    title = stringResource(R.string.maple_task_no_task_title),
+                    summary = stringResource(R.string.maple_task_no_task_summary),
+                )
+            }
+            else -> {
+                item(key = "task_detail_goal") {
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal = MapleDimens.PageHorizontal,
+                            vertical = MapleDimens.PageTopSpacing,
+                        ),
+                    ) {
+                        Text(text = goal.objective, style = MiuixTheme.textStyles.body1)
+                        Text(
+                            text = statusLabel(goal.status),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        if (goal.statusNote.isNotBlank()) {
+                            Text(
+                                text = goal.statusNote,
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+                val plan = current.plan
+                if (plan != null && plan.steps.isNotEmpty()) {
+                    settingsGroup(key = "task_detail_plan", titleRes = R.string.maple_task_plan_title) {
+                        plan.steps.forEach { step ->
+                            BasicComponent(
+                                title = step.text,
+                                summary = stepStatusLabel(step.status),
+                            )
+                        }
+                    }
+                }
+                settingsGroup(key = "task_detail_actions") {
+                    when (goal.status) {
+                        AgentGoalStatus.ACTIVE -> MapleArrowPreference(
+                            title = stringResource(R.string.maple_task_pause),
+                            onClick = { ConversationTaskRepository.pauseGoal(context, conversationId) },
+                        )
+                        AgentGoalStatus.PAUSED, AgentGoalStatus.BLOCKED -> MapleArrowPreference(
+                            title = stringResource(R.string.maple_task_resume),
+                            onClick = { ConversationTaskRepository.resumeGoal(context, conversationId) },
+                        )
+                        AgentGoalStatus.COMPLETE -> Unit
+                    }
+                    MapleArrowPreference(
+                        title = stringResource(R.string.maple_task_clear),
+                        onClick = { showClear = true },
+                    )
+                    MapleArrowPreference(
+                        title = stringResource(R.string.maple_task_continue_conversation),
+                        onClick = { onOpenConversation(conversationId) },
+                    )
+                }
+            }
+        }
+    }
+
+    if (showClear) {
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = stringResource(R.string.maple_task_clear_confirm_title),
+            summary = stringResource(R.string.maple_task_clear_confirm_body),
+            onDismissRequest = { showClear = false },
+        ) {
+            DialogActions(
+                confirmText = stringResource(R.string.maple_task_clear),
+                cancelText = stringResource(R.string.maple_work_close),
+                destructive = true,
+                onConfirm = {
+                    ConversationTaskRepository.clearGoal(context, conversationId)
+                    showClear = false
+                },
+                onCancel = { showClear = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun statusLabel(status: AgentGoalStatus): String = when (status) {
+    AgentGoalStatus.ACTIVE -> stringResource(R.string.maple_task_section_active)
+    AgentGoalStatus.PAUSED, AgentGoalStatus.BLOCKED -> stringResource(R.string.maple_task_section_attention)
+    AgentGoalStatus.COMPLETE -> stringResource(R.string.maple_task_status_complete)
+}
+
+@Composable
+private fun stepStatusLabel(status: AgentPlanStepStatus): String = when (status) {
+    AgentPlanStepStatus.PENDING -> stringResource(R.string.maple_task_step_pending)
+    AgentPlanStepStatus.IN_PROGRESS -> stringResource(R.string.maple_task_step_in_progress)
+    AgentPlanStepStatus.COMPLETED -> stringResource(R.string.maple_task_step_completed)
+}

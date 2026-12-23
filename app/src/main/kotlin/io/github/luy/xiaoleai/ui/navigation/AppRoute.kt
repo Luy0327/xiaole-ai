@@ -69,6 +69,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object EvolutionLab : AppRoute
 
+    /** 任务详情：目标、计划步骤与暂停/恢复/清除。 */
+    @Serializable
+    data class GoalTaskDetail(val conversationId: String) : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 

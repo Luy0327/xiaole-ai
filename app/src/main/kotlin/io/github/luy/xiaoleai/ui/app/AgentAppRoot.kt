@@ -49,6 +49,7 @@ import io.github.luy.xiaoleai.agent.device.RootAccess
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTasksScreen
+import io.github.luy.xiaoleai.ui.screens.tasks.GoalTaskDetailScreen
 import io.github.luy.xiaoleai.ui.screens.tasks.TaskSpaceScreen
 import io.github.luy.xiaoleai.ui.screens.growth.GrowthScreen
 import io.github.luy.xiaoleai.ui.screens.settings.BehaviorModesScreen
@@ -1243,6 +1244,14 @@ fun AgentAppRoot(
                                     selectConversation(conversationId)
                                 }
                             },
+                            onOpenTaskDetail = { conversationId -> pushRoute(AppRoute.GoalTaskDetail(conversationId)) },
+                        )
+                    }
+                    glassEntry<AppRoute.GoalTaskDetail>(swipeDismiss = activeSwipeDismiss) { route ->
+                        GoalTaskDetailScreen(
+                            conversationId = route.conversationId,
+                            onBack = ::popRoute,
+                            onOpenConversation = { conversationId -> selectConversation(conversationId) },
                         )
                     }
                     glassEntry<AppRoute.Works>(swipeDismiss = activeSwipeDismiss) {

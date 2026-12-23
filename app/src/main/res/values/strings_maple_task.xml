@@ -14,4 +14,19 @@
     <string name="maple_task_request_failed">Failed: %1$s</string>
     <string name="maple_task_request_failed_no_reason">Failed</string>
     <string name="maple_task_request_stopped">Stopped</string>
+
+    <string name="maple_task_detail_title">Task details</string>
+    <string name="maple_task_plan_title">Plan</string>
+    <string name="maple_task_no_task_title">No task in this conversation</string>
+    <string name="maple_task_no_task_summary">The task may have been cleared or the conversation removed.</string>
+    <string name="maple_task_status_complete">Completed</string>
+    <string name="maple_task_step_pending">Pending</string>
+    <string name="maple_task_step_in_progress">In progress</string>
+    <string name="maple_task_step_completed">Done</string>
+    <string name="maple_task_pause">Pause goal</string>
+    <string name="maple_task_resume">Resume goal</string>
+    <string name="maple_task_clear">Clear goal</string>
+    <string name="maple_task_clear_confirm_title">Clear this goal?</string>
+    <string name="maple_task_clear_confirm_body">The goal and task list are removed from this conversation; messages stay.</string>
+    <string name="maple_task_continue_conversation">Open the conversation</string>
 </resources>
