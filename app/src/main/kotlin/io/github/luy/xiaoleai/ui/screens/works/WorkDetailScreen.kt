@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,8 +76,12 @@ internal fun WorkDetailScreen(
     var restoreTarget by remember { mutableStateOf<WorkVersion?>(null) }
     var busy by remember { mutableStateOf(false) }
     var exportTarget by remember { mutableStateOf<WorkVersion?>(null) }
+    var seedData by remember(workId) { mutableStateOf<Map<String, String>?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    LaunchedEffect(workId) {
+        seedData = withContext(Dispatchers.IO) { WorkRepository.data(workId) }
+    }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
@@ -137,11 +142,17 @@ internal fun WorkDetailScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .background(MiuixTheme.colorScheme.surface),
                     ) {
-                        WorkPlayer(
-                            workId = workId,
-                            version = selected,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        val seed = seedData
+                        if (seed == null) {
+                            MapleLoadingState(text = stringResource(R.string.maple_work_loading))
+                        } else {
+                            WorkPlayer(
+                                workId = workId,
+                                version = selected,
+                                seedData = seed,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
                 settingsGroup(key = "work_actions") {

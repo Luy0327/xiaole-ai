@@ -222,6 +222,36 @@ internal object WorkRepository {
     suspend fun data(workId: String, context: Context? = null): Map<String, String> =
         dao(context).data(workId).associate { it.key to it.value }
 
+    /**
+     * 用整份键值快照替换作品数据（作品 WebView 的 localStorage 镜像）。
+     * 仅当作品存在时写入；键值来自页面，按长度上限过滤。
+     */
+    suspend fun replaceData(
+        workId: String,
+        values: Map<String, String>,
+        now: Long = System.currentTimeMillis(),
+        context: Context? = null,
+    ): Boolean {
+        val dao = dao(context)
+        if (dao.work(workId) == null) return false
+        var total = 0
+        val rows = ArrayList<WorkDataEntity>()
+        for ((rawKey, value) in values) {
+            if (rows.size >= MAX_DATA_KEYS) break
+            val key = runCatching { WorkFiles.normalizeDataKey(rawKey) }.getOrNull() ?: continue
+            if (value.length > MAX_DATA_VALUE_CHARS) continue
+            total += value.length
+            if (total > MAX_DATA_TOTAL_CHARS) break
+            rows += WorkDataEntity(workId, key, value, now)
+        }
+        dao.replaceData(workId, rows)
+        return true
+    }
+
+    private const val MAX_DATA_KEYS = 200
+    private const val MAX_DATA_VALUE_CHARS = 64 * 1024
+    private const val MAX_DATA_TOTAL_CHARS = 512 * 1024
+
     suspend fun deleteData(workId: String, key: String, context: Context? = null) {
         dao(context).deleteData(workId, WorkFiles.normalizeDataKey(key))
     }

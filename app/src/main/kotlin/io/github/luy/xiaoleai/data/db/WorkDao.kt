@@ -84,6 +84,16 @@ internal interface WorkDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertData(data: WorkDataEntity)
 
+    @Query("DELETE FROM work_data WHERE work_id = :workId")
+    suspend fun clearDataForWork(workId: String)
+
+    /** 用整份快照替换一个作品的数据（WebView localStorage 镜像）。 */
+    @Transaction
+    suspend fun replaceData(workId: String, rows: List<WorkDataEntity>) {
+        clearDataForWork(workId)
+        rows.forEach { upsertData(it) }
+    }
+
     @Query("DELETE FROM work_data WHERE work_id = :workId AND data_key = :key")
     suspend fun deleteData(workId: String, key: String)
 

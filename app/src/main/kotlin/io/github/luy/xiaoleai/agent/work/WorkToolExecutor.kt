@@ -114,8 +114,11 @@ internal class WorkToolExecutor(
             .getOrElse { error -> return failed(error) } ?: return missing()
         val (work, version) = loaded
         val ctx = context ?: return checkUnavailable("no application context")
+        val seedData = runCatching {
+            runBlocking(Dispatchers.IO) { WorkRepository.data(work.id) }
+        }.getOrDefault(emptyMap())
         val outcome = runCatching {
-            WorkChecker(ctx, cancelled).check(work.id, version, waitMs, script)
+            WorkChecker(ctx, cancelled).check(work.id, version, waitMs, script, seedData)
         }.getOrElse { error -> return checkUnavailable(error.message ?: error.javaClass.simpleName) }
         return when (outcome) {
             is WorkCheckOutcome.Unavailable -> checkUnavailable(outcome.reason)

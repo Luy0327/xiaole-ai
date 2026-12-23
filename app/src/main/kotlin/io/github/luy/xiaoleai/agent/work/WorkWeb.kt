@@ -3,6 +3,7 @@ package io.github.luy.xiaoleai.agent.work
 import android.net.Uri
 import android.webkit.WebResourceResponse
 import io.github.luy.xiaoleai.data.model.WorkFiles
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
 /**
@@ -25,20 +26,53 @@ internal object WorkWeb {
 
     fun url(workId: String, path: String = ENTRY): String = "${origin(workId)}/$path"
 
-    /** 只服务当前版本文件清单里的文件；其他来源、缺失文件返回明确的拒绝状态。 */
-    fun serve(url: String, originHost: String, files: Map<String, String>): WebResourceResponse {
+    /**
+     * 把备份里恢复的作品数据作为 localStorage 种子注入页面：只在页面 localStorage 还没有该键时写入，
+     * 不覆盖同设备上更新的数据。
+     */
+    fun localStorageSeedScript(seed: Map<String, String>): String {
+        if (seed.isEmpty()) return ""
+        val json = JSONObject(seed).toString().replace("</", "<\\/")
+        return "<script>(function(){try{var s=$json;for(var k in s){if(localStorage.getItem(k)===null)localStorage.setItem(k,s[k]);}}catch(e){}})();</script>"
+    }
+
+    /**
+     * 只服务当前版本文件清单里的文件；其他来源、缺失文件返回明确的拒绝状态。
+     * [headScript] 只注入到入口 HTML 的头部（用于 localStorage 种子与镜像脚本）。
+     */
+    fun serve(
+        url: String,
+        originHost: String,
+        files: Map<String, String>,
+        headScript: String? = null,
+    ): WebResourceResponse {
         val parsed = Uri.parse(url)
         if (parsed.host != originHost) return denied(403, "Forbidden", "Not available offline")
         val path = parsed.path.orEmpty().trimStart('/').ifEmpty { ENTRY }
         val content = files[path] ?: return denied(404, "Not Found", "Not found")
+        val body = if (headScript != null && path == ENTRY) injectHead(content, headScript) else content
         return WebResourceResponse(
             mimeType(path),
             "utf-8",
             200,
             "OK",
             mapOf("Cache-Control" to "no-store"),
-            ByteArrayInputStream(content.toByteArray(Charsets.UTF_8)),
+            ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)),
         )
+    }
+
+    private fun injectHead(html: String, script: String): String {
+        val head = Regex("(?i)<head(?:\\s[^>]*)?>").find(html)
+        if (head != null) {
+            val index = head.range.last + 1
+            return html.substring(0, index) + script + html.substring(index)
+        }
+        val doctype = Regex("(?i)<!doctype[^>]*>").find(html)
+        if (doctype != null) {
+            val index = doctype.range.last + 1
+            return html.substring(0, index) + script + html.substring(index)
+        }
+        return script + html
     }
 
     private fun denied(status: Int, reason: String, body: String): WebResourceResponse = WebResourceResponse(

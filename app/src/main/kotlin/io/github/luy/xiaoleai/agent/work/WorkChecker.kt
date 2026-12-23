@@ -46,10 +46,23 @@ internal class WorkChecker(
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    fun check(workId: String, version: WorkVersion, waitMs: Int, script: String?): WorkCheckOutcome =
-        synchronized(lock) { runCheck(workId, version, waitMs.coerceIn(0, MAX_WAIT_MS), script) }
+    fun check(
+        workId: String,
+        version: WorkVersion,
+        waitMs: Int,
+        script: String?,
+        seedData: Map<String, String> = emptyMap(),
+    ): WorkCheckOutcome = synchronized(lock) {
+        runCheck(workId, version, waitMs.coerceIn(0, MAX_WAIT_MS), script, seedData)
+    }
 
-    private fun runCheck(workId: String, version: WorkVersion, waitMs: Int, script: String?): WorkCheckOutcome {
+    private fun runCheck(
+        workId: String,
+        version: WorkVersion,
+        waitMs: Int,
+        script: String?,
+        seedData: Map<String, String>,
+    ): WorkCheckOutcome {
         val metrics = appContext.resources.displayMetrics
         val widthDp = (metrics.widthPixels / metrics.density).coerceAtLeast(320f)
         val pageReady = CompletableFuture<Boolean>()
@@ -79,7 +92,12 @@ internal class WorkChecker(
                 }
                 view.webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
-                        WorkWeb.serve(request.url.toString(), hostName, files)
+                        WorkWeb.serve(
+                            request.url.toString(),
+                            hostName,
+                            files,
+                            WorkWeb.localStorageSeedScript(seedData),
+                        )
 
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                         request.url.host != hostName
