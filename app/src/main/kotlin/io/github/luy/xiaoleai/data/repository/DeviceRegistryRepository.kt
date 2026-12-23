@@ -3,11 +3,13 @@ package io.github.luy.xiaoleai.data.repository
 import android.content.Context
 import android.os.Build
 import android.util.AtomicFile
+import io.github.luy.xiaoleai.agent.device.DevicePairingCodec
 import io.github.luy.xiaoleai.core.AndroidAgentLogger
 import io.github.luy.xiaoleai.core.safeLogType
 import io.github.luy.xiaoleai.data.model.DeviceCapability
 import io.github.luy.xiaoleai.data.model.DeviceRole
 import io.github.luy.xiaoleai.data.model.PairedDevice
+import io.github.luy.xiaoleai.data.model.PairingInvite
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +45,7 @@ internal object DeviceRegistryRepository {
                 selfId = UUID.randomUUID().toString(),
                 selfName = Build.MODEL.orEmpty().ifBlank { "xiaole-ai" },
                 pairedDevices = emptyList(),
+                pendingInvites = emptyList(),
             )
             mutableState.value = state
             if (stored == null) persistLocked(state)
@@ -53,6 +56,42 @@ internal object DeviceRegistryRepository {
         val clean = name.trim().take(60)
         if (clean.isEmpty()) return
         update { it.copy(selfName = clean) }
+    }
+
+    /** 本机生成配对邀请码（含一次性令牌，10 分钟内有效）；返回可显示的配对码。 */
+    fun createInvite(now: Long = System.currentTimeMillis()): String? = synchronized(lock) {
+        val state = mutableState.value ?: return null
+        val token = DevicePairingCodec.newToken()
+        val invite = PairingInvite(token = token, createdAtMs = now, expiresAtMs = now + DevicePairingCodec.INVITE_TTL_MS)
+        val next = state.copy(
+            pendingInvites = (state.pendingInvites.filter { it.expiresAtMs > now } + invite).takeLast(5),
+        )
+        mutableState.value = next
+        persistLocked(next)
+        DevicePairingCodec.encodeInvite(state.selfId, state.selfName, token, invite.expiresAtMs)
+    }
+
+    /** 对方返回的确认码：核对令牌、被邀请方身份与角色后，登记为已配对设备。 */
+    fun completePairing(acceptCode: String, now: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
+        val state = mutableState.value ?: return false
+        val accept = DevicePairingCodec.decode(acceptCode) as? DevicePairingCodec.Accept ?: return false
+        if (accept.peerId != state.selfId) return false
+        if (accept.role == DeviceRole.PRIMARY) return false
+        val invite = state.pendingInvites.firstOrNull { it.token == accept.token && it.expiresAtMs > now } ?: return false
+        val device = PairedDevice(
+            id = accept.deviceId,
+            name = accept.deviceName,
+            role = accept.role,
+            capabilities = accept.capabilities,
+            pairedAtMs = now,
+        )
+        val next = state.copy(
+            pairedDevices = state.pairedDevices.filterNot { it.id == device.id } + device,
+            pendingInvites = state.pendingInvites.filterNot { it.token == invite.token },
+        )
+        mutableState.value = next
+        persistLocked(next)
+        true
     }
 
     /** 登记一台已配对设备；同一 id 再次登记会替换。 */
@@ -124,7 +163,21 @@ internal object DeviceRegistryRepository {
                     )
                 }
             }
-            DeviceRegistryState(selfId = selfId, selfName = selfName, pairedDevices = devices)
+            val inviteArray = json.optJSONArray("pending_invites") ?: JSONArray()
+            val invites = buildList {
+                for (index in 0 until inviteArray.length()) {
+                    val item = inviteArray.optJSONObject(index) ?: continue
+                    val token = item.optString("token").takeIf { it.isNotEmpty() } ?: continue
+                    add(
+                        PairingInvite(
+                            token = token,
+                            createdAtMs = item.optLong("created_at_ms"),
+                            expiresAtMs = item.optLong("expires_at_ms"),
+                        ),
+                    )
+                }
+            }
+            DeviceRegistryState(selfId = selfId, selfName = selfName, pairedDevices = devices, pendingInvites = invites)
         }.getOrElse { failure ->
             AndroidAgentLogger.warnThrottled("device_registry_read_failed") {
                 "Device registry unreadable: type=${failure.safeLogType()}"
@@ -149,11 +202,21 @@ internal object DeviceRegistryRepository {
                         .put("revoked", device.revoked),
                 )
             }
+            val invites = JSONArray()
+            state.pendingInvites.forEach { invite ->
+                invites.put(
+                    JSONObject()
+                        .put("token", invite.token)
+                        .put("created_at_ms", invite.createdAtMs)
+                        .put("expires_at_ms", invite.expiresAtMs),
+                )
+            }
             val json = JSONObject()
                 .put("version", 1)
                 .put("self_id", state.selfId)
                 .put("self_name", state.selfName)
                 .put("paired_devices", array)
+                .put("pending_invites", invites)
             val atomic = AtomicFile(File(context.filesDir, FILE_NAME))
             val output = atomic.startWrite()
             try {
@@ -175,4 +238,5 @@ internal data class DeviceRegistryState(
     val selfId: String,
     val selfName: String,
     val pairedDevices: List<PairedDevice>,
+    val pendingInvites: List<PairingInvite> = emptyList(),
 )

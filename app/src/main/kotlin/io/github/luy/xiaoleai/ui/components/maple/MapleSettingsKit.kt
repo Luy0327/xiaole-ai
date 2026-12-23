@@ -87,6 +87,10 @@ object MapleDimens {
     val PhoneModeDialogMaxHeight: Dp = 500.dp
     val InlineButtonPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
 
+    /** 设备配对二维码展示边长与配对码输入框最小高度。 */
+    val QrCodeSize: Dp = 220.dp
+    val TextAreaMinHeight: Dp = 120.dp
+
     /** Small message timestamps sit just below the bubble's trailing edge. */
     val MessageTimeGap: Dp = 4.dp
     val MessageTimeEndInset: Dp = 4.dp

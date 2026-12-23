@@ -35,3 +35,10 @@ internal data class PairedDevice(
     fun allows(capability: DeviceCapability): Boolean =
         !revoked && capability.wire in capabilities
 }
+
+/** 本机发出、等待对方确认码的配对邀请（只保留在本机）。 */
+internal data class PairingInvite(
+    val token: String,
+    val createdAtMs: Long,
+    val expiresAtMs: Long,
+)

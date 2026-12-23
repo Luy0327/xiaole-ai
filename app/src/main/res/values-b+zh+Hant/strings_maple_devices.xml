@@ -15,4 +15,15 @@
     <string name="maple_device_cap_notifications">通知</string>
     <string name="maple_device_cap_app_control">應用程式操作</string>
     <string name="maple_device_revoke">撤銷授權</string>
+
+    <string name="maple_device_pair_title">新增裝置</string>
+    <string name="maple_device_pair_invite_button">產生配對邀請</string>
+    <string name="maple_device_pair_invite_hint">讓另一台裝置掃描這個二維碼接受邀請，再把產生的確認碼傳回本機。</string>
+    <string name="maple_device_pair_qr_description">配對邀請二維碼</string>
+    <string name="maple_device_pair_copy">複製配對碼</string>
+    <string name="maple_device_pair_accept_label">對方傳回的確認碼</string>
+    <string name="maple_device_pair_accept_placeholder">貼上以 xiaole-ai-pair: 開頭的配對碼</string>
+    <string name="maple_device_pair_complete_button">完成配對</string>
+    <string name="maple_device_pair_success">已配對裝置</string>
+    <string name="maple_device_pair_failed">配對失敗：配對碼無效或已過期</string>
 </resources>

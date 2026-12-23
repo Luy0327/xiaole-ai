@@ -15,4 +15,15 @@
     <string name="maple_device_cap_notifications">Notifications</string>
     <string name="maple_device_cap_app_control">Control apps</string>
     <string name="maple_device_revoke">Revoke access</string>
+
+    <string name="maple_device_pair_title">Add a device</string>
+    <string name="maple_device_pair_invite_button">Create pairing invitation</string>
+    <string name="maple_device_pair_invite_hint">Have the other device scan this QR code and accept the invitation, then send the confirmation code it produces back to this device.</string>
+    <string name="maple_device_pair_qr_description">Pairing invitation QR code</string>
+    <string name="maple_device_pair_copy">Copy pairing code</string>
+    <string name="maple_device_pair_accept_label">Confirmation code from the other device</string>
+    <string name="maple_device_pair_accept_placeholder">Paste the pairing code that starts with xiaole-ai-pair:</string>
+    <string name="maple_device_pair_complete_button">Complete pairing</string>
+    <string name="maple_device_pair_success">Device paired</string>
+    <string name="maple_device_pair_failed">Pairing failed: the code is invalid or expired</string>
 </resources>

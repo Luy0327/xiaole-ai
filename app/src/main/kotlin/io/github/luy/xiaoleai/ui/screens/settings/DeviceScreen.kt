@@ -1,8 +1,27 @@
 package io.github.luy.xiaoleai.ui.screens.settings
 
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.data.model.DeviceCapability
@@ -11,15 +30,29 @@ import io.github.luy.xiaoleai.data.repository.DeviceRegistryRepository
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
+import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.maple.MapleInlineButton
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
+import io.github.luy.xiaoleai.ui.components.maple.MaplePrimaryButton
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
+import io.github.luy.xiaoleai.ui.components.qrCodeImage
+import io.github.luy.xiaoleai.ui.components.rememberDraftTextFieldState
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 设备：本机身份（主脑）与已配对设备的逐项授权。配对与网络传输后续接入。 */
+/** 设备：本机身份（主脑）、离线配对码邀请与确认、已配对设备的逐项授权。 */
 @Composable
 internal fun DeviceScreen(onBack: () -> Unit) {
     val state by DeviceRegistryRepository.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var inviteCode by remember { mutableStateOf<String?>(null) }
+    var acceptCode by remember { mutableStateOf("") }
+    val inviteImage = remember(inviteCode) { inviteCode?.let { qrCodeImage(it) } }
 
     ScaffoldPage(
         title = stringResource(R.string.maple_device_route_title),
@@ -35,6 +68,95 @@ internal fun DeviceScreen(onBack: () -> Unit) {
                 BasicComponent(
                     title = current.selfName,
                     summary = stringResource(R.string.maple_device_role_summary, stringResource(R.string.maple_device_role_primary)),
+                )
+            }
+            settingsGroup(key = "device_pair", titleRes = R.string.maple_device_pair_title) {
+                MaplePrimaryButton(
+                    text = stringResource(R.string.maple_device_pair_invite_button),
+                    onClick = { inviteCode = DeviceRegistryRepository.createInvite() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (inviteCode != null) {
+                    Text(
+                        text = stringResource(R.string.maple_device_pair_invite_hint),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(
+                            horizontal = MapleDimens.CardContentPadding,
+                            vertical = MapleDimens.PageTopSpacing,
+                        ),
+                    )
+                    inviteImage?.let { image ->
+                        Image(
+                            bitmap = image,
+                            contentDescription = stringResource(R.string.maple_device_pair_qr_description),
+                            modifier = Modifier
+                                .size(MapleDimens.QrCodeSize)
+                                .padding(horizontal = MapleDimens.CardContentPadding),
+                        )
+                    }
+                    Text(
+                        text = inviteCode.orEmpty(),
+                        style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding),
+                    )
+                    MapleInlineButton(
+                        text = stringResource(R.string.maple_device_pair_copy),
+                        onClick = {
+                            clipboard.setText(AnnotatedString(inviteCode.orEmpty()))
+                        },
+                        modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding),
+                    )
+                }
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = MapleDimens.CardContentPadding, vertical = MapleDimens.PageTopSpacing),
+                    colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surface),
+                ) {
+                    Text(
+                        text = stringResource(R.string.maple_device_pair_accept_label),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(MapleDimens.CardContentPadding),
+                    )
+                    if (acceptCode.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.maple_device_pair_accept_placeholder),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(
+                                horizontal = MapleDimens.CardContentPadding,
+                                vertical = MapleDimens.PageTopSpacing,
+                            ),
+                        )
+                    }
+                    BasicTextField(
+                        state = rememberDraftTextFieldState(acceptCode) { acceptCode = it },
+                        textStyle = MiuixTheme.textStyles.footnote2.copy(
+                            color = MiuixTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = MapleDimens.TextAreaMinHeight)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = MapleDimens.CardContentPadding, vertical = MapleDimens.PageTopSpacing),
+                    )
+                }
+                MaplePrimaryButton(
+                    text = stringResource(R.string.maple_device_pair_complete_button),
+                    enabled = acceptCode.isNotBlank(),
+                    onClick = {
+                        val ok = DeviceRegistryRepository.completePairing(acceptCode)
+                        Toast.makeText(
+                            context,
+                            context.getString(if (ok) R.string.maple_device_pair_success else R.string.maple_device_pair_failed),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        if (ok) acceptCode = ""
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (current.pairedDevices.isEmpty()) {
