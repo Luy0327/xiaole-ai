@@ -13,7 +13,9 @@ import io.github.luy.xiaoleai.data.db.ProviderWithModelsSeed
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
 import io.github.luy.xiaoleai.data.lore.ContextExtensionsData
 import io.github.luy.xiaoleai.data.lore.ContextExtensionsRepository
+import io.github.luy.xiaoleai.data.model.ExperienceRecord
 import io.github.luy.xiaoleai.data.model.ProviderAuthModes
+import io.github.luy.xiaoleai.data.model.RequestTaskRecord
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.core.AndroidAgentLogger
 import io.github.luy.xiaoleai.core.AppStrings
@@ -35,7 +37,9 @@ import io.github.luy.xiaoleai.data.repository.AgentMemoryRepository
 import io.github.luy.xiaoleai.data.repository.CharacterMemoryRepository
 import io.github.luy.xiaoleai.data.repository.CharacterRepository
 import io.github.luy.xiaoleai.data.repository.ProviderCredentialRepository
+import io.github.luy.xiaoleai.data.repository.ExperienceRepository
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
+import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
 
 /** Maple_Code 用户数据备份；旧备份没有角色字段时保留设备上的角色库。 */
 @Serializable
@@ -57,6 +61,12 @@ internal data class EtaBackupDocument(
     val contextExtensions: ContextExtensionsData? = null,
     /** 对话分组与组内记忆；旧备份没有此字段，恢复时保留本机现有分组。 */
     val conversationGroups: io.github.luy.xiaoleai.data.repository.ConversationGroupsBackup? = null,
+    /** 作品库；旧备份没有此字段，恢复时保留本机现有作品。 */
+    val works: WorksBackup? = null,
+    /** 成长经验；旧备份没有此字段，恢复时保留本机现有经验。 */
+    val experiences: List<ExperienceRecord>? = null,
+    /** 一次性请求任务记录；旧备份没有此字段，恢复时保留本机现有记录。 */
+    val requestTasks: List<RequestTaskRecord>? = null,
 ) {
     companion object {
         const val FORMAT = "eta-backup"
@@ -152,6 +162,29 @@ internal object EtaBackupRepository {
                         io.github.luy.xiaoleai.data.repository.ConversationGroupsBackup.serializer().nullable,
                         io.github.luy.xiaoleai.data.repository.ConversationGroupRepository.backupSnapshot(),
                     )
+                    phase = "export_works"
+                    val workDao = database.workDao()
+                    writer.value(
+                        "works",
+                        WorksBackup.serializer(),
+                        WorksBackup(
+                            works = workDao.allWorkRows().map { it.asBackup() },
+                            versions = workDao.allVersionRows().map { it.asBackup() },
+                            data = workDao.allDataRows().map { it.asBackup() },
+                        ),
+                    )
+                    phase = "export_experiences"
+                    writer.value(
+                        "experiences",
+                        ListSerializer(ExperienceRecord.serializer()),
+                        ExperienceRepository.all(),
+                    )
+                    phase = "export_request_tasks"
+                    writer.value(
+                        "requestTasks",
+                        ListSerializer(RequestTaskRecord.serializer()),
+                        RequestTaskRepository.state.value,
+                    )
                     EtaBackupSummary(providers.size, providers.sumOf { it.models.size }, conversationCount,
                         messageCount, memory.toByteArray(Charsets.UTF_8).size, roleplay.characters.size)
                 }
@@ -242,6 +275,18 @@ internal object EtaBackupRepository {
                             document.conversationGroups?.let {
                                 io.github.luy.xiaoleai.data.repository.ConversationGroupRepository.restore(it)
                             }
+                            phase = "restore_works"
+                            document.works?.let { backup ->
+                                val workDao = database.workDao()
+                                workDao.clearWorks()
+                                backup.works.forEach { workDao.insertWork(it.asEntity()) }
+                                backup.versions.forEach { workDao.insertVersion(it.asEntity()) }
+                                backup.data.forEach { workDao.upsertData(it.asEntity()) }
+                            }
+                            phase = "restore_experiences"
+                            document.experiences?.let { ExperienceRepository.replaceAll(it) }
+                            phase = "restore_request_tasks"
+                            document.requestTasks?.let { RequestTaskRepository.replaceAll(it) }
                             cancellation.ensureActive()
                         }
                     } catch (failure: Throwable) {

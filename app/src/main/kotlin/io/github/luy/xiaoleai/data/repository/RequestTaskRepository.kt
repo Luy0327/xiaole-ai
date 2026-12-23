@@ -109,6 +109,22 @@ internal object RequestTaskRepository {
         }
     }
 
+    /** 整库恢复时替换全部任务记录；恢复进来的进行中记录按已停止处理。 */
+    fun replaceAll(records: List<RequestTaskRecord>, now: Long = System.currentTimeMillis()) {
+        synchronized(lock) {
+            val ctx = appContext ?: return
+            this.records = records.take(MAX_RECORDS).map { record ->
+                if (record.status == RequestTaskStatus.RUNNING) {
+                    record.copy(status = RequestTaskStatus.STOPPED, updatedAtMs = now)
+                } else {
+                    record
+                }
+            }
+            persistLocked(ctx)
+            mutableState.value = this.records
+        }
+    }
+
     private fun readLocked(context: Context): List<RequestTaskRecord> {
         val file = File(context.filesDir, FILE_NAME)
         if (!file.isFile) return emptyList()

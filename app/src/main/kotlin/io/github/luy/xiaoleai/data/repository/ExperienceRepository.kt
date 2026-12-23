@@ -45,6 +45,13 @@ internal object ExperienceRepository {
 
     fun all(): List<ExperienceRecord> = synchronized(lock) { records }
 
+    /** 整库恢复时替换全部经验；写入失败保留内存状态，不抛出。 */
+    fun replaceAll(records: List<ExperienceRecord>) = synchronized(lock) {
+        this.records = records.take(MAX_RECORDS)
+        persistLocked()
+        mutableState.value = this.records
+    }
+
     /** 新建一条候选经验。来源（任务/会话标识）由调用方传入。 */
     fun create(
         statement: String,

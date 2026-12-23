@@ -82,4 +82,16 @@ internal interface WorkDao {
 
     @Query("DELETE FROM works WHERE id = :workId")
     suspend fun deleteWork(workId: String)
+
+    @Query("SELECT * FROM works ORDER BY created_at ASC, id ASC")
+    suspend fun allWorkRows(): List<WorkEntity>
+
+    @Query("SELECT * FROM work_versions ORDER BY work_id ASC, version ASC")
+    suspend fun allVersionRows(): List<WorkVersionEntity>
+
+    @Query("SELECT * FROM work_data ORDER BY work_id ASC, data_key ASC")
+    suspend fun allDataRows(): List<WorkDataEntity>
+
+    @Query("DELETE FROM works")
+    suspend fun clearWorks()
 }
