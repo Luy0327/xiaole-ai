@@ -86,6 +86,9 @@
     <string name="maple_dependencies_target_kimi">Kimi CLI</string>
     <string name="maple_dependencies_target_kimi_summary">透過 uv tool install kimi-cli 安裝，需要 Python / uv 環境</string>
     <string name="maple_dependencies_unavailable_android_build_alpine">Alpine 套件庫沒有這些工具，切換到 Debian 後可安裝</string>
+    <string name="maple_dependencies_target_android_sdk">Android SDK</string>
+    <string name="maple_dependencies_target_android_sdk_summary">JDK 21、Android SDK 命令列工具、platform-tools、platforms;android-36 與 build-tools;36.0.0</string>
+    <string name="maple_dependencies_unavailable_android_sdk_alpine">Android SDK 需要 Debian，切換到 Debian 後可安裝 Android 建置工具鏈</string>
     <string name="maple_dependencies_unavailable_generic">目前的發行版沒有這一組的套件</string>
     <!-- 自定义 Linux 工具 -->
     <string name="maple_custom_tools_title">自訂 Linux 工具</string>

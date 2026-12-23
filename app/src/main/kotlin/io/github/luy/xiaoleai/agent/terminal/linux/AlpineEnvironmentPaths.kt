@@ -27,6 +27,7 @@ internal object AlpineEnvironmentPaths {
     const val NATIVE_TOOLS_MARKER = ".eta-native-tools-ready"
     const val ANDROID_BUILD_TOOLS_MARKER = ".eta-android-build-tools-ready"
     const val KIMI_CLI_MARKER = ".eta-kimi-cli-ready"
+    const val ANDROID_SDK_MARKER = ".eta-android-sdk-ready"
     const val DEVELOPMENT_TOOLS_REVISION = 1
     const val GIT_TOOLS_REVISION = 1
     const val MEDIA_TOOLS_REVISION = 1
@@ -34,6 +35,7 @@ internal object AlpineEnvironmentPaths {
     const val NATIVE_TOOLS_REVISION = 1
     const val ANDROID_BUILD_TOOLS_REVISION = 2
     const val KIMI_CLI_REVISION = 1
+    const val ANDROID_SDK_REVISION = 1
 
     fun environmentDir(context: Context): File =
         LinuxEnvironmentPaths.environmentDir(context, LinuxDistribution.ALPINE)
