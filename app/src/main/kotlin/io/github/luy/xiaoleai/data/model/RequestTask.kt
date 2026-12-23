@@ -23,6 +23,8 @@ internal data class RequestTaskRecord(
     val status: RequestTaskStatus,
     /** 失败原因或停止说明；成功时通常为空。 */
     val detail: String,
+    /** 原始请求（截断保存），失败时可填回输入框重试。 */
+    val prompt: String = "",
     /** 成功时最终输出的简短预览（首段，截断保存）。 */
     val resultPreview: String = "",
     /** 从发起到结束的耗时，未知时为 0。 */

@@ -35,6 +35,7 @@ private data class TaskRow(
     val totalSteps: Int,
     val updatedAtMs: Long,
     val requestStatus: RequestTaskStatus? = null,
+    val retryPrompt: String? = null,
 )
 
 /**
@@ -48,6 +49,7 @@ internal fun TaskSpaceScreen(
     onOpenConversation: (String) -> Unit,
     onOpenRun: (String) -> Unit = {},
     onOpenTaskDetail: (String) -> Unit = onOpenConversation,
+    onRetryRequest: (String, String) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val ids = remember(conversations) { conversations.map { it.id } }
@@ -109,6 +111,9 @@ internal fun TaskSpaceScreen(
                 totalSteps = 0,
                 updatedAtMs = record.updatedAtMs,
                 requestStatus = record.status,
+                retryPrompt = record.prompt.takeIf {
+                    record.status == RequestTaskStatus.FAILED && record.prompt.isNotBlank()
+                },
             )
         }
         (fromTasks + fromRequests).sortedByDescending { it.updatedAtMs }
@@ -137,7 +142,7 @@ internal fun TaskSpaceScreen(
                 val history = tasks.filter { it.group == TaskGroup.HISTORY }
                 if (active.isNotEmpty()) {
                     settingsGroup(key = "tasks_active", titleRes = R.string.maple_task_section_active) {
-                        active.forEach { task -> TaskRowPreference(task, onOpenTaskDetail) }
+                        active.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onRetryRequest) }
                     }
                 }
                 if (attention.isNotEmpty() || waiting.isNotEmpty() || handoffs.isNotEmpty()) {
@@ -156,17 +161,17 @@ internal fun TaskSpaceScreen(
                                 onClick = { onOpenRun(item.runId) },
                             )
                         }
-                        attention.forEach { task -> TaskRowPreference(task, onOpenTaskDetail) }
+                        attention.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onRetryRequest) }
                     }
                 }
                 if (planned.isNotEmpty()) {
                     settingsGroup(key = "tasks_planned", titleRes = R.string.maple_task_section_planned) {
-                        planned.forEach { task -> TaskRowPreference(task, onOpenTaskDetail) }
+                        planned.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onRetryRequest) }
                     }
                 }
                 if (history.isNotEmpty()) {
                     settingsGroup(key = "tasks_history", titleRes = R.string.maple_task_section_history) {
-                        history.forEach { task -> TaskRowPreference(task, onOpenTaskDetail) }
+                        history.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onRetryRequest) }
                     }
                 }
             }
@@ -178,6 +183,7 @@ internal fun TaskSpaceScreen(
 private fun TaskRowPreference(
     task: TaskRow,
     onOpenConversation: (String) -> Unit,
+    onRetryRequest: (String, String) -> Unit,
 ) {
     val title = if (task.conversationTitle.isBlank()) {
         stringResource(R.string.conversation_unnamed)
@@ -200,10 +206,20 @@ private fun TaskRowPreference(
         RequestTaskStatus.STOPPED -> stringResource(R.string.maple_task_request_stopped)
         else -> task.statusNote
     }
-    val summary = if (note.isNotBlank()) "$base · $note" else base
+    val retry = task.retryPrompt
+    val retryHint = if (retry != null) stringResource(R.string.maple_task_retry_hint) else ""
+    val withHint = if (retryHint.isNotEmpty()) {
+        if (note.isNotBlank()) "$note · $retryHint" else retryHint
+    } else {
+        note
+    }
+    val summary = if (withHint.isNotBlank()) "$base · $withHint" else base
     MapleArrowPreference(
         title = task.title.ifBlank { stringResource(R.string.conversation_unnamed) },
         summary = summary,
-        onClick = { onOpenConversation(task.conversationId) },
+        onClick = {
+            if (retry != null) onRetryRequest(task.conversationId, retry)
+            else onOpenConversation(task.conversationId)
+        },
     )
 }

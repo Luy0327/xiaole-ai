@@ -25,6 +25,7 @@ internal object RequestTaskRepository {
     private const val MAX_RECORDS = 200
     private const val MAX_TITLE_CHARS = 80
     private const val MAX_DETAIL_CHARS = 160
+    private const val MAX_PROMPT_CHARS = 4_000
 
     private val lock = Any()
     @Volatile
@@ -73,6 +74,7 @@ internal object RequestTaskRepository {
                 title = title,
                 status = RequestTaskStatus.RUNNING,
                 detail = "",
+                prompt = prompt.trim().take(MAX_PROMPT_CHARS),
                 createdAtMs = now,
                 updatedAtMs = now,
             )
@@ -148,6 +150,7 @@ internal object RequestTaskRepository {
                             title = item.optString("title"),
                             status = status,
                             detail = item.optString("detail"),
+                            prompt = item.optString("prompt"),
                             resultPreview = item.optString("result_preview"),
                             durationMs = item.optLong("duration_ms", 0),
                             createdAtMs = item.optLong("created_at_ms"),
@@ -175,6 +178,7 @@ internal object RequestTaskRepository {
                         .put("title", record.title)
                         .put("status", record.status.wire)
                         .put("detail", record.detail)
+                        .put("prompt", record.prompt)
                         .put("result_preview", record.resultPreview)
                         .put("duration_ms", record.durationMs)
                         .put("created_at_ms", record.createdAtMs)

@@ -29,4 +29,5 @@
     <string name="maple_task_clear_confirm_title">Clear this goal?</string>
     <string name="maple_task_clear_confirm_body">The goal and task list are removed from this conversation; messages stay.</string>
     <string name="maple_task_continue_conversation">Open the conversation</string>
+    <string name="maple_task_retry_hint">Tap to put the original request back in the input</string>
 </resources>

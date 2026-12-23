@@ -29,4 +29,5 @@
     <string name="maple_task_clear_confirm_title">清除這個目標？</string>
     <string name="maple_task_clear_confirm_body">目標和任務清單會從該對話移除，對話內容保留。</string>
     <string name="maple_task_continue_conversation">回到原對話繼續處理</string>
+    <string name="maple_task_retry_hint">點按可把原請求填回輸入框</string>
 </resources>

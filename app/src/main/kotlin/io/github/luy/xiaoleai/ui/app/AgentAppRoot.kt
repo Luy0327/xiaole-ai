@@ -1249,6 +1249,11 @@ fun AgentAppRoot(
                                 }
                             },
                             onOpenTaskDetail = { conversationId -> pushRoute(AppRoute.GoalTaskDetail(conversationId)) },
+                            onRetryRequest = { conversationId, prompt ->
+                                agentState.openConversationWithDraft(conversationId, prompt)
+                                navigator.popToHome()
+                                conversationPaneOpen = false
+                            },
                         )
                     }
                     glassEntry<AppRoute.GoalTaskDetail>(swipeDismiss = activeSwipeDismiss) { route ->
