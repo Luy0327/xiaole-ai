@@ -21,6 +21,7 @@ import io.github.luy.xiaoleai.agent.question.UserQuestion
 import io.github.luy.xiaoleai.agent.question.UserQuestionSnapshot
 import io.github.luy.xiaoleai.agent.widget.InlineWidget
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetSnapshot
+import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
 import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
 
 /** 工具摘要面向用户展示，不包含敏感参数；终端命令通过独立字段提供给用户核对。 */
@@ -34,6 +35,8 @@ internal class AgentTraceFormatter {
             WorkToolCatalog.LIST_TOOL_NAME -> AppStrings.get(R.string.maple_work_list_tool_name, "作品列表")
             WorkToolCatalog.READ_TOOL_NAME -> AppStrings.get(R.string.maple_work_read_tool_name, "读取作品")
             WorkToolCatalog.CHECK_TOOL_NAME -> AppStrings.get(R.string.maple_work_check_tool_name, "检查作品")
+            ExperienceToolCatalog.WRITE_TOOL_NAME -> AppStrings.get(R.string.maple_experience_write_tool_name, "经验记录")
+            ExperienceToolCatalog.LIST_TOOL_NAME -> AppStrings.get(R.string.maple_experience_list_tool_name, "经验列表")
             "tool_search" -> AppStrings.get(R.string.maple_tool_search, "查找工具")
             "tool_invoke" -> AppStrings.get(R.string.maple_tool_invoke, "调用工具")
             BROWSER_TOOL_NAME -> summarizeBrowserArguments(toolCall.argumentsJson)
@@ -460,6 +463,9 @@ internal class AgentTraceFormatter {
             WorkToolCatalog.TOOL_NAME, WorkToolCatalog.LIST_TOOL_NAME, WorkToolCatalog.READ_TOOL_NAME, WorkToolCatalog.CHECK_TOOL_NAME ->
                 json?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: AppStrings.get(R.string.maple_work_tool_name, "作品")
+            ExperienceToolCatalog.WRITE_TOOL_NAME, ExperienceToolCatalog.LIST_TOOL_NAME ->
+                json?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: AppStrings.get(R.string.maple_experience_write_tool_name, "经验记录")
             ImageGenToolCatalog.TOOL_NAME -> {
                 val count = json?.optInt("count", 0) ?: 0
                 if (count > 0) {

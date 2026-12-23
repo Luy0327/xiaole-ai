@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_experience_write_tool_name">經驗記錄</string>
+    <string name="maple_experience_write_tool_description">在成長庫裡記錄、驗證、撤回或記錄複用可複用的經驗。</string>
+    <string name="maple_experience_list_tool_name">經驗列表</string>
+    <string name="maple_experience_list_tool_description">列出成長庫裡的經驗及適用條件、依據和狀態。</string>
+    <string name="maple_experience_source_task">任務復盤</string>
+    <string name="maple_experience_result_created">已記錄待驗證經驗：%1$s</string>
+    <string name="maple_experience_result_verified">經驗已驗證</string>
+    <string name="maple_experience_result_revoked">經驗已撤回</string>
+    <string name="maple_experience_result_reused">已記錄一次經驗複用</string>
+    <string name="maple_experience_result_missing">沒有這條經驗</string>
+    <string name="maple_experience_result_invalid">經驗記錄未儲存：%1$s</string>
+    <string name="maple_experience_result_not_verifiable">這條經驗目前不能驗證（只有待驗證的經驗可以）</string>
+    <string name="maple_experience_result_not_reusable">只有已驗證的經驗可以記錄複用</string>
+    <string name="maple_experience_list_result">共 %1$d 條經驗</string>
+</resources>

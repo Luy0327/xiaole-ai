@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_experience_write_tool_name">Experience record</string>
+    <string name="maple_experience_write_tool_description">Save, verify, revoke or record reuse of a reusable lesson in the growth library.</string>
+    <string name="maple_experience_list_tool_name">Experience list</string>
+    <string name="maple_experience_list_tool_description">List lessons in the growth library with their conditions, evidence and status.</string>
+    <string name="maple_experience_source_task">Task review</string>
+    <string name="maple_experience_result_created">Saved candidate experience: %1$s</string>
+    <string name="maple_experience_result_verified">Experience verified</string>
+    <string name="maple_experience_result_revoked">Experience revoked</string>
+    <string name="maple_experience_result_reused">Recorded one experience reuse</string>
+    <string name="maple_experience_result_missing">No experience with that id</string>
+    <string name="maple_experience_result_invalid">Experience not saved: %1$s</string>
+    <string name="maple_experience_result_not_verifiable">This experience cannot be verified now (only candidates can).</string>
+    <string name="maple_experience_result_not_reusable">Only verified experiences can record reuse.</string>
+    <string name="maple_experience_list_result">%1$d experiences</string>
+</resources>

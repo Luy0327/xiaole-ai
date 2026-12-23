@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_experience_write_tool_name">经验记录</string>
+    <string name="maple_experience_write_tool_description">在成长库里记录、验证、撤回或记录复用可复用的经验。</string>
+    <string name="maple_experience_list_tool_name">经验列表</string>
+    <string name="maple_experience_list_tool_description">列出成长库里的经验及适用条件、依据和状态。</string>
+    <string name="maple_experience_source_task">任务复盘</string>
+    <string name="maple_experience_result_created">已记录待验证经验：%1$s</string>
+    <string name="maple_experience_result_verified">经验已验证</string>
+    <string name="maple_experience_result_revoked">经验已撤回</string>
+    <string name="maple_experience_result_reused">已记录一次经验复用</string>
+    <string name="maple_experience_result_missing">没有这条经验</string>
+    <string name="maple_experience_result_invalid">经验记录未保存：%1$s</string>
+    <string name="maple_experience_result_not_verifiable">这条经验当前不能验证（只有待验证的经验可以）</string>
+    <string name="maple_experience_result_not_reusable">只有已验证的经验可以记录复用</string>
+    <string name="maple_experience_list_result">共 %1$d 条经验</string>
+</resources>

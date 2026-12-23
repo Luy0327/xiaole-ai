@@ -140,6 +140,8 @@ internal fun buildToolsState(context: Context): AgentToolsUiState =
                     ToolItemUi("memory_write", context.getString(R.string.tool_ui_organize_memory_2b08eb), context.getString(R.string.tool_ui_partially_update_append_or_clear_long_term_memor_c1bab6)),
                     ToolItemUi("character_memory_get", context.getString(R.string.ui_misc_tool_character_memory_get), context.getString(R.string.ui_misc_tool_character_memory_get_desc)),
                     ToolItemUi("character_memory_write", context.getString(R.string.ui_misc_tool_character_memory_write), context.getString(R.string.ui_misc_tool_character_memory_write_desc)),
+                    ToolItemUi("experience_write", context.getString(R.string.maple_experience_write_tool_name), context.getString(R.string.maple_experience_write_tool_description)),
+                    ToolItemUi("experience_list", context.getString(R.string.maple_experience_list_tool_name), context.getString(R.string.maple_experience_list_tool_description)),
                 ),
             ),
             ToolGroupUi(
