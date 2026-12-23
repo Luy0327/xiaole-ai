@@ -18,7 +18,7 @@ internal fun WorkLibraryScreen(
     onBack: () -> Unit,
     onOpenWork: (String) -> Unit,
 ) {
-    val worksFlow = remember { WorkRepository.observeWorks() }
+    val worksFlow = remember { WorkRepository.observeSummaries() }
     val works by worksFlow.collectAsStateWithLifecycle(initialValue = null)
 
     ScaffoldPage(
@@ -40,6 +40,9 @@ internal fun WorkLibraryScreen(
                 list.forEach { work ->
                     MapleArrowPreference(
                         title = work.title,
+                        summary = work.currentVersion?.let { version ->
+                            stringResource(R.string.maple_work_version_label, version)
+                        },
                         onClick = { onOpenWork(work.id) },
                     )
                 }

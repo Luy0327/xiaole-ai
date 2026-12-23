@@ -52,4 +52,5 @@
     <string name="maple_work_base_required">作品修改未儲存：請用 base_version 指明這次修改基於哪一版</string>
     <string name="maple_work_version_conflict">作品已有新版本（第 %1$d 版），這次修改沒有覆蓋它，已另存為新作品</string>
     <string name="maple_work_conflict_copy_title">%1$s（基於第%2$d版的修改）</string>
+    <string name="maple_work_switch_latest">切換到最新版</string>
 </resources>

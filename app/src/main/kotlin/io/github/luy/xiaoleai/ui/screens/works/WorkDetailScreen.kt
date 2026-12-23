@@ -159,6 +159,10 @@ internal fun WorkDetailScreen(
                     )
                     if (selected.id != workItem.currentVersionId) {
                         MapleArrowPreference(
+                            title = stringResource(R.string.maple_work_switch_latest),
+                            onClick = { selectedId = workItem.currentVersionId.orEmpty() },
+                        )
+                        MapleArrowPreference(
                             title = stringResource(R.string.maple_work_restore),
                             enabled = !busy,
                             onClick = { restoreTarget = selected },

@@ -40,6 +40,13 @@ internal interface WorkDao {
     )
     suspend fun workSummaries(limit: Int): List<WorkSummaryRow>
 
+    @Query(
+        "SELECT id, title, current_version_id, " +
+            "(SELECT version FROM work_versions v WHERE v.id = works.current_version_id) AS current_version, " +
+            "updated_at FROM works ORDER BY updated_at DESC, id ASC"
+    )
+    fun observeWorkSummaries(): kotlinx.coroutines.flow.Flow<List<WorkSummaryRow>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWork(work: WorkEntity)
 

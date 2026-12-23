@@ -48,6 +48,18 @@ internal object WorkRepository {
     fun observeWork(workId: String, context: Context? = null): Flow<WorkItem?> =
         dao(context).observeWork(workId).map { it?.let(::toItem) }
 
+    fun observeSummaries(context: Context? = null): Flow<List<WorkSummary>> =
+        dao(context).observeWorkSummaries().map { rows ->
+            rows.map { row ->
+                WorkSummary(
+                    id = row.id,
+                    title = row.title,
+                    currentVersion = row.currentVersion,
+                    updatedAt = row.updatedAt,
+                )
+            }
+        }
+
     fun observeVersions(workId: String, context: Context? = null): Flow<List<WorkVersion>> =
         dao(context).observeVersions(workId).map { list -> list.map(::toVersion) }
 
