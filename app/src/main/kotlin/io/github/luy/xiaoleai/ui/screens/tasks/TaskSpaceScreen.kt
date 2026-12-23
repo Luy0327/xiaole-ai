@@ -11,7 +11,9 @@ import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.approval.ApprovalCenter
 import io.github.luy.xiaoleai.agent.goal.AgentGoalStatus
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
+import io.github.luy.xiaoleai.data.model.RequestTaskStatus
 import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
+import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
@@ -32,6 +34,7 @@ private data class TaskRow(
     val completedSteps: Int,
     val totalSteps: Int,
     val updatedAtMs: Long,
+    val requestStatus: RequestTaskStatus? = null,
 )
 
 /**
@@ -55,10 +58,11 @@ internal fun TaskSpaceScreen(
         }
     }
     val taskStates by taskStatesFlow.collectAsState(initial = null)
+    val requests by RequestTaskRepository.state.collectAsStateWithLifecycle()
     val approvals by ApprovalCenter.state.collectAsStateWithLifecycle()
 
-    val tasks = remember(taskStates, conversations) {
-        taskStates?.mapIndexedNotNull { index, state ->
+    val tasks = remember(taskStates, conversations, requests) {
+        val fromTasks = taskStates?.mapIndexedNotNull { index, state ->
             val conversation = conversations.getOrNull(index) ?: return@mapIndexedNotNull null
             val goal = state.goal
             if (goal != null) {
@@ -90,7 +94,23 @@ internal fun TaskSpaceScreen(
                     updatedAtMs = plan.updatedAtMs,
                 )
             }
-        }?.sortedByDescending { it.updatedAtMs } ?: emptyList()
+        } ?: emptyList()
+        val conversationsById = conversations.associateBy { it.id }
+        val fromRequests = requests.mapNotNull { record ->
+            val conversation = conversationsById[record.conversationId] ?: return@mapNotNull null
+            TaskRow(
+                conversationId = conversation.id,
+                conversationTitle = conversation.title,
+                title = record.title,
+                group = if (record.status == RequestTaskStatus.RUNNING) TaskGroup.ACTIVE else TaskGroup.HISTORY,
+                statusNote = record.detail,
+                completedSteps = 0,
+                totalSteps = 0,
+                updatedAtMs = record.updatedAtMs,
+                requestStatus = record.status,
+            )
+        }
+        (fromTasks + fromRequests).sortedByDescending { it.updatedAtMs }
     }
 
     val waiting = approvals.approvals
@@ -170,7 +190,16 @@ private fun TaskRowPreference(
     }
     val device = stringResource(R.string.maple_task_device_local)
     val base = "$progress · $device"
-    val summary = if (task.statusNote.isNotBlank()) "$base · ${task.statusNote}" else base
+    val note = when (task.requestStatus) {
+        RequestTaskStatus.FAILED -> if (task.statusNote.isBlank()) {
+            stringResource(R.string.maple_task_request_failed_no_reason)
+        } else {
+            stringResource(R.string.maple_task_request_failed, task.statusNote)
+        }
+        RequestTaskStatus.STOPPED -> stringResource(R.string.maple_task_request_stopped)
+        else -> task.statusNote
+    }
+    val summary = if (note.isNotBlank()) "$base · $note" else base
     MapleArrowPreference(
         title = task.title.ifBlank { stringResource(R.string.conversation_unnamed) },
         summary = summary,

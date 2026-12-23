@@ -11,4 +11,7 @@
     <string name="maple_task_loading">Loading tasks…</string>
     <string name="maple_task_device_local">Runs on this phone</string>
     <string name="maple_task_section_planned">Planned</string>
+    <string name="maple_task_request_failed">Failed: %1$s</string>
+    <string name="maple_task_request_failed_no_reason">Failed</string>
+    <string name="maple_task_request_stopped">Stopped</string>
 </resources>

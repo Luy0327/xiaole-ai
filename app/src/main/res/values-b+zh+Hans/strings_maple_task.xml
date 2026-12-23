@@ -11,4 +11,7 @@
     <string name="maple_task_loading">正在读取任务…</string>
     <string name="maple_task_device_local">执行设备：本机</string>
     <string name="maple_task_section_planned">计划</string>
+    <string name="maple_task_request_failed">失败：%1$s</string>
+    <string name="maple_task_request_failed_no_reason">失败</string>
+    <string name="maple_task_request_stopped">已停止</string>
 </resources>

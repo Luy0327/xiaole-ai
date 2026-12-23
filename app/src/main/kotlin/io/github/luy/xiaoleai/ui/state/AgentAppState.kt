@@ -57,6 +57,7 @@ import io.github.luy.xiaoleai.data.model.enabledModel
 import io.github.luy.xiaoleai.data.repository.backup.EtaBackupRepository
 import io.github.luy.xiaoleai.data.repository.backup.EtaBackupSummary
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
+import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import io.github.luy.xiaoleai.data.sync.ConversationSyncAccess
 import io.github.luy.xiaoleai.ui.IncomingShareRequest
@@ -2524,6 +2525,12 @@ internal class AgentAppState(
         goalObjective: String? = null,
     ) {
         if (conversationId in pendingConversationDeletes || !runStore.register(runId, conversationId)) return
+        // 普通对话请求登记为任务；带持续目标的会话由目标本身承担任务身份。
+        if (operation == AgentRuntimeWire.OP_CHAT && goalObjective == null && state.roleplay == null &&
+            ConversationTaskRepository.get(appContext, conversationId).goal == null
+        ) {
+            RequestTaskRepository.start(runId, conversationId, prompt)
+        }
         // 发送即绑定：会话记住本轮实际使用的模型，回落到默认模型时也随之更新。
         val runModelId = state.effectiveModelId
         val runCapabilities = providers.enabledModel(runModelId)?.let { (provider, model) ->
@@ -2886,6 +2893,12 @@ internal class AgentAppState(
         val completedConversationId = conversationIdForRun(runId) ?: return
         if (!runStore.beginSettlement(runId)) return
         val explicitlyStoppedByUser = runStore.wasStoppedByUser(runId)
+        RequestTaskRepository.finish(
+            runId = runId,
+            ok = result.ok,
+            stopped = explicitlyStoppedByUser,
+            error = result.error,
+        )
         val rewriting = result.operation == AgentRuntimeWire.OP_REWRITE_REPLY || isReplyRewrite(runId)
         if (rewriting) {
             val conversationId = conversationIdForRun(runId)
