@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_task_route_title">任务</string>
+    <string name="maple_task_empty_title">还没有任务</string>
+    <string name="maple_task_empty_summary">在对话里让小乐完成一个目标后，任务会出现在这里。</string>
+    <string name="maple_task_section_active">进行中</string>
+    <string name="maple_task_section_attention">待决定</string>
+    <string name="maple_task_section_history">历史</string>
+    <string name="maple_task_progress_summary">步骤 %1$d/%2$d · 来自对话《%3$s》</string>
+    <string name="maple_task_conversation_summary">来自对话《%1$s》</string>
+    <string name="maple_task_loading">正在读取任务…</string>
+</resources>

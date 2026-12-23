@@ -1,0 +1,135 @@
+package io.github.luy.xiaoleai.ui.screens.tasks
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.goal.AgentGoalStatus
+import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
+import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
+import io.github.luy.xiaoleai.ui.components.ListEmptyState
+import io.github.luy.xiaoleai.ui.components.ScaffoldPage
+import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
+import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
+import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
+import io.github.luy.xiaoleai.ui.model.ConversationSummaryUi
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+
+private data class TaskRow(
+    val goalId: String,
+    val conversationId: String,
+    val conversationTitle: String,
+    val title: String,
+    val status: AgentGoalStatus,
+    val statusNote: String,
+    val completedSteps: Int,
+    val totalSteps: Int,
+    val updatedAtMs: Long,
+)
+
+/**
+ * 侧栏「任务」页：汇总各会话里的持续目标，按 进行中 / 待决定 / 历史 分组。
+ * 每一行来自 ConversationTaskRepository 的同一份状态，点入回到原对话继续处理。
+ */
+@Composable
+internal fun TaskSpaceScreen(
+    conversations: List<ConversationSummaryUi>,
+    onBack: () -> Unit,
+    onOpenConversation: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val ids = remember(conversations) { conversations.map { it.id } }
+    val taskStatesFlow = remember(ids) {
+        if (ids.isEmpty()) {
+            flowOf(emptyList<ConversationTaskState>())
+        } else {
+            combine(ids.map { id -> ConversationTaskRepository.observe(context, id) }) { states -> states.toList() }
+        }
+    }
+    val taskStates by taskStatesFlow.collectAsState(initial = null)
+
+    val tasks = remember(taskStates, conversations) {
+        taskStates?.mapIndexedNotNull { index, state ->
+            val goal = state.goal ?: return@mapIndexedNotNull null
+            val conversation = conversations.getOrNull(index) ?: return@mapIndexedNotNull null
+            val plan = state.plan
+            TaskRow(
+                goalId = goal.id,
+                conversationId = conversation.id,
+                conversationTitle = conversation.title,
+                title = goal.objective.trim().replace('\n', ' ').take(120),
+                status = goal.status,
+                statusNote = goal.statusNote,
+                completedSteps = plan?.completedCount ?: 0,
+                totalSteps = plan?.steps?.size ?: 0,
+                updatedAtMs = goal.updatedAtMs,
+            )
+        }?.sortedByDescending { it.updatedAtMs } ?: emptyList()
+    }
+
+    ScaffoldPage(
+        title = stringResource(R.string.maple_task_route_title),
+        onBack = onBack,
+    ) {
+        when {
+            taskStates == null -> item(key = "tasks_loading") {
+                MapleLoadingState(text = stringResource(R.string.maple_task_loading))
+            }
+            tasks.isEmpty() -> item(key = "tasks_empty") {
+                ListEmptyState(
+                    title = stringResource(R.string.maple_task_empty_title),
+                    summary = stringResource(R.string.maple_task_empty_summary),
+                )
+            }
+            else -> {
+                val active = tasks.filter { it.status == AgentGoalStatus.ACTIVE }
+                val attention = tasks.filter {
+                    it.status == AgentGoalStatus.PAUSED || it.status == AgentGoalStatus.BLOCKED
+                }
+                val history = tasks.filter { it.status == AgentGoalStatus.COMPLETE }
+                if (active.isNotEmpty()) {
+                    settingsGroup(key = "tasks_active", titleRes = R.string.maple_task_section_active) {
+                        active.forEach { task -> TaskRowPreference(task, onOpenConversation) }
+                    }
+                }
+                if (attention.isNotEmpty()) {
+                    settingsGroup(key = "tasks_attention", titleRes = R.string.maple_task_section_attention) {
+                        attention.forEach { task -> TaskRowPreference(task, onOpenConversation) }
+                    }
+                }
+                if (history.isNotEmpty()) {
+                    settingsGroup(key = "tasks_history", titleRes = R.string.maple_task_section_history) {
+                        history.forEach { task -> TaskRowPreference(task, onOpenConversation) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskRowPreference(
+    task: TaskRow,
+    onOpenConversation: (String) -> Unit,
+) {
+    val title = if (task.conversationTitle.isBlank()) {
+        stringResource(R.string.conversation_unnamed)
+    } else {
+        task.conversationTitle
+    }
+    val progress = if (task.totalSteps > 0) {
+        stringResource(R.string.maple_task_progress_summary, task.completedSteps, task.totalSteps, title)
+    } else {
+        stringResource(R.string.maple_task_conversation_summary, title)
+    }
+    val summary = if (task.statusNote.isNotBlank()) "$progress · ${task.statusNote}" else progress
+    MapleArrowPreference(
+        title = task.title,
+        summary = summary,
+        onClick = { onOpenConversation(task.conversationId) },
+    )
+}

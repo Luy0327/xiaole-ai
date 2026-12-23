@@ -41,6 +41,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class WorkDetail(val workId: String, val initialVersionId: String? = null) : AppRoute
 
+    /** 任务：各会话持续目标的集中入口。 */
+    @Serializable
+    data object Tasks : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 

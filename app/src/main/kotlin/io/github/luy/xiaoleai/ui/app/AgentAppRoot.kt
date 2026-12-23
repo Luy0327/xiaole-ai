@@ -49,6 +49,7 @@ import io.github.luy.xiaoleai.agent.device.RootAccess
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTasksScreen
+import io.github.luy.xiaoleai.ui.screens.tasks.TaskSpaceScreen
 import io.github.luy.xiaoleai.ui.screens.works.WorkDetailScreen
 import io.github.luy.xiaoleai.ui.screens.works.WorkLibraryScreen
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
@@ -550,6 +551,7 @@ fun AgentAppRoot(
             onOpenSkills = { pushRoute(AppRoute.Skills) },
             onOpenScheduledTasks = { pushRoute(AppRoute.ScheduledTasks) },
             onOpenWorks = { pushRoute(AppRoute.Works) },
+            onOpenTasks = { pushRoute(AppRoute.Tasks) },
             onOpenCharacters = { pushRoute(AppRoute.Characters) },
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
             onOpenSettings = { pushRoute(AppRoute.Settings) },
@@ -1202,6 +1204,13 @@ fun AgentAppRoot(
                         McpServerDetailScreen(
                             serverId = route.serverId,
                             onBack = ::popRoute,
+                        )
+                    }
+                    glassEntry<AppRoute.Tasks>(swipeDismiss = activeSwipeDismiss) {
+                        TaskSpaceScreen(
+                            conversations = agentState.conversationPaneState.conversations,
+                            onBack = ::popRoute,
+                            onOpenConversation = { conversationId -> selectConversation(conversationId) },
                         )
                     }
                     glassEntry<AppRoute.Works>(swipeDismiss = activeSwipeDismiss) {
