@@ -98,10 +98,13 @@ internal class WorkPlayerView(context: Context) : WebView(context) {
       return JSON.stringify(o);
     } catch (e) { return null; }
   }
+  var lastSent = null;
   function save() {
     try {
       var d = dump();
-      if (d && window.$STORAGE_BRIDGE) window.$STORAGE_BRIDGE.save(d);
+      if (!d || d === lastSent) return;
+      lastSent = d;
+      if (window.$STORAGE_BRIDGE) window.$STORAGE_BRIDGE.save(d);
     } catch (e) {}
   }
   setInterval(save, 1500);
