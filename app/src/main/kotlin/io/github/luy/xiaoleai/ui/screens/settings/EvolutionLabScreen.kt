@@ -1,22 +1,30 @@
 package io.github.luy.xiaoleai.ui.screens.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.evolution.MemoryRankingPolicy
 import io.github.luy.xiaoleai.data.repository.EvolutionLabRepository
+import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
+import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MaplePrimaryButton
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 进化实验室：运行记忆召回排序的隔离对照实验，确认后才替换线上排序并可恢复基线。 */
@@ -24,6 +32,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun EvolutionLabScreen(onBack: () -> Unit) {
     val state by EvolutionLabRepository.state.collectAsStateWithLifecycle()
     val report = state.report
+    val context = LocalContext.current
+    var showAdoptConfirm by remember { mutableStateOf(false) }
 
     ScaffoldPage(
         title = stringResource(R.string.maple_evolution_title),
@@ -137,7 +147,10 @@ internal fun EvolutionLabScreen(onBack: () -> Unit) {
                 item(key = "evolution_restore") {
                     MaplePrimaryButton(
                         text = stringResource(R.string.maple_evolution_restore),
-                        onClick = { EvolutionLabRepository.restoreBaseline() },
+                        onClick = {
+                            EvolutionLabRepository.restoreBaseline()
+                            Toast.makeText(context, R.string.maple_evolution_restored_toast, Toast.LENGTH_SHORT).show()
+                        },
                         modifier = Modifier.padding(
                             horizontal = MapleDimens.PageHorizontal,
                             vertical = MapleDimens.PageTopSpacing,
@@ -148,7 +161,7 @@ internal fun EvolutionLabScreen(onBack: () -> Unit) {
                 item(key = "evolution_adopt") {
                     MaplePrimaryButton(
                         text = stringResource(R.string.maple_evolution_adopt),
-                        onClick = { EvolutionLabRepository.adoptCandidate() },
+                        onClick = { showAdoptConfirm = true },
                         modifier = Modifier.padding(
                             horizontal = MapleDimens.PageHorizontal,
                             vertical = MapleDimens.PageTopSpacing,
@@ -156,6 +169,29 @@ internal fun EvolutionLabScreen(onBack: () -> Unit) {
                     )
                 }
             }
+        }
+    }
+
+    if (showAdoptConfirm) {
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = stringResource(R.string.maple_evolution_adopt_confirm_title),
+            summary = stringResource(R.string.maple_evolution_adopt_confirm_body),
+            onDismissRequest = { showAdoptConfirm = false },
+        ) {
+            DialogActions(
+                confirmText = stringResource(R.string.maple_evolution_adopt),
+                cancelText = stringResource(R.string.maple_evolution_cancel),
+                onConfirm = {
+                    val adopted = EvolutionLabRepository.adoptCandidate()
+                    showAdoptConfirm = false
+                    if (adopted) {
+                        Toast.makeText(context, R.string.maple_evolution_adopted_toast, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onCancel = { showAdoptConfirm = false },
+            )
         }
     }
 }

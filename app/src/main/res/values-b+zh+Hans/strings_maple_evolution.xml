@@ -23,4 +23,10 @@
 
     <string name="maple_evolution_sample_pick">基线选中：%1$s；候选选中：%2$s</string>
     <string name="maple_evolution_limitations">这是构造样例上的隔离对照，不代表真实对话的全面效果。实验不改写正在使用的记忆，随时可以恢复基线排序。</string>
+
+    <string name="maple_evolution_adopt_confirm_title">采用候选排序？</string>
+    <string name="maple_evolution_adopt_confirm_body">采用后，后续对话的结构化记忆召回改用候选排序；随时可以恢复基线排序。</string>
+    <string name="maple_evolution_adopted_toast">已采用候选排序</string>
+    <string name="maple_evolution_restored_toast">已恢复基线排序</string>
+    <string name="maple_evolution_cancel">取消</string>
 </resources>

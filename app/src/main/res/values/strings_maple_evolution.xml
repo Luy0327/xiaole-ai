@@ -23,4 +23,10 @@
 
     <string name="maple_evolution_sample_pick">Baseline picks: %1$s; candidate picks: %2$s</string>
     <string name="maple_evolution_limitations">This is an isolated comparison on constructed samples, not a full measure of real conversations. The baseline can be restored at any time, and the current memory data is never rewritten by the experiment.</string>
+
+    <string name="maple_evolution_adopt_confirm_title">Adopt the candidate ranking?</string>
+    <string name="maple_evolution_adopt_confirm_body">Later conversations will rank structured memories with the candidate. You can restore the baseline ranking at any time.</string>
+    <string name="maple_evolution_adopted_toast">Candidate ranking adopted</string>
+    <string name="maple_evolution_restored_toast">Baseline ranking restored</string>
+    <string name="maple_evolution_cancel">Cancel</string>
 </resources>
