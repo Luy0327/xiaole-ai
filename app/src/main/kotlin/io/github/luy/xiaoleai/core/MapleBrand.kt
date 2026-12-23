@@ -1,11 +1,11 @@
 package io.github.luy.xiaoleai.core
 
 /**
- * 小乐 AI 的品牌与 Maple_AI 服务入口。界面与数据层都从这里取名称和地址，
+ * xiaole-ai 的品牌与 Maple_AI 服务入口。界面与数据层都从这里取名称和地址，
  * 更换域名或入口时只改这一处。
  */
 object MapleBrand {
-    const val APP_NAME = "小乐 AI"
+    const val APP_NAME = "xiaole-ai"
     const val SERVICE_NAME = "Maple_AI"
     const val SOURCE_URL = "https://github.com/Luy0327/xiaole-ai"
     const val ETA_SOURCE_URL = "https://github.com/Mangi-11/Eta"

@@ -94,7 +94,7 @@ internal object McpHostTouchGuard {
     fun blocks(event: MotionEvent): Boolean = screens > 0 && event.flags and FLAG_IS_ACCESSIBILITY_EVENT != 0
 }
 
-/** 让外部 AI Agent 通过 MCP 调用 小乐 AI 能力的设置页。 */
+/** 让外部 AI Agent 通过 MCP 调用 xiaole-ai 能力的设置页。 */
 @Composable
 internal fun McpServerHostScreen(
     onNavigate: (AppRoute) -> Unit,
@@ -102,7 +102,7 @@ internal fun McpServerHostScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // 本页能放大外部 Agent 的权限：对非辅助工具类无障碍服务（含 小乐 AI 自己的 GUI 工具）隐藏节点，并丢弃无障碍注入的触摸；TalkBack 等辅助工具不受影响
+    // 本页能放大外部 Agent 的权限：对非辅助工具类无障碍服务（含 xiaole-ai 自己的 GUI 工具）隐藏节点，并丢弃无障碍注入的触摸；TalkBack 等辅助工具不受影响
     val view = LocalView.current
     DisposableEffect(view) {
         if (android.os.Build.VERSION.SDK_INT >= 34) {

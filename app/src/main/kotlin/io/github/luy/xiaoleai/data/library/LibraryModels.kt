@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * 小乐 AI 社区库：提示词库与 Skill 库各是一个公开 GitHub 仓库，目录结构、索引格式与审核规则相同，
+ * xiaole-ai 社区库：提示词库与 Skill 库各是一个公开 GitHub 仓库，目录结构、索引格式与审核规则相同，
  * 仓库里的 scripts/library.py 负责校验、生成 index.json 与自动审核。
  */
 internal enum class LibraryKind(val owner: String, val repo: String, val itemsDir: String) {

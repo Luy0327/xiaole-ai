@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * 小乐 AI MCP 服务的进程内宿主：按配置启停 HTTP 监听，持有前台执行租约，
+ * xiaole-ai MCP 服务的进程内宿主：按配置启停 HTTP 监听，持有前台执行租约，
  * 并维护外部调用共享的执行会话与调用日志。
  */
 internal object EtaMcpServerHost {

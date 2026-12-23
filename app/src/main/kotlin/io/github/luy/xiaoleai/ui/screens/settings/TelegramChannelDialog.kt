@@ -40,7 +40,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 官方 Telegram 频道：居中弹窗，小乐 AI 图标做头像，下面是频道名与 @用户名。
+ * 官方 Telegram 频道：居中弹窗，xiaole-ai 图标做头像，下面是频道名与 @用户名。
  * “加入频道”先在 Telegram 客户端里打开频道；没装客户端时改用浏览器打开 t.me 链接；
  * 两者都打不开时把系统给的原因写在弹窗里，弹窗不关。
  */
@@ -123,7 +123,7 @@ private fun openTelegramChannel(context: Context): Result<Unit> {
 }
 
 /**
- * 小乐 AI 当前的桌面图标画成圆形头像：用应用图标选择器的预览图（启动器露出的那 72dp），
+ * xiaole-ai 当前的桌面图标画成圆形头像：用应用图标选择器的预览图（启动器露出的那 72dp），
  * 用户换了图标，这里跟着换。
  */
 @Composable

@@ -72,7 +72,7 @@ class McpServerDispatcherTest {
         val result = McpHttpClient(setting, token).use { it.callTool(tool, JSONObject().put("detail", true)) }
         assertEquals("complete", result.getString("resultType"))
         assertEquals(false, result.getBoolean("isError"))
-        assertEquals("小乐 AI", calls.single().first)
+        assertEquals("xiaole-ai", calls.single().first)
         assertEquals(true, calls.single().second.getBoolean("detail"))
     }
 
@@ -152,7 +152,7 @@ class McpServerDispatcherTest {
         val discover = post(modern("server/discover"), headers = modernHeaders("server/discover"))
         val result = discover.json.getJSONObject("result")
         assertEquals("complete", result.getString("resultType"))
-        assertEquals("小乐 AI", result.getJSONObject("_meta").getJSONObject("io.modelcontextprotocol/serverInfo").getString("name"))
+        assertEquals("xiaole-ai", result.getJSONObject("_meta").getJSONObject("io.modelcontextprotocol/serverInfo").getString("name"))
     }
 
     @Test

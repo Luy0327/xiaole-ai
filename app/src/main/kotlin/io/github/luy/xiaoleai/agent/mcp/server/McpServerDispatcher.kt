@@ -9,7 +9,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
 
-/** 小乐 AI MCP 服务的工具来源；实现负责分级裁剪、执行与结果转换。 */
+/** xiaole-ai MCP 服务的工具来源；实现负责分级裁剪、执行与结果转换。 */
 internal interface McpServerBackend {
     val instructions: String
 

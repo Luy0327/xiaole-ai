@@ -5,7 +5,7 @@ import io.github.luy.xiaoleai.agent.model.catalog.AgentFileToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentTerminalToolCatalog
 
-/** 小乐 AI MCP 服务对外开放的能力分级；默认值即设置页首次展示的状态。 */
+/** xiaole-ai MCP 服务对外开放的能力分级；默认值即设置页首次展示的状态。 */
 internal enum class McpExposureTier(val wireValue: String, val defaultEnabled: Boolean, val requiresConfirmation: Boolean) {
     BASIC("basic", defaultEnabled = true, requiresConfirmation = false),
     DEVICE_CONTROL("device_control", defaultEnabled = true, requiresConfirmation = false),
@@ -25,7 +25,7 @@ internal enum class McpExposureTier(val wireValue: String, val defaultEnabled: B
 
 /**
  * 本地工具到对外分级的唯一映射。未登记的工具（记忆、Skills、Subagent、定时任务、生图、远程 MCP 等）
- * 一律不对外：新增工具必须在这里显式归类后才会出现在 小乐 AI MCP 服务中。
+ * 一律不对外：新增工具必须在这里显式归类后才会出现在 xiaole-ai MCP 服务中。
  */
 internal object McpServerToolPolicy {
     private val tiers: Map<String, McpExposureTier> = buildMap {

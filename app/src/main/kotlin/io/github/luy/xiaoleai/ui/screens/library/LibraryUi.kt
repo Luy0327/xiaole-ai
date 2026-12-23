@@ -722,7 +722,7 @@ internal fun openUrl(context: Context, url: String) {
 }
 
 internal fun copyText(context: Context, text: String) {
-    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("小乐 AI", text))
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("xiaole-ai", text))
 }
 
 /** 库的仓库主页一行，放在“我的”分段底部。 */

@@ -11,8 +11,8 @@ import org.junit.Test
 
 class T3UpdateTest {
     @Test fun displayVersionDoesNotOverrideComparisonVersion() {
-        val result = parseT3Update(reply("""{"code":200,"ver":"小乐 AI 新版","version":"3.0.0","upurl":"https://example.com/update","uplog":"修复"}"""), "2.9.6")!!
-        assertEquals("小乐 AI 新版", result.version)
+        val result = parseT3Update(reply("""{"code":200,"ver":"xiaole-ai 新版","version":"3.0.0","upurl":"https://example.com/update","uplog":"修复"}"""), "2.9.6")!!
+        assertEquals("xiaole-ai 新版", result.version)
         assertEquals("3.0.0", result.comparisonVersion)
         assertEquals(AppUpdateSource.T3, result.source)
     }

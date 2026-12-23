@@ -24,7 +24,7 @@ internal data class McpServerCallRecord(
 )
 
 /**
- * 把 小乐 AI 本地工具投影为 MCP 工具。可见范围 = 设备能力 ∧ 工具列表开关 ∧ 对外分级；
+ * 把 xiaole-ai 本地工具投影为 MCP 工具。可见范围 = 设备能力 ∧ 工具列表开关 ∧ 对外分级；
  * 记录调用日志时只保存工具名与结果码，不保存参数和结果原文。
  */
 internal class McpServerToolBridge(

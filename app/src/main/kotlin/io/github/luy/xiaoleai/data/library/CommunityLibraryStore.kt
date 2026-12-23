@@ -421,7 +421,7 @@ internal class CommunityLibraryStore internal constructor(
                 slug = item.slug,
                 files = emptyMap(),
                 title = title,
-                body = text(R.string.maple_library_pr_delete_body, "作者删除自己的条目，通过 小乐 AI 提交。"),
+                body = text(R.string.maple_library_pr_delete_body, "作者删除自己的条目，通过 xiaole-ai 提交。"),
             ),
             LibraryAction.Delete,
         )
@@ -645,7 +645,7 @@ internal class CommunityLibraryStore internal constructor(
         append("\n\n")
         append(text(R.string.maple_library_pr_body_scenario, "- 场景：%1\$s", AppStrings.get(scenario.labelRes, scenario.key)))
         append('\n')
-        append(text(R.string.maple_library_pr_body_footer, "- 通过 小乐 AI 提交，同意以 CC0 1.0 协议公开。"))
+        append(text(R.string.maple_library_pr_body_footer, "- 通过 xiaole-ai 提交，同意以 CC0 1.0 协议公开。"))
     }
 
     private fun readCachedIndex(kind: LibraryKind): LibraryIndex? = runCatching {
