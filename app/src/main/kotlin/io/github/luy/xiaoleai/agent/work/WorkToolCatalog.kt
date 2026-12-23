@@ -10,15 +10,45 @@ internal object WorkToolCatalog {
     const val TOOL_NAME = "show_work"
     const val LIST_TOOL_NAME = "works_list"
     const val READ_TOOL_NAME = "work_read"
+    const val CHECK_TOOL_NAME = "check_work"
     const val MAX_FILE_CHARS = 400_000
+    const val MAX_SCRIPT_CHARS = 4_000
+    const val MAX_WAIT_MS = 3_000
 
-    val names: Set<String> = setOf(TOOL_NAME, LIST_TOOL_NAME, READ_TOOL_NAME)
+    val names: Set<String> = setOf(TOOL_NAME, LIST_TOOL_NAME, READ_TOOL_NAME, CHECK_TOOL_NAME)
 
     fun appendSchemas(tools: JSONArray, enabled: (String) -> Boolean) {
         if (enabled(TOOL_NAME)) tools.put(schema())
         if (enabled(LIST_TOOL_NAME)) tools.put(listSchema())
         if (enabled(READ_TOOL_NAME)) tools.put(readSchema())
+        if (enabled(CHECK_TOOL_NAME)) tools.put(checkSchema())
     }
+
+    fun checkSchema(): JSONObject = AgentToolSchema.function(
+        name = CHECK_TOOL_NAME,
+        description = CHECK_DESCRIPTION,
+        parameters = JSONObject()
+            .put("type", "object")
+            .put(
+                "properties",
+                JSONObject()
+                    .put("work_id", JSONObject().put("type", "string").put("minLength", 1)
+                        .put("description", "The work_id returned by show_work or works_list."))
+                    .put("version", JSONObject().put("type", "integer").put("minimum", 1)
+                        .put("description", "Version number to check. Omit for the current version."))
+                    .put(
+                        "script",
+                        JSONObject().put("type", "string").put("maxLength", MAX_SCRIPT_CHARS)
+                            .put("description", "Optional JavaScript function body run after the page loads. Return a JSON-serializable value, e.g. click a button and read the resulting state."),
+                    )
+                    .put(
+                        "wait_ms",
+                        JSONObject().put("type", "integer").put("minimum", 0).put("maximum", MAX_WAIT_MS)
+                            .put("description", "Extra milliseconds to wait after load before reading state and taking the screenshot. Default 500."),
+                    ),
+            )
+            .put("required", JSONArray().put("work_id")),
+    )
 
     fun listSchema(): JSONObject = AgentToolSchema.function(
         name = LIST_TOOL_NAME,
@@ -110,6 +140,10 @@ internal object WorkToolCatalog {
             )
             .put("required", JSONArray().put("title").put("files")),
     )
+
+    private val CHECK_DESCRIPTION = """
+Run a work version in an isolated off-screen WebView and report what happened. Returns page size and load/console errors, an optional script result, and a screenshot you can inspect. Use after show_work to verify the page loads, renders and behaves before telling the user it is ready. Pass script (a JavaScript function body) to click controls, run game steps or read state after the page loads; return a JSON-serializable value. The script runs in the work's own origin with its saved data but does not touch the work the user has open. A device that cannot run the check reports ok=false with WORK_CHECK_UNAVAILABLE; that is not evidence of a page bug.
+    """.trimIndent()
 
     private val DESCRIPTION = """
 Create or update a work: a persistent HTML/CSS/JavaScript app saved in the user's work library (作品) that they can open, play and come back to later.

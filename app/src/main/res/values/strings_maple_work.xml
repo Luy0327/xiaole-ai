@@ -35,4 +35,11 @@
     <string name="maple_work_read_tool_name">Read work</string>
     <string name="maple_work_read_tool_description">Read the files of a work version from the work library.</string>
     <string name="maple_work_read_result">Read work “%1$s” version %2$d</string>
+
+    <string name="maple_work_check_tool_name">Check work</string>
+    <string name="maple_work_check_tool_description">Run a work in an isolated page and report errors, layout size, script results and a screenshot.</string>
+    <string name="maple_work_check_result">Checked work “%1$s” version %2$d</string>
+    <string name="maple_work_check_failed_result">Work check found problems in “%1$s” version %2$d</string>
+    <string name="maple_work_check_unavailable">This device could not run the work check</string>
+    <string name="maple_work_result_missing">That work or version does not exist</string>
 </resources>

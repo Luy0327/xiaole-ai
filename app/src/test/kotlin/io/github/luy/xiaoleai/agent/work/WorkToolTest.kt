@@ -21,7 +21,7 @@ class WorkToolTest {
         assertEquals(0, catalog(true, enabled = false).length())
         val tools = catalog(true)
         assertEquals(
-            "show_work,works_list,work_read",
+            "show_work,works_list,work_read,check_work",
             (0 until tools.length()).joinToString(",") { tools.getJSONObject(it).getJSONObject("function").getString("name") },
         )
         val show = tools.getJSONObject(0).getJSONObject("function")

@@ -1,10 +1,13 @@
 package io.github.luy.xiaoleai.agent.work
 
+import android.content.Context
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
 import io.github.luy.xiaoleai.core.AppStrings
 import io.github.luy.xiaoleai.data.model.WorkFile
 import io.github.luy.xiaoleai.data.model.WorkFiles
+import io.github.luy.xiaoleai.data.model.WorkItem
+import io.github.luy.xiaoleai.data.model.WorkVersion
 import io.github.luy.xiaoleai.data.repository.WorkRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -18,12 +21,15 @@ import org.json.JSONObject
  */
 internal class WorkToolExecutor(
     private val conversationId: String?,
+    private val context: Context? = null,
+    private val cancelled: () -> Boolean = { false },
 ) {
     fun handles(name: String): Boolean = name in WorkToolCatalog.names
 
     fun execute(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult = when (call.name) {
         WorkToolCatalog.LIST_TOOL_NAME -> list(call)
         WorkToolCatalog.READ_TOOL_NAME -> read(call)
+        WorkToolCatalog.CHECK_TOOL_NAME -> check(call)
         else -> show(call)
     }
 
@@ -60,18 +66,8 @@ internal class WorkToolExecutor(
         val workId = args.optString("work_id").trim()
         if (workId.isEmpty()) return invalid("work_id is required")
         val versionNumber = args.optInt("version", 0).takeIf { it > 0 }
-        val loaded = runCatching {
-            runBlocking(Dispatchers.IO) {
-                val work = WorkRepository.work(workId) ?: return@runBlocking null
-                val version = if (versionNumber != null) {
-                    WorkRepository.versionByNumber(workId, versionNumber)
-                } else {
-                    work.currentVersionId?.let { WorkRepository.version(it) }
-                        ?: WorkRepository.versions(workId).firstOrNull()
-                }
-                if (version == null) null else work to version
-            }
-        }.getOrElse { error -> return failed(error) } ?: return notFound()
+        val loaded = runCatching { loadWorkVersion(workId, versionNumber) }
+            .getOrElse { error -> return failed(error) } ?: return missing()
         val (work, version) = loaded
         val files = JSONArray()
         version.files.forEach { file ->
@@ -99,6 +95,95 @@ internal class WorkToolExecutor(
                 "To change the work, call show_work with this work_id and the complete new file list. " +
                     "Keep the files that should stay as they are.",
             )
+        return AgentModelClient.ToolResult(json.toString())
+    }
+
+    private fun check(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
+        val args = runCatching { JSONObject(call.argumentsJson) }.getOrNull()
+            ?: return invalid("arguments must be a JSON object with work_id")
+        val workId = args.optString("work_id").trim()
+        if (workId.isEmpty()) return invalid("work_id is required")
+        val versionNumber = args.optInt("version", 0).takeIf { it > 0 }
+        val script = args.optString("script").takeIf { it.isNotBlank() }
+        if (script != null && script.length > WorkToolCatalog.MAX_SCRIPT_CHARS) {
+            return invalid("script must be at most ${WorkToolCatalog.MAX_SCRIPT_CHARS} characters")
+        }
+        val waitMs = args.optInt("wait_ms", 500).coerceIn(0, WorkToolCatalog.MAX_WAIT_MS)
+        val loaded = runCatching { loadWorkVersion(workId, versionNumber) }
+            .getOrElse { error -> return failed(error) } ?: return missing()
+        val (work, version) = loaded
+        val ctx = context ?: return checkUnavailable("no application context")
+        val outcome = runCatching {
+            WorkChecker(ctx, cancelled).check(work.id, version, waitMs, script)
+        }.getOrElse { error -> return checkUnavailable(error.message ?: error.javaClass.simpleName) }
+        return when (outcome) {
+            is WorkCheckOutcome.Unavailable -> checkUnavailable(outcome.reason)
+            is WorkCheckOutcome.Loaded -> {
+                val scriptResult = outcome.script
+                val scriptOk = scriptResult == null || scriptResult.optBoolean("ok", true)
+                val ok = outcome.errors.isEmpty() && scriptOk
+                val report = JSONObject()
+                    .put("ok", ok)
+                    .put("code", if (ok) "WORK_CHECKED" else "WORK_CHECK_FAILED")
+                    .put("work_id", work.id)
+                    .put("title", version.title)
+                    .put("version", version.version)
+                    .put("page", outcome.report.optJSONObject("page") ?: JSONObject())
+                    .put("errors", JSONArray(outcome.errors))
+                if (scriptResult != null) report.put("script", scriptResult)
+                report.put(
+                    "message",
+                    AppStrings.get(
+                        if (ok) R.string.maple_work_check_result else R.string.maple_work_check_failed_result,
+                        "已检查作品《%1\$s》第 %2\$d 版",
+                        version.title,
+                        version.version,
+                    ),
+                )
+                report.put(
+                    "next",
+                    if (ok) {
+                        "The work loaded and the check found no errors. Inspect the attached screenshot and page report before telling the user it is ready. " +
+                            "The check does not prove every interaction; tricky controls can be exercised with script in another check_work call."
+                    } else {
+                        "The check found problems. Fix them in show_work with the complete new file list, then check again. " +
+                            "The screenshot shows what the user would have seen."
+                    },
+                )
+                AgentModelClient.ToolResult(report.toString(), images = listOfNotNull(outcome.screenshot))
+            }
+        }
+    }
+
+    private fun loadWorkVersion(workId: String, versionNumber: Int?): Pair<WorkItem, WorkVersion>? =
+        runBlocking(Dispatchers.IO) {
+            val work = WorkRepository.work(workId) ?: return@runBlocking null
+            val version = if (versionNumber != null) {
+                WorkRepository.versionByNumber(workId, versionNumber)
+            } else {
+                work.currentVersionId?.let { WorkRepository.version(it) }
+                    ?: WorkRepository.versions(workId).firstOrNull()
+            }
+            if (version == null) null else work to version
+        }
+
+    private fun missing(): AgentModelClient.ToolResult = failedResult(
+        code = "WORK_NOT_FOUND",
+        message = AppStrings.get(R.string.maple_work_result_missing, "作品或版本不存在。"),
+        next = "Call works_list to see available works and their current versions.",
+    )
+
+    private fun checkUnavailable(reason: String): AgentModelClient.ToolResult {
+        val json = JSONObject()
+            .put("ok", false)
+            .put("code", "WORK_CHECK_UNAVAILABLE")
+            .put("message", AppStrings.get(R.string.maple_work_check_unavailable, "本机未完成作品运行检查"))
+            .put(
+                "next",
+                "No screenshot or runtime result was produced; this is not evidence of a bug in the work. " +
+                    "Do not change code because of this; continue in text or try again later.",
+            )
+        if (reason.isNotBlank()) json.put("detail", reason.take(300))
         return AgentModelClient.ToolResult(json.toString())
     }
 

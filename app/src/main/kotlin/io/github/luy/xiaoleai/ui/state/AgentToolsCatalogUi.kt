@@ -129,6 +129,7 @@ internal fun buildToolsState(context: Context): AgentToolsUiState =
                     ToolItemUi("show_work", context.getString(R.string.maple_work_tool_name), context.getString(R.string.maple_work_tool_description)),
                     ToolItemUi("works_list", context.getString(R.string.maple_work_list_tool_name), context.getString(R.string.maple_work_list_tool_description)),
                     ToolItemUi("work_read", context.getString(R.string.maple_work_read_tool_name), context.getString(R.string.maple_work_read_tool_description)),
+                    ToolItemUi("check_work", context.getString(R.string.maple_work_check_tool_name), context.getString(R.string.maple_work_check_tool_description)),
                 ),
             ),
             ToolGroupUi(

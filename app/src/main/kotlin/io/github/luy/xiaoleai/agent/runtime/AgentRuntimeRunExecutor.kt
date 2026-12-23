@@ -513,7 +513,11 @@ internal class AgentRuntimeRunExecutor(
             // 作品卡片与交互图示同样依赖聊天时间线；写作品库需要会话标识把作品连回原对话。
             val workToolInCatalog = widgetToolInCatalog
             val workToolEnabled = workToolInCatalog && request.operation == AgentRuntimeWire.OP_CHAT
-            val workToolExecutor = WorkToolExecutor(conversationId = conversationId)
+            val workToolExecutor = WorkToolExecutor(
+                conversationId = conversationId,
+                context = appContext,
+                cancelled = { runController.isCancelled },
+            )
             val runTools = buildRunTools(
                 mcpTools = mcpTools,
                 subagentAllowed = subagentAllowed(),

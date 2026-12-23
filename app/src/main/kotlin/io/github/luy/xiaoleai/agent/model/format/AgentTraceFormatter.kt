@@ -33,6 +33,7 @@ internal class AgentTraceFormatter {
             WorkToolCatalog.TOOL_NAME -> summarizeWorkArguments(toolCall.argumentsJson)
             WorkToolCatalog.LIST_TOOL_NAME -> AppStrings.get(R.string.maple_work_list_tool_name, "作品列表")
             WorkToolCatalog.READ_TOOL_NAME -> AppStrings.get(R.string.maple_work_read_tool_name, "读取作品")
+            WorkToolCatalog.CHECK_TOOL_NAME -> AppStrings.get(R.string.maple_work_check_tool_name, "检查作品")
             "tool_search" -> AppStrings.get(R.string.maple_tool_search, "查找工具")
             "tool_invoke" -> AppStrings.get(R.string.maple_tool_invoke, "调用工具")
             BROWSER_TOOL_NAME -> summarizeBrowserArguments(toolCall.argumentsJson)
@@ -456,7 +457,7 @@ internal class AgentTraceFormatter {
                 ?: AppStrings.get(R.string.trace_res_browser_done, "浏览器操作完成")
             InlineWidget.TOOL_NAME -> json?.optString("message")?.takeIf { it.isNotBlank() }
                 ?: AppStrings.get(R.string.maple_widget_result_shown, "已显示交互图示")
-            WorkToolCatalog.TOOL_NAME, WorkToolCatalog.LIST_TOOL_NAME, WorkToolCatalog.READ_TOOL_NAME ->
+            WorkToolCatalog.TOOL_NAME, WorkToolCatalog.LIST_TOOL_NAME, WorkToolCatalog.READ_TOOL_NAME, WorkToolCatalog.CHECK_TOOL_NAME ->
                 json?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: AppStrings.get(R.string.maple_work_tool_name, "作品")
             ImageGenToolCatalog.TOOL_NAME -> {
