@@ -17,4 +17,22 @@
     <string name="maple_memory_kind_procedure">procedure</string>
     <string name="maple_memory_kind_reflection">reflection</string>
     <string name="maple_memory_kind_self">self</string>
+
+    <string name="maple_memory_records_route_title">Memory records</string>
+    <string name="maple_memory_records_summary">%1$d active</string>
+    <string name="maple_memory_records_empty_title">No structured memories yet</string>
+    <string name="maple_memory_records_empty_summary">Facts, procedures, reflections and other entries recorded in a conversation appear here.</string>
+    <string name="maple_memory_records_section_forgotten">Forgotten</string>
+    <string name="maple_memory_records_detail_title">Memory details</string>
+    <string name="maple_memory_records_origin">Source: %1$s</string>
+    <string name="maple_memory_records_conditions">Conditions: %1$s</string>
+    <string name="maple_memory_records_revision">Version %1$d</string>
+    <string name="maple_memory_records_forget">Forget this memory</string>
+    <string name="maple_memory_records_restore">Restore</string>
+    <string name="maple_memory_records_close">Close</string>
+    <string name="maple_memory_records_forget_confirm_title">Forget this memory?</string>
+    <string name="maple_memory_records_forget_confirm_body">Later tasks stop taking it into context; the record stays under Forgotten.</string>
+    <string name="maple_memory_origin_user">From the user</string>
+    <string name="maple_memory_origin_tool">Observed by a tool</string>
+    <string name="maple_memory_origin_model">Inferred by the model</string>
 </resources>

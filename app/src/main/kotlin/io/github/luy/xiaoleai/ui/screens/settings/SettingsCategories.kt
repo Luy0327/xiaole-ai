@@ -54,7 +54,7 @@ private val ConversationGroups = listOf(
     SettingsRowGroup(
         key = "context",
         titleRes = R.string.maple_settings_sub_context,
-        rows = listOf("system_prompt", "identity", "memory", "conversation_groups", "auto_compaction", "conversation_title", "quick_messages"),
+        rows = listOf("system_prompt", "identity", "memory", "memory_records", "conversation_groups", "auto_compaction", "conversation_title", "quick_messages"),
     ),
     SettingsRowGroup(
         key = "behavior",

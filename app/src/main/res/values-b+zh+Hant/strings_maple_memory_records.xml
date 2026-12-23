@@ -17,4 +17,22 @@
     <string name="maple_memory_kind_procedure">程序</string>
     <string name="maple_memory_kind_reflection">反思</string>
     <string name="maple_memory_kind_self">自我</string>
+
+    <string name="maple_memory_records_route_title">記憶條目</string>
+    <string name="maple_memory_records_summary">%1$d 條活躍</string>
+    <string name="maple_memory_records_empty_title">還沒有結構化記憶</string>
+    <string name="maple_memory_records_empty_summary">對話中記錄的事實、程序、反思等條目會出現在這裡。</string>
+    <string name="maple_memory_records_section_forgotten">已遺忘</string>
+    <string name="maple_memory_records_detail_title">記憶詳情</string>
+    <string name="maple_memory_records_origin">來源：%1$s</string>
+    <string name="maple_memory_records_conditions">適用條件：%1$s</string>
+    <string name="maple_memory_records_revision">第 %1$d 版</string>
+    <string name="maple_memory_records_forget">遺忘這條記憶</string>
+    <string name="maple_memory_records_restore">恢復使用</string>
+    <string name="maple_memory_records_close">關閉</string>
+    <string name="maple_memory_records_forget_confirm_title">遺忘這條記憶？</string>
+    <string name="maple_memory_records_forget_confirm_body">後續任務不再把它放進上下文，記錄仍保留在「已遺忘」裡。</string>
+    <string name="maple_memory_origin_user">使用者陳述</string>
+    <string name="maple_memory_origin_tool">工具觀測</string>
+    <string name="maple_memory_origin_model">模型推斷</string>
 </resources>

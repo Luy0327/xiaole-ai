@@ -61,6 +61,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object PrivacyModels : AppRoute
 
+    /** 结构化记忆条目（七类、来源、纠错与遗忘）。 */
+    @Serializable
+    data object MemoryRecords : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 

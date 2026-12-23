@@ -114,6 +114,19 @@ internal object MemoryRecordRepository {
         updated
     }
 
+    /** 恢复一条已遗忘的记忆：回到 active 状态并增加 revision。 */
+    fun restore(id: String, now: Long = System.currentTimeMillis()): MemoryRecord? = synchronized(lock) {
+        val record = records.firstOrNull { it.id == id } ?: return null
+        if (record.status == MemoryRecordStatus.ACTIVE) return record
+        val updated = record.copy(
+            status = MemoryRecordStatus.ACTIVE,
+            revision = record.revision + 1,
+            updatedAtMs = now,
+        )
+        replaceLocked(updated)
+        updated
+    }
+
     fun replaceAll(records: List<MemoryRecord>) = synchronized(lock) {
         this.records = records.take(MAX_RECORDS)
         persistLocked()

@@ -53,6 +53,7 @@ import io.github.luy.xiaoleai.ui.screens.tasks.TaskSpaceScreen
 import io.github.luy.xiaoleai.ui.screens.growth.GrowthScreen
 import io.github.luy.xiaoleai.ui.screens.settings.BehaviorModesScreen
 import io.github.luy.xiaoleai.ui.screens.settings.IdentityScreen
+import io.github.luy.xiaoleai.ui.screens.memory.MemoryRecordsScreen
 import io.github.luy.xiaoleai.ui.screens.settings.PrivacyModelsScreen
 import io.github.luy.xiaoleai.ui.screens.works.WorkDetailScreen
 import io.github.luy.xiaoleai.ui.screens.works.WorkLibraryScreen
@@ -1211,6 +1212,9 @@ fun AgentAppRoot(
                             serverId = route.serverId,
                             onBack = ::popRoute,
                         )
+                    }
+                    glassEntry<AppRoute.MemoryRecords>(swipeDismiss = activeSwipeDismiss) {
+                        MemoryRecordsScreen(onBack = ::popRoute)
                     }
                     glassEntry<AppRoute.PrivacyModels>(swipeDismiss = activeSwipeDismiss) {
                         PrivacyModelsScreen(onBack = ::popRoute)

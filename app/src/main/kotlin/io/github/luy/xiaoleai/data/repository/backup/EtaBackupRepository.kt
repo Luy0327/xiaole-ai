@@ -15,6 +15,7 @@ import io.github.luy.xiaoleai.data.lore.ContextExtensionsData
 import io.github.luy.xiaoleai.data.lore.ContextExtensionsRepository
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.data.model.ExperienceRecord
+import io.github.luy.xiaoleai.data.model.MemoryRecord
 import io.github.luy.xiaoleai.data.model.ProviderAuthModes
 import io.github.luy.xiaoleai.data.model.RequestTaskRecord
 import io.github.luy.xiaoleai.R
@@ -41,6 +42,7 @@ import io.github.luy.xiaoleai.data.repository.CharacterRepository
 import io.github.luy.xiaoleai.data.repository.ProviderCredentialRepository
 import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
 import io.github.luy.xiaoleai.data.repository.ExperienceRepository
+import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
 
@@ -72,6 +74,8 @@ internal data class EtaBackupDocument(
     val requestTasks: List<RequestTaskRecord>? = null,
     /** 各会话的目标与任务列表；旧备份没有此字段，恢复时保留本机现有任务状态。 */
     val conversationTasks: Map<String, ConversationTaskState>? = null,
+    /** 结构化记忆条目；旧备份没有此字段，恢复时保留本机现有记忆条目。 */
+    val memoryRecords: List<MemoryRecord>? = null,
 ) {
     companion object {
         const val FORMAT = "eta-backup"
@@ -185,6 +189,12 @@ internal object EtaBackupRepository {
                         "experiences",
                         ListSerializer(ExperienceRecord.serializer()),
                         ExperienceRepository.all(),
+                    )
+                    phase = "export_memory_records"
+                    writer.value(
+                        "memoryRecords",
+                        ListSerializer(MemoryRecord.serializer()),
+                        MemoryRecordRepository.all(),
                     )
                     phase = "export_request_tasks"
                     writer.value(
@@ -301,6 +311,8 @@ internal object EtaBackupRepository {
                             }
                             phase = "restore_experiences"
                             document.experiences?.let { ExperienceRepository.replaceAll(it) }
+                            phase = "restore_memory_records"
+                            document.memoryRecords?.let { MemoryRecordRepository.replaceAll(it) }
                             phase = "restore_request_tasks"
                             document.requestTasks?.let { RequestTaskRepository.replaceAll(it) }
                             phase = "restore_conversation_tasks"

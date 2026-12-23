@@ -1,5 +1,7 @@
 package io.github.luy.xiaoleai.data.model
 
+import kotlinx.serialization.Serializable
+
 /** 统一记忆的七类。所有类别共用同一套来源、版本与纠错规则。 */
 internal enum class MemoryKind(val wire: String) {
     /** 当前任务的临时工作记忆。 */
@@ -46,6 +48,7 @@ internal enum class MemoryRecordStatus(val wire: String) {
  * 一条结构化记忆。纠错会改写内容并把 revision 加一；遗忘把状态置为 forgotten，
  * 记录仍保留在库中，供用户查看被遗忘的内容与时间。
  */
+@Serializable
 internal data class MemoryRecord(
     val id: String,
     val kind: MemoryKind,

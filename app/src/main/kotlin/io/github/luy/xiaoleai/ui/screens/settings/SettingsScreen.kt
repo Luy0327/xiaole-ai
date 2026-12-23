@@ -89,6 +89,7 @@ import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
 import io.github.luy.xiaoleai.data.model.AgentResourceMode
 import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
 import io.github.luy.xiaoleai.data.repository.AgentPrivacySettingsRepository
+import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 import io.github.luy.xiaoleai.ui.navigation.SettingsCategory
 import io.github.luy.xiaoleai.ui.screens.account.mapleAccountSummary
 import io.github.luy.xiaoleai.ui.screens.permissions.attentionCountOrNull
@@ -529,6 +530,18 @@ private fun SettingsCategoryRow(
 ) {
     val snapshot = host.snapshot
     when (rowKey) {
+        // 结构化记忆的活跃条数摘要；详细管理在独立页面。
+        "memory_records" -> {
+            val records by MemoryRecordRepository.state.collectAsStateWithLifecycle()
+            MapleArrowPreference(
+                title = stringResource(R.string.maple_memory_records_route_title),
+                summary = stringResource(
+                    R.string.maple_memory_records_summary,
+                    records.count { it.status == io.github.luy.xiaoleai.data.model.MemoryRecordStatus.ACTIVE },
+                ),
+                onClick = { onNavigate(AppRoute.MemoryRecords) },
+            )
+        }
         // 身份与人格：小乐的自我认识，独立页面编辑。
         "identity" -> {
             MapleArrowPreference(
