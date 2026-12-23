@@ -8,6 +8,7 @@ import io.github.luy.xiaoleai.data.model.WorkFiles
 import io.github.luy.xiaoleai.data.repository.WorkRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -18,7 +19,90 @@ import org.json.JSONObject
 internal class WorkToolExecutor(
     private val conversationId: String?,
 ) {
-    fun execute(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
+    fun handles(name: String): Boolean = name in WorkToolCatalog.names
+
+    fun execute(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult = when (call.name) {
+        WorkToolCatalog.LIST_TOOL_NAME -> list(call)
+        WorkToolCatalog.READ_TOOL_NAME -> read(call)
+        else -> show(call)
+    }
+
+    private fun list(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
+        val args = runCatching { JSONObject(call.argumentsJson) }.getOrDefault(JSONObject())
+        val limit = args.optInt("limit", 50).coerceIn(1, 100)
+        val works = runCatching {
+            runBlocking(Dispatchers.IO) { WorkRepository.summaries(limit) }
+        }.getOrElse { error -> return failed(error) }
+        val array = JSONArray()
+        works.forEach { work ->
+            array.put(
+                JSONObject()
+                    .put("work_id", work.id)
+                    .put("title", work.title)
+                    .put("current_version", work.currentVersion ?: 0),
+            )
+        }
+        val json = JSONObject()
+            .put("ok", true)
+            .put("code", "WORK_LIST")
+            .put("works", array)
+            .put(
+                "message",
+                AppStrings.get(R.string.maple_work_list_result, "共 %1\$d 个作品", works.size),
+            )
+            .put("next", "Call work_read with a work_id to read the current files before revising it.")
+        return AgentModelClient.ToolResult(json.toString())
+    }
+
+    private fun read(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
+        val args = runCatching { JSONObject(call.argumentsJson) }.getOrNull()
+            ?: return invalid("arguments must be a JSON object with work_id")
+        val workId = args.optString("work_id").trim()
+        if (workId.isEmpty()) return invalid("work_id is required")
+        val versionNumber = args.optInt("version", 0).takeIf { it > 0 }
+        val loaded = runCatching {
+            runBlocking(Dispatchers.IO) {
+                val work = WorkRepository.work(workId) ?: return@runBlocking null
+                val version = if (versionNumber != null) {
+                    WorkRepository.versionByNumber(workId, versionNumber)
+                } else {
+                    work.currentVersionId?.let { WorkRepository.version(it) }
+                        ?: WorkRepository.versions(workId).firstOrNull()
+                }
+                if (version == null) null else work to version
+            }
+        }.getOrElse { error -> return failed(error) } ?: return notFound()
+        val (work, version) = loaded
+        val files = JSONArray()
+        version.files.forEach { file ->
+            files.put(JSONObject().put("path", file.path).put("content", file.content))
+        }
+        val json = JSONObject()
+            .put("ok", true)
+            .put("code", "WORK_READ")
+            .put("work_id", work.id)
+            .put("title", version.title)
+            .put("version", version.version)
+            .put("version_id", version.id)
+            .put("files", files)
+            .put(
+                "message",
+                AppStrings.get(
+                    R.string.maple_work_read_result,
+                    "已读取作品《%1\$s》第 %2\$d 版",
+                    version.title,
+                    version.version,
+                ),
+            )
+            .put(
+                "next",
+                "To change the work, call show_work with this work_id and the complete new file list. " +
+                    "Keep the files that should stay as they are.",
+            )
+        return AgentModelClient.ToolResult(json.toString())
+    }
+
+    private fun show(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
         val args = runCatching { JSONObject(call.argumentsJson) }.getOrNull()
             ?: return invalid("arguments must be a JSON object with title and files")
         val rawFiles = args.optJSONArray("files") ?: return invalid("files is required")

@@ -8,7 +8,51 @@ import org.json.JSONObject
 /** 模型可见的 `show_work` 定义：创建或更新作品库里的 HTML、CSS、JavaScript 应用。 */
 internal object WorkToolCatalog {
     const val TOOL_NAME = "show_work"
+    const val LIST_TOOL_NAME = "works_list"
+    const val READ_TOOL_NAME = "work_read"
     const val MAX_FILE_CHARS = 400_000
+
+    val names: Set<String> = setOf(TOOL_NAME, LIST_TOOL_NAME, READ_TOOL_NAME)
+
+    fun appendSchemas(tools: JSONArray, enabled: (String) -> Boolean) {
+        if (enabled(TOOL_NAME)) tools.put(schema())
+        if (enabled(LIST_TOOL_NAME)) tools.put(listSchema())
+        if (enabled(READ_TOOL_NAME)) tools.put(readSchema())
+    }
+
+    fun listSchema(): JSONObject = AgentToolSchema.function(
+        name = LIST_TOOL_NAME,
+        description = "List the works saved in the user's work library with their work_id, title and current version. " +
+            "Use it when the user refers to a work from an earlier conversation or asks what works exist.",
+        parameters = JSONObject()
+            .put("type", "object")
+            .put(
+                "properties",
+                JSONObject().put(
+                    "limit",
+                    JSONObject().put("type", "integer").put("minimum", 1).put("maximum", 100)
+                        .put("description", "Maximum number of works to return, newest first. Defaults to 50."),
+                ),
+            )
+            .put("required", JSONArray()),
+    )
+
+    fun readSchema(): JSONObject = AgentToolSchema.function(
+        name = READ_TOOL_NAME,
+        description = "Read the files of one work version from the work library. " +
+            "The current version is returned unless version is given. Call it before revising an existing work, especially in a new conversation, so the new version starts from the latest files.",
+        parameters = JSONObject()
+            .put("type", "object")
+            .put(
+                "properties",
+                JSONObject()
+                    .put("work_id", JSONObject().put("type", "string").put("minLength", 1)
+                        .put("description", "The work_id returned by works_list or show_work."))
+                    .put("version", JSONObject().put("type", "integer").put("minimum", 1)
+                        .put("description", "Version number to read. Omit for the current version.")),
+            )
+            .put("required", JSONArray().put("work_id")),
+    )
 
     fun schema(): JSONObject = AgentToolSchema.function(
         name = TOOL_NAME,

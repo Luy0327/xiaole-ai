@@ -28,4 +28,11 @@
     <string name="maple_work_restore_failed">Restore failed: %1$s</string>
     <string name="maple_work_open_conversation">Open original conversation</string>
     <string name="maple_work_open">Open</string>
+
+    <string name="maple_work_list_tool_name">Work list</string>
+    <string name="maple_work_list_tool_description">List the works saved in the work library with their ids, titles and current versions.</string>
+    <string name="maple_work_list_result">%1$d works</string>
+    <string name="maple_work_read_tool_name">Read work</string>
+    <string name="maple_work_read_tool_description">Read the files of a work version from the work library.</string>
+    <string name="maple_work_read_result">Read work “%1$s” version %2$d</string>
 </resources>

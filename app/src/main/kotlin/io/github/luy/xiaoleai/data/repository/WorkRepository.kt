@@ -9,6 +9,7 @@ import io.github.luy.xiaoleai.data.db.WorkVersionEntity
 import io.github.luy.xiaoleai.data.model.WorkFile
 import io.github.luy.xiaoleai.data.model.WorkFiles
 import io.github.luy.xiaoleai.data.model.WorkItem
+import io.github.luy.xiaoleai.data.model.WorkSummary
 import io.github.luy.xiaoleai.data.model.WorkVersion
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +56,19 @@ internal object WorkRepository {
 
     suspend fun version(versionId: String, context: Context? = null): WorkVersion? =
         dao(context).version(versionId)?.let(::toVersion)
+
+    suspend fun versionByNumber(workId: String, version: Int, context: Context? = null): WorkVersion? =
+        dao(context).versionByNumber(workId, version)?.let(::toVersion)
+
+    suspend fun summaries(limit: Int = 50, context: Context? = null): List<WorkSummary> =
+        dao(context).workSummaries(limit.coerceIn(1, 100)).map { row ->
+            WorkSummary(
+                id = row.id,
+                title = row.title,
+                currentVersion = row.currentVersion,
+                updatedAt = row.updatedAt,
+            )
+        }
 
     /** 新建作品并写入第一个版本。 */
     suspend fun createWork(

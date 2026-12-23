@@ -21,6 +21,13 @@ internal data class WorkItem(
     val updatedAt: Long,
 )
 
+internal data class WorkSummary(
+    val id: String,
+    val title: String,
+    val currentVersion: Int?,
+    val updatedAt: Long,
+)
+
 internal data class WorkVersion(
     val id: String,
     val workId: String,

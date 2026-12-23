@@ -19,11 +19,20 @@ class WorkToolTest {
         )
         assertEquals(0, catalog(false).length())
         assertEquals(0, catalog(true, enabled = false).length())
-        val function = catalog(true).getJSONObject(0).getJSONObject("function")
-        assertEquals(WorkToolCatalog.TOOL_NAME, function.getString("name"))
+        val tools = catalog(true)
+        assertEquals(
+            "show_work,works_list,work_read",
+            (0 until tools.length()).joinToString(",") { tools.getJSONObject(it).getJSONObject("function").getString("name") },
+        )
+        val show = tools.getJSONObject(0).getJSONObject("function")
         assertEquals(
             "[\"title\",\"files\"]",
-            function.getJSONObject("parameters").getJSONArray("required").toString(),
+            show.getJSONObject("parameters").getJSONArray("required").toString(),
+        )
+        val read = tools.getJSONObject(2).getJSONObject("function")
+        assertEquals(
+            "[\"work_id\"]",
+            read.getJSONObject("parameters").getJSONArray("required").toString(),
         )
     }
 

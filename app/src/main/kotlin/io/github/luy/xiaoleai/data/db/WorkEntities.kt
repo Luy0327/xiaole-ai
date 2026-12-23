@@ -43,6 +43,15 @@ internal data class WorkVersionEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
+/** 作品列表的只读投影：标题、当前版本号和更新时间。 */
+internal data class WorkSummaryRow(
+    val id: String,
+    val title: String,
+    @ColumnInfo(name = "current_version_id") val currentVersionId: String?,
+    @ColumnInfo(name = "current_version") val currentVersion: Int?,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
 /** 作品自己的数据（例如记账记录）：不随版本回退而丢失。 */
 @Entity(
     tableName = "work_data",

@@ -565,10 +565,10 @@ internal class AgentRuntimeRunExecutor(
                     } else {
                         widgetToolExecutor.execute(call)
                     }
-                } else if (call.name == WorkToolCatalog.TOOL_NAME) {
+                } else if (workToolExecutor.handles(call.name)) {
                     if (!workToolEnabled || !Prefs.isToolEnabled(call.name)) {
                         AgentModelClient.ToolResult(JSONObject().put("ok", false).put("code", "TOOL_NOT_AVAILABLE")
-                            .put("message", "show_work is not available in this run").toString())
+                            .put("message", "${call.name} is not available in this run").toString())
                     } else {
                         workToolExecutor.execute(call)
                     }
@@ -897,7 +897,7 @@ internal class AgentRuntimeRunExecutor(
             if (includeHistoryTool) tools.put(AgentConversationToolCatalog.schema())
             if (includeQuestionTool && isToolEnabled(UserQuestion.TOOL_NAME)) tools.put(AgentQuestionToolCatalog.schema())
             if (includeWidgetTool && isToolEnabled(InlineWidget.TOOL_NAME)) tools.put(InlineWidgetToolCatalog.schema())
-            if (includeWorkTool && isToolEnabled(WorkToolCatalog.TOOL_NAME)) tools.put(WorkToolCatalog.schema())
+            if (includeWorkTool) WorkToolCatalog.appendSchemas(tools, isToolEnabled)
             if (includeTaskTools) AgentTaskToolCatalog.appendPlanTool(tools)
             if (includeTaskTools && includeGoalTools) AgentTaskToolCatalog.appendGoalTools(tools)
             if (includeScheduledManageTool) ScheduledTaskToolCatalog.appendManageTool(tools)

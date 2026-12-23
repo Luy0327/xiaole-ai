@@ -30,6 +30,16 @@ internal interface WorkDao {
     @Query("SELECT COALESCE(MAX(version), 0) FROM work_versions WHERE work_id = :workId")
     suspend fun maxVersion(workId: String): Int
 
+    @Query("SELECT * FROM work_versions WHERE work_id = :workId AND version = :version")
+    suspend fun versionByNumber(workId: String, version: Int): WorkVersionEntity?
+
+    @Query(
+        "SELECT id, title, current_version_id, " +
+            "(SELECT version FROM work_versions v WHERE v.id = works.current_version_id) AS current_version, " +
+            "updated_at FROM works ORDER BY updated_at DESC, id ASC LIMIT :limit"
+    )
+    suspend fun workSummaries(limit: Int): List<WorkSummaryRow>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWork(work: WorkEntity)
 

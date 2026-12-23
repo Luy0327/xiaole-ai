@@ -28,4 +28,11 @@
     <string name="maple_work_restore_failed">恢復失敗：%1$s</string>
     <string name="maple_work_open_conversation">回到原對話</string>
     <string name="maple_work_open">開啟</string>
+
+    <string name="maple_work_list_tool_name">作品清單</string>
+    <string name="maple_work_list_tool_description">列出作品庫裡的作品、識別碼、標題和目前版本。</string>
+    <string name="maple_work_list_result">共 %1$d 個作品</string>
+    <string name="maple_work_read_tool_name">讀取作品</string>
+    <string name="maple_work_read_tool_description">讀取作品庫裡某個作品某一版的檔案。</string>
+    <string name="maple_work_read_result">已讀取作品《%1$s》第 %2$d 版</string>
 </resources>
