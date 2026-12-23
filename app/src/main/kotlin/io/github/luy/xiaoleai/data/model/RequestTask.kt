@@ -21,7 +21,12 @@ internal data class RequestTaskRecord(
     val conversationId: String,
     val title: String,
     val status: RequestTaskStatus,
+    /** 失败原因或停止说明；成功时通常为空。 */
     val detail: String,
+    /** 成功时最终输出的简短预览（首段，截断保存）。 */
+    val resultPreview: String = "",
+    /** 从发起到结束的耗时，未知时为 0。 */
+    val durationMs: Long = 0,
     val createdAtMs: Long,
     val updatedAtMs: Long,
 )

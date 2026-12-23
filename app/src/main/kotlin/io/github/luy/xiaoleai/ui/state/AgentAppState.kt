@@ -2913,6 +2913,7 @@ internal class AgentAppState(
             ok = result.ok,
             stopped = explicitlyStoppedByUser,
             error = result.error,
+            resultPreview = result.content,
         )
         val rewriting = result.operation == AgentRuntimeWire.OP_REWRITE_REPLY || isReplyRewrite(runId)
         if (rewriting) {

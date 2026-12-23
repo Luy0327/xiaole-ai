@@ -88,6 +88,7 @@ internal object RequestTaskRepository {
         ok: Boolean,
         stopped: Boolean,
         error: String?,
+        resultPreview: String? = null,
         now: Long = System.currentTimeMillis(),
     ) {
         synchronized(lock) {
@@ -101,6 +102,8 @@ internal object RequestTaskRepository {
             val updated = record.copy(
                 status = status,
                 detail = error.orEmpty().trim().take(MAX_DETAIL_CHARS),
+                resultPreview = resultPreview.orEmpty().trim().replace(Regex("\\s+"), " ").take(MAX_DETAIL_CHARS),
+                durationMs = if (now >= record.createdAtMs) now - record.createdAtMs else 0L,
                 updatedAtMs = now,
             )
             records = records.map { if (it.id == runId) updated else it }
@@ -145,6 +148,8 @@ internal object RequestTaskRepository {
                             title = item.optString("title"),
                             status = status,
                             detail = item.optString("detail"),
+                            resultPreview = item.optString("result_preview"),
+                            durationMs = item.optLong("duration_ms", 0),
                             createdAtMs = item.optLong("created_at_ms"),
                             updatedAtMs = item.optLong("updated_at_ms"),
                         ),
@@ -170,6 +175,8 @@ internal object RequestTaskRepository {
                         .put("title", record.title)
                         .put("status", record.status.wire)
                         .put("detail", record.detail)
+                        .put("result_preview", record.resultPreview)
+                        .put("duration_ms", record.durationMs)
                         .put("created_at_ms", record.createdAtMs)
                         .put("updated_at_ms", record.updatedAtMs),
                 )

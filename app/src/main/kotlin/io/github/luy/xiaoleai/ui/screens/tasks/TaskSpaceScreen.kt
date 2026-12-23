@@ -104,7 +104,7 @@ internal fun TaskSpaceScreen(
                 conversationTitle = conversation.title,
                 title = record.title,
                 group = if (record.status == RequestTaskStatus.RUNNING) TaskGroup.ACTIVE else TaskGroup.HISTORY,
-                statusNote = record.detail,
+                statusNote = if (record.detail.isNotBlank()) record.detail else record.resultPreview.take(80),
                 completedSteps = 0,
                 totalSteps = 0,
                 updatedAtMs = record.updatedAtMs,
