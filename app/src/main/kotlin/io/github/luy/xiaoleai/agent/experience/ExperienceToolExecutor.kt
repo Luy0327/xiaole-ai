@@ -128,13 +128,21 @@ internal class ExperienceToolExecutor(
         record: ExperienceRecord,
         next: String,
     ): AgentModelClient.ToolResult = AgentModelClient.ToolResult(
-        JSONObject()
+        content = JSONObject()
             .put("ok", true)
             .put("code", code)
             .put("message", message)
             .put("experience", recordJson(record))
             .put("next", next)
             .toString(),
+        command = ExperienceNoticeSnapshot(
+            id = record.id,
+            status = record.status.wire,
+            statement = record.statement,
+            conditions = record.conditions,
+            reuseCount = record.reuseCount,
+            action = code.removePrefix("EXPERIENCE_").lowercase(),
+        ).encode(),
     )
 
     private fun recordJson(record: ExperienceRecord): JSONObject = JSONObject()

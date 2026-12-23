@@ -4,6 +4,7 @@ import io.github.luy.xiaoleai.data.model.ReasoningEffort
 
 sealed interface AgentHomeAction {
     data class OpenWork(val workId: String, val versionId: String? = null) : AgentHomeAction
+    data object OpenGrowth : AgentHomeAction
     data object LoadEarlierMessages : AgentHomeAction
     data class HistoryViewportChanged(val atLatest: Boolean) : AgentHomeAction
     data object RetryConversationLoad : AgentHomeAction

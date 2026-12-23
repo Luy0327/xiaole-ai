@@ -9,6 +9,8 @@ import io.github.luy.xiaoleai.ui.components.chat.LocalSubagentShelfItems
 import io.github.luy.xiaoleai.ui.components.chat.LocalUserQuestionActions
 import io.github.luy.xiaoleai.ui.components.chat.LocalWorkCardNavigator
 import io.github.luy.xiaoleai.ui.components.chat.WorkCardNavigator
+import io.github.luy.xiaoleai.ui.components.chat.GrowthNavigator
+import io.github.luy.xiaoleai.ui.components.chat.LocalGrowthNavigator
 import io.github.luy.xiaoleai.ui.components.chat.UserQuestionActions
 import io.github.luy.xiaoleai.ui.model.ToolActivityMessageUi
 import androidx.compose.runtime.Composable
@@ -110,9 +112,11 @@ internal fun AgentHomeScreen(
                     currentOnAction(AgentHomeAction.OpenWork(workId, versionId))
                 }
             }
+            val growthNavigator = remember { GrowthNavigator { currentOnAction(AgentHomeAction.OpenGrowth) } }
             CompositionLocalProvider(
                 LocalRoleplayChat provides state.roleplayChatUi(),
                 LocalWorkCardNavigator provides workCardNavigator,
+                LocalGrowthNavigator provides growthNavigator,
                 LocalAgentBrowserSession provides browser,
                 LocalHomeStartContext provides homeStart,
                 LocalSubagentShelfItems provides subagentItems,

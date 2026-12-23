@@ -396,6 +396,8 @@ internal fun ChatMessageItem(
             )
         } else if (message.isWorkCard()) {
             WorkCard(message = message, modifier = modifier)
+        } else if (message.isExperienceCard()) {
+            ExperienceCard(message = message, modifier = modifier)
         } else if (message.toolName == ImageGenToolCatalog.TOOL_NAME) {
             GeneratedImageMessageCard(
                 message = message,
