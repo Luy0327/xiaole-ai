@@ -41,7 +41,8 @@ internal object WorkWeb {
         val overwrite = if (replace) "localStorage.clear();" else ""
         val force = if (replace) "true" else "false"
         return "<script>(function(){try{$overwrite var s=$json;" +
-            "for(var k in s){($force || localStorage.getItem(k)===null) && localStorage.setItem(k,s[k]);}" +
+            "if(!$force && localStorage.length > 0) return;" +
+            "for(var k in s){(localStorage.getItem(k)===null) && localStorage.setItem(k,s[k]);}" +
             "}catch(e){}})();</script>"
     }
 

@@ -23,6 +23,9 @@ import org.json.JSONObject
 
 private const val STORAGE_BRIDGE = "XiaoleWorkStorage"
 
+/** 本进程内已注入过备份种子的作品；之后进出页面或切换版本不再重复注入。 */
+private val seededWorks: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
+
 /**
  * 作品播放器：按作品版本的文件清单提供 https 来源，拦截所有请求，只服务当前版本里的文件。
  * 外部资源请求直接拒绝，作品离线也能打开。
@@ -63,7 +66,8 @@ internal class WorkPlayerView(context: Context) : WebView(context) {
         files = version.files.associate { it.path to it.content }
         originHost = WorkWeb.originHost(workId)
         if (firstLoadForWork) {
-            seedHtml = WorkWeb.localStorageSeedScript(seedData)
+            val shouldSeed = seedData.isNotEmpty() && seededWorks.add(workId)
+            seedHtml = if (shouldSeed) WorkWeb.localStorageSeedScript(seedData) else ""
             lastSavedJson = null
         } else {
             // 同一作品内切换版本不再注入种子：本地 localStorage 已是用户最新数据，避免复活已删除的键。
