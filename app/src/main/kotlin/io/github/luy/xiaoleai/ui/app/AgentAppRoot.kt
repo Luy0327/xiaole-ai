@@ -1211,6 +1211,11 @@ fun AgentAppRoot(
                             conversations = agentState.conversationPaneState.conversations,
                             onBack = ::popRoute,
                             onOpenConversation = { conversationId -> selectConversation(conversationId) },
+                            onOpenRun = { runId ->
+                                agentState.conversationIdOfRun(runId)?.let { conversationId ->
+                                    selectConversation(conversationId)
+                                }
+                            },
                         )
                     }
                     glassEntry<AppRoute.Works>(swipeDismiss = activeSwipeDismiss) {

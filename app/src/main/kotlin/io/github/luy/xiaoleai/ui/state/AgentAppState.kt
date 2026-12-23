@@ -3234,6 +3234,9 @@ internal class AgentAppState(
         ))
     }
 
+    /** 审批卡等按运行标识出现的界面通过它定位原对话。 */
+    fun conversationIdOfRun(runId: String): String? = runStore.conversationId(runId)
+
     private fun conversationIdForRun(runId: String): String? = runStore.conversationId(runId)
 
     private fun conversationStateForRun(runId: String): AgentChatHomeUiState {

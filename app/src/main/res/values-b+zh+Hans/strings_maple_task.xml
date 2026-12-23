@@ -9,4 +9,5 @@
     <string name="maple_task_progress_summary">步骤 %1$d/%2$d · 来自对话《%3$s》</string>
     <string name="maple_task_conversation_summary">来自对话《%1$s》</string>
     <string name="maple_task_loading">正在读取任务…</string>
+    <string name="maple_task_device_local">执行设备：本机</string>
 </resources>

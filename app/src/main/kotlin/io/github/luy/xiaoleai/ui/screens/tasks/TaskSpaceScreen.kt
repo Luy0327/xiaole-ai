@@ -6,7 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.approval.ApprovalCenter
 import io.github.luy.xiaoleai.agent.goal.AgentGoalStatus
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
@@ -40,6 +42,7 @@ internal fun TaskSpaceScreen(
     conversations: List<ConversationSummaryUi>,
     onBack: () -> Unit,
     onOpenConversation: (String) -> Unit,
+    onOpenRun: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val ids = remember(conversations) { conversations.map { it.id } }
@@ -51,6 +54,7 @@ internal fun TaskSpaceScreen(
         }
     }
     val taskStates by taskStatesFlow.collectAsState(initial = null)
+    val approvals by ApprovalCenter.state.collectAsStateWithLifecycle()
 
     val tasks = remember(taskStates, conversations) {
         taskStates?.mapIndexedNotNull { index, state ->
@@ -71,6 +75,8 @@ internal fun TaskSpaceScreen(
         }?.sortedByDescending { it.updatedAtMs } ?: emptyList()
     }
 
+    val waiting = approvals.approvals
+    val handoffs = approvals.handoffs
     ScaffoldPage(
         title = stringResource(R.string.maple_task_route_title),
         onBack = onBack,
@@ -79,7 +85,7 @@ internal fun TaskSpaceScreen(
             taskStates == null -> item(key = "tasks_loading") {
                 MapleLoadingState(text = stringResource(R.string.maple_task_loading))
             }
-            tasks.isEmpty() -> item(key = "tasks_empty") {
+            tasks.isEmpty() && waiting.isEmpty() && handoffs.isEmpty() -> item(key = "tasks_empty") {
                 ListEmptyState(
                     title = stringResource(R.string.maple_task_empty_title),
                     summary = stringResource(R.string.maple_task_empty_summary),
@@ -96,8 +102,22 @@ internal fun TaskSpaceScreen(
                         active.forEach { task -> TaskRowPreference(task, onOpenConversation) }
                     }
                 }
-                if (attention.isNotEmpty()) {
+                if (attention.isNotEmpty() || waiting.isNotEmpty() || handoffs.isNotEmpty()) {
                     settingsGroup(key = "tasks_attention", titleRes = R.string.maple_task_section_attention) {
+                        waiting.forEach { item ->
+                            MapleArrowPreference(
+                                title = item.title,
+                                summary = item.detail,
+                                onClick = { onOpenRun(item.runId) },
+                            )
+                        }
+                        handoffs.forEach { item ->
+                            MapleArrowPreference(
+                                title = item.title,
+                                summary = item.detail,
+                                onClick = { onOpenRun(item.runId) },
+                            )
+                        }
                         attention.forEach { task -> TaskRowPreference(task, onOpenConversation) }
                     }
                 }
@@ -126,7 +146,9 @@ private fun TaskRowPreference(
     } else {
         stringResource(R.string.maple_task_conversation_summary, title)
     }
-    val summary = if (task.statusNote.isNotBlank()) "$progress · ${task.statusNote}" else progress
+    val device = stringResource(R.string.maple_task_device_local)
+    val base = "$progress · $device"
+    val summary = if (task.statusNote.isNotBlank()) "$base · ${task.statusNote}" else base
     MapleArrowPreference(
         title = task.title,
         summary = summary,
