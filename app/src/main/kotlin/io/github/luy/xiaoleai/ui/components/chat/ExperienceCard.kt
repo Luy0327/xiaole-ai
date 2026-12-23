@@ -17,10 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.experience.ExperienceNoticeSnapshot
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
 import io.github.luy.xiaoleai.data.model.ExperienceStatus
+import io.github.luy.xiaoleai.data.repository.ExperienceRepository
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.model.ToolActivityMessageUi
 import io.github.luy.xiaoleai.ui.model.ToolActivityStatusUi
@@ -60,17 +62,22 @@ internal fun ExperienceCard(
         return
     }
     val navigator = LocalGrowthNavigator.current
-    val statusLabel = when (snapshot.status) {
+    val records by ExperienceRepository.state.collectAsStateWithLifecycle()
+    val current = records.firstOrNull { it.id == snapshot.id }
+    val status = current?.status?.wire ?: snapshot.status
+    val statement = current?.statement ?: snapshot.statement
+    val reuseCount = current?.reuseCount ?: snapshot.reuseCount
+    val statusLabel = when (status) {
         ExperienceStatus.CANDIDATE.wire -> stringResource(R.string.maple_growth_section_candidate)
         ExperienceStatus.VERIFIED.wire -> stringResource(R.string.maple_growth_section_verified)
         ExperienceStatus.REVOKED.wire -> stringResource(R.string.maple_growth_section_revoked)
-        else -> snapshot.status
+        else -> status
     }
     val meta = buildString {
         append(statusLabel)
-        if (snapshot.reuseCount > 0) {
+        if (reuseCount > 0) {
             append(" · ")
-            append(stringResource(R.string.maple_growth_reuse_count, snapshot.reuseCount))
+            append(stringResource(R.string.maple_growth_reuse_count, reuseCount))
         }
     }
     Card(
@@ -94,7 +101,7 @@ internal fun ExperienceCard(
             )
             Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(
-                    text = snapshot.statement.take(120),
+                    text = statement.take(120),
                     style = MiuixTheme.textStyles.body1,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

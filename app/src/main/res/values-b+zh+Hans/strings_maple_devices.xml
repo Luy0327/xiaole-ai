@@ -27,4 +27,7 @@
     <string name="maple_device_pair_success">已配对设备</string>
     <string name="maple_device_pair_failed">配对失败：配对码无效或已过期</string>
     <string name="maple_device_pair_copied">配对码已复制</string>
+
+    <string name="maple_device_settings_summary_none">%1$s · 还没有已配对设备</string>
+    <string name="maple_device_settings_summary_paired">%1$s · 已配对 %2$d 台</string>
 </resources>

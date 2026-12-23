@@ -536,8 +536,12 @@ private fun SettingsCategoryRow(
             MapleArrowPreference(
                 title = stringResource(R.string.maple_device_route_title),
                 summary = deviceState?.let { state ->
-                    stringResource(R.string.maple_device_role_summary, stringResource(R.string.maple_device_role_primary)) +
-                        if (state.pairedDevices.isNotEmpty()) " · ${state.pairedDevices.size}" else ""
+                    val paired = state.pairedDevices.count { !it.revoked }
+                    if (paired == 0) {
+                        stringResource(R.string.maple_device_settings_summary_none, state.selfName)
+                    } else {
+                        stringResource(R.string.maple_device_settings_summary_paired, state.selfName, paired)
+                    }
                 },
                 onClick = { onNavigate(AppRoute.Devices) },
             )
