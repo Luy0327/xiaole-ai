@@ -28,6 +28,7 @@ import io.github.luy.xiaoleai.data.repository.ConversationBranchUnavailable
 import io.github.luy.xiaoleai.data.repository.ConversationBranchBoundary
 import io.github.luy.xiaoleai.data.db.EtaDatabase
 import io.github.luy.xiaoleai.data.repository.CharacterRepository
+import io.github.luy.xiaoleai.data.repository.AgentPrivacySettingsRepository
 import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentEvent
 import io.github.luy.xiaoleai.agent.question.QuestionAnswerStatus
@@ -2532,6 +2533,12 @@ internal class AgentAppState(
         rewriteTargetMessageId: String? = null,
         goalObjective: String? = null,
     ) {
+        if (state.privacyMode &&
+            !AgentPrivacySettingsRepository.isProviderAllowed(providers.enabledModel(state.effectiveModelId)?.provider?.id)
+        ) {
+            Toast.makeText(appContext, R.string.maple_privacy_provider_blocked, Toast.LENGTH_LONG).show()
+            return
+        }
         if (conversationId in pendingConversationDeletes || !runStore.register(runId, conversationId)) return
         // 普通对话请求登记为任务；带持续目标的会话由目标本身承担任务身份。
         if (operation == AgentRuntimeWire.OP_CHAT && goalObjective == null && state.roleplay == null &&

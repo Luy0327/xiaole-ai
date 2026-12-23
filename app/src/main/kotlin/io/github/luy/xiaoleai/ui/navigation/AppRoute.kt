@@ -57,6 +57,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object Identity : AppRoute
 
+    /** 隐私对话允许的服务商范围。 */
+    @Serializable
+    data object PrivacyModels : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 

@@ -3,4 +3,14 @@
     <string name="maple_privacy_chat_title">隐私对话</string>
     <string name="maple_privacy_chat_enable">设为隐私对话</string>
     <string name="maple_privacy_chat_disable">取消隐私对话</string>
+
+    <string name="maple_privacy_models_title">隐私对话模型范围</string>
+    <string name="maple_privacy_models_note">选择可以接收隐私对话内容的服务商。一个都不选时不限制。</string>
+    <string name="maple_privacy_models_allowed_title">允许的服务商</string>
+    <string name="maple_privacy_models_provider_summary">%1$d 个模型</string>
+    <string name="maple_privacy_models_empty_title">还没有服务商</string>
+    <string name="maple_privacy_models_empty_summary">请先添加服务商，再选择隐私对话可以用哪些。</string>
+    <string name="maple_privacy_models_summary_unrestricted">未限制服务商</string>
+    <string name="maple_privacy_models_summary_restricted">仅允许 %1$d 个服务商</string>
+    <string name="maple_privacy_provider_blocked">当前服务商不在隐私对话允许范围内，消息未发送</string>
 </resources>

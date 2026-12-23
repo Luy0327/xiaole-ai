@@ -3,4 +3,14 @@
     <string name="maple_privacy_chat_title">Private chat</string>
     <string name="maple_privacy_chat_enable">Make private</string>
     <string name="maple_privacy_chat_disable">Make non-private</string>
+
+    <string name="maple_privacy_models_title">Private chat model scope</string>
+    <string name="maple_privacy_models_note">Choose which providers may receive private chat content. Select none to allow every provider.</string>
+    <string name="maple_privacy_models_allowed_title">Allowed providers</string>
+    <string name="maple_privacy_models_provider_summary">%1$d models</string>
+    <string name="maple_privacy_models_empty_title">No providers yet</string>
+    <string name="maple_privacy_models_empty_summary">Add a provider first, then choose which ones private chats may use.</string>
+    <string name="maple_privacy_models_summary_unrestricted">All providers allowed</string>
+    <string name="maple_privacy_models_summary_restricted">%1$d providers allowed</string>
+    <string name="maple_privacy_provider_blocked">The current provider is not allowed for private chats, so the message was not sent.</string>
 </resources>

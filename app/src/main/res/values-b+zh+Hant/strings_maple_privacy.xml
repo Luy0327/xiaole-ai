@@ -3,4 +3,14 @@
     <string name="maple_privacy_chat_title">隱私對話</string>
     <string name="maple_privacy_chat_enable">設為隱私對話</string>
     <string name="maple_privacy_chat_disable">取消隱私對話</string>
+
+    <string name="maple_privacy_models_title">隱私對話模型範圍</string>
+    <string name="maple_privacy_models_note">選擇可以接收隱私對話內容的服務商。一個都不選時不限制。</string>
+    <string name="maple_privacy_models_allowed_title">允許的服務商</string>
+    <string name="maple_privacy_models_provider_summary">%1$d 個模型</string>
+    <string name="maple_privacy_models_empty_title">還沒有服務商</string>
+    <string name="maple_privacy_models_empty_summary">請先新增服務商，再選擇隱私對話可以用哪些。</string>
+    <string name="maple_privacy_models_summary_unrestricted">未限制服務商</string>
+    <string name="maple_privacy_models_summary_restricted">僅允許 %1$d 個服務商</string>
+    <string name="maple_privacy_provider_blocked">目前服務商不在隱私對話允許範圍內，訊息未傳送。</string>
 </resources>

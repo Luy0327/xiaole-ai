@@ -59,7 +59,7 @@ private val ConversationGroups = listOf(
     SettingsRowGroup(
         key = "behavior",
         titleRes = R.string.maple_settings_sub_behavior,
-        rows = listOf("behavior_modes"),
+        rows = listOf("behavior_modes", "privacy_models"),
     ),
 )
 

@@ -88,6 +88,7 @@ import io.github.luy.xiaoleai.ui.navigation.AppRoute
 import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
 import io.github.luy.xiaoleai.data.model.AgentResourceMode
 import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
+import io.github.luy.xiaoleai.data.repository.AgentPrivacySettingsRepository
 import io.github.luy.xiaoleai.ui.navigation.SettingsCategory
 import io.github.luy.xiaoleai.ui.screens.account.mapleAccountSummary
 import io.github.luy.xiaoleai.ui.screens.permissions.attentionCountOrNull
@@ -534,6 +535,18 @@ private fun SettingsCategoryRow(
                 title = stringResource(R.string.maple_identity_title),
                 summary = stringResource(R.string.maple_identity_summary),
                 onClick = { onNavigate(AppRoute.Identity) },
+            )
+        }
+        "privacy_models" -> {
+            val allowed by AgentPrivacySettingsRepository.state.collectAsStateWithLifecycle()
+            MapleArrowPreference(
+                title = stringResource(R.string.maple_privacy_models_title),
+                summary = if (allowed.isEmpty()) {
+                    stringResource(R.string.maple_privacy_models_summary_unrestricted)
+                } else {
+                    stringResource(R.string.maple_privacy_models_summary_restricted, allowed.size)
+                },
+                onClick = { onNavigate(AppRoute.PrivacyModels) },
             )
         }
         // 行为模式与资源模式的当前摘要；详细设置在独立页面。
