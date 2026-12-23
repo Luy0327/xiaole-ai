@@ -1,0 +1,214 @@
+package io.github.luy.xiaoleai.ui.screens.settings
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.data.model.ConversationTitleSettings
+import io.github.luy.xiaoleai.data.model.ReasoningEffort
+import io.github.luy.xiaoleai.data.model.enabledModel
+import io.github.luy.xiaoleai.data.provider.BuiltinProviders
+import io.github.luy.xiaoleai.data.repository.ProviderRepository
+import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
+import io.github.luy.xiaoleai.ui.components.FooterHint
+import io.github.luy.xiaoleai.ui.components.OptionalModelPickerContent
+import io.github.luy.xiaoleai.ui.components.ScaffoldPage
+import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
+import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
+import io.github.luy.xiaoleai.ui.components.maple.MapleCrossfade
+import io.github.luy.xiaoleai.ui.components.maple.MapleMotion
+import io.github.luy.xiaoleai.ui.components.maple.SettingsIcon
+import io.github.luy.xiaoleai.ui.components.maple.SteppedSliderPreference
+import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
+import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+
+@Composable
+internal fun ConversationTitleSettingsScreen(
+    onBack: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val providersFlow = remember { ProviderRepository.providersFlow() }
+    val primaryProviderIdFlow = remember { RuntimeConfigRepository.selectedProviderIdFlow() }
+    val primaryModelIdFlow = remember { RuntimeConfigRepository.selectedModelIdFlow() }
+    val titleSettingsFlow = remember { RuntimeConfigRepository.conversationTitleSettingsFlow() }
+    val initialProviders = remember { ProviderRepository.cachedProviders() }
+    val initialProviderId = remember { RuntimeConfigRepository.cachedSelectedProviderId() }
+    val initialModelId = remember { RuntimeConfigRepository.cachedSelectedModelId() }
+    val providers by providersFlow.collectAsStateWithLifecycle(initialValue = initialProviders)
+    val primaryProviderId by primaryProviderIdFlow.collectAsStateWithLifecycle(initialValue = initialProviderId)
+    val primaryModelId by primaryModelIdFlow.collectAsStateWithLifecycle(initialValue = initialModelId)
+    val titleSettings by titleSettingsFlow
+        .collectAsStateWithLifecycle(initialValue = ConversationTitleSettings())
+
+    val modelProjection by rememberSettingsModelProjection(providers, primaryProviderId, primaryModelId, titleSettings.modelId)
+    val pickerState = modelProjection.picker
+    val resolvedCustom = modelProjection.customModel
+    val primaryModelName = pickerState.selectedModel?.displayName
+    val followTitle = stringResource(R.string.conversation_title_settings_follow_conversation)
+    val followSubtitle = primaryModelName?.let {
+        stringResource(R.string.conversation_title_settings_follow_conversation_with_name, it)
+    } ?: stringResource(R.string.conversation_title_settings_follow_conversation_hint)
+    val modelSummary = when {
+        resolvedCustom != null -> {
+            val providerName = BuiltinProviders.defaultNameRes(resolvedCustom.provider.id, resolvedCustom.provider.name)
+                ?.let { stringResource(it) } ?: resolvedCustom.provider.name
+            "$providerName / ${resolvedCustom.model.displayName}"
+        }
+        !primaryModelName.isNullOrBlank() ->
+            stringResource(R.string.conversation_title_settings_follow_conversation_with_name, primaryModelName)
+        else -> followTitle
+    }
+
+    val effectiveCapabilities = modelProjection.capabilities
+    val effortOptions = remember(effectiveCapabilities) {
+        val efforts = effectiveCapabilities?.selectableEfforts.orEmpty()
+        listOf<ReasoningEffort?>(null) + efforts
+    }
+    val autoMinimalLabel = stringResource(R.string.conversation_title_settings_reasoning_auto_minimal)
+    val providerDefaultLabel = stringResource(R.string.conversation_title_settings_reasoning_provider_default)
+    val effortLabels = remember(effortOptions, autoMinimalLabel, providerDefaultLabel) {
+        effortOptions.map { effort ->
+            when (effort) {
+                null -> autoMinimalLabel
+                ReasoningEffort.DEFAULT -> providerDefaultLabel
+                else -> effort.displayName
+            }
+        }
+    }
+    val selectedEffortIndex = remember(effortOptions, titleSettings.reasoningEffort) {
+        val current = titleSettings.resolvedReasoningEffort
+        effortOptions.indexOf(current).takeIf { it >= 0 } ?: 0
+    }
+
+    var showModelSheet by remember { mutableStateOf(false) }
+
+    val onToggleEnabled: (Boolean) -> Unit = { checked ->
+        scope.launch {
+            RuntimeConfigRepository.setConversationTitleSettings(
+                titleSettings.copy(enabled = checked),
+            )
+        }
+    }
+    val onSelectModel: (String?) -> Unit = { modelId ->
+        showModelSheet = false
+        val currentEffort = titleSettings.resolvedReasoningEffort
+        scope.launch {
+            val keepEffort = withContext(Dispatchers.Default) {
+                val nextTarget = modelId?.let { providers.enabledModel(it) } ?: providers.enabledModel(primaryModelId)
+                val nextCapabilities = nextTarget?.let { (provider, model) ->
+                    RuntimeConfigRepository.reasoningCapabilities(provider, model)
+                }
+                currentEffort != null && nextCapabilities?.selectableEfforts?.contains(currentEffort) == true
+            }
+            RuntimeConfigRepository.setConversationTitleSettings(
+                titleSettings.copy(
+                    modelId = modelId,
+                    reasoningEffort = if (keepEffort) currentEffort?.wireValue else null,
+                ),
+            )
+        }
+    }
+    val onEffortChange: (Int) -> Unit = { index ->
+        val chosen = effortOptions.getOrNull(index)
+        scope.launch {
+            RuntimeConfigRepository.setConversationTitleSettings(
+                titleSettings.copy(reasoningEffort = chosen?.wireValue),
+            )
+        }
+    }
+
+    val pageTitle = stringResource(R.string.conversation_title_settings_title)
+    val enabledTitle = stringResource(R.string.conversation_title_settings_enabled)
+    val modelTitle = stringResource(R.string.conversation_title_settings_model)
+    val effortTitle = stringResource(R.string.conversation_title_settings_reasoning_effort)
+    val unsupportedSummary = stringResource(R.string.conversation_title_settings_reasoning_unsupported)
+    val noteText = stringResource(R.string.conversation_title_settings_note)
+
+    ScaffoldPage(
+        title = pageTitle,
+        onBack = onBack,
+        overlay = {
+            GlassBottomSheet(
+                show = showModelSheet,
+                backdrop = currentGlassOverlayBackdrop(),
+                progressiveBlur = false,
+                title = modelTitle,
+                onDismissRequest = { showModelSheet = false },
+                insideMargin = DpSize(0.dp, 0.dp),
+            ) { _ ->
+                OptionalModelPickerContent(
+                    pickerState = pickerState,
+                    selectedSecondaryModelId = resolvedCustom?.model?.id,
+                    followTitle = followTitle,
+                    followSubtitle = followSubtitle,
+                    onSelectModel = onSelectModel,
+                )
+            }
+        },
+    ) {
+        settingsGroup(
+            key = "title_settings_group",
+            titleRes = R.string.conversation_title_settings_group,
+        ) {
+            SwitchPreference(
+                title = enabledTitle,
+                checked = titleSettings.enabled,
+                onCheckedChange = onToggleEnabled,
+                startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
+            )
+            MapleArrowPreference(
+                title = modelTitle,
+                summary = modelSummary,
+                icon = Icons.Rounded.Hub,
+                enabled = titleSettings.enabled && pickerState.isLoaded,
+                onClick = { showModelSheet = true },
+            )
+            // 换模型后可选档位会变：有多档时显示拉条，否则说明当前模型不支持调整。
+            MapleCrossfade(
+                state = effortOptions.size > 1,
+                modifier = Modifier.fillMaxWidth(),
+                transform = MapleMotion.StateSwap,
+            ) { selectable ->
+                if (selectable) {
+                    SteppedSliderPreference(
+                        title = effortTitle,
+                        labels = effortLabels,
+                        selectedIndex = selectedEffortIndex,
+                        onSelectedIndexChange = onEffortChange,
+                        icon = Icons.Rounded.Tune,
+                        enabled = titleSettings.enabled,
+                    )
+                } else {
+                    BasicComponent(
+                        title = effortTitle,
+                        summary = unsupportedSummary,
+                        startAction = { SettingsIcon(Icons.Rounded.Tune, enabled = false) },
+                        enabled = false,
+                    )
+                }
+            }
+        }
+        item(key = "title_settings_note", contentType = "settings_footer") {
+            FooterHint(text = noteText, modifier = mapleAnimateItem())
+        }
+    }
+}

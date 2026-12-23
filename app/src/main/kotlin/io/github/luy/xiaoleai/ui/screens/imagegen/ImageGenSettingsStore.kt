@@ -1,0 +1,368 @@
+package io.github.luy.xiaoleai.ui.screens.imagegen
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.imagegen.GeneratedImageRecord
+import io.github.luy.xiaoleai.agent.imagegen.GeneratedImageStore
+import io.github.luy.xiaoleai.agent.imagegen.ImageGenClient
+import io.github.luy.xiaoleai.agent.imagegen.ImageGenException
+import io.github.luy.xiaoleai.agent.imagegen.ImageGenRequest
+import io.github.luy.xiaoleai.agent.runtime.AgentRunCancelledException
+import io.github.luy.xiaoleai.agent.runtime.AgentRunController
+import io.github.luy.xiaoleai.data.model.ImageGenAspectRatio
+import io.github.luy.xiaoleai.data.model.ImageGenBackend
+import io.github.luy.xiaoleai.data.model.ImageGenCredentials
+import io.github.luy.xiaoleai.data.model.ImageGenSettings
+import io.github.luy.xiaoleai.data.model.Model
+import io.github.luy.xiaoleai.data.repository.ImageGenCredentialsUnavailable
+import io.github.luy.xiaoleai.data.repository.ImageGenSettingsRepository
+import io.github.luy.xiaoleai.data.repository.LinkedImageProviderOption
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class ImageGenSettingsStore(
+    private val context: Context,
+    private val scope: CoroutineScope,
+) {
+    var settings by mutableStateOf(ImageGenSettings())
+        private set
+    var credentials by mutableStateOf(ImageGenCredentials())
+        private set
+    var linkedProviders by mutableStateOf<Map<ImageGenBackend, List<LinkedImageProviderOption>>>(emptyMap())
+        private set
+    var loading by mutableStateOf(true)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    var testing by mutableStateOf(false)
+        private set
+    var statusMessage by mutableStateOf<String?>(null)
+        private set
+    var errorMessage by mutableStateOf<String?>(null)
+        private set
+    var testPreviewRecord by mutableStateOf<GeneratedImageRecord?>(null)
+        private set
+    var galleryCount by mutableIntStateOf(0)
+        private set
+    var galleryBytes by mutableLongStateOf(0L)
+        private set
+    var models by mutableStateOf<List<Model>>(emptyList())
+        private set
+    var modelsLoading by mutableStateOf(false)
+        private set
+    var modelsLoaded by mutableStateOf(false)
+        private set
+    var modelsError by mutableStateOf<String?>(null)
+        private set
+
+    private var activeTestController: AgentRunController? = null
+    private var activeTestJob: Job? = null
+    private var galleryStatsJob: Job? = null
+    private var modelJob: Job? = null
+    private var modelRevision = 0L
+    private var reloadJob: Job? = null
+    private var draftRevision = 0L
+
+    init {
+        reload()
+    }
+
+    fun reload() {
+        reloadJob?.cancel()
+        val revision = ++draftRevision
+        reloadJob = scope.launch {
+            loading = true
+            errorMessage = null
+            try {
+                var credentialsError: String? = null
+                val (loadedSettings, loadedCredentials) = try {
+                    ImageGenSettingsRepository.readConfiguration(context)
+                } catch (_: ImageGenCredentialsUnavailable) {
+                    credentialsError = context.getString(R.string.imagegen_error_decrypt_failed)
+                    ImageGenSettingsRepository.settings() to ImageGenCredentials()
+                }
+                val loadedProviders = ImageGenBackend.entries.associateWith { backend ->
+                    ImageGenSettingsRepository.availableLinkedProviders(backend)
+                }
+                if (revision != draftRevision) return@launch
+                settings = loadedSettings
+                credentials = loadedCredentials
+                errorMessage = credentialsError
+                linkedProviders = loadedProviders
+                clearModels()
+                refreshGalleryStats()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (revision == draftRevision) errorMessage = failure.message ?: context.getString(R.string.imagegen_error_save_failed)
+            } finally {
+                if (revision == draftRevision) loading = false
+            }
+        }
+    }
+
+    fun loadModels() {
+        if (loading || saving || testing || modelsLoading) return
+        val revision = ++modelRevision
+        val draftSettings = settings
+        val draftCredentials = credentials
+        modelsLoading = true
+        modelsError = null
+        modelJob = scope.launch {
+            try {
+                val result = ImageGenSettingsRepository.availableModels(context, draftSettings, draftCredentials)
+                if (revision != modelRevision) return@launch
+                result.fold(
+                    onSuccess = { models = it; modelsLoaded = true },
+                    onFailure = { modelsError = it.message ?: context.getString(R.string.maple_imagegen_models_error) },
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                if (revision == modelRevision) modelsLoading = false
+            }
+        }
+    }
+
+    fun cancelModelLoad() {
+        modelRevision++
+        modelJob?.cancel()
+        modelsLoading = false
+    }
+
+    private fun clearModels() {
+        cancelModelLoad()
+        models = emptyList()
+        modelsLoaded = false
+        modelsError = null
+    }
+
+    fun refreshGalleryStats() {
+        galleryStatsJob?.cancel()
+        galleryStatsJob = scope.launch {
+            val (count, bytes) = withContext(Dispatchers.IO) {
+                val list = GeneratedImageStore.listRecords(context)
+                list.size to GeneratedImageStore.totalStorageBytes(context)
+            }
+            galleryCount = count
+            galleryBytes = bytes
+        }
+    }
+
+    fun edit(next: ImageGenSettings) {
+        if (ImageGenCatalogConnection.of(settings, credentials) != ImageGenCatalogConnection.of(next, credentials)) clearModels()
+        draftRevision++
+        settings = next
+        statusMessage = null
+        errorMessage = null
+    }
+
+    fun editCredentials(next: ImageGenCredentials) {
+        if (ImageGenCatalogConnection.of(settings, credentials) != ImageGenCatalogConnection.of(settings, next)) clearModels()
+        draftRevision++
+        credentials = next
+        statusMessage = null
+        errorMessage = null
+    }
+
+    fun cancelActiveTest() {
+        activeTestController?.cancel()
+        activeTestController = null
+        activeTestJob?.cancel()
+        activeTestJob = null
+        testing = false
+    }
+
+    fun resolvedLinkedProvider(backend: ImageGenBackend): LinkedImageProviderOption? {
+        val options = linkedProviders[backend].orEmpty()
+        val standaloneKey = currentApiKey(backend).trim()
+        if (standaloneKey.isNotEmpty()) return null
+        val selectedId = currentLinkId(backend).trim()
+        if (selectedId == ImageGenSettings.STANDALONE_LINK_ID) return null
+        if (selectedId.isNotEmpty()) {
+            return options.firstOrNull { it.id == selectedId }
+        }
+        return options.firstOrNull { it.hasApiKey }
+    }
+
+    fun currentLinkId(backend: ImageGenBackend): String = when (backend) {
+        ImageGenBackend.GEMINI -> settings.gemini.linkedProviderId
+        ImageGenBackend.OPENAI_COMPATIBLE -> settings.openAi.linkedProviderId
+        ImageGenBackend.XAI -> settings.xai.linkedProviderId
+        ImageGenBackend.DOUBAO -> settings.doubao.linkedProviderId
+        ImageGenBackend.QWEN -> settings.qwen.linkedProviderId
+        ImageGenBackend.SILICONFLOW -> settings.siliconFlow.linkedProviderId
+    }
+
+    fun currentApiKey(backend: ImageGenBackend): String = when (backend) {
+        ImageGenBackend.GEMINI -> credentials.geminiApiKey
+        ImageGenBackend.OPENAI_COMPATIBLE -> credentials.openAiApiKey
+        ImageGenBackend.XAI -> credentials.xaiApiKey
+        ImageGenBackend.DOUBAO -> credentials.doubaoApiKey
+        ImageGenBackend.QWEN -> credentials.qwenApiKey
+        ImageGenBackend.SILICONFLOW -> credentials.siliconFlowApiKey
+    }
+
+    fun save() {
+        if (loading || saving || testing) return
+        val draftSettings = settings
+        val draftCredentials = credentials
+        val revision = draftRevision
+        scope.launch {
+            saving = true
+            statusMessage = null
+            errorMessage = null
+            try {
+                val resolved = ImageGenSettingsRepository.resolveRuntimeConfig(
+                    context = context,
+                    settingsOverride = draftSettings,
+                    credentialsOverride = draftCredentials,
+                )
+                val normalizedSettings = draftSettings.copy(
+                    defaultResolution = resolved.effectiveDefaultResolution,
+                )
+                if (draftSettings.enabled) {
+                    if (resolved.apiKey.isBlank()) {
+                        errorMessage = context.getString(R.string.imagegen_error_enable_requires_api_key)
+                        return@launch
+                    }
+                    if (resolved.model.isBlank()) {
+                        errorMessage = context.getString(R.string.imagegen_error_model_id_empty)
+                        return@launch
+                    }
+                    ImageGenSettingsRepository.validateEndpointUrl(resolved.baseUrl)?.let { err ->
+                        errorMessage = err
+                        return@launch
+                    }
+                }
+                ImageGenSettingsRepository.saveConfiguration(context, normalizedSettings, draftCredentials)
+                if (revision == draftRevision) settings = normalizedSettings
+                statusMessage = context.getString(
+                    if (normalizedSettings.enabled) {
+                        R.string.imagegen_status_saved_enabled
+                    } else {
+                        R.string.imagegen_status_saved
+                    },
+                )
+            } catch (throwable: Throwable) {
+                errorMessage = throwable.message ?: context.getString(R.string.imagegen_error_save_failed)
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun testGenerate() {
+        if (loading || testing || saving) return
+        val draftSettings = settings.copy(enabled = true)
+        val draftCredentials = credentials
+        val controller = AgentRunController()
+        activeTestController = controller
+        activeTestJob = scope.launch {
+            testing = true
+            statusMessage = null
+            errorMessage = null
+            testPreviewRecord = null
+            try {
+                val resolved = ImageGenSettingsRepository.resolveRuntimeConfig(
+                    context = context,
+                    settingsOverride = draftSettings,
+                    credentialsOverride = draftCredentials,
+                )
+                if (resolved.apiKey.isBlank()) {
+                    errorMessage = context.getString(R.string.imagegen_error_test_requires_api_key)
+                    return@launch
+                }
+                ImageGenSettingsRepository.validateEndpointUrl(resolved.baseUrl)?.let { err ->
+                    errorMessage = err
+                    return@launch
+                }
+                val record = withContext(Dispatchers.IO) {
+                    val outputs = ImageGenClient.generate(
+                        config = resolved,
+                        request = ImageGenRequest(
+                            prompt = "A cute minimal flat illustration of a happy orange cat wearing a blue scarf, clean white background",
+                            aspectRatio = ImageGenAspectRatio.RATIO_1_1,
+                            // 使用与聊天一致的有效默认分辨率，避免试画掩盖高分辨率配置不兼容问题。
+                            resolution = resolved.effectiveDefaultResolution,
+                            count = 1,
+                        ),
+                        runController = controller,
+                    )
+                    controller.throwIfCancelled()
+                    val first = outputs.first()
+                    GeneratedImageStore.saveGeneratedImage(
+                        context = context,
+                        bytes = first.bytes,
+                        mimeType = first.mimeType,
+                        prompt = context.getString(R.string.imagegen_test_saved_prompt),
+                        model = resolved.model,
+                        backend = resolved.backend.wireValue,
+                    )
+                }
+                testPreviewRecord = record
+                statusMessage = context.getString(R.string.imagegen_status_test_success, record.width, record.height)
+                refreshGalleryStats()
+            } catch (_: AgentRunCancelledException) {
+                // 页面离开或主动取消时不报错。
+            } catch (_: CancellationException) {
+                controller.cancel()
+            } catch (e: ImageGenException) {
+                errorMessage = e.message
+            } catch (throwable: Throwable) {
+                errorMessage = context.getString(
+                    R.string.imagegen_error_test_failed,
+                    throwable.javaClass.simpleName,
+                )
+            } finally {
+                if (activeTestController === controller) {
+                    activeTestController = null
+                }
+                testing = false
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ImageGenBackend.displayName(): String = stringResource(
+    when (this) {
+        ImageGenBackend.GEMINI -> R.string.imagegen_backend_gemini
+        ImageGenBackend.OPENAI_COMPATIBLE -> R.string.imagegen_backend_openai
+        ImageGenBackend.XAI -> R.string.imagegen_backend_xai
+        ImageGenBackend.DOUBAO -> R.string.imagegen_backend_doubao
+        ImageGenBackend.QWEN -> R.string.imagegen_backend_qwen
+        ImageGenBackend.SILICONFLOW -> R.string.imagegen_backend_siliconflow
+    },
+)
+
+@Composable
+internal fun ImageGenBackend.shortName(): String = stringResource(
+    when (this) {
+        ImageGenBackend.GEMINI -> R.string.imagegen_backend_short_gemini
+        ImageGenBackend.OPENAI_COMPATIBLE -> R.string.imagegen_backend_short_openai
+        ImageGenBackend.XAI -> R.string.imagegen_backend_short_xai
+        ImageGenBackend.DOUBAO -> R.string.imagegen_backend_short_doubao
+        ImageGenBackend.QWEN -> R.string.imagegen_backend_short_qwen
+        ImageGenBackend.SILICONFLOW -> R.string.imagegen_backend_short_siliconflow
+    },
+)
+
+internal fun formatImageStorageSize(bytes: Long): String = when {
+    bytes <= 0L -> "0 B"
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+    else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+}

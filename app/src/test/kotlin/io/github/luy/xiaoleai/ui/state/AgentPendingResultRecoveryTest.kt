@@ -1,0 +1,386 @@
+package io.github.luy.xiaoleai.ui.state
+
+import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.runtime.ipc.AgentRuntimeWire
+import io.github.luy.xiaoleai.agent.runtime.ipc.AgentUiHandoffPayload
+import io.github.luy.xiaoleai.ui.model.AgentChatUiState
+import io.github.luy.xiaoleai.ui.model.AgentMessageUi
+import io.github.luy.xiaoleai.ui.model.SystemNoticeCode
+import io.github.luy.xiaoleai.ui.model.SystemNoticeMessageUi
+import io.github.luy.xiaoleai.ui.model.ToolActivityMessageUi
+import io.github.luy.xiaoleai.ui.model.ToolActivityStatusUi
+import io.github.luy.xiaoleai.ui.model.UserMessageUi
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AgentPendingResultRecoveryTest {
+    @Test
+    fun imageOnlySupplementRestoresTheAttachmentAndPendingUserTurn() {
+        val image = "data:image/png;base64,aW1hZ2U="
+        val payload = AgentUiHandoffPayload("conversation", supplements = listOf(
+            AgentUiHandoffPayload.Supplement(1, "", 1L, imageReferences = listOf(image)),
+        ))
+        val restored = AgentUiHandoffPayload.from(payload.toJson())
+        val outcome = AgentPendingResultRecovery.apply(
+            state = AgentChatUiState(emptyList(), input = "", isStreaming = true, thinkingEnabled = false),
+            runId = "run", result = AgentRuntimeWire.RunResult("run", false, "", "Stopped"),
+            supplements = restored.supplements,
+        )
+        val user = outcome.state.messages.filterIsInstance<io.github.luy.xiaoleai.ui.model.UserMessageUi>().single()
+        assertEquals("user-run-supplement-1", user.id)
+        assertEquals("", user.content)
+        assertEquals(listOf(image), user.images)
+        assertEquals(user.id, outcome.state.history.single().messageId)
+        assertEquals("user", outcome.state.history.single().role)
+    }
+
+    @Test
+    fun supplementReplayFillsMissingImagesWithoutDuplicatingACompletedAttachment() {
+        val id = AgentPendingResultRecovery.supplementMessageId("run", 1)
+        val initial = listOf(io.github.luy.xiaoleai.ui.model.UserMessageUi(id, "补充图片"))
+        val supplement = AgentUiHandoffPayload.Supplement(1, "补充图片", 1L, listOf("data:image/png;base64,aW1hZ2U="))
+        val merged = AgentPendingResultRecovery.mergeSupplements("run", listOf(supplement), initial)
+        val replay = AgentPendingResultRecovery.mergeSupplements("run", listOf(supplement), merged)
+        assertEquals(1, replay.size)
+        assertEquals(supplement.imageReferences, (replay.single() as io.github.luy.xiaoleai.ui.model.UserMessageUi).images)
+        assertEquals(supplement.createdAt, (replay.single() as UserMessageUi).sentAtMillis)
+        assertTrue(merged === replay)
+    }
+
+    @Test
+    fun supplementReplayRestoresItsOriginalTimeWithoutReplacingItWithTheReplayClock() {
+        val id = AgentPendingResultRecovery.supplementMessageId("run", 1)
+        val original = UserMessageUi(id, "继续", sentAtMillis = 1_798_000_123_456L)
+        val legacy = AgentUiHandoffPayload.Supplement(1, "继续", 0L)
+        val existing = listOf(original)
+        assertTrue(existing === AgentPendingResultRecovery.mergeSupplements("run", listOf(legacy), existing))
+        val missing = listOf(original.copy(sentAtMillis = 0L))
+        val restored = AgentPendingResultRecovery.mergeSupplements("run", listOf(legacy.copy(createdAt = original.sentAtMillis)), missing)
+        assertEquals(original, restored.single())
+    }
+
+    @Test
+    fun recoveryDoesNotReplaceFailedAttemptOrRetryNotice() {
+        val partial = AgentMessageUi(id = "assistant-retry-run-1-0", content = "半截回答")
+        val notice = SystemNoticeMessageUi(
+            id = "assistant-retry-run-retry-1",
+            code = SystemNoticeCode.ModelRetry,
+            detail = "正在重试",
+        )
+        val state = AgentChatUiState(
+            messages = listOf(partial, notice), input = "", isStreaming = true, thinkingEnabled = false,
+        )
+        for (ok in listOf(true, false)) {
+            val recovered = AgentPendingResultRecovery.apply(
+                state = state,
+                runId = "retry-run",
+                result = AgentRuntimeWire.RunResult(
+                    runId = "retry-run", ok = ok, content = if (ok) "最终回答" else "",
+                    error = if (ok) null else "重试耗尽",
+                ),
+                supplements = emptyList(),
+            )
+            assertEquals(listOf(partial, notice), recovered.state.messages.take(2))
+            assertEquals("assistant-retry-run-2-result", recovered.state.messages.last().id)
+            assertEquals(3, recovered.state.messages.size)
+        }
+    }
+
+    @Test
+    fun recoveredBalanceFailureKeepsTheTopUpEntry() {
+        val state = AgentChatUiState(
+            messages = listOf(AgentMessageUi(id = "assistant-run-1-1", content = "", isStreaming = true)),
+            input = "", isStreaming = true, thinkingEnabled = false,
+        )
+        fun recover(errorCode: String?) = AgentPendingResultRecovery.apply(
+            state = state,
+            runId = "run",
+            result = AgentRuntimeWire.RunResult(
+                runId = "run", ok = false, content = "", error = "模型服务余额不足，充值后点重试即可继续。",
+                errorCode = errorCode,
+            ),
+            supplements = emptyList(),
+        ).state.messages.filterIsInstance<SystemNoticeMessageUi>().single()
+
+        assertTrue(recover(AgentRuntimeWire.ERROR_BALANCE_EXHAUSTED).balanceExhausted)
+        assertFalse(recover("HTTP_500").balanceExhausted)
+    }
+
+    @Test
+    fun recoveryFinalizesLatestRoundAndAppendsTranscriptExactlyOnce() {
+        val transcript = listOf(
+            AgentModelClient.ConversationMessage(role = "assistant", content = "最终结果")
+        )
+        val state = AgentChatUiState(
+            messages = listOf(
+                AgentMessageUi(
+                    id = "assistant-run-1-1",
+                    content = "中间结果",
+                    isStreaming = false,
+                    renderMarkdown = false,
+                ),
+                AgentMessageUi(
+                    id = "assistant-run-1-2",
+                    content = "部分",
+                    isStreaming = true,
+                    renderMarkdown = false,
+                ),
+            ),
+            input = "",
+            isStreaming = true,
+            thinkingEnabled = false,
+        )
+        val supplement = AgentUiHandoffPayload.Supplement(
+            index = 1,
+            text = "补充条件",
+            createdAt = 1L,
+        )
+        val result = AgentRuntimeWire.RunResult(
+            runId = "run-1",
+            ok = true,
+            content = "最终结果",
+            transcript = transcript,
+        )
+
+        val recovered = AgentPendingResultRecovery.apply(
+            state = state,
+            runId = "run-1",
+            result = result,
+            supplements = listOf(supplement),
+        )
+
+        assertFalse(recovered.alreadyApplied)
+        assertEquals(
+            listOf(
+                "assistant-run-1-1",
+                "user-run-1-supplement-1",
+                "assistant-run-1-2",
+            ),
+            recovered.state.messages.map { it.id },
+        )
+        val latest = recovered.state.messages.last() as AgentMessageUi
+        assertEquals("最终结果", latest.content)
+        assertFalse(latest.isStreaming)
+        assertTrue(latest.renderMarkdown)
+        assertEquals(transcript, recovered.state.history)
+        assertFalse(recovered.state.isStreaming)
+
+        val replay = AgentPendingResultRecovery.apply(
+            state = recovered.state,
+            runId = "run-1",
+            result = result,
+            supplements = listOf(supplement),
+        )
+        assertTrue(replay.alreadyApplied)
+        assertEquals(recovered.state, replay.state)
+    }
+
+    @Test
+    fun recoveryCreatesAssistantWhenStreamingPlaceholderWasNeverPersisted() {
+        val state = AgentChatUiState(
+            messages = emptyList(),
+            input = "",
+            isStreaming = true,
+            thinkingEnabled = false,
+        )
+
+        val recovered = AgentPendingResultRecovery.apply(
+            state = state,
+            runId = "run-2",
+            result = AgentRuntimeWire.RunResult(
+                runId = "run-2",
+                ok = false,
+                content = "",
+                error = "失败原因",
+            ),
+            supplements = emptyList(),
+        )
+
+        assertEquals("assistant-run-2-1", recovered.state.messages.single().id)
+        val message = recovered.state.messages.single() as SystemNoticeMessageUi
+        assertEquals(SystemNoticeCode.RuntimeFailed, message.code)
+        assertEquals("失败原因", message.detail)
+    }
+
+    @Test
+    fun recoveryDoesNotMergeEarlierTextBlockIntoSameRoundFinalBlock() {
+        val state = AgentChatUiState(
+            messages = listOf(
+                AgentMessageUi(
+                    id = "assistant-run-blocks-1-1",
+                    content = "我先搜索。",
+                    isStreaming = false,
+                    renderMarkdown = true,
+                ),
+                AgentMessageUi(
+                    id = "assistant-run-blocks-1-3",
+                    content = "这是最终答案。",
+                    isStreaming = false,
+                    renderMarkdown = true,
+                ),
+            ),
+            input = "",
+            isStreaming = true,
+            thinkingEnabled = false,
+        )
+
+        val recovered = AgentPendingResultRecovery.apply(
+            state = state,
+            runId = "run-blocks",
+            result = AgentRuntimeWire.RunResult(
+                runId = "run-blocks",
+                ok = true,
+                content = "我先搜索。这是最终答案。",
+                transcript = listOf(
+                    AgentModelClient.ConversationMessage(
+                        role = "assistant",
+                        content = "我先搜索。这是最终答案。",
+                    ),
+                ),
+            ),
+            supplements = emptyList(),
+        )
+
+        assertEquals(
+            listOf("我先搜索。", "这是最终答案。"),
+            recovered.state.messages.filterIsInstance<AgentMessageUi>().map { it.content },
+        )
+    }
+
+    @Test
+    fun recoveryUsesSemanticNoticeForSuccessfulRunWithoutText() {
+        val recovered = AgentPendingResultRecovery.apply(
+            state = AgentChatUiState(
+                messages = emptyList(),
+                input = "",
+                isStreaming = true,
+                thinkingEnabled = false,
+            ),
+            runId = "run-empty",
+            result = AgentRuntimeWire.RunResult(
+                runId = "run-empty",
+                ok = true,
+                content = "",
+            ),
+            supplements = emptyList(),
+        )
+
+        val message = recovered.state.messages.single() as SystemNoticeMessageUi
+        assertEquals(SystemNoticeCode.EmptyResult, message.code)
+        assertEquals(null, message.detail)
+    }
+
+    @Test
+    fun completedOutboxResultKeepsToolTraceAndRemovesInterruptedNotice() {
+        val tool = ToolActivityMessageUi(
+            id = "run-tool-tool-1-call-1",
+            toolName = "run_command",
+            status = ToolActivityStatusUi.Success,
+            argumentsSummary = "执行命令 · Android · root",
+            command = "uptime",
+            resultSummary = "完成",
+        )
+        val recovered = AgentPendingResultRecovery.apply(
+            state = AgentChatUiState(
+                messages = listOf(
+                    tool,
+                    SystemNoticeMessageUi(
+                        id = "interrupted-run-tool",
+                        code = SystemNoticeCode.Interrupted,
+                    ),
+                ),
+                input = "",
+                isStreaming = false,
+                thinkingEnabled = false,
+            ),
+            runId = "run-tool",
+            result = AgentRuntimeWire.RunResult(
+                runId = "run-tool",
+                ok = true,
+                content = "最终结果",
+                transcript = listOf(
+                    AgentModelClient.ConversationMessage(role = "assistant", content = "最终结果")
+                ),
+            ),
+            supplements = emptyList(),
+        )
+
+        assertFalse(recovered.alreadyApplied)
+        assertEquals(tool, recovered.state.messages.first())
+        assertTrue(recovered.state.messages.none { it.id == "interrupted-run-tool" })
+        assertEquals("最终结果", (recovered.state.messages.last() as AgentMessageUi).content)
+    }
+
+    @Test
+    fun appliedMarkerPreventsOldOutboxReplayAfterLaterTurns() {
+        val state = AgentChatUiState(
+            messages = listOf(
+                AgentMessageUi(id = "assistant-run-1-1", content = "第一轮"),
+                AgentMessageUi(id = "assistant-run-2-1", content = "第二轮"),
+            ),
+            history = listOf(
+                AgentModelClient.ConversationMessage(role = "assistant", content = "第一轮"),
+                AgentModelClient.ConversationMessage(role = "assistant", content = "第二轮"),
+            ),
+            input = "",
+            isStreaming = false,
+            thinkingEnabled = false,
+            appliedRuntimeRunIds = listOf("run-1", "run-2"),
+        )
+
+        val replay = AgentPendingResultRecovery.apply(
+            state = state,
+            runId = "run-1",
+            result = AgentRuntimeWire.RunResult(
+                runId = "run-1",
+                ok = true,
+                content = "第一轮",
+                transcript = listOf(
+                    AgentModelClient.ConversationMessage(role = "assistant", content = "第一轮")
+                ),
+            ),
+            supplements = emptyList(),
+        )
+
+        assertTrue(replay.alreadyApplied)
+        assertEquals(state, replay.state)
+    }
+
+    @Test
+    fun continuationPromptIsAddedToUiAndDurableHistoryOnce() {
+        val prompt = AgentUiHandoffPayload.Supplement(
+            index = 1,
+            text = "继续检查",
+            createdAt = 10L,
+        )
+        val recovered = AgentPendingResultRecovery.apply(
+            state = AgentChatUiState(
+                messages = emptyList(),
+                input = "",
+                isStreaming = false,
+                thinkingEnabled = false,
+            ),
+            runId = "run-next",
+            result = AgentRuntimeWire.RunResult(
+                runId = "run-next",
+                ok = true,
+                content = "检查完成",
+                transcript = listOf(
+                    AgentModelClient.ConversationMessage(role = "assistant", content = "检查完成")
+                ),
+            ),
+            promptSupplement = prompt,
+            supplements = emptyList(),
+        )
+
+        assertEquals(
+            listOf("user-run-next-supplement-1", "assistant-run-next-1"),
+            recovered.state.messages.map { it.id },
+        )
+        assertEquals(listOf("user", "assistant"), recovered.state.history.map { it.role })
+        assertEquals("继续检查", recovered.state.history.first().content)
+        assertEquals(prompt.createdAt, (recovered.state.messages.first() as UserMessageUi).sentAtMillis)
+    }
+}

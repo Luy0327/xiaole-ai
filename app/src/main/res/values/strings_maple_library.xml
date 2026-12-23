@@ -83,7 +83,7 @@
     <string name="maple_library_retry">Retry</string>
     <string name="maple_library_delete">Delete</string>
     <string name="maple_library_dismiss">OK</string>
-    <string name="maple_library_author_official">Maple Code official</string>
+    <string name="maple_library_author_official">小乐 AI official</string>
     <string name="maple_library_open_on_github">View on GitHub</string>
     <string name="maple_library_open_request">Open pull request</string>
     <string name="maple_library_repository">Repository</string>
@@ -190,9 +190,9 @@
     <string name="maple_library_pr_new_skill">Add Skill: %1$s</string>
     <string name="maple_library_pr_update_skill">Update Skill: %1$s</string>
     <string name="maple_library_pr_delete_skill">Remove Skill: %1$s</string>
-    <string name="maple_library_pr_delete_body">The author removes their own entry, submitted from Maple Code.</string>
+    <string name="maple_library_pr_delete_body">The author removes their own entry, submitted from 小乐 AI.</string>
     <string name="maple_library_pr_body_scenario">- Scenario: %1$s</string>
-    <string name="maple_library_pr_body_footer">- Submitted from Maple Code and published under CC0 1.0.</string>
+    <string name="maple_library_pr_body_footer">- Submitted from 小乐 AI and published under CC0 1.0.</string>
     <string name="maple_library_err_body_missing">The prompt is empty</string>
     <string name="maple_library_err_body_too_long">The prompt can\'t exceed %1$d characters (now %2$d)</string>
     <string name="maple_library_err_control_chars">The text contains invisible control characters</string>

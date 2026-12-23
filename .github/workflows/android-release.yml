@@ -1,4 +1,4 @@
-name: Maple_Code Build
+name: xiaole-ai Build
 
 on:
   push:
@@ -129,10 +129,10 @@ jobs:
       - name: 验证并整理 APK
         id: apk
         run: |
-          # 文件名由 Gradle 按 versionName 生成，例如 MapleCode-vX.Y.Z.apk、MapleCode-vX.Y.Z-debug+<sha>.apk
+          # 文件名由 Gradle 按 versionName 生成，例如 xiaole-ai-vX.Y.Z.apk、xiaole-ai-vX.Y.Z-debug+<sha>.apk
           shopt -s nullglob
-          debug_apks=(app/build/outputs/apk/debug/MapleCode-v*.apk)
-          release_apks=(app/build/outputs/apk/release/MapleCode-v*.apk)
+          debug_apks=(app/build/outputs/apk/debug/xiaole-ai-v*.apk)
+          release_apks=(app/build/outputs/apk/release/xiaole-ai-v*.apk)
           apksigner_path="$(find "$ANDROID_HOME/build-tools" \
             -type f -name apksigner | sort -V | tail -n 1)"
 
@@ -207,18 +207,18 @@ jobs:
     steps:
       # 未压缩上传的 Artifact 以文件名命名。文件名不经 job outputs 传递：
       # 输出值只要包含任一 Secret 的子串就会被 Actions 整体丢弃，下载步骤随之退化为下载全部产物。
-      # 标签已在构建 job 中校验等于 v<versionName>，Gradle 产物名为 MapleCode-v<versionName>.apk，可直接由标签推导。
+      # 标签已在构建 job 中校验等于 v<versionName>，Gradle 产物名为 xiaole-ai-v<versionName>.apk，可直接由标签推导。
       - name: 下载 Release APK
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: MapleCode-${{ github.ref_name }}.apk
+          name: xiaole-ai-${{ github.ref_name }}.apk
           path: ${{ runner.temp }}/release
 
       # 应用内更新读取 releases/latest/download/update.json：字段与客户端 AppUpdateChecker.parseManifest 一致，
       # 另附签名证书摘要便于核对。草稿发布后它才成为 latest，客户端随之看到新版本。
       - name: 生成更新清单
         env:
-          APK_PATH: ${{ runner.temp }}/release/MapleCode-${{ github.ref_name }}.apk
+          APK_PATH: ${{ runner.temp }}/release/xiaole-ai-${{ github.ref_name }}.apk
           MANIFEST_PATH: ${{ runner.temp }}/release/update.json
         run: |
           set -euo pipefail
@@ -241,7 +241,7 @@ jobs:
           fi
           jq -n \
             --arg version "${GITHUB_REF_NAME#v}" \
-            --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/MapleCode-${GITHUB_REF_NAME}.apk" \
+            --arg url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/xiaole-ai-${GITHUB_REF_NAME}.apk" \
             --argjson size "$(stat -c %s "$APK_PATH")" \
             --argjson version_code "$version_code" \
             --arg sha256 "$(sha256sum "$APK_PATH" | cut -d ' ' -f 1)" \
@@ -263,7 +263,7 @@ jobs:
       - name: 创建草稿或保留现有 Release
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_PATH: ${{ runner.temp }}/release/MapleCode-${{ github.ref_name }}.apk
+          APK_PATH: ${{ runner.temp }}/release/xiaole-ai-${{ github.ref_name }}.apk
           MANIFEST_PATH: ${{ runner.temp }}/release/update.json
         run: |
           set -euo pipefail

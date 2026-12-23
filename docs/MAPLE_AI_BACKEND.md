@@ -412,7 +412,7 @@ Content-Type: application/json
 
 ### 4.1 GitHub Releases 自动更新
 
-当前正式清单地址为 `https://github.com/FengQiuFQ/Maple_Code/releases/latest/download/update.json`。打标签工作流根据签名 APK 生成清单并上传 Release 草稿；发布草稿后生效，流程见 `.github/RELEASING.md`。
+当前正式清单地址为 `https://github.com/Luy0327/xiaole-ai/releases/latest/download/update.json`。打标签工作流根据签名 APK 生成清单并上传 Release 草稿；发布草稿后生效，流程见 `.github/RELEASING.md`。
 
 最小清单为 UTF-8 JSON，不含 success/data 外壳：
 

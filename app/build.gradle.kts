@@ -52,7 +52,7 @@ require(buildMetadata == null || buildMetadata.matches(Regex("[0-9A-Za-z.-]+")))
 val buildMetadataSuffix = buildMetadata?.let { "+$it" }.orEmpty()
 
 android {
-    namespace = "io.github.mangi.eta"
+    namespace = "io.github.luy.xiaoleai"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -62,7 +62,7 @@ android {
 
     defaultConfig {
         // 包名独立于源码命名空间：命名空间保持 Eta 的源码目录结构，安装身份属于 Maple_Code。
-        applicationId = "dev.mapleai.code"
+        applicationId = "io.github.luy.xiaoleai"
         minSdk = 33
         targetSdk = 37
         // versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
@@ -181,7 +181,7 @@ androidComponents {
     onVariants { variant ->
         // 文件名只取 versionName：构建类型标记与 CI 构建元数据都由 versionNameSuffix 带出
         variant.outputs.forEach { output ->
-            output.outputFileName.set(output.versionName.map { "MapleCode-v$it.apk" })
+            output.outputFileName.set(output.versionName.map { "xiaole-ai-v$it.apk" })
         }
     }
 }

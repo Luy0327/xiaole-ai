@@ -9,7 +9,7 @@
     <string name="maple_virtual_framework">System framework</string>
     <string name="maple_virtual_framework_summary">Use the existing system-process module to create and isolate the screen.</string>
     <string name="maple_virtual_selected">Selected</string>
-    <string name="maple_virtual_shizuku_setup">Start Shizuku and allow Maple Code in Connection methods.</string>
+    <string name="maple_virtual_shizuku_setup">Start Shizuku and allow 小乐 AI in Connection methods.</string>
     <string name="maple_virtual_manage_connections">Manage Root and Shizuku, or pair wireless debugging below.</string>
     <string name="maple_virtual_grant_root">Request Root access</string>
     <string name="maple_virtual_status">Screen status</string>

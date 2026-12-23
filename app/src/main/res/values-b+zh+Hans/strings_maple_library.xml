@@ -83,7 +83,7 @@
     <string name="maple_library_retry">重试</string>
     <string name="maple_library_delete">删除</string>
     <string name="maple_library_dismiss">知道了</string>
-    <string name="maple_library_author_official">Maple Code 官方</string>
+    <string name="maple_library_author_official">小乐 AI 官方</string>
     <string name="maple_library_open_on_github">在 GitHub 查看</string>
     <string name="maple_library_open_request">打开合并请求</string>
     <string name="maple_library_repository">仓库</string>
@@ -190,9 +190,9 @@
     <string name="maple_library_pr_new_skill">新增 Skill：%1$s</string>
     <string name="maple_library_pr_update_skill">更新 Skill：%1$s</string>
     <string name="maple_library_pr_delete_skill">删除 Skill：%1$s</string>
-    <string name="maple_library_pr_delete_body">作者删除自己的条目，通过 Maple Code 提交。</string>
+    <string name="maple_library_pr_delete_body">作者删除自己的条目，通过 小乐 AI 提交。</string>
     <string name="maple_library_pr_body_scenario">- 场景：%1$s</string>
-    <string name="maple_library_pr_body_footer">- 通过 Maple Code 提交，同意以 CC0 1.0 协议公开。</string>
+    <string name="maple_library_pr_body_footer">- 通过 小乐 AI 提交，同意以 CC0 1.0 协议公开。</string>
     <string name="maple_library_err_body_missing">提示词正文是空的</string>
     <string name="maple_library_err_body_too_long">正文不能超过 %1$d 个字（现在 %2$d 个）</string>
     <string name="maple_library_err_control_chars">内容里有不可见的控制字符</string>

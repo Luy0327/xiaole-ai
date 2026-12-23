@@ -62,7 +62,7 @@ flowchart TD
 
 ## 已记录的检查结果
 
-- 最终增量检查执行 `compileDebugKotlin`、下述定向 `testDebugUnitTest`、`lintDebug` 与 `assembleDebug`，整体 **BUILD SUCCESSFUL**；Lint 为 **0 errors、621 warnings、3 hints**。最终 Debug 的 APK v2 签名验证通过，包名为 `dev.mapleai.code`，沿用原 Debug 证书。
+- 最终增量检查执行 `compileDebugKotlin`、下述定向 `testDebugUnitTest`、`lintDebug` 与 `assembleDebug`，整体 **BUILD SUCCESSFUL**；Lint 为 **0 errors、621 warnings、3 hints**。最终 Debug 的 APK v2 签名验证通过，包名为 `io.github.luy.xiaoleai`，沿用原 Debug 证书。
 - 首轮完整工作区检查：Kotlin 编译与 Debug 打包成功，Lint 为 **0 errors、621 warnings、3 hints**。
 - 完整单测共 **2,804 项**，**2,716 通过、84 失败、4 跳过**；其中本轮相关的 **420 项全部通过**。完整单测任务保留实际失败状态。
 - 84 项失败中，60 项的同名失败已记录在 2026-12-08 的 `work/apk-tools-integration/full-workspace-tests01-failures.json`。其余 24 项集中在调用宿主 `sh` 或进程工具的终端与安装测试，当前环境存在 `CreateProcess error=2` 等进程启动错误；名称对照见 `work/performance/20261209-093541/failure-history-comparison.json`。

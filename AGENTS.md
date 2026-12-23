@@ -1,18 +1,18 @@
-# Maple_Code 开发约束
+# xiaole-ai 开发约束
 
-本文件是 Maple_Code 的工程约束，对人和 Agent 同样生效。改代码前先读完。
+本文件是 xiaole-ai 的工程约束，对人和 Agent 同样生效。改代码前先读完。
 
 ## 工程基底
 
-- Maple_Code 基于 Eta 4.0.0（GPL-3.0）。分支首个提交 `chore: import Eta 4.0.0 …` 是 Eta 源码快照的原样导入，其后的提交都是 Maple_Code 的改动。
-- Kotlin 包名与源码目录保持 `io.github.mangi.eta`，便于对照 Eta 源码；`applicationId` 是 `dev.mapleai.code`。
+- xiaole-ai 是 Maple_Code 的二开分支；Maple_Code 基于 Eta 4.0.0（GPL-3.0）。分支首个提交 `chore: import Eta 4.0.0 …` 是 Eta 源码快照的原样导入，其后的提交都是 Maple_Code 与本项目的改动。
+- Kotlin 包名与源码目录为 `io.github.luy.xiaoleai`；`applicationId` 同为 `io.github.luy.xiaoleai`。
 - 运行链路不动：Compose／MIUIX 界面 → UI 状态层 → `AgentRuntimeService` → 本地 Agent Loop → 模型协议与工具执行。界面改动复用现有 Store、Repository 和服务调用，不另建一套状态或业务逻辑。
 - 已有功能入口只增不减。页面可以重排、合并分组，但每个原有入口都必须还能到达。
 - 新功能并入已有的页面、分组和交互模式，不另起一套平行的页面、状态或确认流程；同一类设置只在一处出现，同一种操作在各处的叫法、图标和反馈一致。
 
 ## 品牌与文案
 
-- 产品可见文案只出现 **Maple Code** 和 **Maple_AI**。名称与服务地址的唯一来源是 `core/MapleBrand.kt` 和 `strings_maple_common.xml` 的 `maple_brand_*`。
+- 产品可见文案只出现 **小乐 AI** 和 **Maple_AI**。名称与服务地址的唯一来源是 `core/MapleBrand.kt` 和 `strings_maple_common.xml` 的 `maple_brand_*`。
 - 文案写真实状态和可执行动作：发生了什么、现在是什么状态、点了会做什么。失败时直接给出服务端或系统返回的原因。
 - 不写泛化的免责声明、风险提示、劝阻或"请谨慎"类句子，不写来源介绍。
 - 服务端错误码换成本地文案，不原样展示。

@@ -1,0 +1,552 @@
+package io.github.luy.xiaoleai.ui.state
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.roleplay.CharacterBookDraft
+import io.github.luy.xiaoleai.agent.roleplay.CharacterCard
+import io.github.luy.xiaoleai.agent.roleplay.CharacterCardCodec
+import io.github.luy.xiaoleai.agent.roleplay.CharacterCardCompatibility
+import io.github.luy.xiaoleai.agent.roleplay.CharacterCardException
+import io.github.luy.xiaoleai.agent.roleplay.CharacterCardFormat
+import io.github.luy.xiaoleai.agent.roleplay.CharacterProfile
+import io.github.luy.xiaoleai.agent.roleplay.RoleplayBinding
+import io.github.luy.xiaoleai.agent.roleplay.UserPersona
+import io.github.luy.xiaoleai.core.AndroidAgentLogger
+import io.github.luy.xiaoleai.core.AppStrings
+import io.github.luy.xiaoleai.data.repository.AgentMemorySnapshot
+import io.github.luy.xiaoleai.data.repository.AgentMemoryWriteResult
+import io.github.luy.xiaoleai.data.repository.CharacterMemoryRepository
+import io.github.luy.xiaoleai.data.repository.CharacterRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
+
+internal class CharacterLibraryViewModel(application: Application) : AndroidViewModel(application) {
+    val store = CharacterLibraryStore(application, viewModelScope)
+}
+
+/** 角色页面才加载资料；配置变更保留编辑草稿，文件操作均在后台完成。 */
+internal class CharacterLibraryStore(
+    private val context: Context,
+    private val scope: CoroutineScope,
+) {
+    var characters by mutableStateOf<List<CharacterProfile>>(emptyList())
+        private set
+    var query by mutableStateOf("")
+    var selected by mutableStateOf<CharacterProfile?>(null)
+        private set
+    var compatibilityWarnings by mutableStateOf<List<String>>(emptyList())
+        private set
+    var draft by mutableStateOf<CharacterCard?>(null)
+        private set
+    var draftName by mutableStateOf("")
+        private set
+    var editorWorldbook by mutableStateOf<CharacterBookDraft?>(null, referentialEqualityPolicy())
+        private set
+    var isLoadingWorldbook by mutableStateOf(false)
+        private set
+    var persona by mutableStateOf(UserPersona())
+        private set
+    var personaDraft by mutableStateOf(UserPersona())
+        private set
+    var usePersona by mutableStateOf(true)
+    var greetingIndex by mutableStateOf(0)
+    var memoryDraft by mutableStateOf("")
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var isLoadingLibrary by mutableStateOf(false)
+        private set
+    var isLoadingDetail by mutableStateOf(false)
+        private set
+    var isLoadingEditor by mutableStateOf(false)
+        private set
+    var notice by mutableStateOf<String?>(null)
+        private set
+    private var operation: Job? = null
+    private var operationLocksUi = false
+    private var pendingLoad: (() -> Unit)? = null
+    private var pendingWrite: (() -> Unit)? = null
+    private var editingProfile: CharacterProfile? = null
+    private var editorKey: String? = null
+    private var editorLoaded = false
+    private var editorEpoch = 0L
+    private var worldbookLoad: Job? = null
+    private var worldbookDirty = false
+    private var personaLoaded = false
+    private var memoryCharacterId: String? = null
+    private var memorySnapshot: AgentMemorySnapshot? = null
+    var filteredCharacters by mutableStateOf<List<CharacterProfile>>(emptyList())
+        private set
+    private var filteredSource by mutableStateOf<List<CharacterProfile>>(emptyList())
+    private var filteredQuery by mutableStateOf("")
+    val isFilteringCharacters: Boolean
+        get() = filteredSource !== characters || filteredQuery != query
+
+    init {
+        scope.launch {
+            snapshotFlow { characters to query }.collectLatest { (source, term) ->
+                val result = withContext(Dispatchers.Default) { filterCharacterLibrary(source, term) }
+                filteredCharacters = result
+                filteredSource = source
+                filteredQuery = term
+            }
+        }
+    }
+
+    fun loadLibrary() {
+        isLoadingLibrary = true
+        runOperation(
+            R.string.character_error_load_library,
+            "角色库读取失败，请重试",
+            queueIfBusy = true,
+            lockUi = false,
+            onFinally = { isLoadingLibrary = false },
+        ) {
+            io { CharacterRepository.ensureDefaultCharacter() }
+            characters = io { CharacterRepository.list() }
+            if (!personaLoaded) {
+                val loadedPersona = io { CharacterRepository.persona() }
+                persona = loadedPersona
+                personaDraft = loadedPersona
+                personaLoaded = true
+            }
+        }
+    }
+
+    fun dismissNotice() { notice = null }
+
+    fun profileFor(id: String): CharacterProfile? =
+        selected?.takeIf { it.id == id } ?: characters.firstOrNull { it.id == id }
+
+    fun loadDetail(id: String) {
+        if (selected?.id != id) {
+            characters.firstOrNull { it.id == id }?.let { selected = it }
+        }
+        isLoadingDetail = selected?.id != id
+        runOperation(
+            R.string.character_error_load_detail,
+            "角色读取失败，请返回角色库重试",
+            queueIfBusy = true,
+            lockUi = false,
+            onFinally = { isLoadingDetail = false },
+        ) {
+            val profile = io { CharacterRepository.get(id) } ?: error("CHARACTER_NOT_FOUND")
+            val warnings = io { CharacterCardCompatibility.warnings(profile.card) }
+            if (selected?.id != id) greetingIndex = 0
+            selected = profile
+            compatibilityWarnings = warnings
+            val loadedPersona = io { CharacterRepository.persona() }
+            persona = loadedPersona
+            if (!personaLoaded) {
+                personaDraft = loadedPersona
+                personaLoaded = true
+            }
+        }
+    }
+
+    fun prepareEditor(id: String?) {
+        if (id == null) {
+            editingProfile = null
+            draft = CharacterCardCodec.create(
+                AppStrings.get(R.string.character_draft_default_name, "新角色"),
+            )
+            draftName = ""
+            editorKey = null
+            editorLoaded = true
+            loadWorldbook()
+            return
+        }
+        val cached = selected?.takeIf { it.id == id } ?: characters.firstOrNull { it.id == id }
+        if (cached != null) {
+            editingProfile = cached
+            draft = cached.card
+            draftName = cached.card.name
+            editorKey = id
+            editorLoaded = true
+            loadWorldbook()
+        } else {
+            discardEditor()
+        }
+    }
+
+    fun loadEditor(id: String?) {
+        if (editorLoaded && editorKey == id && draft != null) return
+        if (id == null) {
+            prepareEditor(null)
+            return
+        }
+        prepareEditor(id)
+        if (editorLoaded && editorKey == id && draft != null) return
+        isLoadingEditor = true
+        val epoch = editorEpoch
+        runOperation(
+            R.string.character_error_load_editor,
+            "角色读取失败，请重试",
+            queueIfBusy = true,
+            lockUi = false,
+            onFinally = { isLoadingEditor = false },
+        ) {
+            val profile = io { CharacterRepository.get(id) } ?: error("CHARACTER_NOT_FOUND")
+            if (editorEpoch != epoch) return@runOperation
+            editingProfile = profile
+            draft = profile.card
+            draftName = profile.card.name
+            editorKey = id
+            editorLoaded = true
+            loadWorldbook()
+        }
+    }
+
+    fun discardEditor() {
+        editorEpoch++
+        worldbookLoad?.cancel()
+        worldbookLoad = null
+        editorWorldbook = null
+        isLoadingWorldbook = false
+        worldbookDirty = false
+        editorLoaded = false
+        editorKey = null
+        editingProfile = null
+        draft = null
+    }
+    fun updateDraft(update: (CharacterCard) -> CharacterCard) {
+        if (busy) return
+        val previous = draft ?: return
+        val updated = update(previous)
+        draft = updated
+        if (previous.characterBook !== updated.characterBook) loadWorldbook()
+    }
+
+    fun updateName(name: String) { if (!busy) draftName = name }
+
+    fun updateWorldbook(update: (CharacterBookDraft) -> CharacterBookDraft) {
+        if (busy) return
+        val current = editorWorldbook ?: return
+        try {
+            val updated = update(current)
+            require(updated.scanDepth == null || updated.scanDepth >= 0)
+            require(updated.tokenBudget == null || updated.tokenBudget >= 0)
+            require(updated.entries.all { entry ->
+                entry.position == "before_char" || entry.position == "after_char" ||
+                    entry.position == (entry.raw["position"] as? JsonPrimitive)?.content.orEmpty()
+            })
+            editorWorldbook = updated
+            worldbookDirty = true
+        } catch (_: IllegalArgumentException) {
+            notice = AppStrings.get(
+                R.string.character_error_invalid_worldbook,
+                "世界书设置无效，请检查扫描深度、预算与条目位置",
+            )
+        }
+    }
+
+    fun loadWorldbook() {
+        val card = draft ?: return
+        val source = card.characterBook
+        val epoch = ++editorEpoch
+        worldbookLoad?.cancel()
+        editorWorldbook = null
+        worldbookDirty = false
+        isLoadingWorldbook = true
+        worldbookLoad = scope.launch {
+            try {
+                val book = withContext(Dispatchers.Default) { card.worldbookDraft() }
+                if (editorEpoch == epoch && draft?.characterBook === source && !worldbookDirty) {
+                    editorWorldbook = book
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (editorEpoch == epoch) {
+                    notice = AppStrings.get(R.string.character_editor_load_failed, "角色读取失败")
+                }
+            } finally {
+                if (editorEpoch == epoch) isLoadingWorldbook = false
+            }
+        }
+    }
+
+    fun importCard(uri: Uri, onImported: (String) -> Unit) = runOperation(
+        R.string.character_error_import_generic,
+        "导入失败，请确认文件是完整的 PNG 或 JSON 角色卡，且未超过大小限制",
+        diagnoseCardImport = true,
+    ) {
+        val profile = io {
+            context.contentResolver.openInputStream(uri)?.use { CharacterRepository.import(it) }
+                ?: error("CHARACTER_INPUT_UNAVAILABLE")
+        }
+        selected = profile
+        compatibilityWarnings = emptyList()
+        characters = io { CharacterRepository.list() }
+        onImported(profile.id)
+    }
+
+    fun saveEditor(onSaved: (String) -> Unit) {
+        val originalDraft = draft ?: return
+        if (draftName.isBlank()) {
+            notice = AppStrings.get(R.string.character_error_name_required, "请填写角色名称")
+            return
+        }
+        val name = draftName
+        val worldbook = editorWorldbook.takeIf { worldbookDirty }
+        val original = editingProfile ?: selected?.takeIf { it.id == editorKey }
+        val epoch = editorEpoch
+        val key = editorKey
+        runOperation(R.string.character_error_save, "角色保存失败，请重试") {
+            val profile = io {
+                val named = originalDraft.withEdits(name = name)
+                val card = if (worldbook == null) named else named.withWorldbook(worldbook)
+                if (original == null) CharacterRepository.create(card)
+                else CharacterRepository.save(original.copy(card = card))
+            }
+            characters = io { CharacterRepository.list() }
+            if (editorEpoch != epoch || editorKey != key) return@runOperation
+            selected = profile
+            compatibilityWarnings = emptyList()
+            discardEditor()
+            onSaved(profile.id)
+        }
+    }
+
+    fun duplicate(id: String, onDuplicated: (String) -> Unit) = runOperation(
+        R.string.character_error_duplicate,
+        "角色复制失败，请重试",
+        lockUi = false,
+    ) {
+        val profile = io { CharacterRepository.duplicate(id) }
+        val warnings = io { CharacterCardCompatibility.warnings(profile.card) }
+        selected = profile
+        compatibilityWarnings = warnings
+        characters = io { CharacterRepository.list() }
+        onDuplicated(profile.id)
+    }
+
+    fun toggleFavorite(id: String) = runOperation(
+        R.string.character_error_favorite,
+        "收藏状态保存失败，请重试",
+    ) {
+        val profile = io { CharacterRepository.get(id) } ?: error("CHARACTER_NOT_FOUND")
+        val saved = io { CharacterRepository.save(profile.copy(card = profile.card.withFavorite(!profile.card.favorite))) }
+        if (selected?.id == id) selected = saved
+        characters = io { CharacterRepository.list() }
+    }
+
+    /** 更换头像：图片统一转为 PNG 存入角色目录，导出 PNG 角色卡时即使用新头像。 */
+    fun changeAvatar(id: String, uri: Uri) = runOperation(
+        R.string.character_error_change_avatar,
+        "头像更换失败，请换一张图片重试",
+    ) {
+        val saved = io {
+            context.contentResolver.openInputStream(uri)?.use { CharacterRepository.replaceAvatar(id, it) }
+                ?: error("AVATAR_INPUT_UNAVAILABLE")
+        }
+        if (selected?.id == id) selected = saved
+        characters = io { CharacterRepository.list() }
+    }
+
+    fun restoreDefaultCharacter() = runOperation(
+        R.string.character_error_restore_default,
+        "默认角色恢复失败，请重试",
+    ) {
+        io { CharacterRepository.createDefaultCharacter() }
+        characters = io { CharacterRepository.list() }
+    }
+
+    fun delete(id: String, onDeleted: () -> Unit) = runOperation(
+        R.string.character_error_delete,
+        "角色删除失败，请重试",
+    ) {
+        io { CharacterRepository.delete(id) }
+        if (selected?.id == id) selected = null
+        characters = io { CharacterRepository.list() }
+        onDeleted()
+    }
+
+    fun export(id: String, format: CharacterCardFormat, uri: Uri) = runOperation(
+        R.string.character_error_export,
+        "角色卡导出失败，请重试",
+    ) {
+        io {
+            context.contentResolver.openOutputStream(uri, "wt")?.use {
+                CharacterRepository.export(id, format, it)
+            } ?: error("CHARACTER_OUTPUT_UNAVAILABLE")
+        }
+        notice = AppStrings.get(R.string.character_notice_exported, "角色卡已导出")
+    }
+
+    fun startConversation(id: String, onReady: (RoleplayBinding, String) -> Unit) = runOperation(
+        R.string.character_error_start_conversation,
+        "新对话创建失败，请重试",
+    ) {
+        val profile = io { CharacterRepository.get(id) } ?: error("CHARACTER_NOT_FOUND")
+        val storedBinding = io { CharacterRepository.binding(id) }
+        val binding = if (usePersona) storedBinding else storedBinding.copy(
+            userName = AppStrings.get(R.string.character_default_user_name, "用户"),
+            userDescription = "",
+        )
+        val greetings = listOf(profile.card.firstMessage) + profile.card.alternateGreetings
+        onReady(binding, greetings.getOrElse(greetingIndex) { profile.card.firstMessage })
+    }
+
+    fun loadPersona() {
+        if (personaLoaded && personaDraft != persona) return
+        runOperation(
+            R.string.character_error_load_persona,
+            "用户人设读取失败，请重试",
+            queueIfBusy = true,
+            lockUi = false,
+        ) {
+            val loaded = io { CharacterRepository.persona() }
+            persona = loaded
+            if (personaDraft == UserPersona() || !personaLoaded || personaDraft == loaded) {
+                personaDraft = loaded
+            }
+            personaLoaded = true
+        }
+    }
+
+    fun updatePersona(name: String = personaDraft.name, description: String = personaDraft.description) {
+        if (!busy) personaDraft = UserPersona(name, description)
+    }
+
+    fun savePersona(onSaved: () -> Unit) = runOperation(
+        R.string.character_error_save_persona,
+        "用户人设保存失败，请重试",
+    ) {
+        val normalized = personaDraft.copy(
+            name = personaDraft.name.trim().ifBlank { AppStrings.get(R.string.character_default_user_name, "用户") },
+        )
+        io { CharacterRepository.savePersona(normalized) }
+        persona = normalized
+        personaDraft = normalized
+        onSaved()
+    }
+
+    fun loadMemory(id: String, force: Boolean = false) {
+        if (!force && memoryCharacterId == id && memorySnapshot != null && memoryDraft != memorySnapshot?.content) return
+        runOperation(
+            R.string.character_error_load_memory,
+            "剧情记忆读取失败，请重试",
+            queueIfBusy = true,
+            lockUi = false,
+        ) {
+            val snapshot = io { CharacterMemoryRepository.snapshot(context, id) }
+            memoryCharacterId = id
+            memorySnapshot = snapshot
+            memoryDraft = snapshot.content
+        }
+    }
+
+    fun updateMemory(content: String) { if (!busy) memoryDraft = content }
+
+    fun saveMemory(id: String) {
+        val original = memorySnapshot ?: return
+        val content = memoryDraft
+        runOperation(
+            R.string.character_error_save_memory,
+            "剧情记忆保存失败，请检查内容长度后重试",
+        ) {
+            when (val result = io {
+                CharacterMemoryRepository.replaceAllIfRevision(context, id, original.revision, content)
+            }) {
+                is AgentMemoryWriteResult.Success -> {
+                    memorySnapshot = result.snapshot
+                    notice = AppStrings.get(R.string.character_notice_memory_saved, "剧情记忆已保存")
+                }
+                is AgentMemoryWriteResult.Conflict -> {
+                    notice = AppStrings.get(
+                        R.string.character_notice_memory_conflict,
+                        "剧情记忆已被对话更新。当前草稿仍保留，请复制需要的内容后重新载入，再合并保存。",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun runOperation(
+        @StringRes failureRes: Int,
+        failureFallback: String,
+        queueIfBusy: Boolean = false,
+        lockUi: Boolean = true,
+        diagnoseCardImport: Boolean = false,
+        onFinally: () -> Unit = {},
+        block: suspend () -> Unit,
+    ) {
+        if (operation?.isActive == true) {
+            val retry = {
+                runOperation(
+                    failureRes = failureRes,
+                    failureFallback = failureFallback,
+                    queueIfBusy = queueIfBusy,
+                    lockUi = lockUi,
+                    diagnoseCardImport = diagnoseCardImport,
+                    onFinally = onFinally,
+                    block = block,
+                )
+            }
+            if (lockUi && !operationLocksUi && pendingWrite == null) {
+                // 页面读取不锁输入；用户保存必须保留，且先于后续读取执行。
+                busy = true
+                pendingWrite = retry
+            } else if (!lockUi && queueIfBusy) {
+                pendingLoad = retry
+            }
+            return
+        }
+        operationLocksUi = lockUi
+        operation = scope.launch {
+            if (lockUi) busy = true
+            try {
+                io { CharacterRepository.initialize(context) }
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AndroidAgentLogger.warn("CharacterLibrary operation_failed type=${error.javaClass.simpleName}")
+                val failureMessage = AppStrings.get(failureRes, failureFallback)
+                notice = if (diagnoseCardImport) {
+                    characterCardImportMessage((error as? CharacterCardException)?.code) ?: failureMessage
+                } else failureMessage
+            } finally {
+                if (lockUi) busy = false
+                onFinally()
+                operation = null
+                operationLocksUi = false
+                val next = if (pendingWrite != null) {
+                    pendingWrite.also { pendingWrite = null }
+                } else {
+                    pendingLoad.also { pendingLoad = null }
+                }
+                next?.invoke()
+            }
+        }
+    }
+
+    private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
+}
+
+/** 收藏置顶，其余按最近更新排列；搜索同时匹配名称与标签。 */
+internal fun filterCharacterLibrary(characters: List<CharacterProfile>, query: String): List<CharacterProfile> {
+    val term = query.trim()
+    return characters.filter {
+        term.isEmpty() ||
+            it.card.name.contains(term, ignoreCase = true) ||
+            it.card.tags.any { tag -> tag.contains(term, ignoreCase = true) }
+    }.sortedWith(compareByDescending<CharacterProfile> { it.card.favorite }.thenByDescending { it.updatedAt })
+}

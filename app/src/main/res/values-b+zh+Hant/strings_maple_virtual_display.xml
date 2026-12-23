@@ -9,7 +9,7 @@
     <string name="maple_virtual_framework">系統框架</string>
     <string name="maple_virtual_framework_summary">使用現有系統程序模組建立並隔離虛擬螢幕。</string>
     <string name="maple_virtual_selected">已選</string>
-    <string name="maple_virtual_shizuku_setup">在連線方式中啟動 Shizuku 並允許 Maple Code。</string>
+    <string name="maple_virtual_shizuku_setup">在連線方式中啟動 Shizuku 並允許 小乐 AI。</string>
     <string name="maple_virtual_manage_connections">管理 Root 和 Shizuku，或在下方配對無線偵錯。</string>
     <string name="maple_virtual_grant_root">申請 Root 權限</string>
     <string name="maple_virtual_status">螢幕狀態</string>

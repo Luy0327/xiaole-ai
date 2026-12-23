@@ -1,0 +1,258 @@
+package io.github.luy.xiaoleai.data.repository
+
+import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.data.model.AssistantOverlaySettings
+import io.github.luy.xiaoleai.data.model.ConversationTitleSettings
+import io.github.luy.xiaoleai.data.model.CustomHeader
+import io.github.luy.xiaoleai.data.model.Model
+import io.github.luy.xiaoleai.data.model.ModelReasoningCapabilities
+import io.github.luy.xiaoleai.data.model.OpenAiCompatibleProviderSetting
+import io.github.luy.xiaoleai.data.model.ProviderTypes
+import io.github.luy.xiaoleai.data.model.ProviderSourceTypes
+import io.github.luy.xiaoleai.data.model.ProviderAuthModes
+import io.github.luy.xiaoleai.data.model.OpenAiEndpointMode
+import io.github.luy.xiaoleai.data.model.ReasoningEffort
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+class RuntimeConfigRepositoryTest {
+    @Test
+    fun emptyProviderPromptStaysEmptyAcrossRuntimeSerialization() {
+        val provider = OpenAiCompatibleProviderSetting(
+            id = "prompt-provider", name = "测试", baseUrl = "https://example.invalid/v1",
+        )
+        val model = Model(id = "model", modelId = "fixture", displayName = "测试")
+        for (prompt in listOf(null, "", "  ", "你是山田凉")) {
+            val config = RuntimeConfigRepository.buildRuntimeConfig(provider.copy(systemPrompt = prompt), model)
+            val restored = Json.decodeFromString<AgentModelClient.ModelConfig>(
+                RuntimeConfigRepository.runtimeConfigJson(config),
+            )
+            assertEquals(prompt.orEmpty().trim(), restored.systemPrompt)
+        }
+    }
+
+    @Test
+    fun globalSystemPromptPrecedesProviderPromptAndSkipsBlankParts() {
+        val provider = OpenAiCompatibleProviderSetting(
+            id = "prompt-provider", name = "测试", baseUrl = "https://example.invalid/v1",
+        )
+        val model = Model(id = "model", modelId = "fixture", displayName = "测试")
+        fun promptFor(global: String, providerPrompt: String?): String =
+            RuntimeConfigRepository.buildRuntimeConfig(
+                provider.copy(systemPrompt = providerPrompt),
+                model,
+                globalSystemPrompt = global,
+            ).systemPrompt
+
+        assertEquals("全局规则\n\n你是山田凉", promptFor("  全局规则 \n", " 你是山田凉 "))
+        assertEquals("全局规则", promptFor("全局规则", null))
+        assertEquals("全局规则", promptFor("全局规则", "   "))
+        assertEquals("你是山田凉", promptFor("", "你是山田凉"))
+        assertEquals("你是山田凉", promptFor(" \n ", "你是山田凉"))
+        assertEquals("", promptFor("", null))
+
+        // 合并结果随运行时配置一起序列化，跨进程读到的是同一份提示词。
+        val config = RuntimeConfigRepository.buildRuntimeConfig(
+            provider.copy(systemPrompt = "你是山田凉"),
+            model,
+            globalSystemPrompt = "全局规则",
+        )
+        val restored = Json.decodeFromString<AgentModelClient.ModelConfig>(
+            RuntimeConfigRepository.runtimeConfigJson(config),
+        )
+        assertEquals("全局规则\n\n你是山田凉", restored.systemPrompt)
+    }
+
+    @Test
+    fun oauthConfigUsesBoundEndpointAndNeverSerializesApiKey() {
+        val provider = OpenAiCompatibleProviderSetting(
+            id = "oauth-provider",
+            name = "订阅",
+            baseUrl = "https://untrusted.invalid/v1",
+            apiKey = "fixture-must-not-be-projected",
+            authMode = ProviderAuthModes.XAI_GROK,
+            endpointMode = OpenAiEndpointMode.CHAT_COMPLETIONS,
+        )
+        val config = RuntimeConfigRepository.buildRuntimeConfig(
+            provider,
+            Model(id = "local-model", modelId = "fixture-model", displayName = "测试"),
+        )
+
+        assertEquals("https://cli-chat-proxy.grok.com/v1", config.baseUrl)
+        assertEquals(OpenAiEndpointMode.RESPONSES, config.openAiEndpointMode)
+        assertEquals(ProviderSourceTypes.XAI, config.providerSourceType)
+        assertEquals(ProviderAuthModes.XAI_GROK, config.authMode)
+        assertEquals("", config.apiKey)
+        val exported = RuntimeConfigRepository.runtimeConfigJson(config.copy(apiKey = "fixture-must-not-be-projected"))
+        assertFalse(exported.contains("fixture-must-not-be-projected"))
+        assertEquals("", Json.decodeFromString<AgentModelClient.ModelConfig>(exported).apiKey)
+    }
+
+    @Test
+    fun previousRuntimeJsonDefaultsToApiKeyAuthentication() {
+        val restored = Json.decodeFromString<AgentModelClient.ModelConfig>(
+            """{"baseUrl":"https://example.invalid/v1","apiKey":"fixture-key","model":"fixture","systemPrompt":""}""",
+        )
+        assertEquals(ProviderAuthModes.API_KEY, restored.authMode)
+        assertEquals("fixture-key", restored.apiKey)
+    }
+
+    @Test
+    fun buildsStructuredRuntimeConfigFromProviderAndModel() {
+        val provider = OpenAiCompatibleProviderSetting(
+            id = "p1",
+            name = "Provider",
+            baseUrl = "https://api.example.com/v1",
+            apiKey = "key",
+            sourceType = ProviderSourceTypes.OPENAI,
+            customHeaders = listOf(CustomHeader("x-provider", "1"))
+        )
+        val model = Model(
+            id = "m1",
+            modelId = "gpt-5.5",
+            displayName = "GPT-5.5",
+            contextWindow = 1_000_000,
+            contextWindowOverride = 256_000,
+            reasoning = true,
+            reasoningOverride = true,
+            reasoningCapabilitiesOverride = ModelReasoningCapabilities(
+                supportedEfforts = listOf(ReasoningEffort.MINIMAL),
+                canDisable = true,
+            ),
+            customHeaders = listOf(CustomHeader("x-model", "2"))
+        )
+
+        val config = RuntimeConfigRepository.buildRuntimeConfig(provider, model)
+        val raw = RuntimeConfigRepository.runtimeConfigJson(config.copy(autoCompactionEnabled = false))
+        val root = Json.parseToJsonElement(raw).jsonObject
+
+        assertEquals(ProviderTypes.OPENAI_COMPATIBLE, root.getValue("providerType").jsonPrimitive.content)
+        assertEquals("gpt-5.5", root.getValue("model").jsonPrimitive.content)
+        assertEquals(256_000, config.contextWindow)
+        assertEquals(listOf("x-provider", "x-model"), config.customHeaders.map { it.name })
+        assertEquals(ReasoningEffort.DEFAULT, config.reasoningEffort)
+        assertEquals(true, config.thinkingEnabled)
+        assertEquals(
+            listOf(
+                ReasoningEffort.OFF,
+                ReasoningEffort.DEFAULT,
+                ReasoningEffort.MINIMAL,
+            ),
+            config.reasoningCapabilities?.selectableEfforts,
+        )
+        assertEquals("false", root.getValue("autoCompactionEnabled").jsonPrimitive.content)
+        assertEquals(config.copy(autoCompactionEnabled = false), Json.decodeFromString<AgentModelClient.ModelConfig>(raw))
+        assertEquals(config.autoCompactionEnabled,
+            Json.decodeFromString<AgentModelClient.ModelConfig>(RuntimeConfigRepository.runtimeConfigJson(config)).autoCompactionEnabled)
+    }
+
+    @Test
+    fun titleGenerationSettingsMinimizeOrApplyConfiguredReasoningEffort() {
+        val disableableConfig = AgentModelClient.ModelConfig(
+            baseUrl = "https://api.example.com/v1",
+            apiKey = "key",
+            model = "small-thinking",
+            systemPrompt = "",
+            thinkingEnabled = true,
+            reasoningEffort = ReasoningEffort.HIGH,
+            hostedWebSearchEnabled = true,
+            autoCompactionEnabled = true,
+            reasoningCapabilities = ModelReasoningCapabilities(
+                supportedEfforts = listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH),
+                canDisable = true,
+            ),
+        )
+        val autoDisabled = RuntimeConfigRepository.applyTitleGenerationSettings(
+            disableableConfig,
+            ConversationTitleSettings(enabled = true, reasoningEffort = null),
+        )
+        assertEquals(ReasoningEffort.OFF, autoDisabled.reasoningEffort)
+        assertFalse(autoDisabled.thinkingEnabled)
+        assertFalse(autoDisabled.hostedWebSearchEnabled)
+        assertFalse(autoDisabled.autoCompactionEnabled)
+
+        val explicitMedium = RuntimeConfigRepository.applyTitleGenerationSettings(
+            disableableConfig,
+            ConversationTitleSettings(enabled = true, reasoningEffort = ReasoningEffort.MEDIUM.wireValue),
+        )
+        assertEquals(ReasoningEffort.MEDIUM, explicitMedium.reasoningEffort)
+        assertEquals(true, explicitMedium.thinkingEnabled)
+
+        val mandatoryConfig = disableableConfig.copy(
+            reasoningCapabilities = ModelReasoningCapabilities(
+                supportedEfforts = listOf(ReasoningEffort.LOW, ReasoningEffort.HIGH),
+                mandatory = true,
+            ),
+        )
+        val autoLowest = RuntimeConfigRepository.applyTitleGenerationSettings(
+            mandatoryConfig,
+            ConversationTitleSettings(enabled = true, reasoningEffort = null),
+        )
+        assertEquals(ReasoningEffort.LOW, autoLowest.reasoningEffort)
+        assertEquals(true, autoLowest.thinkingEnabled)
+
+        val nonReasoningConfig = disableableConfig.copy(
+            thinkingEnabled = false,
+            reasoningEffort = ReasoningEffort.OFF,
+            reasoningCapabilities = null,
+        )
+        val plainAuto = RuntimeConfigRepository.applyTitleGenerationSettings(
+            nonReasoningConfig,
+            ConversationTitleSettings(enabled = true, reasoningEffort = null),
+        )
+        assertEquals(ReasoningEffort.OFF, plainAuto.reasoningEffort)
+        assertFalse(plainAuto.thinkingEnabled)
+    }
+
+    @Test
+    fun assistantOverlaySettingsFollowDefaultOrApplyExplicitReasoningEffort() {
+        val base = AgentModelClient.ModelConfig(
+            baseUrl = "https://api.example.com/v1",
+            apiKey = "key",
+            model = "fast-overlay-model",
+            systemPrompt = "",
+            thinkingEnabled = true,
+            reasoningEffort = ReasoningEffort.DEFAULT,
+            reasoningCapabilities = ModelReasoningCapabilities(
+                supportedEfforts = listOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH),
+                canDisable = true,
+            ),
+        )
+
+        val followDefaultThinkingOn = RuntimeConfigRepository.applyAssistantOverlaySettings(
+            base = base,
+            settings = AssistantOverlaySettings(modelId = null, reasoningEffort = null),
+            defaultThinkingEnabled = true,
+        )
+        assertEquals(ReasoningEffort.DEFAULT, followDefaultThinkingOn.reasoningEffort)
+        assertEquals(true, followDefaultThinkingOn.thinkingEnabled)
+
+        val followDefaultThinkingOff = RuntimeConfigRepository.applyAssistantOverlaySettings(
+            base = base,
+            settings = AssistantOverlaySettings(modelId = null, reasoningEffort = null),
+            defaultThinkingEnabled = false,
+        )
+        assertEquals(ReasoningEffort.OFF, followDefaultThinkingOff.reasoningEffort)
+        assertFalse(followDefaultThinkingOff.thinkingEnabled)
+
+        val explicitOff = RuntimeConfigRepository.applyAssistantOverlaySettings(
+            base = base,
+            settings = AssistantOverlaySettings(modelId = "m1", reasoningEffort = ReasoningEffort.OFF.wireValue),
+            defaultThinkingEnabled = true,
+        )
+        assertEquals(ReasoningEffort.OFF, explicitOff.reasoningEffort)
+        assertFalse(explicitOff.thinkingEnabled)
+
+        val explicitLow = RuntimeConfigRepository.applyAssistantOverlaySettings(
+            base = base,
+            settings = AssistantOverlaySettings(modelId = "m1", reasoningEffort = ReasoningEffort.LOW.wireValue),
+            defaultThinkingEnabled = false,
+        )
+        assertEquals(ReasoningEffort.LOW, explicitLow.reasoningEffort)
+        assertEquals(true, explicitLow.thinkingEnabled)
+    }
+}
