@@ -609,6 +609,35 @@ private fun GoalSection(
                     summary = goal.statusNote,
                 )
             }
+            MapleExpand(
+                visible = goal.acceptanceCriteria.isNotBlank() || goal.completedSummary.isNotBlank() ||
+                    goal.openIssues.isNotBlank() || goal.nextStep.isNotBlank(),
+            ) {
+                if (goal.acceptanceCriteria.isNotBlank()) {
+                    BasicComponent(
+                        title = stringResource(R.string.maple_task_goal_acceptance),
+                        summary = goal.acceptanceCriteria,
+                    )
+                }
+                if (goal.completedSummary.isNotBlank()) {
+                    BasicComponent(
+                        title = stringResource(R.string.maple_task_goal_completed),
+                        summary = goal.completedSummary,
+                    )
+                }
+                if (goal.openIssues.isNotBlank()) {
+                    BasicComponent(
+                        title = stringResource(R.string.maple_task_goal_open_issues),
+                        summary = goal.openIssues,
+                    )
+                }
+                if (goal.nextStep.isNotBlank()) {
+                    BasicComponent(
+                        title = stringResource(R.string.maple_task_goal_next_step),
+                        summary = goal.nextStep,
+                    )
+                }
+            }
             when (goal.status) {
                 AgentGoalStatus.ACTIVE -> MapleActionRow(
                     text = stringResource(R.string.goal_action_pause),

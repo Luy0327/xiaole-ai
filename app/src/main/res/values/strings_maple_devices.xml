@@ -26,4 +26,5 @@
     <string name="maple_device_pair_complete_button">Complete pairing</string>
     <string name="maple_device_pair_success">Device paired</string>
     <string name="maple_device_pair_failed">Pairing failed: the code is invalid or expired</string>
+    <string name="maple_device_pair_copied">Pairing code copied</string>
 </resources>

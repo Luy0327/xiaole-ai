@@ -20,4 +20,7 @@
     <string name="maple_evolution_restore">Restore baseline ranking</string>
     <string name="maple_settings_sub_evolution">Evolution lab</string>
     <string name="maple_evolution_settings_summary">Experiments and the current memory recall ranking</string>
+
+    <string name="maple_evolution_sample_pick">Baseline picks: %1$s; candidate picks: %2$s</string>
+    <string name="maple_evolution_limitations">This is an isolated comparison on constructed samples, not a full measure of real conversations. The baseline can be restored at any time, and the current memory data is never rewritten by the experiment.</string>
 </resources>

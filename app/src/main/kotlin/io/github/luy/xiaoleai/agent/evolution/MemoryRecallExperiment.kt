@@ -24,6 +24,9 @@ internal data class MemoryRecallSampleOutcome(
     val limit: Int,
     val baselineFirstId: String? = null,
     val candidateFirstId: String? = null,
+    /** 基线/候选排在第一位的记忆内容摘要（便于界面直接读懂选中了什么）。 */
+    val baselineChoice: String = "",
+    val candidateChoice: String = "",
     val baselinePassed: Boolean,
     val candidatePassed: Boolean,
 )
@@ -64,6 +67,8 @@ internal object MemoryRecallExperiment {
                 limit = sample.limit,
                 baselineFirstId = baselineFirst,
                 candidateFirstId = candidateFirst,
+                baselineChoice = choiceLabel(sample, baselineFirst),
+                candidateChoice = choiceLabel(sample, candidateFirst),
                 baselinePassed = baselineFirst == sample.expectedFirstId,
                 candidatePassed = candidateFirst == sample.expectedFirstId,
             )
@@ -79,6 +84,11 @@ internal object MemoryRecallExperiment {
             candidatePassed = candidatePassed,
             candidateBetter = candidatePassed && !baselinePassed,
         )
+    }
+
+    private fun choiceLabel(sample: MemoryRecallSample, id: String?): String {
+        if (id == null) return "—"
+        return sample.records.firstOrNull { it.id == id }?.text?.take(40) ?: id
     }
 
     private fun samples(): List<MemoryRecallSample> = listOf(

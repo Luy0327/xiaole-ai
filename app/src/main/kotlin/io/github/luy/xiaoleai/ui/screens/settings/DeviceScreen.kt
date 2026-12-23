@@ -104,6 +104,11 @@ internal fun DeviceScreen(onBack: () -> Unit) {
                         text = stringResource(R.string.maple_device_pair_copy),
                         onClick = {
                             clipboard.setText(AnnotatedString(inviteCode.orEmpty()))
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.maple_device_pair_copied),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         },
                         modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding),
                     )

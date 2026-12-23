@@ -101,6 +101,10 @@ internal fun EvolutionLabScreen(onBack: () -> Unit) {
                             if (outcome.baselinePassed) pass else fail,
                             if (outcome.candidatePassed) pass else fail,
                             if (outcome.heldOut) stringResource(R.string.maple_evolution_heldout) else "",
+                        ) + "\n" + stringResource(
+                            R.string.maple_evolution_sample_pick,
+                            outcome.baselineChoice,
+                            outcome.candidateChoice,
                         ),
                     )
                 }
@@ -112,6 +116,17 @@ internal fun EvolutionLabScreen(onBack: () -> Unit) {
                         else R.string.maple_evolution_verdict_not_improved,
                     ),
                     style = MiuixTheme.textStyles.body2,
+                    modifier = Modifier.padding(
+                        horizontal = MapleDimens.PageHorizontal,
+                        vertical = MapleDimens.PageTopSpacing,
+                    ),
+                )
+            }
+            item(key = "evolution_limitations") {
+                Text(
+                    text = stringResource(R.string.maple_evolution_limitations),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(
                         horizontal = MapleDimens.PageHorizontal,
                         vertical = MapleDimens.PageTopSpacing,

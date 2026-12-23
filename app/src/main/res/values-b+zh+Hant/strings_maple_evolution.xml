@@ -20,4 +20,7 @@
     <string name="maple_evolution_restore">恢復基線排序</string>
     <string name="maple_settings_sub_evolution">演化實驗室</string>
     <string name="maple_evolution_settings_summary">對照實驗與目前記憶召回排序</string>
+
+    <string name="maple_evolution_sample_pick">基線選中：%1$s；候選選中：%2$s</string>
+    <string name="maple_evolution_limitations">這是構造樣例上的隔離對照，不代表真實對話的全面效果。實驗不改寫正在使用的記憶，隨時可以恢復基線排序。</string>
 </resources>
