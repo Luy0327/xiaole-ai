@@ -111,8 +111,8 @@ internal object AgentConversationStore {
                         for ((id, state) in current) {
                             if (!state.isConversationLoaded) {
                                 val row = stored[id] ?: continue
-                                if (row.title != state.title || row.updatedAt != state.updatedAt || row.isPinned != state.isPinned) {
-                                    dao.updateConversationTitle(id, state.title, state.updatedAt, state.isPinned)
+                                if (row.title != state.title || row.updatedAt != state.updatedAt || row.isPinned != state.isPinned || row.privacyMode != state.privacyMode) {
+                                    dao.updateConversationTitle(id, state.title, state.updatedAt, state.isPinned, state.privacyMode)
                                 }
                                 continue
                             }
@@ -134,6 +134,7 @@ internal object AgentConversationStore {
                                     updatedAt = state.updatedAt.takeIf { it != 0L } ?: System.currentTimeMillis(),
                                     modelId = state.modelId,
                                     isPinned = state.isPinned,
+                                    privacyMode = state.privacyMode,
                                 )
                                 phase = "write_metadata"
                                 dao.insertConversations(listOf(row))
@@ -231,7 +232,7 @@ internal object AgentConversationStore {
                 }),
                 input = "", isStreaming = false, thinkingEnabled = effort.enablesReasoning,
                 reasoningEffort = effort, ultraMode = reasoning.ultraMode,
-                modelId = conversation.modelId, isConversationLoaded = false,
+                modelId = conversation.modelId, isConversationLoaded = false, privacyMode = conversation.privacyMode,
                 conversationCharacterId = character?.id,
                 conversationCharacterName = character?.name, conversationCharacterAvatarPath = character?.avatarPath,
             )
@@ -292,6 +293,7 @@ internal object AgentConversationStore {
                 reasoningEffort = conversation.reasoningEffortValue,
                 ultraMode = AgentUltraMode.decodeStored(conversation.reasoningEffort).ultraMode,
                 modelId = conversation.modelId,
+                privacyMode = conversation.privacyMode,
                 messageStartIndex = page.startIndex,
                 hasEarlierMessages = page.hasEarlierMessages,
             )

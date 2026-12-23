@@ -1455,6 +1455,14 @@ internal class AgentAppState(
     fun retryConversationLoad() {
         selectedConversationId?.let(::selectConversation)
     }
+    /** 切换隐私对话：只影响记忆/学习/同步，不删除已有记录。 */
+    fun toggleConversationPrivacy(conversationId: String) {
+        val state = conversationsById[conversationId] ?: return
+        updateConversation(conversationId, state.copy(privacyMode = !state.privacyMode))
+        refreshConversationSummaries()
+        persistConversations()
+    }
+
     /** 打开原对话并把“继续修改”的草稿放进输入框；输入框按同步版本更新，立即聚焦。 */
     fun openConversationWithDraft(conversationId: String, draftText: String) {
         if (conversationsById[conversationId] == null) return

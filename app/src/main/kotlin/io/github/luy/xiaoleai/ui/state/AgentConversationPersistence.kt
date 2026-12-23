@@ -86,6 +86,7 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
         // Ultra 与思考档位写在同一列；只切换 Ultra 时也必须判为元数据变化。
         val ultraMode: Boolean = false,
         val replyVersions: Map<String, ReplyVersions<ReplyTail>> = emptyMap(),
+        val privacyMode: Boolean = false,
     ) {
         constructor(
             state: AgentChatHomeUiState,
@@ -96,13 +97,14 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
             title, updatedAt, isPinned, state.reasoningEffort, state.appliedRuntimeRunIds,
             state.roleplay, if (state.roleplay == null) RoleplayMessageState() else state.roleplayMessages,
             state.modelId, state.messages, state.history, state.journal.ifEmpty { state.history },
-            state.isConversationLoaded, state.messageStartIndex, state.ultraMode, state.replyVersions,
+            state.isConversationLoaded, state.messageStartIndex, state.ultraMode, state.replyVersions, state.privacyMode,
         )
 
         fun sameMetadata(other: Content): Boolean =
             title == other.title && updatedAt == other.updatedAt && isPinned == other.isPinned &&
                 reasoningEffort == other.reasoningEffort && ultraMode == other.ultraMode &&
                 appliedRuntimeRunIds == other.appliedRuntimeRunIds && roleplay == other.roleplay &&
-                roleplayMessages == other.roleplayMessages && modelId == other.modelId && replyVersions == other.replyVersions
+                roleplayMessages == other.roleplayMessages && modelId == other.modelId && replyVersions == other.replyVersions &&
+                privacyMode == other.privacyMode
     }
 }

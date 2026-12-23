@@ -56,6 +56,8 @@ internal data class AgentChatUiState(
     val goalModeArmed: Boolean = false,
     /** 未绑定会话的轮数设置；首次发送时写入该会话的 ConversationTaskRepository。 */
     val draftGoalMaxContinuations: Int = ConversationTaskState.DEFAULT_MAX_CONTINUATIONS,
+    /** 隐私对话：不进入长期记忆、经验学习与跨端同步。 */
+    val privacyMode: Boolean = false,
 ) {
     val canCompactContext: Boolean get() = !isStreaming && messageEdit == null && history.any {
         !it.contextSummary && (it.role == "assistant" || it.role == "tool")

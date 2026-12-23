@@ -40,7 +40,7 @@ internal class ConversationSyncSource(
 
     override suspend fun index(): SyncIndex {
         access.flushConversations()
-        val times = dao.conversationIdentities().associate { it.id to it.updatedAt }
+        val times = dao.syncableConversationIdentities().associate { it.id to it.updatedAt }
         return SyncIndex(times.keys, times) { id ->
             val payload = database.withTransaction { read(id) }
             before[id] = payload?.let(SyncHash::of)
@@ -80,6 +80,7 @@ internal class ConversationSyncSource(
 
     private suspend fun read(id: String): String? {
         val meta = dao.conversationMetadataRow(id) ?: return null
+        if (meta.privacyMode) return null
         // 只取可移植字段，运行标记、角色头像、本地历史与工具原始参数不进入云端。
         val conversation = ConversationEntity(
             id, meta.title, meta.thinkingEnabled, meta.reasoningEffort,

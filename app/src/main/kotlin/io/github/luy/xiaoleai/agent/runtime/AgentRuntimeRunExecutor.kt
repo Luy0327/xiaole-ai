@@ -202,7 +202,6 @@ internal class AgentRuntimeRunExecutor(
                 baseClient = AgentHttpClient.client,
             )
             val skillContext = skillIndexService.contextForRun()
-            val memoryEnabled = runBlocking { AgentMemoryRepository.isEnabled() }
             val uiPayload = request.handoff
                 ?.takeIf { it.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE }
                 ?.let { AgentUiHandoffPayload.from(it.payload) }
@@ -213,6 +212,10 @@ internal class AgentRuntimeRunExecutor(
             val conversationId = uiPayload?.conversationId
                 ?.takeIf { it.isNotBlank() }
             memoryConversationId = conversationId
+            val privacyConversation = conversationId != null && runBlocking {
+                EtaDatabase.get(appContext).conversationDao().conversationPrivacy(conversationId) == true
+            }
+            val memoryEnabled = runBlocking { AgentMemoryRepository.isEnabled() } && !privacyConversation
             val roleplayContext = conversationId?.let { id ->
                 runBlocking { RoleplayRunContext.resolve(appContext, id, contextWindow, memoryEnabled) }
             }
@@ -527,7 +530,7 @@ internal class AgentRuntimeRunExecutor(
             )
             // 经验工具与聊天时间线同样依赖 UI 负载；来源任务标识取自本次运行。
             val experienceToolInCatalog = questionToolInCatalog && !isVoiceOverlay
-            val experienceToolEnabled = experienceToolInCatalog && request.operation == AgentRuntimeWire.OP_CHAT
+            val experienceToolEnabled = experienceToolInCatalog && request.operation == AgentRuntimeWire.OP_CHAT && !privacyConversation
             val experienceToolExecutor = ExperienceToolExecutor(
                 conversationId = conversationId,
                 runId = request.runId,
@@ -714,7 +717,7 @@ internal class AgentRuntimeRunExecutor(
                     // 普通对话按适用条件带上已验证经验；角色会话、定时任务和改写回复不带。
                     ExperienceContextPrompt.build().takeIf {
                         request.operation == AgentRuntimeWire.OP_CHAT &&
-                            roleplayContext == null && scheduledRunContext == null
+                            roleplayContext == null && scheduledRunContext == null && !privacyConversation
                     },
                     BehaviorGuidance.build(AgentBehaviorSettingsRepository.state.value).takeIf {
                         roleplayContext == null && request.operation != AgentRuntimeWire.OP_REWRITE_REPLY

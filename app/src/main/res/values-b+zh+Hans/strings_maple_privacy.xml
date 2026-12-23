@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_privacy_chat_title">隐私对话</string>
+    <string name="maple_privacy_chat_enable">设为隐私对话</string>
+    <string name="maple_privacy_chat_disable">取消隐私对话</string>
+</resources>

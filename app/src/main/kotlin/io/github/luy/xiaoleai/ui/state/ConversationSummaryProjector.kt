@@ -103,6 +103,7 @@ internal class ConversationSummaryProjector(
             val cached = summaryCache[id]
             val summary = if (cached != null && cached.lastMessage === lastMessage && cached.title == title &&
                 cached.timestamp == timestamp && cached.summary.isPinned == isPinned &&
+                cached.summary.isPrivate == state.privacyMode &&
                 cached.summary.isActiveRun == state.isStreaming && cached.summary.characterName == characterName &&
                 cached.summary.characterAvatarPath == characterAvatarPath && cached.guiStatus == runStatus
             ) cached.summary else {
@@ -149,6 +150,7 @@ internal class ConversationSummaryProjector(
                     updatedAtMillis = timestamp ?: 0L,
                     mode = ConversationModeUi.Chat,
                     isPinned = isPinned,
+                    isPrivate = state.privacyMode,
                     characterName = characterName,
                     characterAvatarPath = characterAvatarPath,
                     isActiveRun = state.isStreaming,

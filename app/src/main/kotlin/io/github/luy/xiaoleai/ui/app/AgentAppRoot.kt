@@ -531,6 +531,7 @@ fun AgentAppRoot(
             onConversationTogglePin = { conversation ->
                 agentState.toggleConversationPin(conversation.id)
             },
+            onConversationTogglePrivacy = { conversation -> agentState.toggleConversationPrivacy(conversation.id) },
             onConversationRename = { conversation ->
                 conversationRenameTarget = conversation
             },

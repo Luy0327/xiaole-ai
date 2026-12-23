@@ -1,6 +1,7 @@
 package io.github.luy.xiaoleai.ui.components.pane
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.TaskAlt
 import io.github.luy.xiaoleai.ui.components.MapleIcons
@@ -153,6 +154,7 @@ internal fun ConversationPanePanel(
     onNewConversation: () -> Unit,
     onConversationSelected: (String) -> Unit,
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
+    onConversationTogglePrivacy: (ConversationSummaryUi) -> Unit = {},
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
     onConversationBranch: (ConversationSummaryUi) -> Unit = {},
@@ -334,6 +336,7 @@ internal fun ConversationPanePanel(
                                             backdrop = paneGlass,
                                             onClick = { onConversationSelected(conversation.id) },
                                             onTogglePin = { onConversationTogglePin(conversation) },
+                                            onTogglePrivacy = { onConversationTogglePrivacy(conversation) },
                                             onRename = { onConversationRename(conversation) },
                                             onExport = { onConversationExport(conversation) },
                                             onBranch = { onConversationBranch(conversation) },
@@ -671,6 +674,7 @@ private fun ConversationHistoryRow(
     backdrop: Backdrop?,
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
+    onTogglePrivacy: () -> Unit = {},
     onRename: () -> Unit,
     onExport: () -> Unit,
     onBranch: () -> Unit,
@@ -777,14 +781,26 @@ private fun ConversationHistoryRow(
 
             Column(modifier = Modifier.weight(1f)) {
                 val title = conversation.title.ifBlank { conversation.preview }
-                Text(
-                    text = title,
-                    color = titleColor,
-                    style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        color = titleColor,
+                        style = MiuixTheme.textStyles.body1.copy(fontSize = 15.sp),
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (conversation.isPrivate) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = stringResource(R.string.maple_privacy_chat_title),
+                            tint = summaryColor,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
                 // 标题与角色名相同（如尚未发起首轮对话的角色会话）时不再重复第二行。
                 conversation.characterName?.takeIf { it != title }?.let { name ->
                     Text(
@@ -888,6 +904,9 @@ private fun ConversationHistoryRow(
                 R.string.action_pin_conversation
             },
         )
+        val privacyText = stringResource(
+            if (conversation.isPrivate) R.string.maple_privacy_chat_disable else R.string.maple_privacy_chat_enable,
+        )
         val renameText = stringResource(R.string.action_rename)
         val exportText = stringResource(R.string.action_export)
         val copyIdText = stringResource(R.string.maple_chat_copy_conversation_id)
@@ -903,6 +922,14 @@ private fun ConversationHistoryRow(
                 onClick = {
                     showActionMenu = false
                     onTogglePin()
+                },
+            )
+            GlassPopupItem(
+                text = privacyText,
+                icon = Icons.Rounded.Lock,
+                onClick = {
+                    showActionMenu = false
+                    onTogglePrivacy()
                 },
             )
             GlassPopupItem(
