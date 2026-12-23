@@ -48,6 +48,7 @@ import io.github.luy.xiaoleai.agent.widget.InlineWidget
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetToolCatalog
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetToolExecutor
 import io.github.luy.xiaoleai.agent.widget.WebViewInlineWidgetVerifier
+import io.github.luy.xiaoleai.agent.experience.ExperienceContextPrompt
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolExecutor
 import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
@@ -706,6 +707,11 @@ internal class AgentRuntimeRunExecutor(
                     },
                     AgentTaskPrompts.toolGuidance(goalTools = goalToolsEnabled).takeIf { taskToolExecutor != null },
                     runGoal?.let(AgentTaskPrompts::goalContext),
+                    // 普通对话按适用条件带上已验证经验；角色会话、定时任务和改写回复不带。
+                    ExperienceContextPrompt.build().takeIf {
+                        request.operation == AgentRuntimeWire.OP_CHAT &&
+                            roleplayContext == null && scheduledRunContext == null
+                    },
                 ).filter(String::isNotBlank).joinToString(separator = "\n\n"),
                 toolFilter = scheduledToolFilter,
                 goalContinuation = goalContinuation,
