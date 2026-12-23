@@ -21,12 +21,13 @@ import io.github.luy.xiaoleai.ui.model.ConversationSummaryUi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 
+private enum class TaskGroup { ACTIVE, ATTENTION, PLANNED, HISTORY }
+
 private data class TaskRow(
-    val goalId: String,
     val conversationId: String,
     val conversationTitle: String,
     val title: String,
-    val status: AgentGoalStatus,
+    val group: TaskGroup,
     val statusNote: String,
     val completedSteps: Int,
     val totalSteps: Int,
@@ -58,20 +59,37 @@ internal fun TaskSpaceScreen(
 
     val tasks = remember(taskStates, conversations) {
         taskStates?.mapIndexedNotNull { index, state ->
-            val goal = state.goal ?: return@mapIndexedNotNull null
             val conversation = conversations.getOrNull(index) ?: return@mapIndexedNotNull null
-            val plan = state.plan
-            TaskRow(
-                goalId = goal.id,
-                conversationId = conversation.id,
-                conversationTitle = conversation.title,
-                title = goal.objective.trim().replace('\n', ' ').take(120),
-                status = goal.status,
-                statusNote = goal.statusNote,
-                completedSteps = plan?.completedCount ?: 0,
-                totalSteps = plan?.steps?.size ?: 0,
-                updatedAtMs = goal.updatedAtMs,
-            )
+            val goal = state.goal
+            if (goal != null) {
+                val plan = state.plan
+                TaskRow(
+                    conversationId = conversation.id,
+                    conversationTitle = conversation.title,
+                    title = goal.objective.trim().replace('\n', ' ').take(120),
+                    group = when (goal.status) {
+                        AgentGoalStatus.ACTIVE -> TaskGroup.ACTIVE
+                        AgentGoalStatus.PAUSED, AgentGoalStatus.BLOCKED -> TaskGroup.ATTENTION
+                        AgentGoalStatus.COMPLETE -> TaskGroup.HISTORY
+                    },
+                    statusNote = goal.statusNote.trim().replace('\n', ' ').take(80),
+                    completedSteps = plan?.completedCount ?: 0,
+                    totalSteps = plan?.steps?.size ?: 0,
+                    updatedAtMs = goal.updatedAtMs,
+                )
+            } else {
+                val plan = state.plan ?: return@mapIndexedNotNull null
+                TaskRow(
+                    conversationId = conversation.id,
+                    conversationTitle = conversation.title,
+                    title = conversation.title,
+                    group = TaskGroup.PLANNED,
+                    statusNote = plan.explanation.trim().replace('\n', ' ').take(80),
+                    completedSteps = plan.completedCount,
+                    totalSteps = plan.steps.size,
+                    updatedAtMs = plan.updatedAtMs,
+                )
+            }
         }?.sortedByDescending { it.updatedAtMs } ?: emptyList()
     }
 
@@ -92,11 +110,10 @@ internal fun TaskSpaceScreen(
                 )
             }
             else -> {
-                val active = tasks.filter { it.status == AgentGoalStatus.ACTIVE }
-                val attention = tasks.filter {
-                    it.status == AgentGoalStatus.PAUSED || it.status == AgentGoalStatus.BLOCKED
-                }
-                val history = tasks.filter { it.status == AgentGoalStatus.COMPLETE }
+                val active = tasks.filter { it.group == TaskGroup.ACTIVE }
+                val attention = tasks.filter { it.group == TaskGroup.ATTENTION }
+                val planned = tasks.filter { it.group == TaskGroup.PLANNED }
+                val history = tasks.filter { it.group == TaskGroup.HISTORY }
                 if (active.isNotEmpty()) {
                     settingsGroup(key = "tasks_active", titleRes = R.string.maple_task_section_active) {
                         active.forEach { task -> TaskRowPreference(task, onOpenConversation) }
@@ -119,6 +136,11 @@ internal fun TaskSpaceScreen(
                             )
                         }
                         attention.forEach { task -> TaskRowPreference(task, onOpenConversation) }
+                    }
+                }
+                if (planned.isNotEmpty()) {
+                    settingsGroup(key = "tasks_planned", titleRes = R.string.maple_task_section_planned) {
+                        planned.forEach { task -> TaskRowPreference(task, onOpenConversation) }
                     }
                 }
                 if (history.isNotEmpty()) {
@@ -150,7 +172,7 @@ private fun TaskRowPreference(
     val base = "$progress · $device"
     val summary = if (task.statusNote.isNotBlank()) "$base · ${task.statusNote}" else base
     MapleArrowPreference(
-        title = task.title,
+        title = task.title.ifBlank { stringResource(R.string.conversation_unnamed) },
         summary = summary,
         onClick = { onOpenConversation(task.conversationId) },
     )

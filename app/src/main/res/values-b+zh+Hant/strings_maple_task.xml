@@ -10,4 +10,5 @@
     <string name="maple_task_conversation_summary">來自對話《%1$s》</string>
     <string name="maple_task_loading">正在讀取任務…</string>
     <string name="maple_task_device_local">執行裝置：本機</string>
+    <string name="maple_task_section_planned">計畫</string>
 </resources>
