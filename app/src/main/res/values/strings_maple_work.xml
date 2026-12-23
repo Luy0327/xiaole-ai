@@ -54,4 +54,8 @@
     <string name="maple_work_conflict_copy_title">%1$s (change based on version %2$d)</string>
     <string name="maple_work_switch_latest">Switch to latest version</string>
     <string name="maple_work_version_missing">The work has no readable version.</string>
+
+    <string name="maple_work_search_label">Search works</string>
+    <string name="maple_work_search_empty_title">No matching works</string>
+    <string name="maple_work_search_empty_summary">Try a different title or clear the search.</string>
 </resources>

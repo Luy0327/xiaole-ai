@@ -54,4 +54,8 @@
     <string name="maple_work_conflict_copy_title">%1$s（基於第%2$d版的修改）</string>
     <string name="maple_work_switch_latest">切換到最新版</string>
     <string name="maple_work_version_missing">作品版本不存在或無法讀取。</string>
+
+    <string name="maple_work_search_label">搜尋作品</string>
+    <string name="maple_work_search_empty_title">沒有符合的作品</string>
+    <string name="maple_work_search_empty_summary">換個標題試試，或清空搜尋。</string>
 </resources>
