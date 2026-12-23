@@ -73,6 +73,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class GoalTaskDetail(val conversationId: String) : AppRoute
 
+    /** 设备：本机身份与已配对设备的授权。 */
+    @Serializable
+    data object Devices : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 

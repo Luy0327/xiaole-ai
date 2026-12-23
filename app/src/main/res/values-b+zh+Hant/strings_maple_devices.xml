@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_device_route_title">裝置</string>
+    <string name="maple_device_self_title">本機</string>
+    <string name="maple_device_paired_title">已配對裝置</string>
+    <string name="maple_device_role_primary">主腦</string>
+    <string name="maple_device_role_link">小樂 Link</string>
+    <string name="maple_device_role_desktop">電腦擴充</string>
+    <string name="maple_device_role_summary">角色：%1$s</string>
+    <string name="maple_device_role_revoked">已撤銷授權</string>
+    <string name="maple_device_empty_title">還沒有其他裝置</string>
+    <string name="maple_device_empty_summary">新裝置掃碼配對後，會在這裡顯示並可管理授權。</string>
+    <string name="maple_device_cap_files">讀寫本機檔案</string>
+    <string name="maple_device_cap_share">接收分享</string>
+    <string name="maple_device_cap_notifications">通知</string>
+    <string name="maple_device_cap_app_control">應用程式操作</string>
+    <string name="maple_device_revoke">撤銷授權</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_device_route_title">Devices</string>
+    <string name="maple_device_self_title">This device</string>
+    <string name="maple_device_paired_title">Paired devices</string>
+    <string name="maple_device_role_primary">Primary brain</string>
+    <string name="maple_device_role_link">xiaole Link</string>
+    <string name="maple_device_role_desktop">Desktop extension</string>
+    <string name="maple_device_role_summary">Role: %1$s</string>
+    <string name="maple_device_role_revoked">Access revoked</string>
+    <string name="maple_device_empty_title">No other devices yet</string>
+    <string name="maple_device_empty_summary">Paired devices appear here and their grants can be managed here.</string>
+    <string name="maple_device_cap_files">Read and write files on this device</string>
+    <string name="maple_device_cap_share">Receive shares</string>
+    <string name="maple_device_cap_notifications">Notifications</string>
+    <string name="maple_device_cap_app_control">Control apps</string>
+    <string name="maple_device_revoke">Revoke access</string>
+</resources>

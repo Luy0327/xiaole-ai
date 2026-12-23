@@ -89,6 +89,7 @@ import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
 import io.github.luy.xiaoleai.data.model.AgentResourceMode
 import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
 import io.github.luy.xiaoleai.data.repository.AgentPrivacySettingsRepository
+import io.github.luy.xiaoleai.data.repository.DeviceRegistryRepository
 import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 import io.github.luy.xiaoleai.ui.navigation.SettingsCategory
 import io.github.luy.xiaoleai.ui.screens.account.mapleAccountSummary
@@ -530,6 +531,17 @@ private fun SettingsCategoryRow(
 ) {
     val snapshot = host.snapshot
     when (rowKey) {
+        "devices" -> {
+            val deviceState by DeviceRegistryRepository.state.collectAsStateWithLifecycle()
+            MapleArrowPreference(
+                title = stringResource(R.string.maple_device_route_title),
+                summary = deviceState?.let { state ->
+                    stringResource(R.string.maple_device_role_summary, stringResource(R.string.maple_device_role_primary)) +
+                        if (state.pairedDevices.isNotEmpty()) " · ${state.pairedDevices.size}" else ""
+                },
+                onClick = { onNavigate(AppRoute.Devices) },
+            )
+        }
         // 结构化记忆的活跃条数摘要；详细管理在独立页面。
         "memory_records" -> {
             val records by MemoryRecordRepository.state.collectAsStateWithLifecycle()

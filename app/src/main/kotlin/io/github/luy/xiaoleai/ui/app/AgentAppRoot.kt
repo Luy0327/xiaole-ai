@@ -57,6 +57,7 @@ import io.github.luy.xiaoleai.ui.screens.settings.IdentityScreen
 import io.github.luy.xiaoleai.ui.screens.settings.EvolutionLabScreen
 import io.github.luy.xiaoleai.ui.screens.memory.MemoryRecordsScreen
 import io.github.luy.xiaoleai.ui.screens.settings.PrivacyModelsScreen
+import io.github.luy.xiaoleai.ui.screens.settings.DeviceScreen
 import io.github.luy.xiaoleai.ui.screens.works.WorkDetailScreen
 import io.github.luy.xiaoleai.ui.screens.works.WorkLibraryScreen
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
@@ -1218,6 +1219,9 @@ fun AgentAppRoot(
                     }
                     glassEntry<AppRoute.MemoryRecords>(swipeDismiss = activeSwipeDismiss) {
                         MemoryRecordsScreen(onBack = ::popRoute)
+                    }
+                    glassEntry<AppRoute.Devices>(swipeDismiss = activeSwipeDismiss) {
+                        DeviceScreen(onBack = ::popRoute)
                     }
                     glassEntry<AppRoute.EvolutionLab>(swipeDismiss = activeSwipeDismiss) {
                         EvolutionLabScreen(onBack = ::popRoute)

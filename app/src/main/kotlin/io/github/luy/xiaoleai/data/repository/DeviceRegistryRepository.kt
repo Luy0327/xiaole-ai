@@ -1,0 +1,178 @@
+package io.github.luy.xiaoleai.data.repository
+
+import android.content.Context
+import android.os.Build
+import android.util.AtomicFile
+import io.github.luy.xiaoleai.core.AndroidAgentLogger
+import io.github.luy.xiaoleai.core.safeLogType
+import io.github.luy.xiaoleai.data.model.DeviceCapability
+import io.github.luy.xiaoleai.data.model.DeviceRole
+import io.github.luy.xiaoleai.data.model.PairedDevice
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * 本机设备身份与已配对设备登记（主脑 / 小乐 Link / 电脑扩展）。
+ * 配对设备的每项能力单独授权，默认拒绝；撤销后立即失效。
+ * 网络配对与加密传输尚未实现，本仓库只保存登记与授权状态。
+ */
+internal object DeviceRegistryRepository {
+    private const val FILE_NAME = "devices.json"
+
+    private val lock = Any()
+    @Volatile
+    private var appContext: Context? = null
+    @Volatile
+    private var loaded = false
+    private val mutableState = MutableStateFlow<DeviceRegistryState?>(null)
+    val state: StateFlow<DeviceRegistryState?> = mutableState.asStateFlow()
+
+    fun init(context: Context) {
+        synchronized(lock) {
+            val ctx = context.applicationContext
+            appContext = ctx
+            if (loaded) return
+            loaded = true
+            val stored = readLocked(ctx)
+            val state = stored ?: DeviceRegistryState(
+                selfId = UUID.randomUUID().toString(),
+                selfName = Build.MODEL.orEmpty().ifBlank { "xiaole-ai" },
+                pairedDevices = emptyList(),
+            )
+            mutableState.value = state
+            if (stored == null) persistLocked(state)
+        }
+    }
+
+    fun renameSelf(name: String) {
+        val clean = name.trim().take(60)
+        if (clean.isEmpty()) return
+        update { it.copy(selfName = clean) }
+    }
+
+    /** 登记一台已配对设备；同一 id 再次登记会替换。 */
+    fun addPairedDevice(device: PairedDevice) {
+        update { state ->
+            state.copy(pairedDevices = (state.pairedDevices.filterNot { it.id == device.id } + device))
+        }
+    }
+
+    fun setCapability(deviceId: String, capability: DeviceCapability, allowed: Boolean) {
+        update { state ->
+            state.copy(pairedDevices = state.pairedDevices.map { device ->
+                if (device.id != deviceId) return@map device
+                val next = if (allowed) device.capabilities + capability.wire else device.capabilities - capability.wire
+                device.copy(capabilities = next)
+            })
+        }
+    }
+
+    fun revoke(deviceId: String) {
+        update { state ->
+            state.copy(pairedDevices = state.pairedDevices.map { device ->
+                if (device.id == deviceId) device.copy(revoked = true, capabilities = emptySet()) else device
+            })
+        }
+    }
+
+    private fun update(transform: (DeviceRegistryState) -> DeviceRegistryState) {
+        synchronized(lock) {
+            val current = mutableState.value ?: return
+            val next = transform(current)
+            if (next == current) return
+            mutableState.value = next
+            persistLocked(next)
+        }
+    }
+
+    private fun readLocked(context: Context): DeviceRegistryState? {
+        val file = File(context.filesDir, FILE_NAME)
+        if (!file.isFile) return null
+        return runCatching {
+            val json = JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+            val selfId = json.optString("self_id").takeIf { it.isNotBlank() } ?: return null
+            val selfName = json.optString("self_name").takeIf { it.isNotBlank() } ?: "xiaole-ai"
+            val array = json.optJSONArray("paired_devices") ?: JSONArray()
+            val devices = buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val id = item.optString("id").takeIf { it.isNotBlank() } ?: continue
+                    val name = item.optString("name").takeIf { it.isNotBlank() } ?: continue
+                    val role = DeviceRole.fromWire(item.optString("role")) ?: continue
+                    val capabilities = item.optJSONArray("capabilities")?.let { caps ->
+                        buildSet {
+                            for (capIndex in 0 until caps.length()) {
+                                DeviceCapability.fromWire(caps.optString(capIndex))?.let { add(it.wire) }
+                            }
+                        }
+                    }.orEmpty()
+                    add(
+                        PairedDevice(
+                            id = id,
+                            name = name,
+                            role = role,
+                            capabilities = capabilities,
+                            pairedAtMs = item.optLong("paired_at_ms"),
+                            lastSeenAtMs = item.optLong("last_seen_at_ms").takeIf { it > 0L },
+                            revoked = item.optBoolean("revoked", false),
+                        ),
+                    )
+                }
+            }
+            DeviceRegistryState(selfId = selfId, selfName = selfName, pairedDevices = devices)
+        }.getOrElse { failure ->
+            AndroidAgentLogger.warnThrottled("device_registry_read_failed") {
+                "Device registry unreadable: type=${failure.safeLogType()}"
+            }
+            null
+        }
+    }
+
+    private fun persistLocked(state: DeviceRegistryState) {
+        val context = appContext ?: return
+        runCatching {
+            val array = JSONArray()
+            state.pairedDevices.forEach { device ->
+                array.put(
+                    JSONObject()
+                        .put("id", device.id)
+                        .put("name", device.name)
+                        .put("role", device.role.wire)
+                        .put("capabilities", JSONArray(device.capabilities.toList()))
+                        .put("paired_at_ms", device.pairedAtMs)
+                        .put("last_seen_at_ms", device.lastSeenAtMs ?: 0L)
+                        .put("revoked", device.revoked),
+                )
+            }
+            val json = JSONObject()
+                .put("version", 1)
+                .put("self_id", state.selfId)
+                .put("self_name", state.selfName)
+                .put("paired_devices", array)
+            val atomic = AtomicFile(File(context.filesDir, FILE_NAME))
+            val output = atomic.startWrite()
+            try {
+                output.write(json.toString().toByteArray(Charsets.UTF_8))
+                atomic.finishWrite(output)
+            } catch (failure: Throwable) {
+                atomic.failWrite(output)
+                throw failure
+            }
+        }.onFailure { failure ->
+            AndroidAgentLogger.warnThrottled("device_registry_write_failed") {
+                "Device registry could not be saved: type=${failure.safeLogType()}"
+            }
+        }
+    }
+}
+
+internal data class DeviceRegistryState(
+    val selfId: String,
+    val selfName: String,
+    val pairedDevices: List<PairedDevice>,
+)

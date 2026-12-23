@@ -119,7 +119,7 @@ private val DataGroups = listOf(
     SettingsRowGroup(
         key = "data",
         titleRes = null,
-        rows = listOf("data_backup", "cloud_sync", "conversation_share"),
+        rows = listOf("data_backup", "cloud_sync", "conversation_share", "devices"),
     ),
 )
 

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_device_route_title">设备</string>
+    <string name="maple_device_self_title">本机</string>
+    <string name="maple_device_paired_title">已配对设备</string>
+    <string name="maple_device_role_primary">主脑</string>
+    <string name="maple_device_role_link">小乐 Link</string>
+    <string name="maple_device_role_desktop">电脑扩展</string>
+    <string name="maple_device_role_summary">角色：%1$s</string>
+    <string name="maple_device_role_revoked">已撤销授权</string>
+    <string name="maple_device_empty_title">还没有其他设备</string>
+    <string name="maple_device_empty_summary">新设备扫码配对后，会在这里显示并可管理授权。</string>
+    <string name="maple_device_cap_files">读写本机文件</string>
+    <string name="maple_device_cap_share">接收分享</string>
+    <string name="maple_device_cap_notifications">通知</string>
+    <string name="maple_device_cap_app_control">应用操作</string>
+    <string name="maple_device_revoke">撤销授权</string>
+</resources>
