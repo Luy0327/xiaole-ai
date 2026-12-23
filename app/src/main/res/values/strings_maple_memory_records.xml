@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_memory_record_write_tool_name">Memory record</string>
+    <string name="maple_memory_record_write_tool_description">Record, correct or forget one structured memory entry with its kind and source.</string>
+    <string name="maple_memory_record_list_tool_name">Memory records</string>
+    <string name="maple_memory_record_list_tool_description">List structured memory entries with kind, source, status and revision.</string>
+    <string name="maple_memory_record_created">Saved a %1$s memory</string>
+    <string name="maple_memory_record_corrected">Corrected this memory (version %1$d)</string>
+    <string name="maple_memory_record_forgotten">Forgot this memory</string>
+    <string name="maple_memory_record_list_result">%1$d memories</string>
+    <string name="maple_memory_record_invalid">Memory not saved: %1$s</string>
+    <string name="maple_memory_record_missing">No memory with that id</string>
+    <string name="maple_memory_kind_working">working</string>
+    <string name="maple_memory_kind_episodic">episodic</string>
+    <string name="maple_memory_kind_fact">fact</string>
+    <string name="maple_memory_kind_knowledge">knowledge</string>
+    <string name="maple_memory_kind_procedure">procedure</string>
+    <string name="maple_memory_kind_reflection">reflection</string>
+    <string name="maple_memory_kind_self">self</string>
+</resources>

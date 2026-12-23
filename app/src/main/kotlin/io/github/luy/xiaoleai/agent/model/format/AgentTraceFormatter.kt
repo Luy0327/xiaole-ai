@@ -22,6 +22,7 @@ import io.github.luy.xiaoleai.agent.question.UserQuestionSnapshot
 import io.github.luy.xiaoleai.agent.widget.InlineWidget
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetSnapshot
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
+import io.github.luy.xiaoleai.agent.memory.MemoryRecordToolCatalog
 import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
 
 /** 工具摘要面向用户展示，不包含敏感参数；终端命令通过独立字段提供给用户核对。 */
@@ -37,6 +38,8 @@ internal class AgentTraceFormatter {
             WorkToolCatalog.CHECK_TOOL_NAME -> AppStrings.get(R.string.maple_work_check_tool_name, "检查作品")
             ExperienceToolCatalog.WRITE_TOOL_NAME -> AppStrings.get(R.string.maple_experience_write_tool_name, "经验记录")
             ExperienceToolCatalog.LIST_TOOL_NAME -> AppStrings.get(R.string.maple_experience_list_tool_name, "经验列表")
+            MemoryRecordToolCatalog.WRITE_TOOL_NAME -> AppStrings.get(R.string.maple_memory_record_write_tool_name, "记忆条目")
+            MemoryRecordToolCatalog.LIST_TOOL_NAME -> AppStrings.get(R.string.maple_memory_record_list_tool_name, "记忆条目列表")
             "tool_search" -> AppStrings.get(R.string.maple_tool_search, "查找工具")
             "tool_invoke" -> AppStrings.get(R.string.maple_tool_invoke, "调用工具")
             BROWSER_TOOL_NAME -> summarizeBrowserArguments(toolCall.argumentsJson)
@@ -466,6 +469,9 @@ internal class AgentTraceFormatter {
             ExperienceToolCatalog.WRITE_TOOL_NAME, ExperienceToolCatalog.LIST_TOOL_NAME ->
                 json?.optString("message")?.takeIf { it.isNotBlank() }
                     ?: AppStrings.get(R.string.maple_experience_write_tool_name, "经验记录")
+            MemoryRecordToolCatalog.WRITE_TOOL_NAME, MemoryRecordToolCatalog.LIST_TOOL_NAME ->
+                json?.optString("message")?.takeIf { it.isNotBlank() }
+                    ?: AppStrings.get(R.string.maple_memory_record_write_tool_name, "记忆条目")
             ImageGenToolCatalog.TOOL_NAME -> {
                 val count = json?.optInt("count", 0) ?: 0
                 if (count > 0) {

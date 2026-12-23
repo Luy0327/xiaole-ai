@@ -98,6 +98,7 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "show_widget" -> Icons.Rounded.AutoGraph
     "show_work", "work_read" -> Icons.Rounded.Apps
     "experience_write", "experience_list" -> Icons.Rounded.Psychology
+    "memory_record_write", "memory_record_list" -> Icons.Rounded.Psychology
     "works_list" -> Icons.Rounded.Apps
     "check_work" -> Icons.Rounded.AutoGraph
     "get_goal", "create_goal", "update_goal" -> Icons.Rounded.Flag

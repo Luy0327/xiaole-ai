@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_memory_record_write_tool_name">记忆条目</string>
+    <string name="maple_memory_record_write_tool_description">记录、纠正或遗忘一条结构化记忆，标明类型和来源。</string>
+    <string name="maple_memory_record_list_tool_name">记忆条目列表</string>
+    <string name="maple_memory_record_list_tool_description">列出结构化记忆的类型、来源、状态和版本。</string>
+    <string name="maple_memory_record_created">已记录一条%1$s记忆</string>
+    <string name="maple_memory_record_corrected">已纠正这条记忆（第 %1$d 版）</string>
+    <string name="maple_memory_record_forgotten">已遗忘这条记忆</string>
+    <string name="maple_memory_record_list_result">共 %1$d 条记忆</string>
+    <string name="maple_memory_record_invalid">记忆未保存：%1$s</string>
+    <string name="maple_memory_record_missing">没有这条记忆</string>
+    <string name="maple_memory_kind_working">工作</string>
+    <string name="maple_memory_kind_episodic">情景</string>
+    <string name="maple_memory_kind_fact">事实</string>
+    <string name="maple_memory_kind_knowledge">知识</string>
+    <string name="maple_memory_kind_procedure">程序</string>
+    <string name="maple_memory_kind_reflection">反思</string>
+    <string name="maple_memory_kind_self">自我</string>
+</resources>

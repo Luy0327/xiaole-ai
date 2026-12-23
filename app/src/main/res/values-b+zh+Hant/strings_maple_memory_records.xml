@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_memory_record_write_tool_name">記憶條目</string>
+    <string name="maple_memory_record_write_tool_description">記錄、糾正或遺忘一條結構化記憶，標明類型和來源。</string>
+    <string name="maple_memory_record_list_tool_name">記憶條目清單</string>
+    <string name="maple_memory_record_list_tool_description">列出結構化記憶的類型、來源、狀態和版本。</string>
+    <string name="maple_memory_record_created">已記錄一條%1$s記憶</string>
+    <string name="maple_memory_record_corrected">已糾正這條記憶（第 %1$d 版）</string>
+    <string name="maple_memory_record_forgotten">已遺忘這條記憶</string>
+    <string name="maple_memory_record_list_result">共 %1$d 條記憶</string>
+    <string name="maple_memory_record_invalid">記憶未儲存：%1$s</string>
+    <string name="maple_memory_record_missing">沒有這條記憶</string>
+    <string name="maple_memory_kind_working">工作</string>
+    <string name="maple_memory_kind_episodic">情景</string>
+    <string name="maple_memory_kind_fact">事實</string>
+    <string name="maple_memory_kind_knowledge">知識</string>
+    <string name="maple_memory_kind_procedure">程序</string>
+    <string name="maple_memory_kind_reflection">反思</string>
+    <string name="maple_memory_kind_self">自我</string>
+</resources>

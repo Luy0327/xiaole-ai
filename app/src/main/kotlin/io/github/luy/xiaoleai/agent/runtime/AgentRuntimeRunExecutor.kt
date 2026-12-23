@@ -53,6 +53,9 @@ import io.github.luy.xiaoleai.agent.identity.AgentIdentityPrompt
 import io.github.luy.xiaoleai.agent.experience.ExperienceContextPrompt
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolExecutor
+import io.github.luy.xiaoleai.agent.memory.MemoryRecordToolCatalog
+import io.github.luy.xiaoleai.agent.memory.MemoryRecordToolExecutor
+import io.github.luy.xiaoleai.agent.memory.MemoryRecordsPrompt
 import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
 import io.github.luy.xiaoleai.agent.work.WorkToolExecutor
 import io.github.luy.xiaoleai.agent.model.catalog.AgentQuestionToolCatalog
@@ -535,6 +538,14 @@ internal class AgentRuntimeRunExecutor(
                 conversationId = conversationId,
                 runId = request.runId,
             )
+            // 结构化记忆：角色、隐私对话不使用，也不进入定时任务与语音浮层。
+            val memoryRecordToolInCatalog = questionToolInCatalog && !isVoiceOverlay &&
+                roleplayContext == null && !privacyConversation
+            val memoryRecordToolEnabled = memoryRecordToolInCatalog && request.operation == AgentRuntimeWire.OP_CHAT
+            val memoryRecordToolExecutor = MemoryRecordToolExecutor(
+                conversationId = conversationId,
+                runId = request.runId,
+            )
             val runTools = buildRunTools(
                 mcpTools = mcpTools,
                 subagentAllowed = subagentAllowed(),
@@ -550,6 +561,7 @@ internal class AgentRuntimeRunExecutor(
                 includeWidgetTool = widgetToolInCatalog,
                 includeWorkTool = workToolInCatalog,
                 includeExperienceTools = experienceToolInCatalog,
+                includeMemoryRecordTools = memoryRecordToolInCatalog,
             )
             val scheduledToolFilter: ((JSONArray) -> JSONArray)? =
                 if (scheduledRunContext != null && !scheduledRunContext.capabilities.guiTools) {
@@ -600,6 +612,13 @@ internal class AgentRuntimeRunExecutor(
                             .put("message", "${call.name} is not available in this run").toString())
                     } else {
                         experienceToolExecutor.execute(call)
+                    }
+                } else if (memoryRecordToolExecutor.handles(call.name)) {
+                    if (!memoryRecordToolEnabled || !Prefs.isToolEnabled(call.name)) {
+                        AgentModelClient.ToolResult(JSONObject().put("ok", false).put("code", "TOOL_NOT_AVAILABLE")
+                            .put("message", "${call.name} is not available in this run").toString())
+                    } else {
+                        memoryRecordToolExecutor.execute(call)
                     }
                 } else if (call.name in ImageGenToolCatalog.names) {
                     if (!Prefs.isToolEnabled(call.name)) {
@@ -724,6 +743,10 @@ internal class AgentRuntimeRunExecutor(
                     },
                     AgentIdentityPrompt.build(AgentIdentityRepository.state.value).takeIf {
                         roleplayContext == null && request.operation != AgentRuntimeWire.OP_REWRITE_REPLY
+                    },
+                    MemoryRecordsPrompt.build().takeIf {
+                        request.operation == AgentRuntimeWire.OP_CHAT && roleplayContext == null &&
+                            scheduledRunContext == null && !privacyConversation
                     },
                 ).filter(String::isNotBlank).joinToString(separator = "\n\n"),
                 toolFilter = scheduledToolFilter,
@@ -933,6 +956,7 @@ internal class AgentRuntimeRunExecutor(
             includeWidgetTool: Boolean = false,
             includeWorkTool: Boolean = false,
             includeExperienceTools: Boolean = false,
+            includeMemoryRecordTools: Boolean = false,
         ): JSONArray = JSONArray(mcpTools.toString()).also { tools ->
             if (subagentAllowed) AgentSubagentToolCatalog.appendSchemas(tools)
             if (includeHistoryTool) tools.put(AgentConversationToolCatalog.schema())
@@ -940,6 +964,7 @@ internal class AgentRuntimeRunExecutor(
             if (includeWidgetTool && isToolEnabled(InlineWidget.TOOL_NAME)) tools.put(InlineWidgetToolCatalog.schema())
             if (includeWorkTool) WorkToolCatalog.appendSchemas(tools, isToolEnabled)
             if (includeExperienceTools) ExperienceToolCatalog.appendSchemas(tools, isToolEnabled)
+            if (includeMemoryRecordTools) MemoryRecordToolCatalog.appendSchemas(tools, isToolEnabled)
             if (includeTaskTools) AgentTaskToolCatalog.appendPlanTool(tools)
             if (includeTaskTools && includeGoalTools) AgentTaskToolCatalog.appendGoalTools(tools)
             if (includeScheduledManageTool) ScheduledTaskToolCatalog.appendManageTool(tools)
