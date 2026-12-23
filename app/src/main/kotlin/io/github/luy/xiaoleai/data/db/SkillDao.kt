@@ -59,6 +59,18 @@ internal interface SkillDao {
     @Query("DELETE FROM skill_registry")
     suspend fun deleteRegistryEntries()
 
+    @Query("DELETE FROM skill_group_memberships")
+    suspend fun deleteGroupMemberships()
+
+    @Query("DELETE FROM skill_groups")
+    suspend fun deleteGroups()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGroups(groups: List<SkillGroupEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGroupMemberships(memberships: List<SkillGroupMembershipEntity>)
+
     @Query("DELETE FROM skill_registry WHERE skill_id = :skillId")
     suspend fun deleteRegistryEntry(skillId: String)
 

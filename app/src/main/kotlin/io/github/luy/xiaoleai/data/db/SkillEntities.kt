@@ -5,8 +5,10 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 @Entity(tableName = "skill_registry")
+@Serializable
 internal data class SkillRegistryEntity(
     @PrimaryKey @ColumnInfo(name = "skill_id") val skillId: String,
     val enabled: Boolean,
@@ -15,6 +17,7 @@ internal data class SkillRegistryEntity(
 )
 
 @Entity(tableName = "skill_groups")
+@Serializable
 internal data class SkillGroupEntity(
     @PrimaryKey val id: String,
     val name: String,
@@ -33,6 +36,7 @@ internal data class SkillGroupEntity(
     ],
     indices = [Index(value = ["group_id"])],
 )
+@Serializable
 internal data class SkillGroupMembershipEntity(
     @PrimaryKey @ColumnInfo(name = "skill_id") val skillId: String,
     @ColumnInfo(name = "group_id") val groupId: String,

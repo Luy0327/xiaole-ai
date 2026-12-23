@@ -80,6 +80,8 @@ internal data class EtaBackupDocument(
     val memoryRecords: List<MemoryRecord>? = null,
     /** 定时任务定义；旧备份没有此字段，恢复时保留本机现有任务。 */
     val scheduledTasks: List<ScheduledTaskEntity>? = null,
+    /** 技能注册表、分组与技能文件；旧备份没有此字段，恢复时保留本机现有技能。 */
+    val skills: SkillsBackup? = null,
 ) {
     companion object {
         const val FORMAT = "eta-backup"
@@ -206,6 +208,12 @@ internal object EtaBackupRepository {
                         ListSerializer(ScheduledTaskEntity.serializer()),
                         database.scheduledTaskDao().allTasks(),
                     )
+                    phase = "export_skills"
+                    writer.value(
+                        "skills",
+                        SkillsBackup.serializer().nullable,
+                        SkillsBackupTransfer.snapshot(appContext, database.skillDao()),
+                    )
                     phase = "export_request_tasks"
                     writer.value(
                         "requestTasks",
@@ -328,6 +336,10 @@ internal object EtaBackupRepository {
                                 val taskDao = database.scheduledTaskDao()
                                 taskDao.deleteAllTasks()
                                 tasks.forEach { taskDao.upsertTask(it) }
+                            }
+                            phase = "restore_skills"
+                            document.skills?.let { backup ->
+                                SkillsBackupTransfer.restore(appContext, database.skillDao(), backup)
                             }
                             phase = "restore_request_tasks"
                             document.requestTasks?.let { RequestTaskRepository.replaceAll(it) }
