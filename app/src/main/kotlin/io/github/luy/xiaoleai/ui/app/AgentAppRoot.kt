@@ -50,6 +50,7 @@ import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTasksScreen
 import io.github.luy.xiaoleai.ui.screens.tasks.TaskSpaceScreen
+import io.github.luy.xiaoleai.ui.screens.growth.GrowthScreen
 import io.github.luy.xiaoleai.ui.screens.works.WorkDetailScreen
 import io.github.luy.xiaoleai.ui.screens.works.WorkLibraryScreen
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
@@ -552,6 +553,7 @@ fun AgentAppRoot(
             onOpenScheduledTasks = { pushRoute(AppRoute.ScheduledTasks) },
             onOpenWorks = { pushRoute(AppRoute.Works) },
             onOpenTasks = { pushRoute(AppRoute.Tasks) },
+            onOpenGrowth = { pushRoute(AppRoute.Growth) },
             onOpenCharacters = { pushRoute(AppRoute.Characters) },
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
             onOpenSettings = { pushRoute(AppRoute.Settings) },
@@ -1205,6 +1207,9 @@ fun AgentAppRoot(
                             serverId = route.serverId,
                             onBack = ::popRoute,
                         )
+                    }
+                    glassEntry<AppRoute.Growth>(swipeDismiss = activeSwipeDismiss) {
+                        GrowthScreen(onBack = ::popRoute)
                     }
                     glassEntry<AppRoute.Tasks>(swipeDismiss = activeSwipeDismiss) {
                         TaskSpaceScreen(

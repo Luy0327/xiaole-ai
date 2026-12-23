@@ -14,4 +14,22 @@
     <string name="maple_experience_result_not_verifiable">這條經驗目前不能驗證（只有待驗證的經驗可以）</string>
     <string name="maple_experience_result_not_reusable">只有已驗證的經驗可以記錄複用</string>
     <string name="maple_experience_list_result">共 %1$d 條經驗</string>
+
+    <string name="maple_growth_route_title">成長</string>
+    <string name="maple_growth_empty_title">還沒有經驗記錄</string>
+    <string name="maple_growth_empty_summary">完成任務、得到糾正或驗證過做法後，經驗與依據會出現在這裡。</string>
+    <string name="maple_growth_section_candidate">待驗證</string>
+    <string name="maple_growth_section_verified">已驗證</string>
+    <string name="maple_growth_section_revoked">已撤回</string>
+    <string name="maple_growth_conditions">適用條件：%1$s</string>
+    <string name="maple_growth_no_conditions">未寫明適用條件</string>
+    <string name="maple_growth_evidence">依據：%1$s</string>
+    <string name="maple_growth_source">來源：%1$s</string>
+    <string name="maple_growth_reuse_count">複用 %1$d 次</string>
+    <string name="maple_growth_detail_title">經驗詳情</string>
+    <string name="maple_growth_verify">標記為已驗證</string>
+    <string name="maple_growth_revoke">撤回經驗</string>
+    <string name="maple_growth_close">關閉</string>
+    <string name="maple_growth_revoke_confirm_title">撤回這條經驗？</string>
+    <string name="maple_growth_revoke_confirm_body">後續任務不再引用這條經驗，記錄會保留在已撤回中。</string>
 </resources>

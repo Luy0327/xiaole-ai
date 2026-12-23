@@ -14,4 +14,22 @@
     <string name="maple_experience_result_not_verifiable">This experience cannot be verified now (only candidates can).</string>
     <string name="maple_experience_result_not_reusable">Only verified experiences can record reuse.</string>
     <string name="maple_experience_list_result">%1$d experiences</string>
+
+    <string name="maple_growth_route_title">Growth</string>
+    <string name="maple_growth_empty_title">No experiences yet</string>
+    <string name="maple_growth_empty_summary">Lessons and their evidence appear here after a task, a correction or a verified check.</string>
+    <string name="maple_growth_section_candidate">Waiting for verification</string>
+    <string name="maple_growth_section_verified">Verified</string>
+    <string name="maple_growth_section_revoked">Revoked</string>
+    <string name="maple_growth_conditions">Conditions: %1$s</string>
+    <string name="maple_growth_no_conditions">No conditions given</string>
+    <string name="maple_growth_evidence">Evidence: %1$s</string>
+    <string name="maple_growth_source">Source: %1$s</string>
+    <string name="maple_growth_reuse_count">Reused %1$d times</string>
+    <string name="maple_growth_detail_title">Experience</string>
+    <string name="maple_growth_verify">Mark verified</string>
+    <string name="maple_growth_revoke">Revoke experience</string>
+    <string name="maple_growth_close">Close</string>
+    <string name="maple_growth_revoke_confirm_title">Revoke this experience?</string>
+    <string name="maple_growth_revoke_confirm_body">Later tasks will stop using it; the record stays under Revoked.</string>
 </resources>

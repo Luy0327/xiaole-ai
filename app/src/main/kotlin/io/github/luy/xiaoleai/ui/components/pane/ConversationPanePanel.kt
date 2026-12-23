@@ -1,6 +1,7 @@
 package io.github.luy.xiaoleai.ui.components.pane
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.TaskAlt
 import io.github.luy.xiaoleai.ui.components.MapleIcons
 import android.content.ClipData
@@ -163,6 +164,7 @@ internal fun ConversationPanePanel(
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
+    onOpenGrowth: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -289,6 +291,7 @@ internal fun ConversationPanePanel(
                                         onOpenScheduledTasks = onOpenScheduledTasks,
                                         onOpenWorks = onOpenWorks,
                                         onOpenTasks = onOpenTasks,
+                                        onOpenGrowth = onOpenGrowth,
                                     )
                                 }
                             }
@@ -412,6 +415,7 @@ private fun PaneWorkbenchSection(
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
+    onOpenGrowth: () -> Unit = {},
 ) {
     val modelSummary = activeModelLabel?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.conversation_model_unconfigured)
@@ -425,6 +429,11 @@ private fun PaneWorkbenchSection(
             icon = Icons.Rounded.TaskAlt,
             title = stringResource(R.string.maple_task_route_title),
             onClick = onOpenTasks,
+        ),
+        WorkbenchEntry(
+            icon = Icons.Rounded.Psychology,
+            title = stringResource(R.string.maple_growth_route_title),
+            onClick = onOpenGrowth,
         ),
         WorkbenchEntry(
             icon = MapleIcons.Processor,

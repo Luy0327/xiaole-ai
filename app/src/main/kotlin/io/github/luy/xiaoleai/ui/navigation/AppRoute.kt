@@ -45,6 +45,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object Tasks : AppRoute
 
+    /** 成长：经验与验证记录。 */
+    @Serializable
+    data object Growth : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 

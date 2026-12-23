@@ -98,6 +98,7 @@ fun ConversationSidePaneScaffold(
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
+    onOpenGrowth: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -291,6 +292,7 @@ fun ConversationSidePaneScaffold(
                                 onOpenScheduledTasks = onOpenScheduledTasks,
                                 onOpenWorks = onOpenWorks,
                                 onOpenTasks = onOpenTasks,
+                                onOpenGrowth = onOpenGrowth,
                                 onOpenCharacters = onOpenCharacters,
                                 onOpenPermissions = onOpenPermissions,
                                 onConversationReference = { conversation ->

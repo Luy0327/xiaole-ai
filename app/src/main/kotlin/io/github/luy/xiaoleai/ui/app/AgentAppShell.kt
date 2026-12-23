@@ -111,6 +111,7 @@ internal fun AgentAppShell(
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
+    onOpenGrowth: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -210,6 +211,7 @@ internal fun AgentAppShell(
                 onOpenScheduledTasks = onOpenScheduledTasks,
                 onOpenWorks = onOpenWorks,
                 onOpenTasks = onOpenTasks,
+                onOpenGrowth = onOpenGrowth,
                 onOpenCharacters = onOpenCharacters,
                 onOpenPermissions = onOpenPermissions,
                 activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
@@ -485,6 +487,7 @@ internal fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.Works -> stringResource(R.string.maple_work_route_title)
     is AppRoute.WorkDetail -> stringResource(R.string.maple_work_route_title)
     is AppRoute.Tasks -> stringResource(R.string.maple_task_route_title)
+    is AppRoute.Growth -> stringResource(R.string.maple_growth_route_title)
     is AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
     is AppRoute.ScheduledTaskDetail -> stringResource(R.string.route_scheduled_task_detail)
     is AppRoute.ScheduledTaskEditor -> stringResource(
