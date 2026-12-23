@@ -35,4 +35,6 @@
     <string name="maple_memory_origin_user">用户陈述</string>
     <string name="maple_memory_origin_tool">工具观测</string>
     <string name="maple_memory_origin_model">模型推断</string>
+
+    <string name="maple_memory_records_kind">类型：%1$s</string>
 </resources>

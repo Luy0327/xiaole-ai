@@ -32,4 +32,6 @@
     <string name="maple_growth_close">关闭</string>
     <string name="maple_growth_revoke_confirm_title">撤回这条经验？</string>
     <string name="maple_growth_revoke_confirm_body">后续任务不再引用这条经验，记录会保留在已撤回中。</string>
+
+    <string name="maple_growth_revision">第 %1$d 版</string>
 </resources>

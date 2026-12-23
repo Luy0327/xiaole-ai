@@ -32,4 +32,6 @@
     <string name="maple_growth_close">Close</string>
     <string name="maple_growth_revoke_confirm_title">Revoke this experience?</string>
     <string name="maple_growth_revoke_confirm_body">Later tasks will stop using it; the record stays under Revoked.</string>
+
+    <string name="maple_growth_revision">Version %1$d</string>
 </resources>

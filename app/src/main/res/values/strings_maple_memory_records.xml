@@ -35,4 +35,6 @@
     <string name="maple_memory_origin_user">From the user</string>
     <string name="maple_memory_origin_tool">Observed by a tool</string>
     <string name="maple_memory_origin_model">Inferred by the model</string>
+
+    <string name="maple_memory_records_kind">Kind: %1$s</string>
 </resources>

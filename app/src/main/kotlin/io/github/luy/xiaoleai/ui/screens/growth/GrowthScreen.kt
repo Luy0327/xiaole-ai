@@ -118,6 +118,11 @@ internal fun GrowthScreen(onBack: () -> Unit) {
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+                Text(
+                    text = stringResource(R.string.maple_growth_revision, detail.revision),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
             when (detail.status) {
                 ExperienceStatus.CANDIDATE -> DialogActions(

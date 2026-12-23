@@ -87,6 +87,14 @@ internal fun MemoryRecordsScreen(onBack: () -> Unit) {
             ) {
                 Text(text = detail.text, style = MiuixTheme.textStyles.body1)
                 Text(
+                    text = stringResource(
+                        R.string.maple_memory_records_kind,
+                        stringResource(kindTitleRes(detail.kind)),
+                    ),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Text(
                     text = stringResource(R.string.maple_memory_records_origin, originLabel(detail.origin)),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
