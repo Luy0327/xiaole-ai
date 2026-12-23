@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_behavior_title">行为与资源</string>
+    <string name="maple_behavior_mode_title">行为模式</string>
+    <string name="maple_behavior_assistant">助手</string>
+    <string name="maple_behavior_partner">伙伴</string>
+    <string name="maple_behavior_autonomous">自主</string>
+    <string name="maple_behavior_assistant_summary">只完成用户当前明确要求的事，不主动继续或扩展任务。</string>
+    <string name="maple_behavior_partner_summary">完成当前任务后可以提出可行的下一步建议，但不擅自继续；对用户已设定的目标可以主动提醒进度。</string>
+    <string name="maple_behavior_autonomous_summary">在用户已设定的目标和授权范围内，可以主动继续目标、检索、总结、创建文件和测试；超出授权的动作先询问。</string>
+    <string name="maple_resource_mode_title">资源模式</string>
+    <string name="maple_resource_economy">节能</string>
+    <string name="maple_resource_daily">日常</string>
+    <string name="maple_resource_autonomous">自主</string>
+    <string name="maple_resource_economy_summary">尽量少的模型回合、子代理和后台操作，优先最短路径完成当前要求。</string>
+    <string name="maple_resource_daily_summary">在明确需要时使用子代理与工具，保持适度，不做无关的扩展操作。</string>
+    <string name="maple_resource_autonomous_summary">允许在授权范围内多步自主推进和并行子任务，仍受用户设定的目标与预算约束。</string>
+    <string name="maple_behavior_note">删除用户数据、支付、发布、扩大权限和高风险安装都要先确认；发送消息、修改已有项目和调用其他设备遵循单独授权；隐私对话不进入长期记忆、学习和跨设备同步。</string>
+    <string name="maple_settings_sub_behavior">行为与授权</string>
+</resources>

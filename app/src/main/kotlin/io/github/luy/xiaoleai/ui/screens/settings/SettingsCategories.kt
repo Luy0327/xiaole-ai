@@ -56,6 +56,11 @@ private val ConversationGroups = listOf(
         titleRes = R.string.maple_settings_sub_context,
         rows = listOf("system_prompt", "memory", "conversation_groups", "auto_compaction", "conversation_title", "quick_messages"),
     ),
+    SettingsRowGroup(
+        key = "behavior",
+        titleRes = R.string.maple_settings_sub_behavior,
+        rows = listOf("behavior_modes"),
+    ),
 )
 
 private val RoleplayGroups = listOf(

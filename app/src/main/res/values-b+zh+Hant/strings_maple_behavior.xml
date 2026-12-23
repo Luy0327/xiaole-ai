@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maple_behavior_title">行為與資源</string>
+    <string name="maple_behavior_mode_title">行為模式</string>
+    <string name="maple_behavior_assistant">助手</string>
+    <string name="maple_behavior_partner">夥伴</string>
+    <string name="maple_behavior_autonomous">自主</string>
+    <string name="maple_behavior_assistant_summary">只完成使用者目前明確要求的事，不主動繼續或擴展任務。</string>
+    <string name="maple_behavior_partner_summary">完成目前任務後可以提出可行的下一步建議，但不擅自繼續；對使用者已設定的目標可以主動提醒進度。</string>
+    <string name="maple_behavior_autonomous_summary">在使用者已設定的目標和授權範圍內，可以主動繼續目標、檢索、總結、建立檔案和測試；超出授權的動作先詢問。</string>
+    <string name="maple_resource_mode_title">資源模式</string>
+    <string name="maple_resource_economy">節能</string>
+    <string name="maple_resource_daily">日常</string>
+    <string name="maple_resource_autonomous">自主</string>
+    <string name="maple_resource_economy_summary">盡量少的模型回合、子代理和背景操作，優先最短途徑完成目前要求。</string>
+    <string name="maple_resource_daily_summary">在明確需要時使用子代理與工具，保持適度，不做無關的擴展操作。</string>
+    <string name="maple_resource_autonomous_summary">允許在授權範圍內多步自主推進和平行子任務，仍受使用者設定的目標與預算約束。</string>
+    <string name="maple_behavior_note">刪除使用者資料、支付、發布、擴大權限和高風險安裝都要先確認；傳送訊息、修改已有專案和呼叫其他裝置遵循單獨授權；隱私對話不進入長期記憶、學習和跨裝置同步。</string>
+    <string name="maple_settings_sub_behavior">行為與授權</string>
+</resources>

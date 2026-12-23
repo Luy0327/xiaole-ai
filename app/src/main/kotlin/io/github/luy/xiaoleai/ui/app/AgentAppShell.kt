@@ -488,6 +488,7 @@ internal fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.WorkDetail -> stringResource(R.string.maple_work_route_title)
     is AppRoute.Tasks -> stringResource(R.string.maple_task_route_title)
     is AppRoute.Growth -> stringResource(R.string.maple_growth_route_title)
+    is AppRoute.BehaviorModes -> stringResource(R.string.maple_behavior_title)
     is AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
     is AppRoute.ScheduledTaskDetail -> stringResource(R.string.route_scheduled_task_detail)
     is AppRoute.ScheduledTaskEditor -> stringResource(

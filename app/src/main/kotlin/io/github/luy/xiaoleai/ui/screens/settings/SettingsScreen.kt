@@ -85,6 +85,9 @@ import io.github.luy.xiaoleai.ui.components.maple.SteppedSliderPreference
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroupItems
 import io.github.luy.xiaoleai.ui.navigation.AppRoute
+import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
+import io.github.luy.xiaoleai.data.model.AgentResourceMode
+import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
 import io.github.luy.xiaoleai.ui.navigation.SettingsCategory
 import io.github.luy.xiaoleai.ui.screens.account.mapleAccountSummary
 import io.github.luy.xiaoleai.ui.screens.permissions.attentionCountOrNull
@@ -525,6 +528,29 @@ private fun SettingsCategoryRow(
 ) {
     val snapshot = host.snapshot
     when (rowKey) {
+        // 行为模式与资源模式的当前摘要；详细设置在独立页面。
+        "behavior_modes" -> {
+            val settings by AgentBehaviorSettingsRepository.state.collectAsStateWithLifecycle()
+            val behavior = stringResource(
+                when (settings.behaviorMode) {
+                    AgentBehaviorMode.ASSISTANT -> R.string.maple_behavior_assistant
+                    AgentBehaviorMode.PARTNER -> R.string.maple_behavior_partner
+                    AgentBehaviorMode.AUTONOMOUS -> R.string.maple_behavior_autonomous
+                },
+            )
+            val resource = stringResource(
+                when (settings.resourceMode) {
+                    AgentResourceMode.ECONOMY -> R.string.maple_resource_economy
+                    AgentResourceMode.DAILY -> R.string.maple_resource_daily
+                    AgentResourceMode.AUTONOMOUS -> R.string.maple_resource_autonomous
+                },
+            )
+            MapleArrowPreference(
+                title = stringResource(R.string.maple_behavior_title),
+                summary = "$behavior · $resource",
+                onClick = { onNavigate(AppRoute.BehaviorModes) },
+            )
+        }
         // 对话与上下文
         "system_prompt" -> {
             // 系统提示词的编辑、提示词库与投稿都在提示词页；这里显示当前的系统提示词。

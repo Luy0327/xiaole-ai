@@ -49,6 +49,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object Growth : AppRoute
 
+    /** 行为模式与资源模式。 */
+    @Serializable
+    data object BehaviorModes : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 
