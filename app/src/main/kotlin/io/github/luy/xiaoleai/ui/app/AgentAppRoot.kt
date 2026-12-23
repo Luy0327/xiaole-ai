@@ -49,6 +49,8 @@ import io.github.luy.xiaoleai.agent.device.RootAccess
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTasksScreen
+import io.github.luy.xiaoleai.ui.screens.works.WorkDetailScreen
+import io.github.luy.xiaoleai.ui.screens.works.WorkLibraryScreen
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import io.github.luy.xiaoleai.ui.screens.settings.AppearanceSettingsScreen
 import io.github.luy.xiaoleai.ui.screens.settings.theme.ThemeStoreScreen
@@ -547,6 +549,7 @@ fun AgentAppRoot(
             onOpenTools = { pushRoute(AppRoute.Tools) },
             onOpenSkills = { pushRoute(AppRoute.Skills) },
             onOpenScheduledTasks = { pushRoute(AppRoute.ScheduledTasks) },
+            onOpenWorks = { pushRoute(AppRoute.Works) },
             onOpenCharacters = { pushRoute(AppRoute.Characters) },
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
             onOpenSettings = { pushRoute(AppRoute.Settings) },
@@ -1198,6 +1201,20 @@ fun AgentAppRoot(
                         McpServerDetailScreen(
                             serverId = route.serverId,
                             onBack = ::popRoute,
+                        )
+                    }
+                    glassEntry<AppRoute.Works>(swipeDismiss = activeSwipeDismiss) {
+                        WorkLibraryScreen(
+                            onBack = ::popRoute,
+                            onOpenWork = { workId -> pushRoute(AppRoute.WorkDetail(workId)) },
+                        )
+                    }
+                    glassEntry<AppRoute.WorkDetail>(swipeDismiss = activeSwipeDismiss) { route ->
+                        WorkDetailScreen(
+                            workId = route.workId,
+                            initialVersionId = route.initialVersionId,
+                            onBack = ::popRoute,
+                            onOpenConversation = { conversationId -> selectConversation(conversationId) },
                         )
                     }
                     glassEntry<AppRoute.ScheduledTasks>(swipeDismiss = activeSwipeDismiss) {

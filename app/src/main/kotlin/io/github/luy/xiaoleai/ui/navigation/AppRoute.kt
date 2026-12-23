@@ -34,6 +34,13 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object SkillLibrary : AppRoute
 
+    /** 作品库：历次作品、版本与恢复旧版。 */
+    @Serializable
+    data object Works : AppRoute
+
+    @Serializable
+    data class WorkDetail(val workId: String, val initialVersionId: String? = null) : AppRoute
+
     @Serializable
     data object ScheduledTasks : AppRoute
 

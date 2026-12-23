@@ -6,4 +6,25 @@
     <string name="maple_work_result_invalid">Work not saved: %1$s</string>
     <string name="maple_work_result_not_found">That work does not exist; no new version was saved.</string>
     <string name="maple_work_result_failed">Saving the work failed: %1$s</string>
+
+    <string name="maple_work_route_title">Works</string>
+    <string name="maple_work_list_title">All works</string>
+    <string name="maple_work_empty_title">No works yet</string>
+    <string name="maple_work_empty_summary">Ask xiaole-ai for an app or game. Finished works appear here and can be opened again.</string>
+    <string name="maple_work_loading">Loading works…</string>
+    <string name="maple_work_not_found">This work does not exist or was removed.</string>
+    <string name="maple_work_versions_title">Versions</string>
+    <string name="maple_work_version_label">Version %1$d</string>
+    <string name="maple_work_version_current">Current version</string>
+    <string name="maple_work_version_viewing">Viewing</string>
+    <string name="maple_work_source">View source</string>
+    <string name="maple_work_source_title">Source of version %1$d</string>
+    <string name="maple_work_source_truncated">Showing the first %1$d characters.</string>
+    <string name="maple_work_close">Close</string>
+    <string name="maple_work_restore">Restore this version</string>
+    <string name="maple_work_restore_confirm_title">Restore version %1$d as the current version?</string>
+    <string name="maple_work_restore_confirm_body">Its files are copied into a new version; older versions stay available.</string>
+    <string name="maple_work_restore_done">Restored as version %1$d</string>
+    <string name="maple_work_restore_failed">Restore failed: %1$s</string>
+    <string name="maple_work_open_conversation">Open original conversation</string>
 </resources>

@@ -6,4 +6,25 @@
     <string name="maple_work_result_invalid">作品未儲存：%1$s</string>
     <string name="maple_work_result_not_found">作品不存在，未儲存新版本</string>
     <string name="maple_work_result_failed">作品儲存失敗：%1$s</string>
+
+    <string name="maple_work_route_title">作品</string>
+    <string name="maple_work_list_title">全部作品</string>
+    <string name="maple_work_empty_title">還沒有作品</string>
+    <string name="maple_work_empty_summary">告訴小樂要做一個應用程式或遊戲；完成的作品會出現在這裡，之後可以再次開啟。</string>
+    <string name="maple_work_loading">正在讀取作品…</string>
+    <string name="maple_work_not_found">作品不存在或已被刪除。</string>
+    <string name="maple_work_versions_title">版本</string>
+    <string name="maple_work_version_label">第 %1$d 版</string>
+    <string name="maple_work_version_current">目前版本</string>
+    <string name="maple_work_version_viewing">正在查看</string>
+    <string name="maple_work_source">查看原始碼</string>
+    <string name="maple_work_source_title">第 %1$d 版原始碼</string>
+    <string name="maple_work_source_truncated">只顯示前 %1$d 個字元。</string>
+    <string name="maple_work_close">關閉</string>
+    <string name="maple_work_restore">恢復此版本</string>
+    <string name="maple_work_restore_confirm_title">把第 %1$d 版恢復為目前版本？</string>
+    <string name="maple_work_restore_confirm_body">這一版的內容會複製成一個新版本，舊版本都保留。</string>
+    <string name="maple_work_restore_done">已恢復，新建第 %1$d 版</string>
+    <string name="maple_work_restore_failed">恢復失敗：%1$s</string>
+    <string name="maple_work_open_conversation">回到原對話</string>
 </resources>

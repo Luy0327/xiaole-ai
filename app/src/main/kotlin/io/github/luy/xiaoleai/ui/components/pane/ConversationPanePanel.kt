@@ -159,6 +159,7 @@ internal fun ConversationPanePanel(
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
+    onOpenWorks: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -283,6 +284,7 @@ internal fun ConversationPanePanel(
                                         onOpenTools = onOpenTools,
                                         onOpenSkills = onOpenSkills,
                                         onOpenScheduledTasks = onOpenScheduledTasks,
+                                        onOpenWorks = onOpenWorks,
                                     )
                                 }
                             }
@@ -404,10 +406,16 @@ private fun PaneWorkbenchSection(
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
+    onOpenWorks: () -> Unit = {},
 ) {
     val modelSummary = activeModelLabel?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.conversation_model_unconfigured)
     val entries = listOf(
+        WorkbenchEntry(
+            icon = MapleIcons.FolderOutline,
+            title = stringResource(R.string.maple_work_route_title),
+            onClick = onOpenWorks,
+        ),
         WorkbenchEntry(
             icon = MapleIcons.Processor,
             title = stringResource(R.string.conversation_dock_models),
