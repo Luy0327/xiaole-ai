@@ -1,6 +1,8 @@
 package io.github.luy.xiaoleai.ui.screens.works
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.work.WorkExporter
 import io.github.luy.xiaoleai.data.model.WorkFile
 import io.github.luy.xiaoleai.data.model.WorkVersion
 import io.github.luy.xiaoleai.data.repository.WorkRepository
@@ -39,7 +42,9 @@ import io.github.luy.xiaoleai.ui.components.maple.MapleErrorState
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import io.github.luy.xiaoleai.ui.components.work.WorkPlayer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
@@ -58,6 +63,7 @@ internal fun WorkDetailScreen(
     initialVersionId: String? = null,
     onBack: () -> Unit,
     onOpenConversation: (String) -> Unit,
+    onOpenConversationWithDraft: (String, String) -> Unit = { _, _ -> },
 ) {
     val work by remember(workId) { WorkRepository.observeWork(workId) }
         .collectAsStateWithLifecycle(initialValue = null)
@@ -68,8 +74,36 @@ internal fun WorkDetailScreen(
     var showSource by remember { mutableStateOf(false) }
     var restoreTarget by remember { mutableStateOf<WorkVersion?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var exportTarget by remember { mutableStateOf<WorkVersion?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        val target = exportTarget
+        exportTarget = null
+        if (uri != null && target != null) {
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val bytes = WorkExporter.zip(target.files)
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            ?: error("cannot open output document")
+                    }
+                }
+                val message = result.fold(
+                    onSuccess = { context.getString(R.string.maple_work_export_done, target.version) },
+                    onFailure = { error ->
+                        context.getString(
+                            R.string.maple_work_export_failed,
+                            error.message ?: error.javaClass.simpleName,
+                        )
+                    },
+                )
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val selected = versions?.let { list ->
         list.firstOrNull { it.id == selectedId }
@@ -115,6 +149,14 @@ internal fun WorkDetailScreen(
                         title = stringResource(R.string.maple_work_source),
                         onClick = { showSource = true },
                     )
+                    MapleArrowPreference(
+                        title = stringResource(R.string.maple_work_export),
+                        enabled = !busy,
+                        onClick = {
+                            exportTarget = selected
+                            exportLauncher.launch(WorkExporter.defaultFileName(workItem.title, selected.version))
+                        },
+                    )
                     if (selected.id != workItem.currentVersionId) {
                         MapleArrowPreference(
                             title = stringResource(R.string.maple_work_restore),
@@ -123,6 +165,19 @@ internal fun WorkDetailScreen(
                         )
                     }
                     workItem.conversationId?.let { conversationId ->
+                        MapleArrowPreference(
+                            title = stringResource(R.string.maple_work_continue),
+                            onClick = {
+                                onOpenConversationWithDraft(
+                                    conversationId,
+                                    context.getString(
+                                        R.string.maple_work_continue_draft,
+                                        workItem.title,
+                                        selected.version,
+                                    ),
+                                )
+                            },
+                        )
                         MapleArrowPreference(
                             title = stringResource(R.string.maple_work_open_conversation),
                             onClick = { onOpenConversation(conversationId) },

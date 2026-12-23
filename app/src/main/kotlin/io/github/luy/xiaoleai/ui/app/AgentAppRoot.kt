@@ -1216,6 +1216,11 @@ fun AgentAppRoot(
                             initialVersionId = route.initialVersionId,
                             onBack = ::popRoute,
                             onOpenConversation = { conversationId -> selectConversation(conversationId) },
+                            onOpenConversationWithDraft = { conversationId, draftText ->
+                                agentState.openConversationWithDraft(conversationId, draftText)
+                                navigator.popToHome()
+                                conversationPaneOpen = false
+                            },
                         )
                     }
                     glassEntry<AppRoute.ScheduledTasks>(swipeDismiss = activeSwipeDismiss) {

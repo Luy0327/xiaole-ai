@@ -42,4 +42,11 @@
     <string name="maple_work_check_failed_result">检查作品《%1$s》第 %2$d 版发现问题</string>
     <string name="maple_work_check_unavailable">本机未完成作品运行检查</string>
     <string name="maple_work_result_missing">作品或版本不存在</string>
+
+    <string name="maple_work_export">导出作品</string>
+    <string name="maple_work_export_done">已导出第 %1$d 版</string>
+    <string name="maple_work_export_failed">导出失败：%1$s</string>
+
+    <string name="maple_work_continue">继续修改</string>
+    <string name="maple_work_continue_draft">继续修改作品《%1$s》第 %2$d 版：</string>
 </resources>

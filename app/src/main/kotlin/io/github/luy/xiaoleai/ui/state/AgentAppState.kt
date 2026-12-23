@@ -1454,6 +1454,22 @@ internal class AgentAppState(
     fun retryConversationLoad() {
         selectedConversationId?.let(::selectConversation)
     }
+    /** 打开原对话并把“继续修改”的草稿放进输入框；输入框按同步版本更新，立即聚焦。 */
+    fun openConversationWithDraft(conversationId: String, draftText: String) {
+        if (conversationsById[conversationId] == null) return
+        selectConversation(conversationId)
+        val current = conversationsById[conversationId] ?: return
+        updateConversation(
+            conversationId,
+            current.copy(
+                input = draftText,
+                inputSyncVersion = current.inputSyncVersion + 1,
+                focusInputOnSync = true,
+            ),
+            updateTimestamp = false,
+        )
+    }
+
 
     private suspend fun ensureConversationLoaded(conversationId: String): Boolean =
         withContext(Dispatchers.Main.immediate) {
