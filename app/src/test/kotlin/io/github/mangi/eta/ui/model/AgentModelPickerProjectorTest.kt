@@ -15,6 +15,74 @@ import org.junit.Test
 
 class AgentModelPickerProjectorTest {
     @Test
+    fun chatPickerIncludesImageModelsAndKeepsTheSelectedImageWithoutASeparateMode() {
+        val image = model("image-local", modelId = "gpt-image-test").copy(outputModalities = listOf(Model.IMAGE_MODALITY))
+        val chat = model("chat-local", modelId = "unknown-text-model")
+        val providers = listOf(provider("maple", models = listOf(chat, image)))
+
+        val selected = AgentModelPickerProjector.prepare(providers, includeImageModels = true)
+            .project("maple", image.id)
+        val mainDefault = AgentModelPickerProjector.project(
+            providers, "maple", image.id, includeImageModels = true,
+        )
+
+        assertEquals(listOf(chat.id, image.id), selected.providerGroups.single().models.map { it.id })
+        assertEquals(image.id, selected.selectedModel?.id)
+        assertEquals(selected, mainDefault)
+    }
+
+    @Test
+    fun auxiliaryPickersHideImageModelsButKeepUnknownTextModelsAndExistingTextSelections() {
+        val image = model("image-local", modelId = "image-native").copy(outputModalities = listOf(Model.IMAGE_MODALITY))
+        val chat = model("chat-local", modelId = "unknown-text-model")
+        val providers = listOf(provider("maple", models = listOf(image, chat)))
+
+        val auxiliary = AgentModelPickerProjector.prepare(providers).project("maple", chat.id)
+        val selectedImage = AgentModelPickerProjector.project(providers, "maple", image.id)
+
+        assertEquals(listOf(chat.id), auxiliary.providerGroups.single().models.map { it.id })
+        assertEquals(chat.id, auxiliary.selectedModel?.id)
+        assertNull(selectedImage.selectedModel)
+        assertEquals(listOf(image, chat), providers.single().models)
+    }
+
+    @Test
+    fun imageOnlyProviderRemainsUsableInChatPicker() {
+        val image = model("image-local", modelId = "gpt-image-test").copy(outputModalities = listOf(Model.IMAGE_MODALITY))
+        val providers = listOf(provider("free-image", models = listOf(image)))
+
+        val picker = AgentModelPickerProjector.project(
+            providers, "free-image", image.id, includeImageModels = true,
+        )
+
+        assertEquals(listOf("free-image"), picker.providerGroups.map { it.providerId })
+        assertEquals(image.id, picker.selectedModel?.id)
+        assertEquals(true, picker.hasUsableModels)
+        assertNull(picker.pendingKeyProvider)
+    }
+
+    @Test
+    fun chatAndSettingsCatalogExcludeReviewOnlyModelsAfterDirectoryRefresh() {
+        val review = model("review-local-id", modelId = " Codex-Auto-Review ", displayName = "Review")
+        val normal = model("codex-normal", modelId = "gpt-6-codex")
+        val distinct = model("review-preview", modelId = "codex-auto-review-preview")
+        val source = provider("maple", models = listOf(review, normal, distinct))
+
+        val chat = AgentModelPickerProjector.prepare(listOf(source)).project("maple", review.id)
+        val settings = AgentModelPickerProjector.project(listOf(source), "maple", normal.id)
+        val refreshed = AgentModelPickerProjector.prepare(listOf(source.copy(
+            models = listOf(review.copy(id = "refreshed-review"), normal, distinct),
+        ))).project("maple", normal.id)
+
+        for (result in listOf(chat, settings, refreshed)) {
+            assertEquals(listOf(normal.id, distinct.id), result.providerGroups.single().models.map { it.id })
+        }
+        assertNull(chat.selectedModel)
+        assertEquals(normal.id, settings.selectedModel?.id)
+        assertEquals(listOf(review, normal, distinct), source.models)
+    }
+
+    @Test
     fun preparedCatalogReusesOptionsWhileSelectionAndVisibleProviderChange() {
         val catalog = AgentModelPickerProjector.prepare(listOf(
             provider("first", models = listOf(model("first-model"))),
@@ -142,6 +210,26 @@ class AgentModelPickerProjectorTest {
         assertEquals(listOf("chatgpt", "grok"), result.providerGroups.map { it.providerId })
         assertEquals(listOf("chatgpt-model", "grok-model"), result.providerGroups.flatMap { it.models }.map { it.id })
         assertEquals("grok-model", result.selectedModel?.id)
+    }
+
+    @Test
+    fun project_offersEveryReadyProviderForSwitchingRegardlessOfPreferredProvider() {
+        val providers = listOf(
+            provider(id = "maple", models = listOf(model("maple-model"))),
+            provider(id = "other", models = listOf(model("other-model"))),
+            provider(id = "no-key", apiKey = "", models = listOf(model("no-key-model"))),
+            provider(id = "off", enabled = false, models = listOf(model("off-model"))),
+            provider(id = "empty", models = listOf(model("disabled-model", enabled = false))),
+        )
+
+        val fromMaple = AgentModelPickerProjector.project(providers, "maple", "maple-model", visibleProviderId = "maple")
+        val fromOther = AgentModelPickerProjector.project(providers, "other", "other-model", visibleProviderId = "other")
+
+        assertEquals(listOf("maple"), fromMaple.providerGroups.map { it.providerId })
+        assertEquals(listOf("maple", "other"), fromMaple.availableProviderGroups.map { it.providerId })
+        assertEquals(listOf("maple", "other"), fromOther.availableProviderGroups.map { it.providerId })
+        assertEquals("other", fromOther.selectedModel?.providerId)
+        assertEquals(listOf("other-model"), fromOther.availableProviderGroups[1].models.map { it.id })
     }
 
     @Test
