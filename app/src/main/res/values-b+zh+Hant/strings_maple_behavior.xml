@@ -17,4 +17,6 @@
     <string name="maple_resource_autonomous_summary">允許在授權範圍內多步自主推進和平行子任務，仍受使用者設定的目標與預算約束。</string>
     <string name="maple_behavior_note">刪除使用者資料、支付、發布、擴大權限和高風險安裝都要先確認；傳送訊息、修改已有專案和呼叫其他裝置遵循單獨授權；隱私對話不進入長期記憶、學習和跨裝置同步。</string>
     <string name="maple_settings_sub_behavior">行為與授權</string>
+
+    <string name="maple_resource_round_cap">每次執行最多 %1$d 輪模型請求。</string>
 </resources>

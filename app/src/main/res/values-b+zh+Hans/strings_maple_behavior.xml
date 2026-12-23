@@ -17,4 +17,6 @@
     <string name="maple_resource_autonomous_summary">允许在授权范围内多步自主推进和并行子任务，仍受用户设定的目标与预算约束。</string>
     <string name="maple_behavior_note">删除用户数据、支付、发布、扩大权限和高风险安装都要先确认；发送消息、修改已有项目和调用其他设备遵循单独授权；隐私对话不进入长期记忆、学习和跨设备同步。</string>
     <string name="maple_settings_sub_behavior">行为与授权</string>
+
+    <string name="maple_resource_round_cap">每次运行最多 %1$d 轮模型请求。</string>
 </resources>

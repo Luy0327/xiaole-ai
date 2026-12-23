@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.behavior.AgentResourceBudget
 import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
 import io.github.luy.xiaoleai.data.model.AgentResourceMode
 import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
@@ -57,11 +58,16 @@ internal fun BehaviorModesScreen(onBack: () -> Unit) {
                 onSelectedIndexChange = { index ->
                     AgentResourceMode.entries.getOrNull(index)?.let(AgentBehaviorSettingsRepository::setResourceMode)
                 },
-                summary = when (settings.resourceMode) {
-                    AgentResourceMode.ECONOMY -> stringResource(R.string.maple_resource_economy_summary)
-                    AgentResourceMode.DAILY -> stringResource(R.string.maple_resource_daily_summary)
-                    AgentResourceMode.AUTONOMOUS -> stringResource(R.string.maple_resource_autonomous_summary)
-                },
+                summary = stringResource(
+                    when (settings.resourceMode) {
+                        AgentResourceMode.ECONOMY -> R.string.maple_resource_economy_summary
+                        AgentResourceMode.DAILY -> R.string.maple_resource_daily_summary
+                        AgentResourceMode.AUTONOMOUS -> R.string.maple_resource_autonomous_summary
+                    },
+                ) + " " + stringResource(
+                    R.string.maple_resource_round_cap,
+                    AgentResourceBudget.maxModelRounds(settings.resourceMode),
+                ),
             )
         }
         item(key = "behavior_note") {

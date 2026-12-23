@@ -22,6 +22,7 @@ import io.github.luy.xiaoleai.agent.model.format.CitationSource
 import io.github.luy.xiaoleai.agent.question.UserQuestion
 import io.github.luy.xiaoleai.agent.question.UserQuestionSnapshot
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.behavior.AgentResourceBudget
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelFailure
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelRetry
 import io.github.luy.xiaoleai.agent.model.provider.AgentProviderClient
@@ -180,9 +181,21 @@ internal class AgentLoop(
 
     fun run(): Result {
         var round = 1
+        val maxModelRounds = AgentResourceBudget.maxModelRounds()
 
         while (true) {
             runController.throwIfCancelled()
+            if (round > maxModelRounds) {
+                throw AgentModelFailure(
+                    "RESOURCE_LIMIT",
+                    false,
+                    AppStrings.get(
+                        R.string.loop_err_resource_limit,
+                        "本次运行已达到当前资源模式的模型回合上限（%1\$d 轮）。已完成的内容已保留；可在「行为与资源」里提高资源模式后继续。",
+                        maxModelRounds,
+                    ),
+                )
+            }
             if (purpose.allowsTools) {
                 appendPendingSteeringMessage()
                 appendBackgroundResults(round)
