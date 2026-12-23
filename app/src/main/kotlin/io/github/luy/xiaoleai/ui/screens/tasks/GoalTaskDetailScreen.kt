@@ -68,6 +68,12 @@ internal fun GoalTaskDetailScreen(
                 }
                 if (plan != null && plan.steps.isNotEmpty()) {
                     settingsGroup(key = "task_detail_plan", titleRes = R.string.maple_task_plan_title) {
+                        if (plan.explanation.isNotBlank()) {
+                            BasicComponent(
+                                title = stringResource(R.string.maple_task_plan_explanation),
+                                summary = plan.explanation,
+                            )
+                        }
                         plan.steps.forEach { step ->
                             BasicComponent(
                                 title = step.text,

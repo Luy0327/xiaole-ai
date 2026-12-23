@@ -39,4 +39,5 @@
     <string name="maple_task_clear_plan">清除計畫</string>
     <string name="maple_task_clear_plan_confirm_title">清除這個計畫？</string>
     <string name="maple_task_clear_plan_confirm_body">計畫步驟會從該對話移除，對話內容保留。</string>
+    <string name="maple_task_plan_explanation">計畫說明</string>
 </resources>
