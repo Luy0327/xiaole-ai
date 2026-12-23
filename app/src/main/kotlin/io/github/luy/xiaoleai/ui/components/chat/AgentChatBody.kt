@@ -1232,7 +1232,8 @@ internal sealed interface AgentTimelineEntry {
     ) : AgentTimelineEntry {
         // 参数流转入自检时工具消息 id 会改变，沿用筹备行的槽位，避免扫光和计时重新开始。
         override val key: String = if (message is ToolActivityMessageUi &&
-            message.toolName == io.github.luy.xiaoleai.agent.widget.InlineWidget.TOOL_NAME
+            (message.toolName == io.github.luy.xiaoleai.agent.widget.InlineWidget.TOOL_NAME ||
+                message.toolName == io.github.luy.xiaoleai.agent.work.WorkToolCatalog.TOOL_NAME)
         ) message.slotId ?: message.id else message.id
     }
 
@@ -1325,7 +1326,7 @@ private fun AgentChatMessageUi.isWorkProcessMessage(): Boolean =
         this is ToolSummaryMessageUi ||
         (this is ToolActivityMessageUi && toolName != ImageGenToolCatalog.TOOL_NAME &&
             toolName != io.github.luy.xiaoleai.agent.question.UserQuestion.TOOL_NAME &&
-            !isWidgetCard())
+            !isWidgetCard() && !isWorkCard())
 
 /**
  * 一轮对话里成功写入或修改过的文件，挂在该轮最终回答（没有正文时是最后一条系统提示）下面。

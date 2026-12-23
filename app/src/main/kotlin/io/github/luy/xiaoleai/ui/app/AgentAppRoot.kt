@@ -740,6 +740,7 @@ fun AgentAppRoot(
                                         is AgentHomeAction.OpenModelProvider ->
                                             pushRoute(AppRoute.ModelProviderDetail(action.providerId))
                                         is AgentHomeAction.OpenRecentConversation -> selectConversation(action.conversationId)
+                                        is AgentHomeAction.OpenWork -> pushRoute(AppRoute.WorkDetail(action.workId, action.versionId))
                                     }
                                 },
                                 isLoadingConversation = home.loading,

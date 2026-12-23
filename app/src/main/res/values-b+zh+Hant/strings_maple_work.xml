@@ -27,4 +27,5 @@
     <string name="maple_work_restore_done">已恢復，新建第 %1$d 版</string>
     <string name="maple_work_restore_failed">恢復失敗：%1$s</string>
     <string name="maple_work_open_conversation">回到原對話</string>
+    <string name="maple_work_open">開啟</string>
 </resources>

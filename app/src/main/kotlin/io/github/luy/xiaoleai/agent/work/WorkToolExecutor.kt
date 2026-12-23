@@ -51,14 +51,14 @@ internal class WorkToolExecutor(
                         conversationId = conversationId,
                     )
                     val version = WorkRepository.versions(work.id).firstOrNull()?.version ?: 1
-                    SavedWork(work.id, work.title, version)
+                    SavedWork(work.id, work.title, version, work.currentVersionId.orEmpty())
                 } else {
                     val version = WorkRepository.appendVersion(
                         workId = workId,
                         files = normalized,
                         title = title,
                     ) ?: return@runBlocking null
-                    SavedWork(workId, title, version.version)
+                    SavedWork(workId, title, version.version, version.id)
                 }
             }
         }.getOrElse { error -> return failed(error) } ?: return notFound()
@@ -83,7 +83,10 @@ internal class WorkToolExecutor(
                 "The work card is shown. Continue in text using the work title; do not paste the files. " +
                     "To revise it later, call show_work again with work_id \"${saved.id}\" and the complete file list of the new version.",
             )
-        return AgentModelClient.ToolResult(json.toString())
+        return AgentModelClient.ToolResult(
+            content = json.toString(),
+            command = WorkCardSnapshot(saved.id, saved.versionId, saved.version).encode(),
+        )
     }
 
     private fun invalid(reason: String): AgentModelClient.ToolResult = failedResult(
@@ -118,5 +121,5 @@ internal class WorkToolExecutor(
                 .toString(),
         )
 
-    private data class SavedWork(val id: String, val title: String, val version: Int)
+    private data class SavedWork(val id: String, val title: String, val version: Int, val versionId: String)
 }

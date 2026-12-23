@@ -7,6 +7,8 @@ import io.github.luy.xiaoleai.ui.components.chat.LocalBalancePromptAction
 import io.github.luy.xiaoleai.ui.components.chat.LocalSubagentBackgroundAction
 import io.github.luy.xiaoleai.ui.components.chat.LocalSubagentShelfItems
 import io.github.luy.xiaoleai.ui.components.chat.LocalUserQuestionActions
+import io.github.luy.xiaoleai.ui.components.chat.LocalWorkCardNavigator
+import io.github.luy.xiaoleai.ui.components.chat.WorkCardNavigator
 import io.github.luy.xiaoleai.ui.components.chat.UserQuestionActions
 import io.github.luy.xiaoleai.ui.model.ToolActivityMessageUi
 import androidx.compose.runtime.Composable
@@ -103,8 +105,14 @@ internal fun AgentHomeScreen(
                     onConfirm = { id, question, text -> currentOnAction(AgentHomeAction.SubmitQuestionAnswer(id, question, text)) },
                 )
             }
+            val workCardNavigator = remember {
+                WorkCardNavigator { workId, versionId ->
+                    currentOnAction(AgentHomeAction.OpenWork(workId, versionId))
+                }
+            }
             CompositionLocalProvider(
                 LocalRoleplayChat provides state.roleplayChatUi(),
+                LocalWorkCardNavigator provides workCardNavigator,
                 LocalAgentBrowserSession provides browser,
                 LocalHomeStartContext provides homeStart,
                 LocalSubagentShelfItems provides subagentItems,

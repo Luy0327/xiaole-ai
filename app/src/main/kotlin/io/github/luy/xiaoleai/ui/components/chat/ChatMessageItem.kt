@@ -394,6 +394,8 @@ internal fun ChatMessageItem(
                 onSendPrompt = if (messageActionsEnabled) onSuggestionClick else { _ -> },
                 modifier = modifier,
             )
+        } else if (message.isWorkCard()) {
+            WorkCard(message = message, modifier = modifier)
         } else if (message.toolName == ImageGenToolCatalog.TOOL_NAME) {
             GeneratedImageMessageCard(
                 message = message,

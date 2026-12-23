@@ -3,6 +3,7 @@ package io.github.luy.xiaoleai.ui.model
 import io.github.luy.xiaoleai.data.model.ReasoningEffort
 
 sealed interface AgentHomeAction {
+    data class OpenWork(val workId: String, val versionId: String? = null) : AgentHomeAction
     data object LoadEarlierMessages : AgentHomeAction
     data class HistoryViewportChanged(val atLatest: Boolean) : AgentHomeAction
     data object RetryConversationLoad : AgentHomeAction
