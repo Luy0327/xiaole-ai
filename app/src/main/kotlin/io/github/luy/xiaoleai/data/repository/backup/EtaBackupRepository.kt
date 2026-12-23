@@ -10,10 +10,12 @@ import io.github.luy.xiaoleai.data.db.EtaDatabase
 import io.github.luy.xiaoleai.data.db.ProviderEntity
 import io.github.luy.xiaoleai.data.db.ProviderModelEntity
 import io.github.luy.xiaoleai.data.db.ProviderWithModelsSeed
+import io.github.luy.xiaoleai.data.db.ScheduledTaskEntity
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
 import io.github.luy.xiaoleai.data.lore.ContextExtensionsData
 import io.github.luy.xiaoleai.data.lore.ContextExtensionsRepository
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
+import io.github.luy.xiaoleai.agent.scheduler.ScheduledTaskAlarmScheduler
 import io.github.luy.xiaoleai.data.model.ExperienceRecord
 import io.github.luy.xiaoleai.data.model.MemoryRecord
 import io.github.luy.xiaoleai.data.model.ProviderAuthModes
@@ -74,8 +76,10 @@ internal data class EtaBackupDocument(
     val requestTasks: List<RequestTaskRecord>? = null,
     /** 各会话的目标与任务列表；旧备份没有此字段，恢复时保留本机现有任务状态。 */
     val conversationTasks: Map<String, ConversationTaskState>? = null,
-    /** 结构化记忆条目；旧备份没有此字段，恢复时保留本机现有记忆条目。 */
+    /** 结构化记忆条目；旧备份没有此字段，恢复时保留本机现有条目。 */
     val memoryRecords: List<MemoryRecord>? = null,
+    /** 定时任务定义；旧备份没有此字段，恢复时保留本机现有任务。 */
+    val scheduledTasks: List<ScheduledTaskEntity>? = null,
 ) {
     companion object {
         const val FORMAT = "eta-backup"
@@ -196,6 +200,12 @@ internal object EtaBackupRepository {
                         ListSerializer(MemoryRecord.serializer()),
                         MemoryRecordRepository.all(),
                     )
+                    phase = "export_scheduled_tasks"
+                    writer.value(
+                        "scheduledTasks",
+                        ListSerializer(ScheduledTaskEntity.serializer()),
+                        database.scheduledTaskDao().allTasks(),
+                    )
                     phase = "export_request_tasks"
                     writer.value(
                         "requestTasks",
@@ -313,6 +323,12 @@ internal object EtaBackupRepository {
                             document.experiences?.let { ExperienceRepository.replaceAll(it) }
                             phase = "restore_memory_records"
                             document.memoryRecords?.let { MemoryRecordRepository.replaceAll(it) }
+                            phase = "restore_scheduled_tasks"
+                            document.scheduledTasks?.let { tasks ->
+                                val taskDao = database.scheduledTaskDao()
+                                taskDao.deleteAllTasks()
+                                tasks.forEach { taskDao.upsertTask(it) }
+                            }
                             phase = "restore_request_tasks"
                             document.requestTasks?.let { RequestTaskRepository.replaceAll(it) }
                             phase = "restore_conversation_tasks"
@@ -355,6 +371,9 @@ internal object EtaBackupRepository {
                         throw failure
                     }
                     onCommitted()
+                    document.scheduledTasks?.let {
+                        runCatching { ScheduledTaskAlarmScheduler.syncNextAlarm(appContext) }
+                    }
                     try {
                         phase = "clear_provider_credentials"
                         credentialIds.forEach(forgetCredentials)

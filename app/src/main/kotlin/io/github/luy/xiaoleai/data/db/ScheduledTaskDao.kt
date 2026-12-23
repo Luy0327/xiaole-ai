@@ -34,6 +34,9 @@ internal interface ScheduledTaskDao {
     @Query("DELETE FROM scheduled_tasks WHERE id = :taskId")
     suspend fun deleteTask(taskId: String)
 
+    @Query("DELETE FROM scheduled_tasks")
+    suspend fun deleteAllTasks()
+
     @Query("SELECT * FROM scheduled_task_runs WHERE task_id = :taskId ORDER BY started_at DESC LIMIT :limit")
     fun observeRuns(taskId: String, limit: Int = 50): Flow<List<ScheduledTaskRunEntity>>
 
