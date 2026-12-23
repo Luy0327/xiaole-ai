@@ -6,6 +6,7 @@ import io.github.luy.xiaoleai.data.db.WorkDao
 import io.github.luy.xiaoleai.data.db.WorkDataEntity
 import io.github.luy.xiaoleai.data.db.WorkEntity
 import io.github.luy.xiaoleai.data.db.WorkVersionEntity
+import io.github.luy.xiaoleai.data.model.WorkAppendResult
 import io.github.luy.xiaoleai.data.model.WorkFile
 import io.github.luy.xiaoleai.data.model.WorkFiles
 import io.github.luy.xiaoleai.data.model.WorkItem
@@ -13,6 +14,8 @@ import io.github.luy.xiaoleai.data.model.WorkSummary
 import io.github.luy.xiaoleai.data.model.WorkVersion
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.map
 
 /**
@@ -23,6 +26,9 @@ import kotlinx.coroutines.flow.map
  * - 删除对话不会删除作品（作品的 conversation_id 不设外键级联）。
  */
 internal object WorkRepository {
+    /** 版本写入串行化，避免两次并发修改都基于同一个旧版本静默覆盖。 */
+    private val mutationLock = Mutex()
+
     @Volatile
     private var appContext: Context? = null
 
@@ -104,7 +110,7 @@ internal object WorkRepository {
         return toItem(work)
     }
 
-    /** 给已有作品追加一个版本并设为当前版本。作品不存在时返回 null。 */
+    /** 给已有作品追加一个版本并设为当前版本。作品不存在时返回 null。不检查基础版本。 */
     suspend fun appendVersion(
         workId: String,
         files: List<WorkFile>,
@@ -112,9 +118,38 @@ internal object WorkRepository {
         sourceMessageId: String? = null,
         now: Long = System.currentTimeMillis(),
         context: Context? = null,
-    ): WorkVersion? {
+    ): WorkVersion? = when (val result = appendVersionChecked(
+        workId = workId,
+        expectedBaseVersion = null,
+        files = files,
+        title = title,
+        sourceMessageId = sourceMessageId,
+        now = now,
+        context = context,
+    )) {
+        is WorkAppendResult.Appended -> result.version
+        else -> null
+    }
+
+    /**
+     * 按“基于哪一版”追加版本：expectedBaseVersion 与当前版本不同则返回冲突，
+     * 不写入新版本、不改当前版本，由调用方保留冲突结果并提示重新读取合并。
+     */
+    suspend fun appendVersionChecked(
+        workId: String,
+        expectedBaseVersion: Int?,
+        files: List<WorkFile>,
+        title: String? = null,
+        sourceMessageId: String? = null,
+        now: Long = System.currentTimeMillis(),
+        context: Context? = null,
+    ): WorkAppendResult = mutationLock.withLock {
         val dao = dao(context)
-        val work = dao.work(workId) ?: return null
+        val work = dao.work(workId) ?: return@withLock WorkAppendResult.NotFound
+        val currentVersion = work.currentVersionId?.let { dao.version(it)?.version } ?: 0
+        if (expectedBaseVersion != null && currentVersion != expectedBaseVersion) {
+            return@withLock WorkAppendResult.Conflict(currentVersion)
+        }
         val cleanFiles = WorkFiles.normalize(files)
         val cleanTitle = title?.let(WorkFiles::normalizeTitle) ?: work.title
         val versionId = UUID.randomUUID().toString()
@@ -131,7 +166,9 @@ internal object WorkRepository {
             updatedAt = now,
             title = title?.let(WorkFiles::normalizeTitle),
         )
-        return dao.version(versionId)?.let(::toVersion)
+        val appended = dao.version(versionId)?.let(::toVersion)
+            ?: return@withLock WorkAppendResult.NotFound
+        WorkAppendResult.Appended(appended)
     }
 
     /**

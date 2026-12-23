@@ -49,4 +49,7 @@
 
     <string name="maple_work_continue">Continue editing</string>
     <string name="maple_work_continue_draft">Continue editing work “%1$s” version %2$d: </string>
+    <string name="maple_work_base_required">Work not saved: pass base_version for the version this change is based on</string>
+    <string name="maple_work_version_conflict">Version conflict: the work already has version %1$d; your files were kept as a separate work</string>
+    <string name="maple_work_conflict_copy_title">%1$s (change based on version %2$d)</string>
 </resources>

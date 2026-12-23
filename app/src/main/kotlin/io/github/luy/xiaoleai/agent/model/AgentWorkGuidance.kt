@@ -42,7 +42,7 @@ internal object AgentWorkGuidance {
                 appendLine(InlineWidgetDesign.guidance)
             }
             if (WorkToolCatalog.TOOL_NAME in tools) {
-                appendLine("用户要游戏、工具、记账本、页面等会使用或反复修改的应用时，用 ${WorkToolCatalog.TOOL_NAME} 创建或更新作品：首次省略 work_id；修改已有作品传 work_id 和完整新版文件清单，index.html 为入口，样式和脚本放文件中、可离线运行。已有作品（包括之前会话创建的）先用 ${WorkToolCatalog.LIST_TOOL_NAME} 找到 work_id，再用 ${WorkToolCatalog.READ_TOOL_NAME} 读取当前版本文件后修改。成功后用作品标题简要说明用法，不粘贴源码；用户可在侧栏「作品」中打开。新建或修改后用 check_work 在独立页面运行，查看截图、页面尺寸和错误；可用 script 驱动控件并读取结果，发现问题用 show_work 修复后再检查。")
+                appendLine("用户要游戏、工具、记账本、页面等会使用或反复修改的应用时，用 ${WorkToolCatalog.TOOL_NAME} 创建或更新作品：首次省略 work_id；修改已有作品传 work_id 和完整新版文件清单，index.html 为入口，样式和脚本放文件中、可离线运行。已有作品（包括之前会话创建的）先用 ${WorkToolCatalog.LIST_TOOL_NAME} 找到 work_id，再用 ${WorkToolCatalog.READ_TOOL_NAME} 读取当前版本文件与版本号，用 show_work 提交时同时带 work_id、base_version 与完整新版文件清单；收到 WORK_VERSION_CONFLICT 时读取最新版合并，不要跳过冲突提示直接重试。成功后用作品标题简要说明用法，不粘贴源码；用户可在侧栏「作品」中打开。新建或修改后用 check_work 在独立页面运行，查看截图、页面尺寸和错误；可用 script 驱动控件并读取结果，发现问题用 show_work 修复后再检查。")
             }
             if (ExperienceToolCatalog.WRITE_TOOL_NAME in tools) {
                 appendLine("任务结束或用户纠正后，有可复用的经验时用 ${ExperienceToolCatalog.WRITE_TOOL_NAME} 创建候选（写明适用条件与依据）；确认可行后再验证；出现反例或用户指出错误时撤回。开始相似任务前可用 ${ExperienceToolCatalog.LIST_TOOL_NAME} 查看已验证经验，在其适用条件内使用并记录一次复用。不要把个人隐私、一次性事实或未经验证的猜测当作已验证经验。")

@@ -107,6 +107,13 @@ internal object WorkToolCatalog {
                             .put("description", "Existing work id to update. Omit to create a new work."),
                     )
                     .put(
+                        "base_version",
+                        JSONObject()
+                            .put("type", "integer")
+                            .put("minimum", 1)
+                            .put("description", "Required when work_id is given: the version number your new files are based on. Read it with work_read first; a mismatch is reported as a conflict and your files are kept as a separate work instead of overwriting."),
+                    )
+                    .put(
                         "files",
                         JSONObject()
                             .put("type", "array")
@@ -148,7 +155,7 @@ Run a work version in an isolated off-screen WebView and report what happened. R
     private val DESCRIPTION = """
 Create or update a work: a persistent HTML/CSS/JavaScript app saved in the user's work library (作品) that they can open, play and come back to later.
 Use when the user asks you to build, revise or deliver an app, tool, game, page or other interactive product they will use or keep. Do not use it for a one-off explanation diagram or a text/code answer.
-Omit work_id to create a new work. To change an existing work, pass its work_id and the complete file list of the new version; every version is a full snapshot and old versions stay available. Send the complete file list every time, not a diff.
+Omit work_id to create a new work. To change an existing work, call work_read to get the current version, then pass its work_id, base_version = that version number, and the complete file list of the new version; every version is a full snapshot and old versions stay available. Send the complete file list every time, not a diff.
 The app opens from index.html. Use relative paths, keep CSS and JavaScript inside the files, and make it self-contained so it still runs offline. The work's saved data is kept across versions and restores.
 On success the work card is shown in the conversation. Refer to the work by title in the reply; do not paste its source.
     """.trimIndent()

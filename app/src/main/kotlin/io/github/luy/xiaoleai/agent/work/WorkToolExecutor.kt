@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
 import io.github.luy.xiaoleai.core.AppStrings
+import io.github.luy.xiaoleai.data.model.WorkAppendResult
 import io.github.luy.xiaoleai.data.model.WorkFile
 import io.github.luy.xiaoleai.data.model.WorkFiles
 import io.github.luy.xiaoleai.data.model.WorkItem
@@ -210,8 +211,15 @@ internal class WorkToolExecutor(
         val normalized = runCatching { WorkFiles.normalize(files) }
             .getOrElse { return invalid(it.message ?: "invalid files") }
         val workId = args.optString("work_id").trim().takeIf { it.isNotEmpty() }
+        val baseVersion = if (workId != null) {
+            if (!args.has("base_version")) return baseRequired()
+            args.optInt("base_version", 0).takeIf { it > 0 }
+                ?: return invalid("base_version must be a positive integer")
+        } else {
+            null
+        }
 
-        val saved = runCatching {
+        val outcome = runCatching {
             runBlocking(Dispatchers.IO) {
                 if (workId == null) {
                     val work = WorkRepository.createWork(
@@ -220,17 +228,28 @@ internal class WorkToolExecutor(
                         conversationId = conversationId,
                     )
                     val version = WorkRepository.versions(work.id).firstOrNull()?.version ?: 1
-                    SavedWork(work.id, work.title, version, work.currentVersionId.orEmpty())
+                    ShowOutcome.Shown(SavedWork(work.id, work.title, version, work.currentVersionId.orEmpty()))
                 } else {
-                    val version = WorkRepository.appendVersion(
+                    when (val result = WorkRepository.appendVersionChecked(
                         workId = workId,
+                        expectedBaseVersion = baseVersion,
                         files = normalized,
                         title = title,
-                    ) ?: return@runBlocking null
-                    SavedWork(workId, title, version.version, version.id)
+                    )) {
+                        is WorkAppendResult.Appended -> ShowOutcome.Shown(
+                            SavedWork(workId, title, result.version.version, result.version.id),
+                        )
+                        is WorkAppendResult.Conflict -> ShowOutcome.Conflict(result.currentVersion)
+                        WorkAppendResult.NotFound -> ShowOutcome.NotFound
+                    }
                 }
             }
-        }.getOrElse { error -> return failed(error) } ?: return notFound()
+        }.getOrElse { error -> return failed(error) }
+        val saved = when (outcome) {
+            ShowOutcome.NotFound -> return notFound()
+            is ShowOutcome.Conflict -> return conflict(outcome.currentVersion, title, normalized, baseVersion ?: 0)
+            is ShowOutcome.Shown -> outcome.saved
+        }
 
         val json = JSONObject()
             .put("ok", true)
@@ -250,12 +269,68 @@ internal class WorkToolExecutor(
             .put(
                 "next",
                 "The work card is shown. Continue in text using the work title; do not paste the files. " +
-                    "To revise it later, call show_work again with work_id \"${saved.id}\" and the complete file list of the new version.",
+                    "To revise it later, call show_work again with work_id \"${saved.id}\", base_version ${saved.version} and the complete file list of the new version.",
             )
         return AgentModelClient.ToolResult(
             content = json.toString(),
             command = WorkCardSnapshot(saved.id, saved.versionId, saved.version).encode(),
         )
+    }
+
+    private fun baseRequired(): AgentModelClient.ToolResult = failedResult(
+        code = "WORK_BASE_REQUIRED",
+        message = AppStrings.get(
+            R.string.maple_work_base_required,
+            "作品修改未保存：请用 base_version 指明这次修改基于哪一版",
+        ),
+        next = "Call work_read with this work_id to get the current version number, merge your changes into its files, " +
+            "then call show_work again with base_version = that version number and the complete file list.",
+    )
+
+    /** 版本冲突：当前作品不写入候选，候选文件另存为一个独立作品，两份成果都保留。 */
+    private fun conflict(
+        currentVersion: Int,
+        title: String,
+        files: List<WorkFile>,
+        baseVersion: Int,
+    ): AgentModelClient.ToolResult {
+        val copy = runCatching {
+            runBlocking(Dispatchers.IO) {
+                WorkRepository.createWork(
+                    title = AppStrings.get(
+                        R.string.maple_work_conflict_copy_title,
+                        "%1\$s（基于第%2\$d版的修改）",
+                        title.take(90),
+                        baseVersion,
+                    ),
+                    files = files,
+                    conversationId = conversationId,
+                )
+            }
+        }.getOrNull()
+        val json = JSONObject()
+            .put("ok", false)
+            .put("code", "WORK_VERSION_CONFLICT")
+            .put("current_version", currentVersion)
+            .put(
+                "message",
+                AppStrings.get(
+                    R.string.maple_work_version_conflict,
+                    "作品已有新版本（第 %1\$d 版），这次修改没有覆盖它，已另存为新作品",
+                    currentVersion,
+                ),
+            )
+            .put(
+                "next",
+                "Read the current version with work_read, merge your changes into the latest files, and call show_work " +
+                    "with base_version = $currentVersion. The conflicting files were kept as a separate work" +
+                    (copy?.let { " (work_id \"${it.id}\", title \"${it.title}\")" } ?: ""),
+            )
+        if (copy != null) {
+            json.put("conflict_work_id", copy.id)
+            json.put("conflict_work_title", copy.title)
+        }
+        return AgentModelClient.ToolResult(json.toString())
     }
 
     private fun invalid(reason: String): AgentModelClient.ToolResult = failedResult(
@@ -291,4 +366,10 @@ internal class WorkToolExecutor(
         )
 
     private data class SavedWork(val id: String, val title: String, val version: Int, val versionId: String)
+
+    private sealed interface ShowOutcome {
+        data class Shown(val saved: SavedWork) : ShowOutcome
+        data class Conflict(val currentVersion: Int) : ShowOutcome
+        data object NotFound : ShowOutcome
+    }
 }

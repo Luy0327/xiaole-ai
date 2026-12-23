@@ -28,6 +28,12 @@ internal data class WorkSummary(
     val updatedAt: Long,
 )
 
+internal sealed interface WorkAppendResult {
+    data class Appended(val version: WorkVersion) : WorkAppendResult
+    data class Conflict(val currentVersion: Int) : WorkAppendResult
+    data object NotFound : WorkAppendResult
+}
+
 internal data class WorkVersion(
     val id: String,
     val workId: String,
