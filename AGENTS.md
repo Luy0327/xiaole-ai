@@ -5,6 +5,7 @@
 ## 工程基底
 
 - xiaole-ai 是 Maple_Code 的二开分支；Maple_Code 基于 Eta 4.0.0（GPL-3.0）。分支首个提交 `chore: import Eta 4.0.0 …` 是 Eta 源码快照的原样导入，其后的提交都是 Maple_Code 与本项目的改动。
+- 产品目标与验收基线是 `docs/XIAOLE_AI_AGI_PLAN.md`（《小乐 AI 个人 AGI 总体架构与演进方案》V1.0）：功能取舍、版本划分与验收以它为准；各项实现状态以测试记录为准，文档中的代码入口路径需映射到当前仓库的实际模块。
 - Kotlin 包名与源码目录为 `io.github.luy.xiaoleai`；`applicationId` 同为 `io.github.luy.xiaoleai`。
 - 运行链路不动：Compose／MIUIX 界面 → UI 状态层 → `AgentRuntimeService` → 本地 Agent Loop → 模型协议与工具执行。界面改动复用现有 Store、Repository 和服务调用，不另建一套状态或业务逻辑。
 - 已有功能入口只增不减。页面可以重排、合并分组，但每个原有入口都必须还能到达。
