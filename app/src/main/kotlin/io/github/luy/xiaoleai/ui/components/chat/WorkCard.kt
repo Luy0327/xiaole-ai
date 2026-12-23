@@ -1,5 +1,6 @@
 package io.github.luy.xiaoleai.ui.components.chat
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
 import io.github.luy.xiaoleai.data.repository.WorkRepository
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleInlineButton
+import io.github.luy.xiaoleai.ui.components.maple.rememberHapticClick
 import io.github.luy.xiaoleai.ui.model.ToolActivityMessageUi
 import io.github.luy.xiaoleai.ui.model.ToolActivityStatusUi
 import top.yukonga.miuix.kmp.basic.Card
@@ -65,10 +67,13 @@ internal fun WorkCard(
     val navigator = LocalWorkCardNavigator.current
     val title = work?.title ?: stringResource(R.string.maple_work_route_title)
 
+    val canOpen = work != null && navigator != null
+    val openWork = rememberHapticClick { if (canOpen) navigator?.open(snapshot.workId, snapshot.versionId) }
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = MapleDimens.PageHorizontal, vertical = MapleDimens.IconEndPadding),
+            .padding(horizontal = MapleDimens.PageHorizontal, vertical = MapleDimens.IconEndPadding)
+            .clickable(enabled = canOpen, onClick = openWork),
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surface),
     ) {
         Row(
@@ -98,8 +103,8 @@ internal fun WorkCard(
             }
             MapleInlineButton(
                 text = stringResource(R.string.maple_work_open),
-                onClick = { navigator?.open(snapshot.workId, snapshot.versionId) },
-                enabled = work != null && navigator != null,
+                onClick = openWork,
+                enabled = canOpen,
                 primary = true,
             )
         }
