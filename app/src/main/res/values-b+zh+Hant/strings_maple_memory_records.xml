@@ -37,4 +37,8 @@
     <string name="maple_memory_origin_model">模型推斷</string>
 
     <string name="maple_memory_records_kind">類型：%1$s</string>
+
+    <string name="maple_memory_records_search_label">搜尋記憶</string>
+    <string name="maple_memory_records_search_empty_title">沒有符合的記憶</string>
+    <string name="maple_memory_records_search_empty_summary">換個關鍵字試試，或清空搜尋。</string>
 </resources>

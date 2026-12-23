@@ -37,4 +37,8 @@
     <string name="maple_memory_origin_model">Inferred by the model</string>
 
     <string name="maple_memory_records_kind">Kind: %1$s</string>
+
+    <string name="maple_memory_records_search_label">Search memories</string>
+    <string name="maple_memory_records_search_empty_title">No matching memories</string>
+    <string name="maple_memory_records_search_empty_summary">Try another keyword or clear the search.</string>
 </resources>

@@ -3,12 +3,15 @@ package io.github.luy.xiaoleai.ui.screens.memory
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -25,8 +28,11 @@ import io.github.luy.xiaoleai.ui.components.ListEmptyState
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
+import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
+import io.github.luy.xiaoleai.ui.components.rememberDraftTextFieldState
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
@@ -38,6 +44,8 @@ internal fun MemoryRecordsScreen(onBack: () -> Unit) {
     val records by MemoryRecordRepository.state.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<MemoryRecord?>(null) }
     var forgetTarget by remember { mutableStateOf<MemoryRecord?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val queryState = rememberDraftTextFieldState(query) { query = it }
 
     ScaffoldPage(
         title = stringResource(R.string.maple_memory_records_route_title),
@@ -51,19 +59,45 @@ internal fun MemoryRecordsScreen(onBack: () -> Unit) {
                 )
             }
             else -> {
-                val active = records.filter { it.status == MemoryRecordStatus.ACTIVE }
-                val forgotten = records.filter { it.status == MemoryRecordStatus.FORGOTTEN }
-                MemoryKind.entries.forEach { kind ->
-                    val group = active.filter { it.kind == kind }
-                    if (group.isNotEmpty()) {
-                        settingsGroup(key = "memory_records_${kind.name}", titleRes = kindTitleRes(kind)) {
-                            group.forEach { record -> MemoryRecordRow(record) { selected = record } }
-                        }
-                    }
+                item(key = "memory_records_search") {
+                    TextField(
+                        state = queryState,
+                        modifier = Modifier.padding(
+                            horizontal = MapleDimens.PageHorizontal,
+                            vertical = MapleDimens.PageTopSpacing,
+                        ),
+                        label = stringResource(R.string.maple_memory_records_search_label),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                    )
                 }
-                if (forgotten.isNotEmpty()) {
-                    settingsGroup(key = "memory_records_forgotten", titleRes = R.string.maple_memory_records_section_forgotten) {
-                        forgotten.forEach { record -> MemoryRecordRow(record) { selected = record } }
+                val keyword = query.trim()
+                fun matches(record: MemoryRecord): Boolean =
+                    keyword.isEmpty() || record.text.contains(keyword, ignoreCase = true) ||
+                        record.conditions.contains(keyword, ignoreCase = true)
+                val active = records.filter { it.status == MemoryRecordStatus.ACTIVE && matches(it) }
+                val forgotten = records.filter { it.status == MemoryRecordStatus.FORGOTTEN && matches(it) }
+                when {
+                    active.isEmpty() && forgotten.isEmpty() -> item(key = "memory_records_search_empty") {
+                        ListEmptyState(
+                            title = stringResource(R.string.maple_memory_records_search_empty_title),
+                            summary = stringResource(R.string.maple_memory_records_search_empty_summary),
+                        )
+                    }
+                    else -> {
+                        MemoryKind.entries.forEach { kind ->
+                            val group = active.filter { it.kind == kind }
+                            if (group.isNotEmpty()) {
+                                settingsGroup(key = "memory_records_${kind.name}", titleRes = kindTitleRes(kind)) {
+                                    group.forEach { record -> MemoryRecordRow(record) { selected = record } }
+                                }
+                            }
+                        }
+                        if (forgotten.isNotEmpty()) {
+                            settingsGroup(key = "memory_records_forgotten", titleRes = R.string.maple_memory_records_section_forgotten) {
+                                forgotten.forEach { record -> MemoryRecordRow(record) { selected = record } }
+                            }
+                        }
                     }
                 }
             }
