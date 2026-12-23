@@ -199,7 +199,8 @@ internal object WorkRepository {
         return appendVersion(
             workId = workId,
             files = WorkFiles.decode(source.filesJson),
-            title = null,
+            // 恢复旧版时连同那一版的标题一起恢复（appendVersion 会再规范化）。
+            title = source.title,
             sourceMessageId = null,
             now = now,
             context = context,

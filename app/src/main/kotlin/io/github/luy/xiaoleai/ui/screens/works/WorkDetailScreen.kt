@@ -208,11 +208,12 @@ internal fun WorkDetailScreen(
                             } else {
                                 ""
                             },
-                            summary = if (version.id == workItem.currentVersionId) {
-                                stringResource(R.string.maple_work_version_current)
-                            } else {
-                                null
-                            },
+                            summary = buildList {
+                                if (version.title != workItem.title) add(version.title)
+                                if (version.id == workItem.currentVersionId) {
+                                    add(stringResource(R.string.maple_work_version_current))
+                                }
+                            }.joinToString(" · ").ifBlank { null },
                             onClick = { selectedId = version.id },
                         )
                     }
