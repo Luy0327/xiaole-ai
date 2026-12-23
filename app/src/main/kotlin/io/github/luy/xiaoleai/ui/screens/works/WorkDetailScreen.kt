@@ -128,8 +128,8 @@ internal fun WorkDetailScreen(
             work == null -> item(key = "work_detail_missing") {
                 MapleErrorState(message = stringResource(R.string.maple_work_not_found))
             }
-            selected == null -> item(key = "work_detail_empty") {
-                MapleLoadingState(text = stringResource(R.string.maple_work_loading))
+            selected == null -> item(key = "work_detail_missing_version") {
+                MapleErrorState(message = stringResource(R.string.maple_work_version_missing))
             }
             else -> {
                 val workItem = work!!
