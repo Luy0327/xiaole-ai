@@ -32,8 +32,11 @@ import io.github.luy.xiaoleai.data.model.ProviderTypes
         UserPersonaEntity::class,
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
+        WorkEntity::class,
+        WorkVersionEntity::class,
+        WorkDataEntity::class,
     ],
-    version = 36,
+    version = 37,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -44,6 +47,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun mcpServerDao(): McpServerDao
     abstract fun characterDao(): CharacterDao
     abstract fun scheduledTaskDao(): ScheduledTaskDao
+    abstract fun workDao(): WorkDao
 
     companion object {
         @Volatile
@@ -87,6 +91,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_33_34,
                         MIGRATION_34_35,
                         MIGRATION_35_36,
+                        MIGRATION_36_37,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -108,6 +113,34 @@ internal abstract class EtaDatabase : RoomDatabase() {
         internal val MIGRATION_35_36 = Migration(35, 36) { database ->
             // Existing messages have no per-message clock; leave it unknown rather than inventing one.
             database.execSQL("ALTER TABLE conversation_messages ADD COLUMN sent_at_millis INTEGER NOT NULL DEFAULT 0")
+        }
+
+        internal val MIGRATION_36_37 = Migration(36, 37) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `works` (" +
+                    "`id` TEXT NOT NULL, `title` TEXT NOT NULL, `conversation_id` TEXT, " +
+                    "`current_version_id` TEXT, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`))",
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_works_conversation_id` ON `works` (`conversation_id`)")
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `work_versions` (" +
+                    "`id` TEXT NOT NULL, `work_id` TEXT NOT NULL, `version` INTEGER NOT NULL, " +
+                    "`title` TEXT NOT NULL, `files_json` TEXT NOT NULL, `source_message_id` TEXT, " +
+                    "`created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                    "FOREIGN KEY(`work_id`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            )
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_work_versions_work_id` ON `work_versions` (`work_id`)")
+            database.execSQL(
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index_work_versions_work_id_version` " +
+                    "ON `work_versions` (`work_id`, `version`)",
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `work_data` (" +
+                    "`work_id` TEXT NOT NULL, `data_key` TEXT NOT NULL, `value` TEXT NOT NULL, " +
+                    "`updated_at` INTEGER NOT NULL, PRIMARY KEY(`work_id`, `data_key`), " +
+                    "FOREIGN KEY(`work_id`) REFERENCES `works`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            )
         }
 
         internal val MIGRATION_34_35 = Migration(34, 35) { database ->

@@ -16,6 +16,7 @@ import io.github.luy.xiaoleai.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.luy.xiaoleai.data.repository.McpServerRepository
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.ScheduledTaskRepository
+import io.github.luy.xiaoleai.data.repository.WorkRepository
 import io.github.luy.xiaoleai.data.lore.ContextExtensionsRepository
 import io.github.luy.xiaoleai.data.workspace.WorkspaceSelectionStore
 import io.github.luy.xiaoleai.ui.app.PredictiveBackController
@@ -76,6 +77,7 @@ internal class AppContainer(
         McpStdioProcessPool.initialize(appContext)
         mcpServerRepository.init(appContext)
         scheduledTaskRepository.init(appContext)
+        WorkRepository.init(appContext)
 
         scheduleBackgroundWarmup()
     }

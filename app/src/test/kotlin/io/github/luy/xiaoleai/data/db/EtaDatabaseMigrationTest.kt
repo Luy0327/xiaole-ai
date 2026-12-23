@@ -18,6 +18,7 @@ import io.github.luy.xiaoleai.data.model.ProviderSetting
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +62,46 @@ class EtaDatabaseMigrationTest {
                 }
             } finally { upgraded.close() }
         } finally { context.deleteDatabase(databaseName) }
+    }
+
+    @Test
+    fun migration36To37AddsWorkTablesWithoutTouchingExistingData() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val databaseName = "work-tables-migration-${UUID.randomUUID()}.db"
+        val conversation = ConversationEntity("existing-chat", "Existing conversation", false, createdAt = 1L, updatedAt = 2L)
+        try {
+            val original = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName).build()
+            try {
+                runBlocking(Dispatchers.IO) {
+                    original.conversationDao().insertConversations(listOf(conversation))
+                }
+            } finally {
+                original.close()
+            }
+            SQLiteDatabase.openDatabase(
+                context.getDatabasePath(databaseName).absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READWRITE,
+            ).use {
+                it.execSQL("DROP TABLE work_data")
+                it.execSQL("DROP TABLE work_versions")
+                it.execSQL("DROP TABLE works")
+                it.version = 36
+            }
+            val upgraded = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
+                .addMigrations(EtaDatabase.MIGRATION_36_37).build()
+            try {
+                runBlocking(Dispatchers.IO) {
+                    assertEquals(37, upgraded.openHelper.readableDatabase.version)
+                    assertEquals(conversation, upgraded.conversationDao().conversationEntities().single())
+                    assertTrue(upgraded.workDao().observeWorks().first().isEmpty())
+                }
+            } finally {
+                upgraded.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
     }
 
     @Test
