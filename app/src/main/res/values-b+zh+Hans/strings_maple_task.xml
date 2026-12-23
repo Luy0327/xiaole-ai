@@ -35,4 +35,8 @@
     <string name="maple_task_goal_completed">已完成事项</string>
     <string name="maple_task_goal_open_issues">未解决问题</string>
     <string name="maple_task_goal_next_step">下一步</string>
+
+    <string name="maple_task_clear_plan">清除计划</string>
+    <string name="maple_task_clear_plan_confirm_title">清除这个计划？</string>
+    <string name="maple_task_clear_plan_confirm_body">计划步骤会从该对话移除，对话内容保留。</string>
 </resources>

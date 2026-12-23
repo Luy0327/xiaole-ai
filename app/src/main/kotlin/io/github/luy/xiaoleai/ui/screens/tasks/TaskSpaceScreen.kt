@@ -142,7 +142,7 @@ internal fun TaskSpaceScreen(
                 val history = tasks.filter { it.group == TaskGroup.HISTORY }
                 if (active.isNotEmpty()) {
                     settingsGroup(key = "tasks_active", titleRes = R.string.maple_task_section_active) {
-                        active.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onRetryRequest) }
+                        active.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onOpenConversation, onRetryRequest) }
                     }
                 }
                 if (attention.isNotEmpty() || waiting.isNotEmpty() || handoffs.isNotEmpty()) {
@@ -161,17 +161,17 @@ internal fun TaskSpaceScreen(
                                 onClick = { onOpenRun(item.runId) },
                             )
                         }
-                        attention.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onRetryRequest) }
+                        attention.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onOpenConversation, onRetryRequest) }
                     }
                 }
                 if (planned.isNotEmpty()) {
                     settingsGroup(key = "tasks_planned", titleRes = R.string.maple_task_section_planned) {
-                        planned.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onRetryRequest) }
+                        planned.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onOpenConversation, onRetryRequest) }
                     }
                 }
                 if (history.isNotEmpty()) {
                     settingsGroup(key = "tasks_history", titleRes = R.string.maple_task_section_history) {
-                        history.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onRetryRequest) }
+                        history.forEach { task -> TaskRowPreference(task, onOpenTaskDetail, onOpenConversation, onRetryRequest) }
                     }
                 }
             }
@@ -182,6 +182,7 @@ internal fun TaskSpaceScreen(
 @Composable
 private fun TaskRowPreference(
     task: TaskRow,
+    onOpenTaskDetail: (String) -> Unit,
     onOpenConversation: (String) -> Unit,
     onRetryRequest: (String, String) -> Unit,
 ) {
@@ -218,8 +219,12 @@ private fun TaskRowPreference(
         title = task.title.ifBlank { stringResource(R.string.conversation_unnamed) },
         summary = summary,
         onClick = {
-            if (retry != null) onRetryRequest(task.conversationId, retry)
-            else onOpenConversation(task.conversationId)
+            when {
+                retry != null -> onRetryRequest(task.conversationId, retry)
+                // 一次性请求没有目标/计划，点入直接回到原对话；目标与计划任务才进任务详情。
+                task.requestStatus != null -> onOpenConversation(task.conversationId)
+                else -> onOpenTaskDetail(task.conversationId)
+            }
         },
     )
 }

@@ -35,4 +35,8 @@
     <string name="maple_task_goal_completed">Completed</string>
     <string name="maple_task_goal_open_issues">Open issues</string>
     <string name="maple_task_goal_next_step">Next step</string>
+
+    <string name="maple_task_clear_plan">Clear plan</string>
+    <string name="maple_task_clear_plan_confirm_title">Clear this plan?</string>
+    <string name="maple_task_clear_plan_confirm_body">The plan steps are removed from this conversation; messages stay.</string>
 </resources>
