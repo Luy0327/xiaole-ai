@@ -58,6 +58,33 @@ class CommunityLocalProjectionTest {
         assertEquals(CommunityLocalSource.Community, merged.single().source)
     }
 
+    @Test
+    fun installedPluginLinksToCommunityItemByPackageName() {
+        val merged = CommunityLocalProjection.merge(
+            kind = CommunityItemKind.Plugin,
+            local = listOf(CommunityLocalItem(CommunityItemKind.Plugin, "com.example.plugin", "com.example.plugin", "")),
+            community = listOf(
+                manifest("plugin-1", CommunityItemKind.Plugin, "社区插件").copy(packageName = "com.example.plugin"),
+            ),
+        )
+
+        assertEquals(1, merged.size)
+        assertEquals("plugin-1", merged.single().communityId)
+        assertEquals(CommunityLocalSource.Community, merged.single().source)
+    }
+
+    @Test
+    fun mineCanExcludeCommunityOnlyItems() {
+        val merged = CommunityLocalProjection.merge(
+            kind = CommunityItemKind.Skill,
+            local = listOf(CommunityLocalItem(CommunityItemKind.Skill, "local", "本地", "")),
+            community = listOf(manifest("remote", CommunityItemKind.Skill, "社区")),
+            includeCommunityOnly = false,
+        )
+
+        assertEquals(listOf("local"), merged.map { it.id })
+    }
+
     private fun manifest(id: String, kind: CommunityItemKind, title: String) = CommunityItemManifest(
         id = id,
         kind = kind.wireValue,

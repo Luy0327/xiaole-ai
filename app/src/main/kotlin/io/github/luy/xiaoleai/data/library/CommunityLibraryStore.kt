@@ -268,7 +268,9 @@ internal class CommunityLibraryStore internal constructor(
             }
             try {
                 val index = fetchCommunityCatalog()
-                check(withContext(Dispatchers.IO) { communityCatalogCache.write(index) })
+                if (index.items.none { it.legacy }) {
+                    check(withContext(Dispatchers.IO) { communityCatalogCache.write(index) })
+                }
                 _state.update { state -> state.copy(catalog = LibraryLoad.Ready(index)) }
             } catch (error: CancellationException) {
                 throw error
@@ -293,9 +295,9 @@ internal class CommunityLibraryStore internal constructor(
      * 统一索引不存在或格式无效时读取旧库索引；两个旧库都不可用时抛出统一索引的原始错误。
      */
     private suspend fun fetchCommunityCatalog(): CommunityCatalogIndex {
-        val remote = communityCatalogRemote
+        val catalogRemote = communityCatalogRemote
             ?: throw GitHubException(0, text(R.string.community_center_not_configured_summary, "当前构建没有配置社区仓库。"))
-        val primary = runCatching { remote.fetchIndex(token()) }
+        val primary = runCatching { catalogRemote.fetchIndex(token()) }
         val primaryFailure = primary.exceptionOrNull()
         if (primaryFailure == null) return requireNotNull(primary.getOrNull())
         if (primaryFailure !is GitHubException || primaryFailure.status !in setOf(404, 422)) {
@@ -303,7 +305,7 @@ internal class CommunityLibraryStore internal constructor(
         }
         val skipped = mutableListOf<String>()
         val legacy = LibraryKind.entries.mapNotNull { kind ->
-            val index = runCatching { remote.fetchLegacyIndex(kind, token()) }.getOrNull()
+            val index = runCatching { remote.fetchIndex(kind, token()) }.getOrNull()
             if (index == null) {
                 skipped += "${kind.itemsDir}: index unavailable"
                 return@mapNotNull null
@@ -316,8 +318,8 @@ internal class CommunityLibraryStore internal constructor(
                 index = index,
             )
             index.items.forEach { item ->
-                val id = "${item.author}/${item.slug}".lowercase()
-                if (projected.none { it.id == sanitizeLegacyId(id) }) skipped += "${kind.itemsDir}:${id} invalid"
+                val id = CommunityLegacyProjection.legacyId(item.author, item.slug)
+                if (projected.none { it.id == id }) skipped += "${kind.itemsDir}:$id invalid"
             }
             projected
         }.flatten()
@@ -332,9 +334,6 @@ internal class CommunityLibraryStore internal constructor(
             items = legacy,
         )
     }
-
-    private fun sanitizeLegacyId(value: String): String =
-        value.replace(Regex("[^a-z0-9_-]"), "-").trim('-').ifBlank { "item" }
 
     private fun writeMigrationReport(items: List<CommunityItemManifest>, skipped: List<String>) {
         runCatching {
@@ -453,7 +452,7 @@ internal class CommunityLibraryStore internal constructor(
 
     private suspend fun legacyPromptFile(item: CommunityItemManifest): File {
         val index = _state.value.prompts.index.valueOrNull ?: remote.fetchIndex(LibraryKind.Prompts, token())
-        val legacyItem = legacyLibraryItem(LibraryKind.Prompts, index, item)
+        val legacyItem = legacyLibraryItem(index, item)
         val body = remote.fetchPromptBody(index, legacyItem, token())
         val cache = File(appContext.cacheDir, "library").apply { mkdirs() }
         return File(cache, "prompt-${item.id}.md").apply { writeText(body) }
@@ -461,20 +460,15 @@ internal class CommunityLibraryStore internal constructor(
 
     private suspend fun legacySkillArchive(item: CommunityItemManifest): File {
         val index = _state.value.skills.index.valueOrNull ?: remote.fetchIndex(LibraryKind.Skills, token())
-        val legacyItem = legacyLibraryItem(LibraryKind.Skills, index, item)
+        val legacyItem = legacyLibraryItem(index, item)
         val files = remote.downloadSkill(index, legacyItem, token()) { _, _ -> }
         return writeSkillArchive(legacyItem.slug, files)
     }
 
-    private fun legacyLibraryItem(
-        kind: LibraryKind,
-        index: LibraryIndex,
-        item: CommunityItemManifest,
-    ): LibraryItem {
-        val slug = item.id.substringAfterLast('/').substringBefore('/')
-        return index.items.firstOrNull { it.slug == slug || "${it.author}/${it.slug}".lowercase() == item.id }
-            ?: throw IOException(text(R.string.community_center_artifact_missing, "此社区条目没有可下载资源包。"))
-    }
+    private fun legacyLibraryItem(index: LibraryIndex, item: CommunityItemManifest): LibraryItem =
+        index.items.firstOrNull {
+            CommunityLegacyProjection.legacyId(it.author, it.slug) == item.id
+        } ?: throw IOException(text(R.string.community_center_artifact_missing, "此社区条目没有可下载资源包。"))
 
     fun readCommunityArtifact(
         item: CommunityItemManifest,
@@ -505,7 +499,10 @@ internal class CommunityLibraryStore internal constructor(
                         val manager = appContext.packageManager
                         declared.filter { packageName ->
                             runCatching {
-                                manager.getPackageInfo(packageName, 0)
+                                manager.getPackageInfo(
+                                    packageName,
+                                    android.content.pm.PackageManager.PackageInfoFlags.of(0),
+                                )
                             }.isSuccess
                         }.sorted()
                     }

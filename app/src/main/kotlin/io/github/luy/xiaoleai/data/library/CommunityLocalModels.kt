@@ -28,17 +28,20 @@ internal object CommunityLocalProjection {
         kind: CommunityItemKind,
         local: List<CommunityLocalItem>,
         community: List<CommunityItemManifest>,
+        includeCommunityOnly: Boolean = true,
     ): List<CommunityLocalItem> {
-        val communityById = community
-            .filter { it.itemKind == kind }
-            .associateBy { it.id }
-        val localCommunityIds = local.mapNotNull { it.communityId }.toSet()
+        val scoped = community.filter { it.itemKind == kind }
+        val communityById = scoped.associateBy { it.id }
+        val communityByPackage = scoped
+            .mapNotNull { manifest -> manifest.packageName?.let { it to manifest } }
+            .toMap()
         val merged = local.map { item ->
-            val remote = item.communityId?.let(communityById::get)
+            val remote = item.communityId?.let { communityById[it] ?: communityByPackage[it] }
             if (remote == null) {
-                item
+                item.copy(communityId = null)
             } else {
                 item.copy(
+                    communityId = remote.id,
                     title = item.title.ifBlank { remote.title },
                     summary = item.summary.ifBlank { remote.summary },
                     version = item.version ?: remote.version,
@@ -46,8 +49,9 @@ internal object CommunityLocalProjection {
                 )
             }
         }.toMutableList()
-        communityById.values
-            .filterNot { it.id in localCommunityIds }
+        val linkedIds = merged.mapNotNull { it.communityId }.toSet()
+        if (includeCommunityOnly) communityById.values
+            .filterNot { it.id in linkedIds }
             .sortedBy { it.title.lowercase() }
             .forEach { remote ->
                 merged += CommunityLocalItem(

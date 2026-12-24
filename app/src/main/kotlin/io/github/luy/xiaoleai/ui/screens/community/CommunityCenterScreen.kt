@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +40,9 @@ import io.github.luy.xiaoleai.ui.components.maple.StatusText
 import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
 import io.github.luy.xiaoleai.ui.screens.library.LibraryLazyList
 import io.github.luy.xiaoleai.ui.screens.library.LibraryTabbedPage
+import io.github.luy.xiaoleai.ui.screens.library.labelRes
+import io.github.luy.xiaoleai.ui.screens.library.openUrl
+import io.github.luy.xiaoleai.ui.screens.library.tone
 import io.github.luy.xiaoleai.ui.screens.library.rememberCommunityLibraryStore
 import java.io.File
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -79,7 +83,7 @@ internal fun CommunityCenterScreen(
         mcpServers = mcpServers,
         pluginPackages = pluginPackages,
     )
-    val mine = CommunityLocalProjection.merge(kind, localItems, community)
+    val mine = CommunityLocalProjection.merge(kind, localItems, community, includeCommunityOnly = false)
     val submissions = submissionsFor(state, kind)
     var tab by rememberSaveable { mutableStateOf(TAB_PREVIEW) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -239,6 +243,7 @@ private fun MineList(
     sidePadding: Dp,
     listState: androidx.compose.foundation.lazy.LazyListState,
 ) {
+    val context = LocalContext.current
     LibraryLazyList(listState, contentPadding, scrollBehavior, sidePadding) {
         if (items.isEmpty()) {
             item(key = "mine_empty") {
@@ -293,8 +298,13 @@ private fun MineList(
                         MapleArrowPreference(
                             title = submission.title,
                             summary = submission.updatedAt,
-                            onClick = {},
-                            endActions = { StatusText(text = submission.status.name) },
+                            onClick = { openUrl(context, submission.url) },
+                            endActions = {
+                                StatusText(
+                                    text = stringResource(submission.status.labelRes),
+                                    tone = submission.status.tone,
+                                )
+                            },
                         )
                     }
                 }
@@ -335,7 +345,6 @@ private fun localItemsFor(
             id = packageName,
             title = packageName,
             summary = "",
-            source = CommunityLocalSource.Community,
             communityId = packageName,
         )
     }

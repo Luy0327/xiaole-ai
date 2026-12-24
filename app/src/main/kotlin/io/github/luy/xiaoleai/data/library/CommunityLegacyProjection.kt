@@ -6,6 +6,12 @@ package io.github.luy.xiaoleai.data.library
  * 旧库的 `author/slug` 作为稳定 id；同一个 id 在统一索引里出现时，统一索引优先。
  */
 internal object CommunityLegacyProjection {
+    fun legacyId(author: String, slug: String): String =
+        "$author/$slug".lowercase()
+            .replace(Regex("[^a-z0-9_-]"), "-")
+            .trim('-')
+            .ifBlank { "item" }
+
     fun migrationReport(
         items: List<CommunityItemManifest>,
         skipped: List<String>,
@@ -31,9 +37,8 @@ internal object CommunityLegacyProjection {
             }
         val commit = index.commit.takeIf { it.matches(Regex("^[0-9a-fA-F]{7,64}$")) } ?: return emptyList()
         return index.items.map { item ->
-            val id = "${item.author}/${item.slug}".lowercase()
             CommunityItemManifest(
-                id = id.replace(Regex("[^a-z0-9_-]"), "-").trim('-').ifBlank { "item" },
+                id = legacyId(item.author, item.slug),
                 kind = kind.wireValue,
                 title = item.name.ifBlank { item.slug },
                 summary = item.description.ifBlank { item.name }.take(240),

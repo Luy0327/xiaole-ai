@@ -35,20 +35,6 @@ internal class CommunityCatalogRemote(
         return CommunityCatalogManifestParser.parseIndex(bytes.toString(Charsets.UTF_8))
     }
 
-    /** 统一索引发布前读取旧提示词库或 Skill 库的 index.json。 */
-    suspend fun fetchLegacyIndex(kind: LibraryKind, token: String?, ref: String = DEFAULT_REF): LibraryIndex {
-        require(ref.isNotBlank()) { "索引提交或分支不能为空" }
-        val path = contentsPath("index.json", ref)
-        val bytes = http.apiRaw(path, token, MAX_INDEX_BYTES)
-        return runCatching { LibraryJson.decodeFromString<LibraryIndex>(bytes.toString(Charsets.UTF_8)) }
-            .getOrElse { error -> throw GitHubException(0, error.message ?: "旧库索引无法解析") }
-            .also { index ->
-                require(index.schema == 1 && index.kind == kind.itemsDir && index.commit.isNotBlank()) {
-                    "旧库索引与 $kind 不匹配"
-                }
-            }
-    }
-
     private fun contentsPath(file: String, ref: String): String = buildString {
         append("/repos/")
         append(repository.fullName)

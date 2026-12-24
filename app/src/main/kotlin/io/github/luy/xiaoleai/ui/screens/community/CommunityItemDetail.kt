@@ -71,8 +71,11 @@ internal fun CommunityItemDetailDialog(
 
     LaunchedEffect(item.id, item.version, completed?.filePath) {
         if (kind != CommunityItemKind.SystemPrompt || completed == null) return@LaunchedEffect
-        val bytes = withContext(Dispatchers.IO) { store.readCommunityArtifact(item) } ?: return@LaunchedEffect
-        val source = bytes.toString(Charsets.UTF_8)
+        val source = withContext(Dispatchers.IO) {
+            val cached = store.readCommunityArtifact(item)
+            cached?.toString(Charsets.UTF_8)
+                ?: runCatching { File(completed.filePath).readText() }.getOrNull()
+        } ?: return@LaunchedEffect
         promptPreview = runCatching {
             if (source.trimStart().startsWith("---")) PromptDocument.parse(source).body else source.trim()
         }.getOrNull() ?: source
