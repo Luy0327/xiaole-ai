@@ -19,21 +19,19 @@ class ProviderConfigTransferTest {
     )
 
     @Test
-    fun exportDropsKeysUnlessIncludedAndNeverExportsMaple() {
+    fun exportIncludesAllProvidersAndDropsKeysUnlessIncluded() {
         val maple = OpenAiCompatibleProviderSetting(id = BuiltinProviders.MAPLE_AI_ID, name = "x", baseUrl = "https://x", apiKey = "sk-maple")
         val withoutKeys = ProviderConfigTransfer.export(listOf(local, maple), { listOf("sk-backup") }, includeKeys = false)
         assertFalse(withoutKeys.contains("sk-local"))
         assertFalse(withoutKeys.contains("sk-backup"))
-        assertFalse(withoutKeys.contains("sk-maple"))
         val parsed = ProviderConfigTransfer.parse(withoutKeys).getOrThrow()
-        assertEquals(1, parsed.providers.size)
-        assertEquals("", parsed.providers.single().provider.apiKey)
+        assertEquals(2, parsed.providers.size)
+        assertTrue(parsed.providers.all { it.provider.apiKey.isEmpty() })
 
         val withKeys = ProviderConfigTransfer.export(listOf(local, maple), { listOf("sk-backup") }, includeKeys = true)
         val parsedWithKeys = ProviderConfigTransfer.parse(withKeys).getOrThrow()
-        assertEquals("sk-local", parsedWithKeys.providers.single().provider.apiKey)
-        assertEquals(listOf("sk-backup"), parsedWithKeys.providers.single().backupKeys)
-        assertFalse(withKeys.contains("sk-maple"))
+        assertEquals(setOf("sk-local", "sk-maple"), parsedWithKeys.providers.map { it.provider.apiKey }.toSet())
+        assertTrue(parsedWithKeys.providers.all { it.backupKeys == listOf("sk-backup") })
     }
 
     @Test
@@ -72,14 +70,14 @@ class ProviderConfigTransferTest {
     }
 
     @Test
-    fun mapleEntriesAreSkipped() {
+    fun builtInEntriesCanBeImported() {
         val maple = OpenAiCompatibleProviderSetting(id = BuiltinProviders.MAPLE_AI_ID, name = "x", baseUrl = "https://x")
         val plan = ProviderConfigTransfer.plan(emptyList(), ProviderTransferFile(providers = listOf(ProviderTransferEntry(maple))))
-        assertEquals(ProviderImportAction.SkipManaged, plan.single().action)
+        assertEquals(ProviderImportAction.Add, plan.single().action)
     }
 
     @Test
-    fun matchingNameAndAddressDoNotMergeIntoManagedMaple() {
+    fun matchingNameAndAddressMergeIntoTheExistingBuiltInProvider() {
         val managed = local.copy(id = BuiltinProviders.MAPLE_AI_ID, apiKey = "")
         val imported = local.copy(id = "imported")
         val plan = ProviderConfigTransfer.plan(
@@ -87,7 +85,7 @@ class ProviderConfigTransferTest {
             ProviderTransferFile(providers = listOf(ProviderTransferEntry(imported))),
         )
 
-        assertEquals(ProviderImportAction.Add, plan.single().action)
+        assertEquals(ProviderImportAction.Merge(managed.id, 0, false, 0), plan.single().action)
     }
 
     @Test

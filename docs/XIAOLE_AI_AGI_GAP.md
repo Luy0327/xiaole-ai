@@ -30,7 +30,6 @@
 | 内联 HTML/CSS/JS | `agent/widget/*`（`show_widget` 工具）、`ui/components/chat/InlineWidget*` | 能运行交互片段；**不持久化**，没有作品库、版本、数据保存、侧栏入口 |
 | 页面导航 | `ui/navigation/AppRoute.kt`、`ui/app/AgentAppShell` | 没有「作品」「成长」「进化」入口 |
 | 设备与手机能力 | `agent/phone`、`agent/accessibility`、`agent/device`、`ui/screens/permissions`、`agent/root`、`agent/virtualdisplay` | 本机能力完整；缺设备实体、小乐 Link 配对、授权撤销、远程连接 |
-| 云同步 | `data/sync/CloudSyncEngine.kt`、`SyncCrypto.kt`、`SyncMerge.kt` | 账号云端加密同步，不是端到端设备同步，不能直接当主脑↔Link 通道 |
 | 本地服务 | `agent/localserver/LocalChatServer.kt` | 本机 OpenAI 兼容聊天服务，不是设备配对 |
 | 审批基础 | `agent/approval/AgentApprovalGate.kt`、`ApprovalPolicy.kt` | 可承载方案里的“单独授权”规则 |
 | 备份 | `data/repository/backup/EtaBackupRepository.kt` | 可作为“主脑换机先备份”的基础 |

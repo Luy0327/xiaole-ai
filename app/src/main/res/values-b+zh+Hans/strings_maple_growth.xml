@@ -37,4 +37,6 @@
 
     <string name="maple_growth_verify_confirm_title">标记为已验证？</string>
     <string name="maple_growth_verify_confirm_body">已验证的经验会按适用条件注入后续任务的上下文，之后可以随时撤回。</string>
+    <string name="maple_growth_verify_evidence_label">验证依据</string>
+    <string name="maple_growth_verify_evidence_required">请填写验证这条经验的结果或观察记录。</string>
 </resources>

@@ -31,10 +31,23 @@ internal object ApprovalClassifier {
             }
             name == "terminal_job" || name == "terminal_daemon" ->
                 if (args.optString("action") == "start") Classified(ApprovalCategory.TERMINAL) else null
+            name == "android_build" ->
+                if (args.optString("action").lowercase() in setOf("prepare", "build", "sdk", "install")) {
+                    Classified(ApprovalCategory.TERMINAL)
+                } else null
             isMcpToolName(name) -> Classified(ApprovalCategory.MCP)
             isCustomLinuxTool(name) -> Classified(ApprovalCategory.TERMINAL)
             else -> null
         }
+    }
+
+    private fun androidBuildDetail(args: JSONObject): String = when (args.optString("action").lowercase()) {
+        "build" -> listOf("gradlew", args.optString("task").ifBlank { "assembleDebug" }, args.optString("project"))
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
+        "install" -> args.optString("apk").ifBlank { args.optString("project") }.ifBlank { "install" }
+        "sdk" -> args.optString("packages").ifBlank { "packages" }
+        else -> args.optString("action").ifBlank { "android_build" }
     }
 
     fun phoneKind(name: String): PhoneActionKind? = when (name) {
@@ -60,7 +73,7 @@ internal object ApprovalClassifier {
     fun detailFor(category: ApprovalCategory, name: String, args: JSONObject): String = when (category) {
         ApprovalCategory.FILE_WRITE -> args.optString("path")
         ApprovalCategory.TERMINAL, ApprovalCategory.ANDROID_SHELL ->
-            args.optString("command").ifBlank { name }
+            if (name == "android_build") androidBuildDetail(args) else args.optString("command").ifBlank { name }
         ApprovalCategory.MCP -> name
         ApprovalCategory.PHONE -> name
     }

@@ -82,6 +82,9 @@ internal data class ConversationTaskState(
     val plan: AgentTaskPlan? = null,
     /** 每次运行的自动续跑上限，不含用户触发的首轮；运行开始时冻结。 */
     val maxContinuations: Int = DEFAULT_MAX_CONTINUATIONS,
+    /** 实际执行这组任务的设备；旧任务没有记录时保持为空。 */
+    val executionDeviceId: String? = null,
+    val executionDeviceName: String? = null,
 ) {
     init {
         require(maxContinuations > 0) { "maxContinuations must be positive" }
@@ -106,6 +109,8 @@ internal object AgentTaskCodec {
     fun encode(state: ConversationTaskState): String = JSONObject()
         .put("version", VERSION)
         .put("max_continuations", state.maxContinuations)
+        .put("execution_device_id", state.executionDeviceId)
+        .put("execution_device_name", state.executionDeviceName)
         .apply {
             state.goal?.let { put("goal", goalJson(it)) }
             state.plan?.let { put("plan", planJson(it)) }
@@ -120,6 +125,8 @@ internal object AgentTaskCodec {
             plan = json.optJSONObject("plan")?.let(::decodePlan),
             maxContinuations = json.opt("max_continuations")?.toString()
                 ?.let(::parseGoalContinuationLimit) ?: ConversationTaskState.DEFAULT_MAX_CONTINUATIONS,
+            executionDeviceId = json.optString("execution_device_id").takeIf { it.isNotBlank() },
+            executionDeviceName = json.optString("execution_device_name").takeIf { it.isNotBlank() },
         )
     }
 

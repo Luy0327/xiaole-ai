@@ -27,6 +27,10 @@
     <string name="maple_device_pair_success">已配對裝置</string>
     <string name="maple_device_pair_failed">配對失敗：配對碼無效或已過期</string>
     <string name="maple_device_pair_copied">配對碼已複製</string>
+    <string name="maple_device_pair_invite_failed">無法產生配對邀請，請重試。</string>
+    <string name="maple_device_pair_invite_expiry">邀請將於 %1$s 過期</string>
+    <string name="maple_device_last_seen">最近連線：%1$s</string>
+    <string name="maple_device_never_seen">沒有連線記錄</string>
 
     <string name="maple_device_settings_summary_none">%1$s · 還沒有已配對裝置</string>
     <string name="maple_device_settings_summary_paired">%1$s · 已配對 %2$d 台</string>

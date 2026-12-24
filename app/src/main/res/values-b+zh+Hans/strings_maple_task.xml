@@ -10,6 +10,8 @@
     <string name="maple_task_conversation_summary">来自对话《%1$s》</string>
     <string name="maple_task_loading">正在读取任务…</string>
     <string name="maple_task_device_local">执行设备：本机</string>
+    <string name="maple_task_device_named">执行设备：%1$s</string>
+    <string name="maple_task_device_unknown">未记录执行设备</string>
     <string name="maple_task_section_planned">计划</string>
     <string name="maple_task_request_failed">失败：%1$s</string>
     <string name="maple_task_request_failed_no_reason">失败</string>
@@ -35,6 +37,7 @@
     <string name="maple_task_goal_completed">已完成事项</string>
     <string name="maple_task_goal_open_issues">未解决问题</string>
     <string name="maple_task_goal_next_step">下一步</string>
+    <string name="maple_task_execution_device">执行设备：%1$s</string>
 
     <string name="maple_task_clear_plan">清除计划</string>
     <string name="maple_task_clear_plan_confirm_title">清除这个计划？</string>

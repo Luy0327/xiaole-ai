@@ -11,11 +11,12 @@ import io.github.luy.xiaoleai.agent.runtime.ipc.AgentEvent
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentRuntimeWire
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentUiHandoffPayload
 import io.github.luy.xiaoleai.config.Prefs
-import io.github.luy.xiaoleai.data.account.MapleModelCatalog
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
 import io.github.luy.xiaoleai.data.db.EtaDatabase
 import io.github.luy.xiaoleai.data.model.CustomHeader
 import io.github.luy.xiaoleai.data.model.ImageGenSettings
+import io.github.luy.xiaoleai.data.model.Model
+import io.github.luy.xiaoleai.data.model.ModelSource
 import io.github.luy.xiaoleai.data.model.OpenAiCompatibleProviderSetting
 import io.github.luy.xiaoleai.data.repository.ImageGenSettingsRepository
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
@@ -144,16 +145,19 @@ class AgentRuntimeDirectImageHttpTest {
     }
 
     @Test
-    fun mapleAccountCatalogSurvivesRoomReopenAndSendsOnlyTheSelectedImageRequest() {
+    fun imageCatalogSurvivesRoomReopenAndSendsOnlyTheSelectedImageRequest() {
         val png = samplePng()
         withServer(200, successfulResponse(png)) { baseUrl, requests ->
             val config = runBlocking {
                 ProviderRepository.init(context)
-                val models = MapleModelCatalog.prepare(
-                    MapleModelCatalog.fromAppData(
-                        Json.parseToJsonElement(
-                            """[{"id":"gpt-image-2.6-flare","vendor":"openai","pricing":{"supported_endpoint_types":["image-generation","openai"]}}]""",
-                        ),
+                val models = listOf(
+                    Model(
+                        id = "account-catalog-image",
+                        modelId = "gpt-image-2.6-flare",
+                        displayName = "gpt-image-2.6-flare",
+                        inputModalities = emptyList(),
+                        outputModalities = listOf(Model.IMAGE_MODALITY),
+                        source = ModelSource.REMOTE,
                     ),
                 )
                 val provider = OpenAiCompatibleProviderSetting(

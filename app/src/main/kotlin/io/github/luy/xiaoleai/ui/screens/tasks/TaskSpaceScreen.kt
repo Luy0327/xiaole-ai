@@ -3,7 +3,11 @@ package io.github.luy.xiaoleai.ui.screens.tasks
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,11 +21,19 @@ import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
+import io.github.luy.xiaoleai.ui.components.maple.MapleErrorState
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import io.github.luy.xiaoleai.ui.model.ConversationSummaryUi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
+
+private sealed interface TaskStatesLoadState {
+    data object Loading : TaskStatesLoadState
+    data class Ready(val states: List<ConversationTaskState>) : TaskStatesLoadState
+    data class Failed(val message: String) : TaskStatesLoadState
+}
 
 private enum class TaskGroup { ACTIVE, ATTENTION, PLANNED, HISTORY }
 
@@ -34,6 +46,8 @@ private data class TaskRow(
     val completedSteps: Int,
     val totalSteps: Int,
     val updatedAtMs: Long,
+    val executionDeviceId: String? = null,
+    val executionDeviceName: String? = null,
     val requestStatus: RequestTaskStatus? = null,
     val retryPrompt: String? = null,
 )
@@ -53,16 +67,24 @@ internal fun TaskSpaceScreen(
 ) {
     val context = LocalContext.current
     val ids = remember(conversations) { conversations.map { it.id } }
-    val taskStatesFlow = remember(ids) {
+    var retryKey by remember { mutableIntStateOf(0) }
+    val taskLoadState by produceState<TaskStatesLoadState>(TaskStatesLoadState.Loading, ids, retryKey) {
         if (ids.isEmpty()) {
-            flowOf(emptyList<ConversationTaskState>())
+            value = TaskStatesLoadState.Ready(emptyList())
         } else {
-            combine(ids.map { id -> ConversationTaskRepository.observe(context, id) }) { states -> states.toList() }
+            try {
+                combine(ids.map { id -> ConversationTaskRepository.observe(context, id) }) { states -> states.toList() }
+                    .collect { states -> value = TaskStatesLoadState.Ready(states) }
+            } catch (failure: Throwable) {
+                value = TaskStatesLoadState.Failed(
+                    failure.localizedMessage?.takeIf(String::isNotBlank) ?: failure.javaClass.simpleName,
+                )
+            }
         }
     }
-    val taskStates by taskStatesFlow.collectAsState(initial = null)
     val requests by RequestTaskRepository.state.collectAsStateWithLifecycle()
     val approvals by ApprovalCenter.state.collectAsStateWithLifecycle()
+    val taskStates = (taskLoadState as? TaskStatesLoadState.Ready)?.states
 
     val tasks = remember(taskStates, conversations, requests) {
         val fromTasks = taskStates?.mapIndexedNotNull { index, state ->
@@ -83,6 +105,8 @@ internal fun TaskSpaceScreen(
                     completedSteps = plan?.completedCount ?: 0,
                     totalSteps = plan?.steps?.size ?: 0,
                     updatedAtMs = goal.updatedAtMs,
+                    executionDeviceId = state.executionDeviceId,
+                    executionDeviceName = state.executionDeviceName,
                 )
             } else {
                 val plan = state.plan ?: return@mapIndexedNotNull null
@@ -95,6 +119,8 @@ internal fun TaskSpaceScreen(
                     completedSteps = plan.completedCount,
                     totalSteps = plan.steps.size,
                     updatedAtMs = plan.updatedAtMs,
+                    executionDeviceId = state.executionDeviceId,
+                    executionDeviceName = state.executionDeviceName,
                 )
             }
         } ?: emptyList()
@@ -110,6 +136,8 @@ internal fun TaskSpaceScreen(
                 completedSteps = 0,
                 totalSteps = 0,
                 updatedAtMs = record.updatedAtMs,
+                executionDeviceId = record.executionDeviceId,
+                executionDeviceName = record.executionDeviceName,
                 requestStatus = record.status,
                 retryPrompt = record.prompt.takeIf {
                     record.status == RequestTaskStatus.FAILED && record.prompt.isNotBlank()
@@ -126,8 +154,14 @@ internal fun TaskSpaceScreen(
         onBack = onBack,
     ) {
         when {
-            taskStates == null -> item(key = "tasks_loading") {
+            taskLoadState is TaskStatesLoadState.Loading -> item(key = "tasks_loading") {
                 MapleLoadingState(text = stringResource(R.string.maple_task_loading))
+            }
+            taskLoadState is TaskStatesLoadState.Failed -> item(key = "tasks_error") {
+                MapleErrorState(
+                    message = (taskLoadState as TaskStatesLoadState.Failed).message,
+                    onAction = { retryKey++ },
+                )
             }
             tasks.isEmpty() && waiting.isEmpty() && handoffs.isEmpty() -> item(key = "tasks_empty") {
                 ListEmptyState(
@@ -196,7 +230,11 @@ private fun TaskRowPreference(
     } else {
         stringResource(R.string.maple_task_conversation_summary, title)
     }
-    val device = stringResource(R.string.maple_task_device_local)
+    val device = task.executionDeviceName?.takeIf { it.isNotBlank() }?.let {
+        stringResource(R.string.maple_task_device_named, it)
+    } ?: task.executionDeviceId?.takeIf { it.isNotBlank() }?.let {
+        stringResource(R.string.maple_task_device_named, it)
+    } ?: stringResource(R.string.maple_task_device_unknown)
     val base = "$progress · $device"
     val note = when (task.requestStatus) {
         RequestTaskStatus.FAILED -> if (task.statusNote.isBlank()) {

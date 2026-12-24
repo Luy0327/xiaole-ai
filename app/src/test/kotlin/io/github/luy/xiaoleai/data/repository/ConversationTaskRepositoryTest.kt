@@ -3,6 +3,7 @@ package io.github.luy.xiaoleai.data.repository
 import android.app.Application
 import android.content.Context
 import io.github.luy.xiaoleai.agent.goal.AgentGoalStatus
+import io.github.luy.xiaoleai.agent.goal.AgentGoal
 import io.github.luy.xiaoleai.agent.goal.AgentTaskCodec
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.data.lore.AndroidAtomicFileRenameShadow
@@ -102,6 +103,45 @@ class ConversationTaskRepositoryTest {
         assertEquals(9, ConversationTaskRepository.get(context, first).maxContinuations)
         assertEquals(40, ConversationTaskRepository.get(context, second).maxContinuations)
         assertNotNull(ConversationTaskRepository.get(context, second).goal)
+    }
+
+    @Test
+    fun goalRecordsTheDeviceThatStartedIt() {
+        DeviceRegistryRepository.init(context)
+        val id = newConversationId()
+
+        ConversationTaskRepository.startGoal(context, id, "记录执行设备")
+        val state = ConversationTaskRepository.get(context, id)
+        val device = DeviceRegistryRepository.state.value
+
+        assertEquals(device?.selfId, state.executionDeviceId)
+        assertEquals(device?.selfName, state.executionDeviceName)
+        assertEquals(state, AgentTaskCodec.decode(stateFile(id).readText()))
+    }
+
+    @Test
+    fun updatingALegacyGoalDoesNotInventItsExecutionDevice() {
+        DeviceRegistryRepository.init(context)
+        val id = newConversationId()
+        val legacy = ConversationTaskState(
+            goal = AgentGoal(
+                id = "legacy-goal",
+                objective = "旧任务不补造设备",
+                status = AgentGoalStatus.ACTIVE,
+                createdAtMs = 1L,
+                updatedAtMs = 1L,
+            ),
+        )
+        stateFile(id).apply {
+            parentFile?.mkdirs()
+            writeText(AgentTaskCodec.encode(legacy))
+        }
+
+        val updated = ConversationTaskRepository.pauseGoal(context, id)
+
+        assertEquals(AgentGoalStatus.PAUSED, updated.goal?.status)
+        assertEquals(null, updated.executionDeviceId)
+        assertEquals(null, updated.executionDeviceName)
     }
 
     private fun newConversationId(): String = "goal-rounds-${UUID.randomUUID()}".also(conversationIds::add)

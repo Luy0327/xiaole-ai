@@ -238,7 +238,7 @@ class ProviderRepositoryTest {
         Prefs.initLocal(context)
         val preferences = requireNotNull(Prefs.localAgentPreferences())
         ProviderRepository.ensureBuiltInsMerged()
-        // 全新安装默认选中 Maple_AI，登录前没有模型；这里选一个带预置模型的服务商来验证运行时配置。
+        // 全新安装默认选中 XiaoLe_Ai，登录前没有模型；这里选一个带预置模型的服务商来验证运行时配置。
         ProviderRepository.providerById(BuiltinProviders.OPENAI_ID)!!.let {
             SettingsDataStore.setSelection(it.id, it.models.first().id)
         }

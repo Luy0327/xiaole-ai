@@ -48,6 +48,7 @@ internal object AgentToolCatalog {
                 AgentFileVisionToolCatalog.appendTo(tools)
                 AgentTerminalToolCatalog.appendTo(tools)
                 AgentFileToolCatalog.appendTo(tools)
+                AgentAndroidToolCatalog.appendTo(tools)
             }
         }).let { projected ->
             if (disabledTools.isEmpty()) {

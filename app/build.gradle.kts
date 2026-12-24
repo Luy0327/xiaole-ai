@@ -22,13 +22,6 @@ val hasReleaseSigning = listOf(
     releaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
-val t3LocalProperties = Properties().apply {
-    rootProject.file("t3.local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
-}
-val t3AppKey = providers.environmentVariable("MAPLE_T3_APP_KEY").orNull
-    ?.takeIf { it.isNotBlank() }
-    ?: t3LocalProperties.getProperty("MAPLE_T3_APP_KEY", "")
-
 // 社区库（提示词库与 Skill 库）的 GitHub OAuth App Client ID，需开启 Device Flow；为空时应用内显示未配置。
 val mapleLocalProperties = Properties().apply {
     rootProject.file("maple.local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
@@ -37,6 +30,12 @@ val githubClientId = (
     providers.environmentVariable("MAPLE_GITHUB_CLIENT_ID").orNull?.takeIf { it.isNotBlank() }
         ?: mapleLocalProperties.getProperty("MAPLE_GITHUB_CLIENT_ID", "")
     ).filter { it.isLetterOrDigit() || it == '.' || it == '_' || it == '-' }
+val communityRepository = providers.environmentVariable("MAPLE_COMMUNITY_REPOSITORY").orNull
+    ?.takeIf { it.isNotBlank() }
+    ?: mapleLocalProperties.getProperty("MAPLE_COMMUNITY_REPOSITORY", "")
+val communityRepositoryValue = communityRepository.trim()
+    .takeIf { it.matches(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) }
+    .orEmpty()
 
 java {
     toolchain {
@@ -68,8 +67,8 @@ android {
         // versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
         versionCode = 2026121901
         versionName = "3.1.1"
-        buildConfigField("String", "T3_APP_KEY", "\"${t3AppKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"$githubClientId\"")
+        buildConfigField("String", "COMMUNITY_REPOSITORY", "\"$communityRepositoryValue\"")
 
         ndk {
             // 同时过滤本地与依赖 AAR 的原生库，确保 APK 仅包含 ARM64。
@@ -183,12 +182,6 @@ androidComponents {
         variant.outputs.forEach { output ->
             output.outputFileName.set(output.versionName.map { "xiaole-ai-v$it.apk" })
         }
-    }
-}
-
-tasks.configureEach {
-    if (name == "preReleaseBuild") {
-        doFirst { require(t3AppKey.isNotBlank()) { "MAPLE_T3_APP_KEY is required for Release builds" } }
     }
 }
 

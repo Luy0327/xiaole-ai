@@ -36,5 +36,7 @@
     <string name="maple_growth_revision">Version %1$d</string>
 
     <string name="maple_growth_verify_confirm_title">Mark as verified?</string>
-    <string name="maple_growth_verify_confirm_body">Verified experiences are added to later tasks' context under their conditions. You can revoke one at any time.</string>
+    <string name="maple_growth_verify_confirm_body">Verified experiences are added to later tasks\' context under their conditions. You can revoke one at any time.</string>
+    <string name="maple_growth_verify_evidence_label">Verification evidence</string>
+    <string name="maple_growth_verify_evidence_required">Add the result or observation that verified this experience.</string>
 </resources>

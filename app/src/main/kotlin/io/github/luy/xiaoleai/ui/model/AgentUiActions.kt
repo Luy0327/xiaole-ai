@@ -19,8 +19,6 @@ sealed interface AgentHomeAction {
     data class QuestionCustomTextChanged(val messageId: String, val questionId: String, val text: String) : AgentHomeAction
     data class QuestionPageChanged(val messageId: String, val questionId: String) : AgentHomeAction
     data class SubmitQuestionAnswer(val messageId: String, val questionId: String, val customText: String) : AgentHomeAction
-    /** 余额不足错误卡片上的按钮：重新打开去充值 / 换用 Maple_AI 的提示。 */
-    data object OpenBalancePrompt : AgentHomeAction
     data class ModelSelected(val modelId: String) : AgentHomeAction
     data class SubmitMessage(val text: String) : AgentHomeAction
     data class InterruptAndSubmitMessage(val text: String) : AgentHomeAction
@@ -47,8 +45,6 @@ sealed interface AgentHomeAction {
     data object OpenSettings : AgentHomeAction
     data object OpenBrowser : AgentHomeAction
     data object ExpandRunTrace : AgentHomeAction
-    /** 首页接入引导：前往 Maple_AI 账户页登录或处理接入失败。 */
-    data object OpenMapleAccount : AgentHomeAction
     /** 首页接入引导：前往模型服务商列表自行添加。 */
     data object OpenModelProviders : AgentHomeAction
     data class OpenModelProvider(val providerId: String) : AgentHomeAction

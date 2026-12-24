@@ -2,6 +2,7 @@ package io.github.luy.xiaoleai.data.library
 
 import android.content.Context
 import androidx.annotation.StringRes
+import io.github.luy.xiaoleai.BuildConfig
 import io.github.luy.xiaoleai.EtaApp
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.skill.SkillIndexEntry
@@ -78,6 +79,28 @@ internal sealed interface LibraryTask {
     data class Failed(override val action: LibraryAction, val reason: String) : LibraryTask
 }
 
+internal sealed interface CommunityArtifactTask {
+    val itemId: String
+    val version: String
+
+    data class Running(
+        override val itemId: String,
+        override val version: String,
+    ) : CommunityArtifactTask
+
+    data class Succeeded(
+        override val itemId: String,
+        override val version: String,
+        val filePath: String,
+    ) : CommunityArtifactTask
+
+    data class Failed(
+        override val itemId: String,
+        override val version: String,
+        val reason: String,
+    ) : CommunityArtifactTask
+}
+
 internal data class LibraryKindState(
     val index: LibraryLoad<LibraryIndex> = LibraryLoad.Idle,
     val submissions: LibraryLoad<List<LibrarySubmission>> = LibraryLoad.Idle,
@@ -88,6 +111,9 @@ internal data class LibraryKindState(
 
 internal data class CommunityLibraryState(
     val account: GitHubAccountState,
+    val catalogConfigured: Boolean = false,
+    val catalog: LibraryLoad<CommunityCatalogIndex> = LibraryLoad.Idle,
+    val artifactTask: CommunityArtifactTask? = null,
     val prompts: LibraryKindState = LibraryKindState(),
     val skills: LibraryKindState = LibraryKindState(),
     val savedPrompts: LibraryLoad<List<SavedPrompt>> = LibraryLoad.Idle,
@@ -108,18 +134,27 @@ internal class CommunityLibraryStore internal constructor(
     context: Context,
     private val http: GitHubHttp = GitHubHttp(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    communityRepository: CommunityRepositoryRef? = null,
 ) {
     private val appContext = context.applicationContext
     private val remote = LibraryRemote(http)
+    private val communityCatalogRemote = communityRepository?.let { CommunityCatalogRemote(http, it) }
     private val deviceAuth = GitHubDeviceAuth(http)
     private val credentials = GitHubCredentialStore(appContext)
     private val directory = File(appContext.filesDir, "library")
+    private val communityCatalogCache = CommunityCatalogCache(File(directory, "community"))
+    private val communityArtifactCache = CommunityArtifactCache(File(directory, "community/artifacts"))
     private val savedFile = File(directory, "saved_prompts.json")
     private val savedWrites = Mutex()
     private val bodyCache = LinkedHashMap<String, String>()
     private var signInJob: Job? = null
 
-    private val _state = MutableStateFlow(CommunityLibraryState(account = initialAccount()))
+    private val _state = MutableStateFlow(
+        CommunityLibraryState(
+            account = initialAccount(),
+            catalogConfigured = communityCatalogRemote != null,
+        ),
+    )
     val state: StateFlow<CommunityLibraryState> = _state.asStateFlow()
 
     init {
@@ -198,6 +233,126 @@ internal class CommunityLibraryStore internal constructor(
     }
 
     // ------------------------------------------------------------------ 浏览
+
+    fun refreshCommunityCatalog(force: Boolean = true) {
+        val remote = communityCatalogRemote ?: return
+        val current = _state.value.catalog
+        if (current.isBusy()) return
+        if (!force && current is LibraryLoad.Ready<*>) return
+        val existing = current.valueOrNull
+        _state.update { state ->
+            state.copy(
+                catalog = if (existing != null) {
+                    LibraryLoad.Ready(existing, refreshing = true)
+                } else {
+                    LibraryLoad.Loading
+                },
+            )
+        }
+        scope.launch {
+            val cached = existing ?: withContext(Dispatchers.IO) { communityCatalogCache.read() }
+            _state.update { state ->
+                state.copy(
+                    catalog = if (cached != null) {
+                        LibraryLoad.Ready(cached, refreshing = true)
+                    } else {
+                        LibraryLoad.Loading
+                    },
+                )
+            }
+            try {
+                val index = remote.fetchIndex(token())
+                check(withContext(Dispatchers.IO) { communityCatalogCache.write(index) })
+                _state.update { state -> state.copy(catalog = LibraryLoad.Ready(index)) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val reason = error.communityUserMessage()
+                _state.update { state ->
+                    state.copy(
+                        catalog = if (cached != null) {
+                            LibraryLoad.Ready(cached, error = reason)
+                        } else {
+                            LibraryLoad.Failed(reason)
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun downloadCommunityArtifact(
+        item: CommunityItemManifest,
+        artifactIndex: Int = 0,
+        maxBytes: Long = CommunityCatalogRemote.DEFAULT_MAX_ARTIFACT_BYTES,
+    ) {
+        val remote = communityCatalogRemote ?: return
+        if (_state.value.artifactTask is CommunityArtifactTask.Running) return
+        val artifact = item.artifacts.getOrNull(artifactIndex)
+        if (artifact == null) {
+            _state.update {
+                it.copy(
+                    artifactTask = CommunityArtifactTask.Failed(
+                        itemId = item.id,
+                        version = item.version,
+                        reason = text(
+                            R.string.community_center_artifact_missing,
+                            "此社区条目没有可下载资源包。",
+                        ),
+                    ),
+                )
+            }
+            return
+        }
+        _state.update {
+            it.copy(artifactTask = CommunityArtifactTask.Running(item.id, item.version))
+        }
+        scope.launch {
+            try {
+                val payload = withContext(Dispatchers.IO) {
+                    remote.fetchArtifact(artifact, token(), maxBytes)
+                }
+                val file = withContext(Dispatchers.IO) {
+                    communityArtifactCache.write(item, artifact, payload, maxBytes)
+                }
+                _state.update {
+                    it.copy(
+                        artifactTask = CommunityArtifactTask.Succeeded(
+                            itemId = item.id,
+                            version = item.version,
+                            filePath = file.absolutePath,
+                        ),
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(
+                        artifactTask = CommunityArtifactTask.Failed(
+                            itemId = item.id,
+                            version = item.version,
+                            reason = error.communityUserMessage(),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun readCommunityArtifact(
+        item: CommunityItemManifest,
+        artifactIndex: Int = 0,
+        maxBytes: Long = CommunityCatalogRemote.DEFAULT_MAX_ARTIFACT_BYTES,
+    ): ByteArray? {
+        val artifact = item.artifacts.getOrNull(artifactIndex) ?: return null
+        return communityArtifactCache.read(item, artifact, maxBytes)
+    }
+
+    fun clearCommunityArtifactTask() {
+        if (_state.value.artifactTask is CommunityArtifactTask.Running) return
+        _state.update { it.copy(artifactTask = null) }
+    }
 
     /** 先显示本地缓存的索引，再从 GitHub 刷新；[force] 为 false 时已有数据不重复刷新。 */
     fun refreshIndex(kind: LibraryKind, force: Boolean = true) {
@@ -747,6 +902,23 @@ internal class CommunityLibraryStore internal constructor(
 
     private fun Throwable.userMessage(): String = message?.takeIf { it.isNotBlank() } ?: javaClass.simpleName
 
+    private fun Throwable.communityUserMessage(): String = when (this) {
+        is CommunityCatalogFormatException -> text(
+            R.string.community_center_catalog_invalid,
+            "社区目录格式无效。",
+        )
+        is CommunityArtifactException -> text(
+            when (code) {
+                CommunityArtifactFailure.InvalidUrl -> R.string.community_center_artifact_url_invalid
+                CommunityArtifactFailure.TooLarge -> R.string.community_center_artifact_too_large
+                CommunityArtifactFailure.SizeMismatch -> R.string.community_center_artifact_size_mismatch
+                CommunityArtifactFailure.HashMismatch -> R.string.community_center_artifact_hash_mismatch
+            },
+            message ?: "社区资源包校验失败。",
+        )
+        else -> userMessage()
+    }
+
     companion object {
         private const val BODY_CACHE_MAX = 64
         private val PromptSlugRegex = Regex("^[a-z0-9][a-z0-9-]{1,47}$")
@@ -756,7 +928,10 @@ internal class CommunityLibraryStore internal constructor(
 
         fun get(context: Context): CommunityLibraryStore =
             instance ?: synchronized(this) {
-                instance ?: CommunityLibraryStore(context).also { instance = it }
+                instance ?: CommunityLibraryStore(
+                    context = context,
+                    communityRepository = CommunityRepositoryRef.fromFullName(BuildConfig.COMMUNITY_REPOSITORY),
+                ).also { instance = it }
             }
 
         /** 由名称推一个默认文件名：取其中的英文与数字，没有时用时间。 */

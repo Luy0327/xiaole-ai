@@ -215,6 +215,7 @@ internal class LinuxDependencyInstaller(
             DependencyTarget.NETWORK -> LinuxPackageProfiles.NETWORK
             DependencyTarget.NATIVE_TOOLS -> LinuxPackageProfiles.NATIVE_TOOLS
             DependencyTarget.ANDROID_BUILD -> LinuxPackageProfiles.ANDROID_BUILD
+            DependencyTarget.ANDROID_SDK -> LinuxPackageProfiles.ANDROID_SDK
             DependencyTarget.KIMI_CLI -> LinuxPackageProfiles.KIMI_CLI
             DependencyTarget.BASE, DependencyTarget.BASE_TOOLS, DependencyTarget.APK_ANALYSIS, DependencyTarget.REA ->
                 error("not a package profile: $target")
@@ -316,6 +317,7 @@ internal val DependencyTarget.titleRes: Int
         DependencyTarget.NETWORK -> R.string.maple_dependencies_target_network
         DependencyTarget.NATIVE_TOOLS -> R.string.maple_dependencies_target_native
         DependencyTarget.ANDROID_BUILD -> R.string.maple_dependencies_target_android_build
+        DependencyTarget.ANDROID_SDK -> R.string.maple_dependencies_target_android_sdk
         DependencyTarget.KIMI_CLI -> R.string.maple_dependencies_target_kimi
     }
 
@@ -331,6 +333,7 @@ internal fun DependencyTarget.packageSummaryRes(distribution: LinuxDistribution)
     }
     DependencyTarget.NATIVE_TOOLS -> R.string.maple_dependencies_target_native_summary
     DependencyTarget.ANDROID_BUILD -> R.string.maple_dependencies_target_android_build_summary
+    DependencyTarget.ANDROID_SDK -> R.string.maple_dependencies_target_android_sdk_summary
     DependencyTarget.KIMI_CLI -> R.string.maple_dependencies_target_kimi_summary
     else -> null
 }
@@ -340,6 +343,8 @@ internal fun DependencyTarget.packageSummaryRes(distribution: LinuxDistribution)
 internal fun DependencyTarget.unavailableReasonRes(distribution: LinuxDistribution): Int = when {
     this == DependencyTarget.ANDROID_BUILD && distribution == LinuxDistribution.ALPINE ->
         R.string.maple_dependencies_unavailable_android_build_alpine
+    this == DependencyTarget.ANDROID_SDK && distribution == LinuxDistribution.ALPINE ->
+        R.string.maple_dependencies_unavailable_android_sdk_alpine
     else -> R.string.maple_dependencies_unavailable_generic
 }
 

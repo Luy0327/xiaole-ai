@@ -62,6 +62,16 @@ internal fun GoalTaskDetailScreen(
                 )
             }
             else -> {
+                item(key = "task_detail_device") {
+                    BasicComponent(
+                        title = stringResource(
+                            R.string.maple_task_execution_device,
+                            current.executionDeviceName?.takeIf { it.isNotBlank() }
+                                ?: current.executionDeviceId?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.maple_task_device_unknown),
+                        ),
+                    )
+                }
                 if (goal != null) {
                     item(key = "task_detail_goal") {
                         GoalHeader(goal)

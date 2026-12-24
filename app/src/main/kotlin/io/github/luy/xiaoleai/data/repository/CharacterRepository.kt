@@ -40,7 +40,7 @@ internal object CharacterRepository {
     /** 内置角色的版本：1 是小满，2 是山田凉。播种或迁移完成后写入，之后不再检查。 */
     private const val KEY_DEFAULT_CHARACTER_REVISION = "default_character_revision"
     private const val DEFAULT_CHARACTER_REVISION = 2
-    /** 与启动图标同一张图，由 tools/render_app_icons.py 渲染。 */
+    /** 与启动图标同一张图，由 tools/render_xiaole_icons.py 渲染。 */
     private const val DEFAULT_CHARACTER_AVATAR_ASSET = "roleplay/default_character.png"
     private const val LEGACY_DEFAULT_CHARACTER_NAME = "小满"
     private val LEGACY_DEFAULT_CHARACTER_TAGS = listOf("大模型", "模型训练", "元气")

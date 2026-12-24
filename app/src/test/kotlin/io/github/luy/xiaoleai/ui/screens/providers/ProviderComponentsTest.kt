@@ -146,7 +146,7 @@ class ProviderComponentsTest {
 
     @Test
     fun everyBuiltInProviderHasABrandLogo() {
-        // Maple_AI 用矢量枫叶标识（MapleLeafMark），不走位图 Logo。
+        // XiaoLe_Ai 用矢量枫叶标识（MapleLeafMark），不走位图 Logo。
         val brandable = BuiltinProviders.PROVIDERS.filterNot { isMapleProvider(it) }
         val logos = brandable.map(::providerBrandLogoRes)
 

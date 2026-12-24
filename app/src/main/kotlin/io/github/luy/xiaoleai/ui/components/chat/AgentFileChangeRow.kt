@@ -53,7 +53,7 @@ import io.github.luy.xiaoleai.ui.components.maple.color
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.ui.model.ToolActivityMessageUi
 import io.github.luy.xiaoleai.ui.model.ToolActivityStatusUi
-import io.github.luy.xiaoleai.ui.screens.account.rememberRetained
+import io.github.luy.xiaoleai.ui.components.rememberRetained
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme

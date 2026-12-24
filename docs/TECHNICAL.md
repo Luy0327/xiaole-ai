@@ -179,6 +179,12 @@ rootfs 内文件归 root 所有，Linux 工具环境页还提供只读的文件�
 
 聊天输入栏可以引用任意本地绝对路径下的普通文件或文件夹，发送后以附件名称和原始请求分开展示。Maple_Code 只把经过 Root 解析的规范绝对路径写入模型上下文，不上传、不复制或缓存原文件；模型再按任务调用文件或终端工具读取。系统文件选择器会解析内部存储文档，以及能转换为本地媒体库路径的“最近”文件；云盘和其他只有 `content://` URI 的来源不会降级为上传。
 
+## 手机内构建 Android 项目
+
+Linux 工具环境（Debian）可安装 Android SDK 工具链：JDK 21、Android SDK command-line tools、platform-tools、`platforms;android-36`、`build-tools;36.0.0` 与 Gradle 8.14.3，SDK 装在 rootfs 的 `/opt/android-sdk`，Gradle 装在 `/opt/gradle`。安装入口在 Linux 工具环境页的工具组里，和基础工具共用安装队列、进度、日志与重试；Alpine 不提供该目标（musl 环境跑不了 Google 提供的 glibc 版 SDK 工具）。
+
+Agent 通过 `android_build` 工具使用这套工具链：`status` 返回环境、工具链与项目（`gradlew`、Linux 侧路径）状态；`prepare` 按需安装或修复工具链；`build` 在后台启动 `--no-daemon <task>`（项目须位于工作区或已挂载共享存储），固定 `ANDROID_HOME` 并动态选择 JDK 21 的 `JAVA_HOME`，返回 `job_id` 后沿用 `terminal_job` 查看日志与等待结果；项目自带 `gradlew` 时默认用 Wrapper（传 `use_wrapper=false` 可用随装 Gradle 8.14.3），没有 `gradlew` 时直接用随装 Gradle；`sdk` 通过 `sdkmanager` 在后台补装其他 SDK 组件（如 `platforms;android-37.2`、`build-tools;37.0.0`），`status` 会列出已装 platform 与 build-tools 供核对；`apks` 列出项目 `build/outputs/apk` 下的产物；`install` 通过 PackageInstaller 会话提交安装并打开系统确认页，用户确认后由系统安装。
+
 ## 长期记忆
 
 跨对话长期记忆保存在 App 私有目录中的单一 `MEMORY.md`，不额外调用提取模型或运行后台整理任务。当前对话的主模型根据需要调用 `memory_get` 与 `memory_write`，负责去重、修正冲突和删除过期信息。

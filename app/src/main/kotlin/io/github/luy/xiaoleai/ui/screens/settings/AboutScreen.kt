@@ -45,8 +45,6 @@ import io.github.luy.xiaoleai.data.update.AppUpdateInstaller
 import io.github.luy.xiaoleai.data.update.AppUpdateStage
 import io.github.luy.xiaoleai.data.update.AppUpdateState
 import io.github.luy.xiaoleai.data.update.AppUpdateStore
-import io.github.luy.xiaoleai.data.update.AppUpdateSource
-import io.github.luy.xiaoleai.ui.components.maple.T3UpdateDialog
 import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
@@ -70,7 +68,7 @@ import io.github.luy.xiaoleai.ui.components.maple.mapleDialogFadeIn
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import io.github.luy.xiaoleai.ui.navigation.AppRoute
-import io.github.luy.xiaoleai.ui.screens.account.rememberRetained
+import io.github.luy.xiaoleai.ui.components.rememberRetained
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,7 +79,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 关于：品牌字标、版本、检查与安装更新、重新打开新手引导、Maple_AI 官网、联系支持、官方 Telegram 频道、开源许可与致谢。
+ * 关于：品牌字标、版本、检查与安装更新、重新打开新手引导、XiaoLe_Ai 官网、联系支持、官方 Telegram 频道、开源许可与致谢。
  *
  * 更新状态只有一份，在应用级的 [AppUpdateStore]：这里的“检查更新”一行、更新弹窗与启动时的更新弹窗看到的是同一个状态，
  * 离开本页下载也不中断。未配置更新源时“检查更新”禁用并说明原因，不发起任何请求。
@@ -196,23 +194,29 @@ internal fun AboutScreen(
             key = "about_links",
             titleRes = R.string.maple_settings_about_group_links,
         ) {
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_settings_service_website),
-                summary = MapleBrand.ACCOUNT_BASE_URL.removePrefix("https://"),
-                icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                onClick = { openUrl(context, MapleBrand.ACCOUNT_BASE_URL) },
-            )
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_settings_contact_support),
-                icon = Icons.Rounded.Feedback,
-                onClick = { openUrl(context, MapleBrand.SUPPORT_URL) },
-            )
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_settings_telegram_channel),
-                summary = "@${MapleBrand.TELEGRAM_CHANNEL}",
-                icon = Icons.AutoMirrored.Rounded.Send,
-                onClick = { showTelegram = true },
-            )
+            if (MapleBrand.ACCOUNT_BASE_URL.isNotBlank()) {
+                MapleArrowPreference(
+                    title = stringResource(R.string.maple_settings_service_website),
+                    summary = MapleBrand.ACCOUNT_BASE_URL.removePrefix("https://"),
+                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    onClick = { openUrl(context, MapleBrand.ACCOUNT_BASE_URL) },
+                )
+            }
+            if (MapleBrand.SUPPORT_URL.isNotBlank()) {
+                MapleArrowPreference(
+                    title = stringResource(R.string.maple_settings_contact_support),
+                    icon = Icons.Rounded.Feedback,
+                    onClick = { openUrl(context, MapleBrand.SUPPORT_URL) },
+                )
+            }
+            if (MapleBrand.TELEGRAM_CHANNEL.isNotBlank()) {
+                MapleArrowPreference(
+                    title = stringResource(R.string.maple_settings_telegram_channel),
+                    summary = "@${MapleBrand.TELEGRAM_CHANNEL}",
+                    icon = Icons.AutoMirrored.Rounded.Send,
+                    onClick = { showTelegram = true },
+                )
+            }
             MapleArrowPreference(
                 title = stringResource(R.string.maple_settings_view_source),
                 summary = MapleBrand.SOURCE_URL.removePrefix("https://github.com/"),
@@ -403,11 +407,6 @@ internal fun AppUpdateDialog(
     val context = LocalContext.current
     val resources = LocalResources.current
     val state by store.state.collectAsStateWithLifecycle()
-    val t3Release = state.release()?.takeIf { it.source == AppUpdateSource.T3 }
-    if (t3Release != null) {
-        T3UpdateDialog(show = show, release = t3Release, currentVersion = store.currentVersion, onPostpone = onDismiss)
-        return
-    }
     val canInstall = rememberCanRequestInstalls()
     var openError by remember { mutableStateOf<String?>(null) }
     // 关闭动画期间保留最后一个版本，文字不会在淡出时消失。

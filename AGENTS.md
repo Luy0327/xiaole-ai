@@ -13,7 +13,7 @@
 
 ## 品牌与文案
 
-- 产品可见文案只出现 **xiaole-ai** 和 **Maple_AI**。名称与服务地址的唯一来源是 `core/MapleBrand.kt` 和 `strings_maple_common.xml` 的 `maple_brand_*`。
+- 产品可见文案只出现 **xiaole-ai** 和 **XiaoLe_Ai**。名称与服务地址的唯一来源是 `core/MapleBrand.kt` 和 `strings_maple_common.xml` 的 `maple_brand_*`。
 - 文案写真实状态和可执行动作：发生了什么、现在是什么状态、点了会做什么。失败时直接给出服务端或系统返回的原因。
 - 不写泛化的免责声明、风险提示、劝阻或"请谨慎"类句子，不写来源介绍。
 - 服务端错误码换成本地文案，不原样展示。
@@ -38,12 +38,6 @@
 - 动效规格只取 `MapleMotion`：显隐用 `MapleExpand`，同位内容切换用 `MapleCrossfade`，进度用 `animateMapleProgress`，Lazy 条目用 `mapleAnimateItem()`，尺寸变化用 `mapleAnimateContentSize()`。状态变化不允许硬切。
 - 空间量（尺寸、位移、缩放、圆角、进度）用 `MapleMotion.spatial()` 这类阻尼弹簧：可被打断、速度连续，连点或目标连续变化时不顿挫。透明度与颜色用 `standard()`／`fast()`／`exit()` 短缓动。按压用 `maplePressScale` 或 MIUIX `Card` 的 `pressFeedbackType`。
 - 不用 `LinearEasing` 和 `snap()` 做界面过渡；匀速只留给循环型指示（加载转圈、扫光）。
-
-## Maple_AI 账户与模型
-
-- 账户会话与推理密钥分开保存、分开使用：会话只打账户接口，推理密钥写入模型服务商后走原有 Provider 链路。
-- 界面只通过 `data/account/MapleAccountRepository` 读状态和发起动作，不直接发账户请求，不持有凭据明文。
-- 服务端接口需求集中记录在 `docs/MAPLE_AI_BACKEND.md`，新增需求追加到那里，一次沟通。
 
 ## 依赖安装
 

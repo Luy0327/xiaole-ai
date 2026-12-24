@@ -37,6 +37,14 @@
     <string name="maple_memory_origin_model">Inferred by the model</string>
 
     <string name="maple_memory_records_kind">Kind: %1$s</string>
+    <string name="maple_memory_records_edit">Correct this memory</string>
+    <string name="maple_memory_records_edit_title">Correct memory</string>
+    <string name="maple_memory_records_text_label">Memory content</string>
+    <string name="maple_memory_records_conditions_label">Applicable conditions</string>
+    <string name="maple_memory_records_origin_label">Source</string>
+    <string name="maple_memory_records_text_required">Memory content cannot be blank.</string>
+    <string name="maple_memory_records_save">Save correction</string>
+    <string name="maple_memory_records_save_failed">The memory was not changed. Try again.</string>
 
     <string name="maple_memory_records_search_label">Search memories</string>
     <string name="maple_memory_records_search_empty_title">No matching memories</string>

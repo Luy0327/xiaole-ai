@@ -72,10 +72,6 @@ import io.github.luy.xiaoleai.R
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.luy.xiaoleai.core.MapleBrand
-import io.github.luy.xiaoleai.data.account.MapleAccountRepository
-import io.github.luy.xiaoleai.data.account.MapleAccountState
-import io.github.luy.xiaoleai.data.account.MapleResult
 import io.github.luy.xiaoleai.data.provider.BuiltinProviders
 import io.github.luy.xiaoleai.ui.components.maple.MapleCrossfade
 import io.github.luy.xiaoleai.ui.components.maple.MapleExpand
@@ -85,8 +81,6 @@ import io.github.luy.xiaoleai.ui.components.maple.color
 import io.github.luy.xiaoleai.ui.components.maple.rememberHapticClick
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.ui.model.AgentModelProviderGroupUi
-import io.github.luy.xiaoleai.ui.screens.account.formatRatio
-import io.github.luy.xiaoleai.ui.screens.account.rememberRetained
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import io.github.luy.xiaoleai.ui.app.LocalGlassPageBackdrop
 import io.github.luy.xiaoleai.ui.model.AgentModelOptionUi
@@ -156,7 +150,7 @@ internal fun AgentTopBarChatHeader(
     val interactionSource = remember { MutableInteractionSource() }
     val pageBackdrop = LocalGlassPageBackdrop.current
 
-    // 模型切换固定用与设置里默认模型相同的底部面板（搜索、服务商筛选、Maple_AI 分组切换），不按模型数量换样式。
+    // 模型切换固定用与设置里默认模型相同的底部面板（搜索、服务商筛选、XiaoLe_Ai 分组切换），不按模型数量换样式。
     val triggerModelPicker: () -> Unit = {
         if (canTriggerPicker) {
             if (!hasModels) {
@@ -586,7 +580,6 @@ private fun ModelSheetContent(
         onSelectModel = { modelId ->
             if (modelId != null) onModelSelected(modelId)
         },
-        header = { groups -> MapleGroupSwitcher(providerGroups = groups) },
         onFixKey = { onFixKey() },
         providerTabs = true,
     )
@@ -608,8 +601,8 @@ internal fun ModelPickerSheetContent(
     followOption: ModelPickerFollowOption?,
     onSelectModel: (String?) -> Unit,
     /**
-     * 搜索框下方的附加内容（对话页与设置里的默认模型用来放 Maple_AI 分组切换）；其他入口不传。
-     * 参数是列表当前显示的服务商，切到 Maple_AI 以外的服务商时分组切换据此收起。
+     * 搜索框下方的附加内容（对话页与设置里的默认模型用来放 XiaoLe_Ai 分组切换）；其他入口不传。
+     * 参数是列表当前显示的服务商，切到 XiaoLe_Ai 以外的服务商时分组切换据此收起。
      */
     header: (@Composable (listedGroups: List<AgentModelProviderGroupUi>) -> Unit)? = null,
     /**
@@ -643,13 +636,6 @@ internal fun ModelPickerSheetContent(
     // 只在当前服务商内搜索，复用目录的模型列表，切换预览不提交模型选择。
     val sheetState = remember(PageDataKey(pickerState), PageDataKey(listedGroups)) {
         if (tab != null) pickerState.copy(providerGroups = listedGroups) else pickerState
-    }
-    val accountIdentity by MapleAccountRepository.sessionIdentity.collectAsStateWithLifecycle()
-    val refreshMapleGroups = header != null &&
-        (activeFilter ?: sheetState.providerGroups.singleOrNull()?.providerId ?: sheetState.selectedModel?.providerId) == MapleBrand.PROVIDER_ID
-    // 每次进入 Maple_AI 面板刷新一次；分组结果和选择变化不触发重复请求。
-    LaunchedEffect(accountIdentity, refreshMapleGroups) {
-        if (accountIdentity != null && refreshMapleGroups) MapleAccountRepository.refreshGroups()
     }
     val list = rememberModelSheetState(
         sheetState, selectedModelId, query, activeFilter, followOption,
@@ -1103,8 +1089,8 @@ internal fun ModelBrandMark(
 }
 
 /**
- * 服务商标识：Maple_AI 用枫叶，已知厂商用品牌图标，自定义服务商（以及没有品牌图标的类型）用名称首字。
- * Maple_AI 走 OpenAI 兼容协议，必须先按固定 ID 识别，否则会被当成 OpenAI。
+ * 服务商标识：XiaoLe_Ai 用服务商标识，已知厂商用品牌图标，自定义服务商（以及没有品牌图标的类型）用名称首字。
+ * XiaoLe_Ai 走 OpenAI 兼容协议，必须先按固定 ID 识别，否则会被当成 OpenAI。
  */
 @Composable
 internal fun ModelProviderMark(
@@ -1114,7 +1100,7 @@ internal fun ModelProviderMark(
     size: Dp,
 ) {
     if (isMapleProvider(providerId)) {
-        MapleLeafMark(size = size)
+        MapleAiMark(size = size)
         return
     }
     val logo = sourceType?.let(::providerBrandLogoRes)
@@ -1165,124 +1151,3 @@ internal fun isSameModelName(modelId: String, displayName: String): Boolean {
 }
 
 private const val SelectionConfirmMs = 140L
-
-/**
- * Maple_AI 分组切换：已登录 Maple_AI、账户可用分组多于一个、且模型列表里有 Maple_AI 时出现。
- * 切换走账户层 selectGroup：按新分组取推理密钥并重新同步模型，模型列表随后自动更新。
- * 切换中显示进度，失败显示服务端或系统给出的原因；同一时间只允许一次切换。
- */
-@Composable
-internal fun MapleGroupSwitcher(
-    providerGroups: List<AgentModelProviderGroupUi>,
-    /** 与所在容器的行内容对齐：弹窗里对齐模型行的图标，面板里对齐搜索框。 */
-    horizontalPadding: Dp = 16.dp,
-) {
-    val account by MapleAccountRepository.state.collectAsStateWithLifecycle()
-    val signedIn = account as? MapleAccountState.SignedIn
-    val visible = signedIn != null &&
-        signedIn.groups.size > 1 &&
-        providerGroups.any { it.providerId == MapleBrand.PROVIDER_ID }
-    // 退出登录时分组切换要收起一段，收起期间保留最后一份账户数据，不会闪空。
-    val retained = rememberRetained(signedIn)
-    val scope = rememberCoroutineScope()
-    val haptics = rememberMapleHaptics()
-    var pending by remember { mutableStateOf<String?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
-    val chipScroll = rememberScrollState()
-    var selectedChipX by remember { mutableStateOf<Int?>(null) }
-    var chipsPositioned by remember { mutableStateOf(false) }
-    // 打开时让当前分组的胶囊落在可见范围内：分组多时它可能排在一行的后面。只在打开时定位一次，不跟用户的滑动抢。
-    LaunchedEffect(selectedChipX) {
-        val x = selectedChipX ?: return@LaunchedEffect
-        if (!chipsPositioned) {
-            chipScroll.scrollTo(x)
-            chipsPositioned = true
-        }
-    }
-
-    MapleExpand(visible = visible) {
-        val current = retained ?: return@MapleExpand
-        val selected = pending ?: current.selectedGroup
-        val status = when {
-            pending != null -> stringResource(R.string.maple_account_group_switching, current.groupDisplayName(pending.orEmpty())) to MapleTone.Accent
-            failure != null -> failure.orEmpty() to MapleTone.Danger
-            current.connectionError != null -> current.connectionError.orEmpty() to MapleTone.Danger
-            else -> null
-        }
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            Text(
-                text = stringResource(R.string.maple_account_picker_group),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = horizontalPadding).padding(top = 6.dp, bottom = 8.dp),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(chipScroll)
-                    .padding(horizontal = horizontalPadding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                current.groups.forEach { group ->
-                    ChoiceChip(
-                        text = if (group.automatic) {
-                            stringResource(R.string.maple_account_group_option_auto, group.displayName)
-                        } else {
-                            stringResource(R.string.maple_account_group_option, group.displayName, formatRatio(group.ratio))
-                        },
-                        selected = group.name == selected,
-                        enabled = pending == null,
-                        modifier = if (group.name == current.selectedGroup && !chipsPositioned) {
-                            Modifier.onPlaced { coordinates -> selectedChipX = coordinates.positionInParent().x.roundToInt() }
-                        } else {
-                            Modifier
-                        },
-                        onClick = {
-                            if (pending == null && group.name != selected) {
-                                pending = group.name
-                                failure = null
-                                scope.launch {
-                                    val result = MapleAccountRepository.selectGroup(group.name)
-                                    pending = null
-                                    when (result) {
-                                        is MapleResult.Success -> haptics.confirm()
-                                        is MapleResult.Failure -> {
-                                            val active = MapleAccountRepository.state.value as? MapleAccountState.SignedIn
-                                            if (active?.inferenceVerification == null) {
-                                                failure = result.message
-                                                haptics.reject()
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                    )
-                }
-            }
-            MapleExpand(visible = status != null) {
-                val shown = rememberRetained(status)
-                Row(
-                    modifier = Modifier.padding(horizontal = horizontalPadding).padding(top = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MapleCrossfade(state = pending != null) { busy ->
-                        if (busy) {
-                            InfiniteProgressIndicator(
-                                size = 14.dp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.padding(end = 6.dp),
-                            )
-                        }
-                    }
-                    Text(
-                        text = shown?.first.orEmpty(),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = (shown?.second ?: MapleTone.Neutral).color(),
-                    )
-                }
-            }
-        }
-    }
-}

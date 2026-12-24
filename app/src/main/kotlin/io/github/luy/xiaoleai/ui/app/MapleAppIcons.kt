@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
  *
  * [componentClass] 发布后不能改名：桌面上的图标按组件名记录，改名会让用户摆在桌面上的图标失效。
  * [Initial] 沿用此前的启动入口名 `ui.MainActivity`，升级后桌面上已有的图标不受影响。
- * 图标资源由 tools/render_app_icon_options.py 生成。
+ * 图标资源由 tools/render_xiaole_icons.py 生成。
  */
 internal enum class MapleAppIcon(
     val componentClass: String,
@@ -33,6 +33,8 @@ internal enum class MapleAppIcon(
     Prompt("io.github.luy.xiaoleai.launcher.IconPrompt", R.string.maple_app_icon_prompt, R.drawable.app_icon_preview_prompt),
     Paper("io.github.luy.xiaoleai.launcher.IconPaper", R.string.maple_app_icon_paper, R.drawable.app_icon_preview_paper),
     Ink("io.github.luy.xiaoleai.launcher.IconInk", R.string.maple_app_icon_ink, R.drawable.app_icon_preview_ink),
+    Badge("io.github.luy.xiaoleai.launcher.IconBadge", R.string.maple_app_icon_badge, R.drawable.app_icon_preview_badge),
+    Neon("io.github.luy.xiaoleai.launcher.IconNeon", R.string.maple_app_icon_neon, R.drawable.app_icon_preview_neon),
 }
 
 /** 别名只启动这个无界面入口，实际任务的根始终是 MainActivity，不随图标切换而失效。 */

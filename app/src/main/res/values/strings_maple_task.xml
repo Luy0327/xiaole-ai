@@ -10,6 +10,8 @@
     <string name="maple_task_conversation_summary">From “%1$s”</string>
     <string name="maple_task_loading">Loading tasks…</string>
     <string name="maple_task_device_local">Runs on this phone</string>
+    <string name="maple_task_device_named">Runs on %1$s</string>
+    <string name="maple_task_device_unknown">Execution device not recorded</string>
     <string name="maple_task_section_planned">Planned</string>
     <string name="maple_task_request_failed">Failed: %1$s</string>
     <string name="maple_task_request_failed_no_reason">Failed</string>
@@ -35,6 +37,7 @@
     <string name="maple_task_goal_completed">Completed</string>
     <string name="maple_task_goal_open_issues">Open issues</string>
     <string name="maple_task_goal_next_step">Next step</string>
+    <string name="maple_task_execution_device">Execution device: %1$s</string>
 
     <string name="maple_task_clear_plan">Clear plan</string>
     <string name="maple_task_clear_plan_confirm_title">Clear this plan?</string>

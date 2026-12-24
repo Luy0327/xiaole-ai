@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +32,7 @@ import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.maple.MapleInlineError
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import io.github.luy.xiaoleai.ui.components.rememberDraftTextFieldState
 import top.yukonga.miuix.kmp.basic.Text
@@ -36,6 +40,8 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 结构化记忆（七类、三种来源）的管理页：按类型查看、看详情、遗忘与恢复。 */
@@ -43,6 +49,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun MemoryRecordsScreen(onBack: () -> Unit) {
     val records by MemoryRecordRepository.state.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<MemoryRecord?>(null) }
+    var editTarget by remember { mutableStateOf<MemoryRecord?>(null) }
     var forgetTarget by remember { mutableStateOf<MemoryRecord?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val queryState = rememberDraftTextFieldState(query) { query = it }
@@ -146,6 +153,19 @@ internal fun MemoryRecordsScreen(onBack: () -> Unit) {
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
+            GlassDialogButton(
+                onClick = {
+                    editTarget = detail
+                    selected = null
+                },
+                role = GlassDialogButtonRole.Normal,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.maple_memory_records_edit),
+                    style = MiuixTheme.textStyles.button,
+                )
+            }
             if (detail.status == MemoryRecordStatus.ACTIVE) {
                 DialogActions(
                     confirmText = stringResource(R.string.maple_memory_records_forget),
@@ -168,6 +188,93 @@ internal fun MemoryRecordsScreen(onBack: () -> Unit) {
                     onCancel = { selected = null },
                 )
             }
+        }
+    }
+
+    val edit = editTarget
+    if (edit != null) {
+        val textState = rememberTextFieldState()
+        val conditionsState = rememberTextFieldState()
+        var origin by remember(edit.id) { mutableStateOf(edit.origin) }
+        var saveError by remember(edit.id) { mutableStateOf<String?>(null) }
+        LaunchedEffect(edit.id) {
+            textState.setTextAndPlaceCursorAtEnd(edit.text)
+            conditionsState.setTextAndPlaceCursorAtEnd(edit.conditions)
+            origin = edit.origin
+            saveError = null
+        }
+        val text = textState.text.toString()
+        val conditions = conditionsState.text.toString()
+        val changed = text.trim() != edit.text || conditions.trim() != edit.conditions || origin != edit.origin
+        val originItems = MemoryOrigin.entries.map { originLabel(it) }
+        val originIndex = MemoryOrigin.entries.indexOf(origin).coerceAtLeast(0)
+        val saveFailedText = stringResource(R.string.maple_memory_records_save_failed)
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            largeScreen = true,
+            title = stringResource(R.string.maple_memory_records_edit_title),
+            onDismissRequest = { editTarget = null },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                GlassTextField(
+                    state = textState,
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8),
+                    label = stringResource(R.string.maple_memory_records_text_label),
+                    useLabelAsPlaceholder = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                GlassTextField(
+                    state = conditionsState,
+                    lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
+                    label = stringResource(R.string.maple_memory_records_conditions_label),
+                    useLabelAsPlaceholder = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = MapleDimens.IconEndPadding),
+                )
+                GlassDropdownPreference(
+                    title = stringResource(R.string.maple_memory_records_origin_label),
+                    items = originItems,
+                    selectedIndex = originIndex,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onSelectedIndexChange = { index ->
+                        MemoryOrigin.entries.getOrNull(index)?.let { origin = it }
+                    },
+                    modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+                )
+                MapleInlineError(
+                    message = saveError ?: text.takeIf { it.trim().isEmpty() }?.let {
+                        stringResource(R.string.maple_memory_records_text_required)
+                    },
+                    modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+                )
+            }
+            DialogActions(
+                confirmText = stringResource(R.string.maple_memory_records_save),
+                cancelText = stringResource(R.string.maple_memory_records_close),
+                confirmEnabled = text.trim().isNotEmpty() && changed,
+                onCancel = { editTarget = null },
+                onConfirm = {
+                    val updated = MemoryRecordRepository.correct(
+                        id = edit.id,
+                        text = text,
+                        conditions = conditions,
+                        origin = origin,
+                    )
+                    if (updated == null) {
+                        saveError = saveFailedText
+                    } else {
+                        editTarget = null
+                    }
+                },
+                modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+            )
         }
     }
 

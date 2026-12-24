@@ -6,6 +6,8 @@
     <string name="maple_evolution_policy_baseline">基線（按更新時間）</string>
     <string name="maple_evolution_policy_candidate">候選（重要類型優先）</string>
     <string name="maple_evolution_run">執行對照實驗</string>
+    <string name="maple_evolution_running">正在執行對照實驗…</string>
+    <string name="maple_evolution_failed">對照實驗失敗</string>
     <string name="maple_evolution_no_report">還沒有實驗記錄。點上面的按鈕執行一次對照。</string>
     <string name="maple_evolution_problem">待解決的問題</string>
     <string name="maple_evolution_acceptance">驗收條件</string>

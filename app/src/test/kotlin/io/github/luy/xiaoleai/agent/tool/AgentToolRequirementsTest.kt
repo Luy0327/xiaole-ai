@@ -20,6 +20,9 @@ class AgentToolRequirementsTest {
             .also { ImageGenToolCatalog.appendTo(it) }
             .also { it.put(AgentQuestionToolCatalog.schema()) }
             .also { it.put(io.github.luy.xiaoleai.agent.widget.InlineWidgetToolCatalog.schema()) }
+            .also { io.github.luy.xiaoleai.agent.work.WorkToolCatalog.appendSchemas(it) { true } }
+            .also { io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog.appendSchemas(it) { true } }
+            .also { io.github.luy.xiaoleai.agent.memory.MemoryRecordToolCatalog.appendSchemas(it) { true } }
         assertEquals(AgentToolRequirements.toolNames, tools.names())
         listOf("input_text", "replace_text", "clear_text", "paste_text").forEach { name ->
             assertTrue("$name 作为独立文本工具向模型暴露", name in tools.names())

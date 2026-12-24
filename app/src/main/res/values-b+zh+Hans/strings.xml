@@ -270,6 +270,8 @@
   <string name="tool_terminal_job_description">启动、查看和停止后台命令；回复结束后继续运行，完成时通知</string>
   <string name="tool_terminal_daemon">后台服务</string>
   <string name="tool_terminal_daemon_description">启动、查看和停止可跨 Agent 任务运行的后台服务</string>
+  <string name="tool_android_build">Android 构建</string>
+  <string name="tool_android_build_description">准备 Android SDK 工具链、运行 Gradle 任务、定位 APK 并交给系统安装</string>
   <string name="tool_run_command">执行命令</string>
   <string name="tool_read_file">读取文件</string>
   <string name="tool_write_file">写入文件</string>

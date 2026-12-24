@@ -29,7 +29,7 @@
     <string name="maple_settings_cat_phone_system">手機與系統</string>
     <string name="maple_settings_cat_phone_system_summary">手機操控、系統入口、權限、背景執行</string>
     <string name="maple_settings_cat_data">資料與同步</string>
-    <string name="maple_settings_cat_data_summary">備份、雲端同步、對話分享</string>
+    <string name="maple_settings_cat_data_summary">備份與對話分享</string>
     <string name="maple_settings_sub_context">上下文</string>
     <string name="maple_settings_sub_roleplay">角色扮演</string>
     <string name="maple_settings_sub_extensions">擴充</string>
@@ -41,8 +41,6 @@
     <string name="maple_settings_group_tools_runtime">工具與執行環境</string>
     <string name="maple_settings_group_app">應用程式設定</string>
 
-    <string name="maple_route_account">Maple_AI 帳戶</string>
-    <string name="maple_route_account_usage">用量明細</string>
     <string name="maple_route_system_entry">系統入口</string>
     <string name="maple_route_background_run">背景執行</string>
     <string name="maple_route_about">關於</string>

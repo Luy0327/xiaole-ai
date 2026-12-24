@@ -1,6 +1,6 @@
 package io.github.luy.xiaoleai.ui.screens.providers
 
-import io.github.luy.xiaoleai.data.account.MapleModelCatalog
+import io.github.luy.xiaoleai.data.provider.ModelVendorMapping
 import io.github.luy.xiaoleai.data.model.Model
 import io.github.luy.xiaoleai.data.model.ProviderSetting
 import io.github.luy.xiaoleai.data.provider.OfficialModelCatalog
@@ -24,7 +24,7 @@ internal object ModelCatalogDetection {
         val enriched = if (fromProvider.contextWindow != null || fromProvider.reasoning != null) {
             fromProvider
         } else {
-            MapleModelCatalog.vendorOf(id)?.let { vendor ->
+            ModelVendorMapping.vendorOf(id)?.let { vendor ->
                 OfficialModelCatalog.enrich(catalogId = vendor, models = listOf(probe)).single()
             } ?: probe
         }

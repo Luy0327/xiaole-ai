@@ -52,7 +52,7 @@ internal object ConversationTaskRepository {
     ): ConversationTaskState = synchronized(lock) {
         val appContext = context.applicationContext
         val current = loadLocked(appContext, conversationId)
-        val next = transform(current)
+        val next = attachExecutionDevice(current, transform(current))
         if (next != current) {
             writeLocked(appContext, conversationId, next)
             cache[conversationId] = next
@@ -98,7 +98,15 @@ internal object ConversationTaskRepository {
             createdAtMs = now,
             updatedAtMs = now,
         )
-        update(context, conversationId) { it.copy(goal = goal, plan = null) }
+        update(context, conversationId) {
+            val device = DeviceRegistryRepository.state.value
+            it.copy(
+                goal = goal,
+                plan = null,
+                executionDeviceId = device?.selfId,
+                executionDeviceName = device?.selfName,
+            )
+        }
         return goal
     }
 
@@ -208,6 +216,21 @@ internal object ConversationTaskRepository {
 
     private fun publishLocked() {
         states.value = HashMap(cache)
+    }
+
+    private fun attachExecutionDevice(
+        previous: ConversationTaskState,
+        state: ConversationTaskState,
+    ): ConversationTaskState {
+        val startsGoal = previous.goal?.id != state.goal?.id && state.goal != null
+        val startsPlan = previous.plan == null && state.plan != null
+        if (!startsGoal && !startsPlan) return state
+        if (state.executionDeviceId != null || state.executionDeviceName != null) return state
+        val device = DeviceRegistryRepository.state.value ?: return state
+        return state.copy(
+            executionDeviceId = device.selfId,
+            executionDeviceName = device.selfName,
+        )
     }
 
     private fun fileFor(context: Context, conversationId: String): File {

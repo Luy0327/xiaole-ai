@@ -2,6 +2,7 @@ package io.github.luy.xiaoleai.agent.mcp.server
 
 import io.github.luy.xiaoleai.agent.context.PersonalSearchTools
 import io.github.luy.xiaoleai.agent.model.catalog.AgentFileToolCatalog
+import io.github.luy.xiaoleai.agent.model.catalog.AgentAndroidToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentTerminalToolCatalog
 
@@ -65,7 +66,7 @@ internal object McpServerToolPolicy {
                 "delete_calendar_event", "delete_alarm", "delete_note",
             ),
         )
-        assign(McpExposureTier.TERMINAL, AgentTerminalToolCatalog.names + AgentFileToolCatalog.names + "read_image")
+        assign(McpExposureTier.TERMINAL, AgentTerminalToolCatalog.names + AgentFileToolCatalog.names + AgentAndroidToolCatalog.names + "read_image")
         assign(McpExposureTier.WEB, listOf("web_search", "fetch_url", "browser_use"))
         assign(
             McpExposureTier.PERSONAL,

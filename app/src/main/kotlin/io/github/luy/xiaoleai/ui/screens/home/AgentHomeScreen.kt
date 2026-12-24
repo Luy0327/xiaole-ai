@@ -2,8 +2,6 @@ package io.github.luy.xiaoleai.ui.screens.home
 
 import io.github.luy.xiaoleai.agent.subagent.AgentSubagentToolCatalog
 import io.github.luy.xiaoleai.core.MapleBrand
-import io.github.luy.xiaoleai.ui.components.chat.BalancePromptAction
-import io.github.luy.xiaoleai.ui.components.chat.LocalBalancePromptAction
 import io.github.luy.xiaoleai.ui.components.chat.LocalSubagentBackgroundAction
 import io.github.luy.xiaoleai.ui.components.chat.LocalSubagentShelfItems
 import io.github.luy.xiaoleai.ui.components.chat.LocalUserQuestionActions
@@ -92,11 +90,6 @@ internal fun AgentHomeScreen(
             val moveSubagentToBackground = remember {
                 { messageId: String -> currentOnAction(AgentHomeAction.MoveSubagentToBackground(messageId)) }
             }
-            // 余额不足卡片的按钮：当前模型就是 Maple_AI 时去充值，否则换用 Maple_AI。
-            val balanceMapleAi = modelPickerState.selectedModel?.providerId == MapleBrand.PROVIDER_ID
-            val balancePromptAction = remember(balanceMapleAi) {
-                BalancePromptAction(mapleAi = balanceMapleAi) { currentOnAction(AgentHomeAction.OpenBalancePrompt) }
-            }
             val questionActions = remember(state.questionDrafts, state.isStreaming, state.messageEdit) {
                 UserQuestionActions(
                     drafts = state.questionDrafts,
@@ -121,7 +114,6 @@ internal fun AgentHomeScreen(
                 LocalHomeStartContext provides homeStart,
                 LocalSubagentShelfItems provides subagentItems,
                 LocalSubagentBackgroundAction provides moveSubagentToBackground,
-                LocalBalancePromptAction provides balancePromptAction,
                 LocalUserQuestionActions provides questionActions,
             ) {
                 AgentChatBody(
@@ -190,7 +182,6 @@ internal fun AgentHomeScreen(
                     onDraftGoalMaxContinuationsChange = { limit -> onAction(AgentHomeAction.DraftGoalMaxContinuationsChanged(limit)) },
                     // 服务商列表加载完成且没有任何可用模型时才显示接入引导，避免启动瞬间闪现。
                     showModelSetup = modelPickerState.isLoaded && modelPickerState.providerGroups.isEmpty(),
-                    onOpenMapleAccount = { onAction(AgentHomeAction.OpenMapleAccount) },
                     onOpenModelProviders = { onAction(AgentHomeAction.OpenModelProviders) },
                     conversationId = conversationKey,
                     onOpenPhoneSkills = onOpenPhoneSkills,

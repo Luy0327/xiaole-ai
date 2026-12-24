@@ -29,6 +29,9 @@ internal data class RequestTaskRecord(
     val resultPreview: String = "",
     /** 从发起到结束的耗时，未知时为 0。 */
     val durationMs: Long = 0,
+    /** 实际执行任务的设备；旧记录没有这两个字段时保持为空。 */
+    val executionDeviceId: String? = null,
+    val executionDeviceName: String? = null,
     val createdAtMs: Long,
     val updatedAtMs: Long,
 )

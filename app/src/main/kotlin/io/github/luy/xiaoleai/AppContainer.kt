@@ -1,6 +1,5 @@
 package io.github.luy.xiaoleai
 
-import io.github.luy.xiaoleai.data.account.MapleAccountRepository
 import android.content.Context
 import io.github.luy.xiaoleai.agent.device.RootAccess
 import io.github.luy.xiaoleai.agent.mcp.McpStdioProcessPool
@@ -80,7 +79,6 @@ internal class AppContainer(
 
         agentMemoryRepository.init(appContext)
         providerRepository.init(appContext)
-        MapleAccountRepository.init(appContext)
         // stdio MCP 进程池只登记上下文与空闲回收，不启动任何进程；服务器在首次使用时才启动。
         McpStdioProcessPool.initialize(appContext)
         mcpServerRepository.init(appContext)

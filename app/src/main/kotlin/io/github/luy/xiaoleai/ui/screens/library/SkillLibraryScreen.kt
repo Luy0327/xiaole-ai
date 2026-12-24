@@ -43,8 +43,10 @@ import io.github.luy.xiaoleai.data.library.splitTags
 import io.github.luy.xiaoleai.data.library.valueOrNull
 import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
+import io.github.luy.xiaoleai.ui.components.MapleIcons
 import io.github.luy.xiaoleai.ui.components.PreferenceGroupItem
 import io.github.luy.xiaoleai.ui.components.SettingsTextField
+import io.github.luy.xiaoleai.ui.components.TopBarActionButton
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleActionRow
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
@@ -82,6 +84,7 @@ private data class SkillUploadTarget(val existing: LibrarySubmissionDetail? = nu
 internal fun SkillLibraryScreen(
     skillsState: AgentSkillsUiState,
     onInstallArchive: (File) -> Unit,
+    onOpenCommunity: () -> Unit,
     onSkillsAction: (AgentSkillsAction) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -134,6 +137,13 @@ internal fun SkillLibraryScreen(
         selectedTab = tab,
         onSelectTab = { tab = it },
         onBack = onBack,
+        actions = {
+            TopBarActionButton(
+                icon = MapleIcons.GridView,
+                contentDescription = stringResource(R.string.community_center_entry),
+                onClick = onOpenCommunity,
+            )
+        },
         listStates = listStates,
         overlay = {
             SkillDetailSheet(

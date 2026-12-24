@@ -37,6 +37,14 @@
     <string name="maple_memory_origin_model">模型推断</string>
 
     <string name="maple_memory_records_kind">类型：%1$s</string>
+    <string name="maple_memory_records_edit">纠正这条记忆</string>
+    <string name="maple_memory_records_edit_title">纠正记忆</string>
+    <string name="maple_memory_records_text_label">记忆内容</string>
+    <string name="maple_memory_records_conditions_label">适用条件</string>
+    <string name="maple_memory_records_origin_label">来源</string>
+    <string name="maple_memory_records_text_required">记忆内容不能为空。</string>
+    <string name="maple_memory_records_save">保存纠正</string>
+    <string name="maple_memory_records_save_failed">记忆没有变化，请重试。</string>
 
     <string name="maple_memory_records_search_label">搜索记忆</string>
     <string name="maple_memory_records_search_empty_title">没有匹配的记忆</string>

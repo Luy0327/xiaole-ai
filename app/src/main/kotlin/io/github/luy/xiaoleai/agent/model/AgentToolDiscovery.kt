@@ -190,7 +190,7 @@ internal class AgentToolDiscovery(
             name.startsWith("subagent") -> "agents"
             name in setOf("update_plan", "create_goal", "get_goal", "update_goal") || name.startsWith("scheduled_task") -> "tasks"
             name in AgentFileToolCatalog.names || name == "read_image" || name == "generate_image" -> "files"
-            name.startsWith("terminal") || name == "android_shell" || name.startsWith("linux_") -> "terminal"
+            name.startsWith("terminal") || name == "android_shell" || name == "android_build" || name.startsWith("linux_") -> "terminal"
             name in setOf("web_search", "fetch_url", "browser_use") -> "web"
             name in setOf("get_current_context", "search_apps", "launch_app", "open_uri", "observe_screen", "release_gui", "present_to_user",
                 "tap", "tap_element", "tap_area", "long_press", "long_press_element", "swipe", "scroll", "scroll_element", "type_text",

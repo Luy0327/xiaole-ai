@@ -49,11 +49,14 @@ internal object AgentToolRequirements {
             "generate_image",
             "ask_user",
             "show_widget",
+            "show_work", "works_list", "work_read", "check_work",
+            "experience_write", "experience_list",
+            "memory_record_write", "memory_record_list",
         )
         register(
             RootRequirement.PARTIAL,
             "press_key", "network_info", "get_setting", "recent_notifications",
-            "search_personal_orders", "terminal", "terminal_job", "terminal_daemon", "read_file",
+            "search_personal_orders", "terminal", "terminal_job", "terminal_daemon", "android_build", "read_file",
             "write_file", "list_directory", "read_image", "edit_file", "stat_file", "glob_files", "grep_files",
         )
         register(

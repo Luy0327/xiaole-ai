@@ -6,7 +6,6 @@ import android.security.keystore.KeyProperties
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.imagegen.ImageGenRuntimeConfig
 import io.github.luy.xiaoleai.core.AppStrings
-import io.github.luy.xiaoleai.core.MapleBrand
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
 import io.github.luy.xiaoleai.data.model.CustomProviderSetting
 import io.github.luy.xiaoleai.data.model.DoubaoImageConfig
@@ -160,19 +159,6 @@ internal object ImageGenSettingsRepository {
                     else SettingsDataStore.clearImageGenSettings()
                 },
             )
-        }
-
-    suspend fun clearMapleConnectionCredentials(context: Context, accountId: Long, group: String? = null) =
-        withContext(Dispatchers.IO) {
-            withConfiguration {
-                val current = SettingsDataStore.imageGenSettings().openAi
-                if (current.mapleAccountId != accountId || group != null && current.mapleGroup != group ||
-                    current.linkedProviderId != ImageGenSettings.STANDALONE_LINK_ID ||
-                    current.baseUrl != MapleBrand.OPENAI_BASE_URL
-                ) return@withConfiguration
-                val credentials = readCredentials(context)
-                if (credentials.openAiApiKey.isNotBlank()) writeCredentials(context, credentials.copy(openAiApiKey = ""))
-            }
         }
 
     internal suspend fun <T> withConfiguration(read: suspend () -> T): T = configurationMutex.withLock { read() }

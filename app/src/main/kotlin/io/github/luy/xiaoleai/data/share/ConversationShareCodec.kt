@@ -18,7 +18,7 @@ data class SharedChatMessage(
     }
 }
 
-/** maple_chat_v1：会话分享文件，与 Maple_AI 分享接口（docs/MAPLE_AI_BACKEND.md §3.7）的消息格式一致。 */
+/** maple_chat_v1：会话分享文件，与 XiaoLe_Ai 分享接口（docs/MAPLE_AI_BACKEND.md §3.7）的消息格式一致。 */
 @Serializable
 data class SharedChatDocument(
     val format: String = ConversationShareCodec.FORMAT,

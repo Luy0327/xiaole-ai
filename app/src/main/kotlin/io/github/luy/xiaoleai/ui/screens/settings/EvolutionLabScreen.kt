@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -20,12 +21,16 @@ import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.maple.MapleErrorState
+import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
 import io.github.luy.xiaoleai.ui.components.maple.MaplePrimaryButton
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** 进化实验室：运行记忆召回排序的隔离对照实验，确认后才替换线上排序并可恢复基线。 */
 @Composable
@@ -33,6 +38,7 @@ internal fun EvolutionLabScreen(onBack: () -> Unit) {
     val state by EvolutionLabRepository.state.collectAsStateWithLifecycle()
     val report = state.report
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showAdoptConfirm by remember { mutableStateOf(false) }
 
     ScaffoldPage(
@@ -62,13 +68,34 @@ internal fun EvolutionLabScreen(onBack: () -> Unit) {
         }
         item(key = "evolution_run") {
             MaplePrimaryButton(
-                text = stringResource(R.string.maple_evolution_run),
-                onClick = { EvolutionLabRepository.runExperiment() },
+                text = stringResource(
+                    if (state.isRunning) R.string.maple_evolution_running else R.string.maple_evolution_run,
+                ),
+                enabled = !state.isRunning,
+                onClick = { scope.launch(Dispatchers.Default) { EvolutionLabRepository.runExperiment() } },
                 modifier = Modifier.padding(
                     horizontal = MapleDimens.PageHorizontal,
                     vertical = MapleDimens.PageTopSpacing,
                 ),
             )
+        }
+        state.error?.let { error ->
+            item(key = "evolution_error") {
+                MapleErrorState(
+                    message = error,
+                    title = stringResource(R.string.maple_evolution_failed),
+                    onAction = { scope.launch(Dispatchers.Default) { EvolutionLabRepository.runExperiment() } },
+                    modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal),
+                )
+            }
+        }
+        if (state.isRunning) {
+            item(key = "evolution_loading") {
+                MapleLoadingState(
+                    text = stringResource(R.string.maple_evolution_running),
+                    modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal),
+                )
+            }
         }
         if (report == null) {
             item(key = "evolution_no_report") {

@@ -1,7 +1,7 @@
 package io.github.luy.xiaoleai.ui.screens.onboarding
 
 import android.content.Context
-import io.github.luy.xiaoleai.data.account.MapleAccountRepository
+import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -23,7 +23,7 @@ internal object MapleOnboarding {
         }
         val offered = withContext(Dispatchers.IO) { preferences.getBoolean(KEY_OFFERED, false) }
         if (offered) return false
-        val usable = MapleAccountRepository.hasUsableModelSelection()
+        val usable = RuntimeConfigRepository.hasUsableModelSelection()
         withContext(Dispatchers.IO) { preferences.edit().putBoolean(KEY_OFFERED, true).apply() }
         return !usable
     }

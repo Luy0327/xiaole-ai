@@ -111,9 +111,10 @@ internal object LinuxPackageProfiles {
     val ALL: List<LinuxPackageProfile> get() = listOf(PYTHON, NODE, SSH) + TOOL_GROUPS + KIMI_CLI
 
     /*
-     * 工具组只从发行版仓库安装（Alpine 3.24 main/community、Debian 13 main），不另下载预编译文件。
-     * 包名已对照两个发行版的仓库索引核实；仓库里没有的组（Alpine 的 Android 构建工具）不提供该发行版的规格。
-     * 设置脚本在写完成标记前逐个确认命令可用，缺任何一个都以退出码 78 失败并写出缺的是哪个命令。
+     * 工具组以发行版仓库安装为主（Alpine 3.24 main/community、Debian 13 main），不另下载预编译文件；
+     * ANDROID_SDK 例外：除仓库里的 JDK 21 与基础工具外，还从 Google 下载 Android SDK 组件到 rootfs 的 /opt/android-sdk。
+     * 包名已对照两个发行版的仓库索引核实；仓库里没有的组（Alpine 的 Android 构建工具与 Android SDK）不提供该发行版的规格。
+     * 设置脚本在写完成标记前逐个确认命令或组件可用，缺任何一个都写出缺的是哪个并以非零退出码失败。
      */
     val DEVELOPMENT = LinuxPackageProfile(
         id = "development",
@@ -199,6 +200,20 @@ internal object LinuxPackageProfiles {
         ),
         timeoutSeconds = HEAVY_TIMEOUT_SECONDS,
     )
+    val ANDROID_SDK = LinuxPackageProfile(
+        id = "android-sdk",
+        markerName = AlpineEnvironmentPaths.ANDROID_SDK_MARKER,
+        revision = AlpineEnvironmentPaths.ANDROID_SDK_REVISION,
+        // 手机内构建 Android 工程：JDK 21 与 Android SDK 命令行工具、platform-tools、默认 platform 与 build-tools。
+        // Alpine 的 musl 环境跑不了 Google 提供的 glibc 版 SDK 工具，只提供 Debian 规格。
+        specs = mapOf(
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(
+                packages = listOf("openjdk-21-jdk-headless", "curl", "unzip", "ca-certificates"),
+                setupScript = androidSdkSetupScript(),
+            ),
+        ),
+        timeoutSeconds = ANDROID_SDK_TIMEOUT_SECONDS,
+    )
     val KIMI_CLI = LinuxPackageProfile(
         id = "kimi-cli",
         markerName = AlpineEnvironmentPaths.KIMI_CLI_MARKER,
@@ -212,10 +227,66 @@ internal object LinuxPackageProfiles {
         dependsOn = PYTHON,
         timeoutSeconds = HEAVY_TIMEOUT_SECONDS,
     )
-    val TOOL_GROUPS: List<LinuxPackageProfile> get() = listOf(DEVELOPMENT, GIT, MEDIA, NETWORK, NATIVE_TOOLS, ANDROID_BUILD)
+    val TOOL_GROUPS: List<LinuxPackageProfile>
+        get() = listOf(DEVELOPMENT, GIT, MEDIA, NETWORK, NATIVE_TOOLS, ANDROID_BUILD, ANDROID_SDK)
 
     const val MISSING_COMMAND_EXIT = 78
     private const val HEAVY_TIMEOUT_SECONDS = 1_800L
+    // SDK 组件与 Gradle 体积大（约 350 MB），慢网下载与解压需要更长上限。
+    private const val ANDROID_SDK_TIMEOUT_SECONDS = 5_400L
+
+    private fun androidSdkSetupScript(): String = """
+        set -e
+        export ANDROID_HOME=/opt/android-sdk
+        export ANDROID_SDK_ROOT=/opt/android-sdk
+        mkdir -p "${'$'}ANDROID_HOME/cmdline-tools"
+        rm -rf /tmp/eta-cmdline-tools /tmp/eta-cmdline-tools.zip
+        mkdir -p /tmp/eta-cmdline-tools
+        downloaded=0
+        for eta_sdk_url in \
+            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" \
+            "https://mirrors.cloud.tencent.com/AndroidSDK/commandlinetools-linux-11076708_latest.zip"
+        do
+            echo "download: ${'$'}eta_sdk_url" >&2
+            if curl -fSL --retry 3 --connect-timeout 20 -o /tmp/eta-cmdline-tools.zip "${'$'}eta_sdk_url"; then
+                downloaded=1
+                break
+            fi
+        done
+        if [ "${'$'}downloaded" != 1 ]; then echo "failed to download Android command-line tools" >&2; exit 81; fi
+        unzip -q -o /tmp/eta-cmdline-tools.zip -d /tmp/eta-cmdline-tools || { echo "failed to unpack Android command-line tools" >&2; exit 82; }
+        rm -rf "${'$'}ANDROID_HOME/cmdline-tools/latest"
+        mv /tmp/eta-cmdline-tools/cmdline-tools "${'$'}ANDROID_HOME/cmdline-tools/latest" || { echo "Android command-line tools layout is unexpected" >&2; exit 83; }
+        rm -rf /tmp/eta-cmdline-tools /tmp/eta-cmdline-tools.zip
+        eta_sdkmanager="${'$'}ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        [ -x "${'$'}eta_sdkmanager" ] || { echo "missing command: sdkmanager" >&2; exit 78; }
+        (yes || true) | "${'$'}eta_sdkmanager" --sdk_root="${'$'}ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+        "${'$'}eta_sdkmanager" --sdk_root="${'$'}ANDROID_HOME" "platform-tools" "platforms;${AndroidSdk.PLATFORM}" "build-tools;${AndroidSdk.BUILD_TOOLS}" || exit ${'$'}?
+        for eta_sdk_item in platform-tools/adb platforms/${AndroidSdk.PLATFORM} build-tools/${AndroidSdk.BUILD_TOOLS}; do
+            [ -e "${'$'}ANDROID_HOME/${'$'}eta_sdk_item" ] || { echo "missing Android SDK component: ${'$'}eta_sdk_item" >&2; exit 84; }
+        done
+        if [ ! -x ${AndroidSdk.GRADLE_BIN} ]; then
+            rm -f /tmp/eta-gradle.zip
+            mkdir -p /opt/gradle
+            download=0
+            for eta_gradle_url in \
+                "https://mirrors.cloud.tencent.com/gradle/gradle-${AndroidSdk.GRADLE_VERSION}-bin.zip" \
+                "https://services.gradle.org/distributions/gradle-${AndroidSdk.GRADLE_VERSION}-bin.zip"
+            do
+                echo "download: ${'$'}eta_gradle_url" >&2
+                if curl -fSL --retry 3 --connect-timeout 20 -o /tmp/eta-gradle.zip "${'$'}eta_gradle_url"; then
+                    download=1
+                    break
+                fi
+            done
+            if [ "${'$'}download" != 1 ]; then echo "failed to download Gradle ${AndroidSdk.GRADLE_VERSION}" >&2; exit 85; fi
+            unzip -q -o /tmp/eta-gradle.zip -d /opt/gradle || { echo "failed to unpack Gradle" >&2; exit 86; }
+            rm -f /tmp/eta-gradle.zip
+        fi
+        [ -x ${AndroidSdk.GRADLE_BIN} ] || { echo "missing command: gradle" >&2; exit 78; }
+        ln -sf ${AndroidSdk.GRADLE_BIN} /usr/local/bin/gradle
+        ls -d /usr/lib/jvm/java-21* >/dev/null 2>&1 || { echo "missing command: java-21" >&2; exit 78; }
+    """.trimIndent()
 
     private fun verifyCommands(vararg commands: String): String =
         "for maple_command in ${commands.joinToString(" ")}; do " +

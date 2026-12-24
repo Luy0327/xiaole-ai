@@ -21,7 +21,6 @@ internal class SettingsRowGroup(
 
 /** 设置主页直接展示的一组：账户、模型服务商、默认模型与思考，进入设置后最常改的几项。 */
 internal val SettingsHomeRows = listOf(
-    "account",
     "providers",
     "default_model",
     "thinking",
@@ -80,7 +79,7 @@ private val ExtensionGroups = listOf(
     SettingsRowGroup(
         key = "extensions",
         titleRes = R.string.maple_settings_sub_extensions,
-        rows = listOf("skills", "mcp"),
+        rows = listOf("skills", "mcp", "plugin_community"),
     ),
     SettingsRowGroup(
         key = "automation",
@@ -119,7 +118,7 @@ private val DataGroups = listOf(
     SettingsRowGroup(
         key = "data",
         titleRes = null,
-        rows = listOf("data_backup", "cloud_sync", "conversation_share", "devices"),
+        rows = listOf("data_backup", "conversation_share", "devices"),
     ),
 )
 

@@ -22,6 +22,7 @@ internal enum class DependencyTarget(val slug: String) {
     NETWORK("network"),
     NATIVE_TOOLS("native-tools"),
     ANDROID_BUILD("android-build"),
+    ANDROID_SDK("android-sdk"),
     KIMI_CLI("kimi-cli"),
     ;
 
@@ -33,20 +34,20 @@ internal enum class DependencyTarget(val slug: String) {
             KIMI_CLI -> PYTHON
             REA -> NODE
             PYTHON, NODE, SSH, APK_ANALYSIS,
-            DEVELOPMENT, GIT, MEDIA, NETWORK, NATIVE_TOOLS, ANDROID_BUILD -> BASE_TOOLS
+            DEVELOPMENT, GIT, MEDIA, NETWORK, NATIVE_TOOLS, ANDROID_BUILD, ANDROID_SDK -> BASE_TOOLS
         }
 
     /** 发行版仓库里有没有这组软件包；没有的目标在该发行版上显示为不可用并写明原因。 */
     fun availableOn(distribution: LinuxDistribution): Boolean = when (this) {
-        ANDROID_BUILD -> distribution == LinuxDistribution.DEBIAN
+        ANDROID_BUILD, ANDROID_SDK -> distribution == LinuxDistribution.DEBIAN
         else -> true
     }
 
     companion object {
         val OPTIONAL = listOf(PYTHON, NODE, SSH, APK_ANALYSIS, REA)
 
-        /** 只从发行版包管理器安装的工具组。 */
-        val TOOL_GROUPS = listOf(DEVELOPMENT, GIT, MEDIA, NETWORK, NATIVE_TOOLS, ANDROID_BUILD)
+        /** 工具组：发行版包管理器工具，以及下载 Android SDK 组件到 rootfs 的 Android SDK。 */
+        val TOOL_GROUPS = listOf(DEVELOPMENT, GIT, MEDIA, NETWORK, NATIVE_TOOLS, ANDROID_BUILD, ANDROID_SDK)
 
         /** 依赖顺序（即声明顺序）下、在 [distribution] 上可用的全部目标。 */
         fun installOrder(distribution: LinuxDistribution): List<DependencyTarget> =

@@ -1,6 +1,5 @@
 package io.github.luy.xiaoleai.data.provider
 
-import io.github.luy.xiaoleai.data.account.MapleModelCatalog
 import io.github.luy.xiaoleai.data.model.Model
 import io.github.luy.xiaoleai.data.model.ModelReasoningCapabilities
 import io.github.luy.xiaoleai.data.model.ProviderSourceTypes
@@ -57,14 +56,14 @@ internal object ReasoningCapabilityResolver {
     }
 
     /**
-     * Maple_AI 账户目录只说明是否支持思考，不带档位：按模型名认出厂商，先查该厂商目录里的同名型号，
+     * OpenAI 兼容服务商目录只说明是否支持思考，不带档位：按模型名认出厂商，先查该厂商目录里的同名型号，
      * 再按型号家族给出档位；认不出厂商但服务端标明支持思考时，给出 OpenAI 兼容接口通用的 low / medium / high。
      * 服务端标明不支持思考或用户在模型设置里关掉思考时返回 null。用户在模型设置里填过的档位优先。
      */
     fun resolveByModelName(model: Model): ModelReasoningCapabilities? =
         resolveDeclaredByModelName(model)?.let { capabilities ->
             val id = model.modelId.trim().lowercase().substringAfterLast('/')
-            if (MapleModelCatalog.vendorOf(id) == ProviderSourceTypes.OPENAI) capabilities.withNativeUltraFor(id) else capabilities
+            if (ModelVendorMapping.vendorOf(id) == ProviderSourceTypes.OPENAI) capabilities.withNativeUltraFor(id) else capabilities
         }
 
     private fun resolveDeclaredByModelName(model: Model): ModelReasoningCapabilities? {
@@ -72,7 +71,7 @@ internal object ReasoningCapabilityResolver {
         if (model.reasoningOverride == true) model.reasoningCapabilitiesOverride?.let { return it }
         model.reasoningCapabilities?.takeIf { it.supportedEfforts.isNotEmpty() || it.canDisable }?.let { return it }
         val id = model.modelId.trim().lowercase().substringAfterLast('/')
-        val vendor = MapleModelCatalog.vendorOf(id)
+        val vendor = ModelVendorMapping.vendorOf(id)
         if (vendor != null) {
             val known = catalogCapabilities(vendor, id)
                 ?: familyCapabilities(vendor, id)

@@ -35,14 +35,7 @@ internal object WebToolsSettingsRepository {
     fun settingsFlow(): Flow<WebToolsSettings> = SettingsDataStore.webToolsSettingsFlow()
 
     suspend fun settings(): WebToolsSettings {
-        val saved = SettingsDataStore.webToolsSettings()
-        if (SettingsDataStore.hasWebToolsSettings()) return saved
-        val model = RuntimeConfigRepository.currentRuntimeConfig()
-        return if (MapleToolDefaults.usesMapleDeepSeek(model)) saved.copy(
-            searchBackend = io.github.luy.xiaoleai.data.model.WebToolBackend.DEEPSEEK,
-            fetchBackend = io.github.luy.xiaoleai.data.model.WebToolBackend.DEEPSEEK,
-            deepSeek = DeepSeekWebConfig(model!!.baseUrl, linkedProviderId = MapleBrand.PROVIDER_ID),
-        ) else saved
+        return SettingsDataStore.webToolsSettings()
     }
 
     suspend fun save(settings: WebToolsSettings) = SettingsDataStore.setWebToolsSettings(settings)
@@ -99,15 +92,7 @@ internal object WebToolsSettingsRepository {
         model: AgentModelClient.ModelConfig?,
     ): Pair<String, String>? {
         if (settings.deepSeek.linkedProviderId.isBlank()) return deepSeekProviderCredentials()
-        if (settings.deepSeek.linkedProviderId != MapleBrand.PROVIDER_ID) return null
-        val url = settings.deepSeek.baseUrl.trimEnd('/')
-        if (url != MapleBrand.OPENAI_BASE_URL && url != MapleBrand.API_BASE_URL) return null
-        if (model?.providerId == MapleBrand.PROVIDER_ID && model.baseUrl.trimEnd('/') == url && model.apiKey.isNotBlank()) {
-            return model.apiKey to model.baseUrl
-        }
-        return ProviderRepository.providerById(MapleBrand.PROVIDER_ID)
-            ?.takeIf { it.isEnabled && it.baseUrl.trimEnd('/') == url && it.apiKey.isNotBlank() }
-            ?.let { it.apiKey to it.baseUrl }
+        return null
     }
 
     suspend fun hasDeepSeekProviderCredentials(): Boolean =
@@ -144,8 +129,7 @@ internal object WebToolsSettingsRepository {
             customFetch = settings.customFetch,
             customFetchApiKey = credentials.customFetchApiKey.trim(),
         )
-        MapleToolDefaults.web(resolved, activeModel,
-            SettingsDataStore.hasWebToolsSettings() || readCredentials.isFailure || credentials != WebToolsCredentials())
+        resolved
     }
 
     @Synchronized

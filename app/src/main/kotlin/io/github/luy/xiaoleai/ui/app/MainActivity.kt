@@ -19,7 +19,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.luy.xiaoleai.EtaApp
-import io.github.luy.xiaoleai.data.t3.T3Repository
 import io.github.luy.xiaoleai.agent.runtime.AgentRuntimeService
 import io.github.luy.xiaoleai.agent.voice.EtaAssistantOverlayService
 import io.github.luy.xiaoleai.core.AndroidAgentLogger
@@ -138,7 +137,6 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         io.github.luy.xiaoleai.agent.mcp.server.EtaMcpServerHost.applySettings(this)
-        T3Repository.get(this).onForeground()
         startedInstances.add(this)
         isInForeground = true
         AgentRuntimeService.onEtaUiVisibilityChanged()

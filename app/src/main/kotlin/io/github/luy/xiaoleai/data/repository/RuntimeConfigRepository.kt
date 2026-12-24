@@ -218,6 +218,14 @@ internal object RuntimeConfigRepository {
         )
     }
 
+    /** 当前选中的模型是否可用：服务商已启用且选中了模型，按密钥鉴权的服务商已填密钥。 */
+    suspend fun hasUsableModelSelection(): Boolean {
+        val settings = SettingsDataStore.settings()
+        val selected = ProviderRepository.allProviders().enabledModel(settings.selectedModelId) ?: return false
+        val provider = selected.provider
+        return provider.authMode != ProviderAuthModes.API_KEY || provider.apiKey.isNotBlank()
+    }
+
     suspend fun selectedProvider(): ProviderSetting? {
         val settings = ProviderRepository.repairSelection()
         return settings.selectedProviderId?.let { ProviderRepository.providerById(it) }
@@ -369,7 +377,7 @@ internal object RuntimeConfigRepository {
             if (provider.isVertexAi) return GeminiModelCapabilities.resolveVertexReasoning(model)
             return GeminiModelCapabilities.resolveReasoning(model)
         }
-        // Maple_AI 汇集多家模型：按模型名认出厂商后用该厂商的档位，请求时也按该厂商的写法发送。
+        // XiaoLe_Ai 汇集多家模型：按模型名认出厂商后用该厂商的档位，请求时也按该厂商的写法发送。
         if (provider.id == io.github.luy.xiaoleai.data.provider.BuiltinProviders.MAPLE_AI_ID) {
             return ReasoningCapabilityResolver.resolveByModelName(model)
         }

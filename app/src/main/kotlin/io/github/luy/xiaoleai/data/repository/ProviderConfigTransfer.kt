@@ -11,7 +11,6 @@ import io.github.luy.xiaoleai.data.model.runtimeProviderType
 import io.github.luy.xiaoleai.data.model.withApiKey
 import io.github.luy.xiaoleai.data.model.withId
 import io.github.luy.xiaoleai.data.model.withModels
-import io.github.luy.xiaoleai.data.provider.BuiltinProviders
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -51,8 +50,6 @@ internal sealed interface ProviderImportAction {
     /** 本机已有完全相同的配置，跳过。 */
     data class SkipDuplicate(val targetId: String) : ProviderImportAction
 
-    /** Maple_AI 由账户管理，导入文件里的这一项不生效。 */
-    data object SkipManaged : ProviderImportAction
 }
 
 internal data class ProviderImportItem(
@@ -63,7 +60,7 @@ internal data class ProviderImportItem(
 /**
  * 模型服务商配置的导出与导入（JSON，格式 [FORMAT]）。
  *
- * - API Key（含备用密钥）只有在用户勾选时才写入文件；Maple_AI 由账户管理，从不导出。
+ * - API Key（含备用密钥）只有在用户勾选时才写入文件。
  * - 导入前先生成预览：新建、合并模型、跳过重复，用户确认后再写入。
  */
 internal object ProviderConfigTransfer {
@@ -82,9 +79,7 @@ internal object ProviderConfigTransfer {
         includeKeys: Boolean,
         now: Long = System.currentTimeMillis(),
     ): String {
-        val entries = providers
-            .filter { it.id != BuiltinProviders.MAPLE_AI_ID }
-            .map { provider ->
+        val entries = providers.map { provider ->
                 val keepKey = includeKeys && provider.authMode == ProviderAuthModes.API_KEY
                 ProviderTransferEntry(
                     provider = if (keepKey) provider else provider.withApiKey(""),
@@ -108,12 +103,9 @@ internal object ProviderConfigTransfer {
         val claimed = mutableSetOf<String>()
         return incoming.providers.map { entry ->
             val provider = entry.provider
-            if (provider.id == BuiltinProviders.MAPLE_AI_ID) {
-                return@map ProviderImportItem(entry, ProviderImportAction.SkipManaged)
-            }
             val target = existing.firstOrNull { it.id !in claimed && it.isBuiltIn && it.id == provider.id }
                 ?: existing.firstOrNull {
-                    it.id != BuiltinProviders.MAPLE_AI_ID && it.id !in claimed && sameIdentity(it, provider)
+                    it.id !in claimed && sameIdentity(it, provider)
                 }
             if (target == null) return@map ProviderImportItem(entry, ProviderImportAction.Add)
             claimed += target.id
@@ -153,12 +145,6 @@ internal object ProviderConfigTransfer {
         var skipped = 0
         items.forEach { item ->
             val incoming = item.entry.provider
-            if (incoming.id == BuiltinProviders.MAPLE_AI_ID ||
-                (item.action as? ProviderImportAction.Merge)?.targetId == BuiltinProviders.MAPLE_AI_ID
-            ) {
-                skipped += 1
-                return@forEach
-            }
             when (val action = item.action) {
                 ProviderImportAction.Add -> {
                     val models = incoming.models.map { it.copy(id = ProviderRepository.newId(), isBuiltIn = false) }
@@ -200,7 +186,7 @@ internal object ProviderConfigTransfer {
                     }
                     merged += 1
                 }
-                is ProviderImportAction.SkipDuplicate, ProviderImportAction.SkipManaged -> skipped += 1
+                is ProviderImportAction.SkipDuplicate -> skipped += 1
             }
         }
         return ApplyResult(added, merged, skipped)

@@ -21,6 +21,8 @@ internal data class EvolutionLabState(
     /** 当前线上使用的记忆召回排序。 */
     val policy: MemoryRankingPolicy = MemoryRankingPolicy.BASELINE,
     val report: MemoryRecallReport? = null,
+    val isRunning: Boolean = false,
+    val error: String? = null,
 )
 
 /**
@@ -45,14 +47,30 @@ internal object EvolutionLabRepository {
             appContext = ctx
             if (loaded) return
             loaded = true
-            mutableState.value = readLocked(ctx)
+            mutableState.value = readLocked(ctx).copy(isRunning = false)
         }
     }
 
-    fun runExperiment(now: Long = System.currentTimeMillis()): MemoryRecallReport {
-        val report = MemoryRecallExperiment.run(now)
-        update { it.copy(report = report) }
-        return report
+    fun runExperiment(now: Long = System.currentTimeMillis()): MemoryRecallReport? {
+        synchronized(lock) {
+            if (mutableState.value.isRunning) return null
+            val running = mutableState.value.copy(isRunning = true, error = null)
+            mutableState.value = running
+            persistLocked(running)
+        }
+        return runCatching { MemoryRecallExperiment.run(now) }
+            .onSuccess { report ->
+                update { it.copy(report = report, isRunning = false, error = null) }
+            }
+            .onFailure { failure ->
+                update {
+                    it.copy(
+                        isRunning = false,
+                        error = failure.localizedMessage?.takeIf(String::isNotBlank) ?: failure.javaClass.simpleName,
+                    )
+                }
+            }
+            .getOrNull()
     }
 
     /** 仅当最近一次报告表明候选版通过全部样例且基线未全部通过时才允许采用。 */

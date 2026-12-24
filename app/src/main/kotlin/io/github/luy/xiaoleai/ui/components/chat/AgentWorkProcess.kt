@@ -205,7 +205,7 @@ private fun AgentWorkHeader(
                 ?.takeIf { it.toolName in io.github.luy.xiaoleai.agent.model.format.AgentFileReference.WRITING_TOOLS }
                 ?.let { tool -> tool.writeProgress?.let { it to (tool.toolName == "edit_file") } }
             // 收起时保留最后一次的数值和类型，淡出过程中不跳回 0。
-            val shownWrite = io.github.luy.xiaoleai.ui.screens.account.rememberRetained(writeProgress)
+            val shownWrite = io.github.luy.xiaoleai.ui.components.rememberRetained(writeProgress)
             io.github.luy.xiaoleai.ui.components.maple.MapleExpand(visible = !expanded && writeProgress != null) {
                 shownWrite?.let { (progress, edit) ->
                     FileChangeCounts(

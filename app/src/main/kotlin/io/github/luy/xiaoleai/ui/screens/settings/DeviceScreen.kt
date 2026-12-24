@@ -22,8 +22,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.device.DevicePairingCodec
 import io.github.luy.xiaoleai.data.model.DeviceCapability
 import io.github.luy.xiaoleai.data.model.DeviceRole
 import io.github.luy.xiaoleai.data.repository.DeviceRegistryRepository
@@ -32,6 +34,7 @@ import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleInlineButton
+import io.github.luy.xiaoleai.ui.components.maple.MapleInlineError
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
 import io.github.luy.xiaoleai.ui.components.maple.MaplePrimaryButton
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
@@ -43,6 +46,8 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.text.DateFormat
+import java.util.Date
 
 /** 设备：本机身份（主脑）、离线配对码邀请与确认、已配对设备的逐项授权。 */
 @Composable
@@ -52,7 +57,16 @@ internal fun DeviceScreen(onBack: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var inviteCode by remember { mutableStateOf<String?>(null) }
     var acceptCode by remember { mutableStateOf("") }
+    var pairingError by remember { mutableStateOf<String?>(null) }
     val inviteImage = remember(inviteCode) { inviteCode?.let { qrCodeImage(it) } }
+    val inviteExpiryLabel = remember(inviteCode) {
+        (inviteCode?.let { DevicePairingCodec.decode(it) } as? DevicePairingCodec.Invite)
+            ?.expiresAtMs
+            ?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
+    }
+    val inviteFailedText = stringResource(R.string.maple_device_pair_invite_failed)
+    val pairCopiedText = stringResource(R.string.maple_device_pair_copied)
+    val pairFailedText = stringResource(R.string.maple_device_pair_failed)
 
     ScaffoldPage(
         title = stringResource(R.string.maple_device_route_title),
@@ -73,7 +87,14 @@ internal fun DeviceScreen(onBack: () -> Unit) {
             settingsGroup(key = "device_pair", titleRes = R.string.maple_device_pair_title) {
                 MaplePrimaryButton(
                     text = stringResource(R.string.maple_device_pair_invite_button),
-                    onClick = { inviteCode = DeviceRegistryRepository.createInvite() },
+                    onClick = {
+                        inviteCode = DeviceRegistryRepository.createInvite()
+                        pairingError = if (inviteCode == null) {
+                            inviteFailedText
+                        } else {
+                            null
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (inviteCode != null) {
@@ -100,13 +121,21 @@ internal fun DeviceScreen(onBack: () -> Unit) {
                         style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
                         modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding),
                     )
+                    inviteExpiryLabel?.let { expiry ->
+                        Text(
+                            text = stringResource(R.string.maple_device_pair_invite_expiry, expiry),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding),
+                        )
+                    }
                     MapleInlineButton(
                         text = stringResource(R.string.maple_device_pair_copy),
                         onClick = {
                             clipboard.setText(AnnotatedString(inviteCode.orEmpty()))
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.maple_device_pair_copied),
+                                pairCopiedText,
                                 Toast.LENGTH_SHORT,
                             ).show()
                         },
@@ -144,7 +173,8 @@ internal fun DeviceScreen(onBack: () -> Unit) {
                         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = MapleDimens.TextAreaMinHeight)
+                            // Lazy 列表条目高度无上限；上限截断后内部滚动在有限高度内测量。
+                            .heightIn(min = MapleDimens.TextAreaMinHeight, max = 160.dp)
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = MapleDimens.CardContentPadding, vertical = MapleDimens.PageTopSpacing),
                     )
@@ -154,14 +184,19 @@ internal fun DeviceScreen(onBack: () -> Unit) {
                     enabled = acceptCode.isNotBlank(),
                     onClick = {
                         val ok = DeviceRegistryRepository.completePairing(acceptCode)
-                        Toast.makeText(
-                            context,
-                            context.getString(if (ok) R.string.maple_device_pair_success else R.string.maple_device_pair_failed),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                        if (ok) acceptCode = ""
+                        if (ok) {
+                            acceptCode = ""
+                            pairingError = null
+                            Toast.makeText(context, R.string.maple_device_pair_success, Toast.LENGTH_SHORT).show()
+                        } else {
+                            pairingError = pairFailedText
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
+                )
+                MapleInlineError(
+                    message = pairingError,
+                    modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
                 )
             }
             if (current.pairedDevices.isEmpty()) {
@@ -176,11 +211,23 @@ internal fun DeviceScreen(onBack: () -> Unit) {
                     current.pairedDevices.forEach { device ->
                         BasicComponent(
                             title = device.name,
-                            summary = if (device.revoked) {
-                                stringResource(R.string.maple_device_role_revoked)
-                            } else {
-                                stringResource(R.string.maple_device_role_summary, roleLabel(device.role))
-                            },
+                            summary = buildList {
+                                add(
+                                    if (device.revoked) {
+                                        stringResource(R.string.maple_device_role_revoked)
+                                    } else {
+                                        stringResource(R.string.maple_device_role_summary, roleLabel(device.role))
+                                    },
+                                )
+                                add(
+                                    device.lastSeenAtMs?.let { seen ->
+                                        stringResource(
+                                            R.string.maple_device_last_seen,
+                                            DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(seen)),
+                                        )
+                                    } ?: stringResource(R.string.maple_device_never_seen),
+                                )
+                            }.joinToString(" · "),
                         )
                         DeviceCapability.entries.forEach { capability ->
                             SwitchPreference(

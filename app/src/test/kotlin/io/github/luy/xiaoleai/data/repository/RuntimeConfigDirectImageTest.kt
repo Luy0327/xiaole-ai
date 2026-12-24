@@ -2,7 +2,6 @@ package io.github.luy.xiaoleai.data.repository
 
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
 import io.github.luy.xiaoleai.config.Prefs
-import io.github.luy.xiaoleai.data.account.MapleModelCatalog
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
 import io.github.luy.xiaoleai.data.db.EtaDatabase
 import io.github.luy.xiaoleai.data.model.CustomHeader
@@ -170,7 +169,7 @@ class RuntimeConfigDirectImageTest {
     }
 
     @Test
-    fun mapleAccountImageCatalogWithoutTopLevelModalitiesSurvivesRoomReopenAndSelection() = runBlocking {
+    fun imageCatalogWithoutTopLevelModalitiesSurvivesRoomReopenAndSelection() = runBlocking {
         val modelIds = listOf(
             "gpt-image-1k-th",
             "gpt-image-2",
@@ -181,10 +180,16 @@ class RuntimeConfigDirectImageTest {
             "gpt-image-2.6-flare",
             "gpt-image-2.6-sunburst",
         )
-        val rows = modelIds.joinToString(prefix = "[", postfix = "]") { modelId ->
-            """{"id":"$modelId","vendor":"openai","pricing":{"supported_endpoint_types":["image-generation","openai"]}}"""
+        val models = modelIds.map { modelId ->
+            Model(
+                id = "image-$modelId",
+                modelId = modelId,
+                displayName = modelId,
+                inputModalities = emptyList(),
+                outputModalities = listOf(Model.IMAGE_MODALITY),
+                source = ModelSource.REMOTE,
+            )
         }
-        val models = MapleModelCatalog.prepare(MapleModelCatalog.fromAppData(Json.parseToJsonElement(rows)))
         assertEquals(modelIds, models.map { it.modelId })
         ProviderRepository.addProvider(provider.copy(models = models))
         EtaDatabase.closeForTests()

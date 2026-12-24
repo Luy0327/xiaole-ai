@@ -177,6 +177,7 @@ internal object AgentWorkGuidance {
         }
         if ("terminal_job" in tools) appendLine("耗时命令用 terminal_job：start 后按 job_id 查看进度，依赖结果时再 wait；用 read 查看日志。任务已启动不等于完成。")
         if ("terminal_daemon" in tools) appendLine("跨任务服务使用 terminal_daemon，启动后核实就绪状态。")
+        if ("android_build" in tools) appendLine("构建 Android 项目用 android_build：先 status 查工具链与项目，缺工具链先 prepare，再 build（返回 job_id，用 terminal_job 查看），完成后用 apks 定位产物、install 交给系统确认。工具链装在 Linux 环境（Debian）的 /opt/android-sdk，JDK 21；项目必须在工作区或已挂载的共享存储内。")
         appendLine("Android 宿主路径和系统操作用 environment=android；Linux 路径、开发命令和构建用 environment=\"linux\"。按实际工作区映射选择 cwd；/workspace 不一定是用户选定的目录。挂载点与其对应宿主目录是同一个物理文件夹，禁止在两个环境之间重复复制；不同环境的 revision 不混用。")
         if (shell) {
             appendLine("ready 只说明基础环境，常用工具看 common_tools，扩展组件看 profiles。缺依赖先核实，按需说明安装项。APK 任务检查 apk_analysis；Debian 中原生 aapt2 就绪时可用 apktool build，Alpine 中使用 apkeditor d/b。构建、对齐与签名分别以实际命令结果为准。")

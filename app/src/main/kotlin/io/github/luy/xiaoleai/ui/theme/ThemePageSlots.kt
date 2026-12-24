@@ -23,6 +23,7 @@ internal fun themePageSlotFor(route: NavKey?): ThemePageSlot = when (route) {
     is AppRoute.ImageGenGallery,
     is AppRoute.CommunityCatalog,
     is AppRoute.CommunityCatalogProvider,
+    is AppRoute.CommunityCenter,
     is AppRoute.ModelProviders,
     is AppRoute.ModelProviderDetail,
     is AppRoute.ModelProviderNew,

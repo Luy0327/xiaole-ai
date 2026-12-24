@@ -2,7 +2,7 @@
 <resources>
     <!-- 品牌名不翻译；需要调整写法时只改这两条与 core/MapleBrand.kt。 -->
     <string name="maple_brand_app_name" translatable="false">xiaole-ai</string>
-    <string name="maple_brand_service_name" translatable="false">Maple_AI</string>
+    <string name="maple_brand_service_name" translatable="false">XiaoLe_Ai</string>
 
     <!-- 通用动作 -->
     <string name="maple_action_retry">Retry</string>
@@ -36,7 +36,7 @@
     <string name="maple_settings_cat_phone_system">Phone &amp; system</string>
     <string name="maple_settings_cat_phone_system_summary">Phone control, system entry points, permissions, background running</string>
     <string name="maple_settings_cat_data">Data &amp; sync</string>
-    <string name="maple_settings_cat_data_summary">Backup, cloud sync, conversation sharing</string>
+    <string name="maple_settings_cat_data_summary">Backup and conversation sharing</string>
     <string name="maple_settings_sub_context">Context</string>
     <string name="maple_settings_sub_roleplay">Roleplay</string>
     <string name="maple_settings_sub_extensions">Extensions</string>
@@ -49,8 +49,6 @@
     <string name="maple_settings_group_app">App settings</string>
 
     <!-- 新增页面标题 -->
-    <string name="maple_route_account">Maple_AI account</string>
-    <string name="maple_route_account_usage">Usage</string>
     <string name="maple_route_system_entry">System entry points</string>
     <string name="maple_route_background_run">Background running</string>
     <string name="maple_route_about">About</string>

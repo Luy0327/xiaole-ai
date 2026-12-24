@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.context.PersonalSearchTools
 import io.github.luy.xiaoleai.agent.mcp.isMcpToolName
+import io.github.luy.xiaoleai.agent.model.catalog.AgentAndroidToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentFileToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentTerminalToolCatalog
@@ -192,7 +193,7 @@ internal data class SubagentProfile(
         )
 
         private val CODER_EXTRA_TOOLS =
-            (AgentFileToolCatalog.names + AgentTerminalToolCatalog.names) - FORBIDDEN_TOOLS
+            (AgentFileToolCatalog.names + AgentTerminalToolCatalog.names + AgentAndroidToolCatalog.names) - FORBIDDEN_TOOLS
 
         val EXPLORE = SubagentProfile(
             name = TYPE_EXPLORE,

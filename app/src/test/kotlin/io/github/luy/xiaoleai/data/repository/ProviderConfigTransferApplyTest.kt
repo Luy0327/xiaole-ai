@@ -73,9 +73,9 @@ class ProviderConfigTransferApplyTest {
     }
 
     @Test
-    fun applyRejectsDirectMergeIntoManagedMaple() = runBlocking {
+    fun applyMergesIntoTheExistingBuiltInProvider() = runBlocking {
         val managed = ProviderRepository.addProvider(OpenAiCompatibleProviderSetting(
-            id = BuiltinProviders.MAPLE_AI_ID, name = "Maple_AI", baseUrl = "https://example.com/v1",
+            id = BuiltinProviders.MAPLE_AI_ID, name = "XiaoLe_Ai", baseUrl = "https://example.com/v1",
             models = listOf(Model(id = "managed-model", modelId = "managed", displayName = "Managed")),
         ))
         val incoming = OpenAiCompatibleProviderSetting(
@@ -88,7 +88,7 @@ class ProviderConfigTransferApplyTest {
             ProviderImportAction.Merge(managed.id, newModels = 1, fillsApiKey = true, newBackupKeys = 0),
         )))
 
-        assertEquals(ProviderConfigTransfer.ApplyResult(0, 0, 1), result)
-        assertEquals(managed, ProviderRepository.providerById(managed.id))
+        assertEquals(ProviderConfigTransfer.ApplyResult(0, 1, 0), result)
+        assertEquals(2, ProviderRepository.providerById(managed.id)?.models?.size)
     }
 }

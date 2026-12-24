@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import io.github.luy.xiaoleai.R
 
-/** 商店和云同步共用的失败分类；详细原因仍来自原始异常。 */
+/** 商店和数据操作共用的失败分类；详细原因仍来自原始异常。 */
 @StringRes
 internal fun ThemeFailureReason.messageRes(): Int = when (this) {
     ThemeFailureReason.NETWORK -> R.string.theme_failure_network

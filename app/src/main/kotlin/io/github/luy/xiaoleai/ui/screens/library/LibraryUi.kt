@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -114,6 +115,7 @@ internal fun LibraryTabbedPage(
     onSelectTab: (Int) -> Unit,
     onBack: () -> Unit,
     listStates: List<LazyListState>,
+    actions: @Composable RowScope.() -> Unit = {},
     overlay: @Composable () -> Unit = {},
     content: @Composable (tab: Int, contentPadding: PaddingValues, scrollBehavior: ScrollBehavior, sidePadding: Dp) -> Unit,
 ) {
@@ -124,6 +126,7 @@ internal fun LibraryTabbedPage(
     PageScaffold(
         title = title,
         onBack = onBack,
+        actions = actions,
         scrollBehavior = scrollBehavior,
         isContentScrolled = isContentScrolled,
         overlay = overlay,

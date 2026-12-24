@@ -6,15 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsCategoriesTest {
-    /** 归类前设置主页上的全部设置项；归类只能挪位置，不能少。 */
-    private val previousRows = listOf(
-        "account", "providers", "default_model", "thinking",
-        "system_prompt", "memory", "auto_compaction", "conversation_title", "skills", "mcp",
-        "characters", "lore_books", "regex_rules", "quick_messages", "subagents", "scheduled_tasks",
-        "tools", "phone", "browser_tools", "web_tools", "image_generation", "local_server",
-        "virtual_display", "terminal", "linux_environment", "blocked_paths",
-        "appearance", "language", "speech", "system_entry", "permissions", "background_run",
-        "data_backup", "cloud_sync", "conversation_share", "about",
+    /** 当前设置入口清单；归类只能挪位置，不能少或重复。 */
+    private val requiredRows = listOf(
+        "providers", "default_model", "thinking", "appearance", "language", "about",
+        "system_prompt", "identity", "memory", "memory_records", "conversation_groups", "auto_compaction",
+        "conversation_title", "quick_messages", "behavior_modes", "privacy_models", "evolution_lab",
+        "characters", "lore_books", "regex_rules", "skills", "mcp", "plugin_community", "subagents",
+        "scheduled_tasks", "tools", "browser_tools", "web_tools", "image_generation", "speech",
+        "blocked_paths", "terminal", "linux_environment", "local_server", "phone", "virtual_display",
+        "system_entry", "permissions", "background_run", "data_backup", "conversation_share",
+        "devices",
     )
 
     private fun reachableRows(): List<String> =
@@ -27,7 +28,7 @@ class SettingsCategoriesTest {
     fun everyPreviousEntryIsReachableExactlyOnce() {
         val rows = reachableRows()
         assertEquals(rows.size, rows.toSet().size)
-        assertEquals(previousRows.toSet() + "conversation_groups", rows.toSet())
+        assertEquals(requiredRows.toSet(), rows.toSet())
     }
 
     @Test

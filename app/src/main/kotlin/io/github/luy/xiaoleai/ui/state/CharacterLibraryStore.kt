@@ -27,6 +27,8 @@ import io.github.luy.xiaoleai.data.repository.AgentMemorySnapshot
 import io.github.luy.xiaoleai.data.repository.AgentMemoryWriteResult
 import io.github.luy.xiaoleai.data.repository.CharacterMemoryRepository
 import io.github.luy.xiaoleai.data.repository.CharacterRepository
+import java.io.File
+import java.io.InputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -282,13 +284,26 @@ internal class CharacterLibraryStore(
         }
     }
 
-    fun importCard(uri: Uri, onImported: (String) -> Unit) = runOperation(
+    fun importCard(uri: Uri, onImported: (String) -> Unit) = importCard(
+        onImported = onImported,
+        openInputStream = { context.contentResolver.openInputStream(uri) },
+    )
+
+    fun importCard(file: File, onImported: (String) -> Unit) = importCard(
+        onImported = onImported,
+        openInputStream = { file.takeIf(File::isFile)?.inputStream() },
+    )
+
+    private fun importCard(
+        onImported: (String) -> Unit,
+        openInputStream: () -> InputStream?,
+    ) = runOperation(
         R.string.character_error_import_generic,
         "导入失败，请确认文件是完整的 PNG 或 JSON 角色卡，且未超过大小限制",
         diagnoseCardImport = true,
     ) {
         val profile = io {
-            context.contentResolver.openInputStream(uri)?.use { CharacterRepository.import(it) }
+            openInputStream()?.use { CharacterRepository.import(it) }
                 ?: error("CHARACTER_INPUT_UNAVAILABLE")
         }
         selected = profile

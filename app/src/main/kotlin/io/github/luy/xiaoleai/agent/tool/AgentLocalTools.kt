@@ -17,6 +17,7 @@ import io.github.luy.xiaoleai.agent.device.RootShellDeviceController
 import io.github.luy.xiaoleai.agent.media.ModelImageBudget
 import io.github.luy.xiaoleai.agent.model.AgentScreenObservationContract
 import io.github.luy.xiaoleai.agent.model.AgentSensitiveToolPolicy
+import io.github.luy.xiaoleai.agent.model.catalog.AgentAndroidToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentFileToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentTerminalToolCatalog
@@ -176,6 +177,11 @@ internal class AgentLocalTools(
             rootAvailable = rootAvailable,
         ),
         linuxSharedMountsProvider = { SharedFolderMounts.current() },
+    )
+    private val androidProjectTools = AndroidProjectTools(
+        context = context,
+        terminalController = terminalController,
+        executionContext = terminalExecutionContext,
     )
     private val guiTools = GuiInteractionTools(
         context = context,
@@ -351,6 +357,7 @@ internal class AgentLocalTools(
                     },
                 )
                 in AgentFileToolCatalog.names -> textResult(terminalTool { terminalController.fileTool(toolCall.name, args) })
+                in AgentAndroidToolCatalog.names -> textResult(androidProjectTools.execute(args))
                 "memory_get" -> textResult(memoryGet(args))
                 "memory_write" -> textResult(memoryWrite(args))
                 "skills_list" -> textResult(skillTools.list(args))

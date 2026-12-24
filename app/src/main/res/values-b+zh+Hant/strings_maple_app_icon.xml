@@ -9,6 +9,8 @@
     <string name="maple_app_icon_prompt">提示字元</string>
     <string name="maple_app_icon_paper">素箋</string>
     <string name="maple_app_icon_ink">夜墨</string>
+    <string name="maple_app_icon_badge">徽章</string>
+    <string name="maple_app_icon_neon">霓虹</string>
     <string name="maple_app_icon_apply">更換為「%1$s」</string>
     <string name="maple_app_icon_onboarding_pending">點「%2$s」後，桌面圖示換成「%1$s」。</string>
     <string name="maple_app_icon_failed">更換圖示失敗：%1$s</string>

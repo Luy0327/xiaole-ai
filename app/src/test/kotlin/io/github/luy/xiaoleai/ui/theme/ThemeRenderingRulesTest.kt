@@ -38,7 +38,6 @@ class ThemeRenderingRulesTest {
         assertEquals(ThemePageSlot.TERMINAL, themePageSlotFor(AppRoute.LinuxFiles("debian")))
         assertEquals(ThemePageSlot.TERMINAL, themePageSlotFor(AppRoute.LocalChatServer))
         assertEquals(ThemePageSlot.SETTINGS, themePageSlotFor(AppRoute.Settings))
-        assertEquals(ThemePageSlot.SETTINGS, themePageSlotFor(AppRoute.MapleAccount))
         assertEquals(ThemePageSlot.SETTINGS, themePageSlotFor(null))
     }
 

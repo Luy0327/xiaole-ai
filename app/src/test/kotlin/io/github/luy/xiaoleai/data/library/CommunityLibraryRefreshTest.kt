@@ -18,6 +18,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,55 @@ import org.robolectric.annotation.LooperMode
 @Config(application = Application::class, sdk = [36])
 @LooperMode(LooperMode.Mode.PAUSED)
 class CommunityLibraryRefreshTest {
+    @Test
+    fun refreshCommunityCatalogPublishesValidatedIndexInTheAppStore() {
+        Fixture().use { fixture ->
+            fixture.store.refreshCommunityCatalog()
+
+            fixture.await {
+                fixture.store.state.value.catalog.valueOrNull != null &&
+                    !fixture.store.state.value.catalog.isBusy()
+            }
+
+            assertEquals("owner/community", fixture.store.state.value.catalog.valueOrNull!!.repository)
+            assertEquals("deadbeef", fixture.store.state.value.catalog.valueOrNull!!.commit)
+        }
+    }
+
+    @Test
+    fun downloadCommunityArtifactPublishesTaskAndCachesVerifiedBytes() {
+        Fixture().use { fixture ->
+            val payload = "community artifact".toByteArray()
+            val item = CommunityItemManifest(
+                id = "sample-item",
+                kind = CommunityItemKind.Skill.wireValue,
+                title = "Sample",
+                summary = "Sample",
+                version = "1.0.0",
+                author = CommunityAuthor("author"),
+                license = "MIT",
+                artifacts = listOf(
+                    CommunityArtifact(
+                        url = "https://github.com/owner/community/releases/download/v1/item.zip",
+                        size = payload.size.toLong(),
+                        sha256 = sha256Hex(payload),
+                        mediaType = "application/zip",
+                    ),
+                ),
+                source = CommunitySource("owner/community", "deadbeef"),
+            )
+
+            fixture.store.downloadCommunityArtifact(item)
+
+            fixture.await {
+                fixture.store.state.value.artifactTask is CommunityArtifactTask.Succeeded
+            }
+            val task = fixture.store.state.value.artifactTask as CommunityArtifactTask.Succeeded
+            assertTrue(task.filePath.isNotBlank())
+            assertArrayEquals(payload, fixture.store.readCommunityArtifact(item))
+        }
+    }
+
     @Test
     fun refreshClaimsBusyBeforeCacheReadAndCoalescesRepeatedRequests() {
         Fixture().use { fixture ->
@@ -91,14 +141,24 @@ class CommunityLibraryRefreshTest {
         @Volatile var gate: CountDownLatch? = null
         @Volatile var fail = false
         private val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
             calls.incrementAndGet()
             gate?.let { check(it.await(5, TimeUnit.SECONDS)) }
+            val body = if (request.url.encodedPath.endsWith("/catalog/index.json")) {
+                communityIndex
+            } else if (request.url.encodedPath.contains("/releases/")) {
+                artifactPayload
+            } else if (fail) {
+                "{}"
+            } else {
+                freshIndex
+            }
             Response.Builder()
-                .request(chain.request())
+                .request(request)
                 .protocol(Protocol.HTTP_1_1)
                 .code(if (fail) 503 else 200)
                 .message("fixture")
-                .body((if (fail) "{}" else freshIndex).toResponseBody("application/json".toMediaType()))
+                .body(body.toResponseBody("application/json".toMediaType()))
                 .build()
         }.build()
         val store: CommunityLibraryStore
@@ -107,7 +167,12 @@ class CommunityLibraryRefreshTest {
             val file = File(context.filesDir, "library/index_prompts.json")
             file.parentFile!!.mkdirs()
             if (cached) file.writeText(cachedIndex) else file.delete()
-            store = CommunityLibraryStore(context, GitHubHttp(client), scope)
+            store = CommunityLibraryStore(
+                context,
+                GitHubHttp(client),
+                scope,
+                CommunityRepositoryRef(owner = "owner", name = "community"),
+            )
         }
 
         fun index() = store.state.value.prompts.index
@@ -134,5 +199,7 @@ class CommunityLibraryRefreshTest {
         private const val NEW = """{"id":"anonymous/new","author":"匿名","slug":"new","name":"New","path":"prompts/anonymous/new.md","pinned":true}"""
         private const val cachedIndex = """{"schema":1,"kind":"prompts","commit":"old","count":1,"items":[$EXISTING]}"""
         private const val freshIndex = """{"schema":1,"kind":"prompts","commit":"new","count":2,"items":[$NEW,$EXISTING]}"""
+        private const val communityIndex = """{"schema":"xiaole.community.index.v1","generated_at":"2026-12-24T00:00:00Z","repository":"owner/community","commit":"deadbeef","items":[]}"""
+        private const val artifactPayload = "community artifact"
     }
 }

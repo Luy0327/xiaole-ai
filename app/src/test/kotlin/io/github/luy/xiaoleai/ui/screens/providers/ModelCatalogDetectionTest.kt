@@ -1,7 +1,7 @@
 package io.github.luy.xiaoleai.ui.screens.providers
 
-import io.github.luy.xiaoleai.data.account.MapleModelCatalog
 import io.github.luy.xiaoleai.data.provider.BuiltinProviders
+import io.github.luy.xiaoleai.data.provider.ModelVendorMapping
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -18,10 +18,9 @@ class ModelCatalogDetectionTest {
     }
 
     @Test
-    fun accountCatalogDoesNotAutomaticallyApplyTheManualDetectionPreset() {
-        val model = MapleModelCatalog.prepare(MapleModelCatalog.fromNames(listOf("gpt-6.1-sol"))).single()
-        assertNull(model.contextWindow)
-        assertNull(model.reasoning)
+    fun vendorMappingRecognizesKnownModelPrefixes() {
+        assertEquals("openai", ModelVendorMapping.vendorOf("gpt-6.1-sol"))
+        assertNull(ModelVendorMapping.vendorOf("house-model"))
     }
 
     @Test

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import io.github.libxposed.service.XposedService
 import io.github.luy.xiaoleai.agent.context.PersonalSearchTools
+import io.github.luy.xiaoleai.agent.model.catalog.AgentAndroidToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentFileToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentTerminalToolCatalog
@@ -369,6 +370,7 @@ internal object Prefs {
         }
         if (Keys.AGENT_TERMINAL_TOOLS in disabledLegacyGroups) {
             migratedDisabled += AgentTerminalToolCatalog.names
+            migratedDisabled += AgentAndroidToolCatalog.names
             migratedDisabled += AgentFileToolCatalog.names
             migratedDisabled += "read_image"
         }

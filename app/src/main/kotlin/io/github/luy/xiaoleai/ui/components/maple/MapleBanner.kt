@@ -20,7 +20,7 @@ import io.github.luy.xiaoleai.R
  */
 val LocalMapleDarkTheme = staticCompositionLocalOf { false }
 
-/** 品牌字标。位图由 `tools/render_brand_banners.py` 按家族规范渲染，应用内只负责摆放。 */
+/** 品牌字标。位图由 `tools/render_xiaole_banners.py` 渲染，应用内只负责摆放。 */
 enum class MapleWordmark { MapleCode, MapleAi }
 
 /**
@@ -75,7 +75,7 @@ internal const val MAPLE_BANNER_ASPECT_RATIO = 1032f / 300f
 internal const val MAPLE_BANNER_LEADING_INSET = 0.058f
 
 /**
- * Maple_Code 字标的视觉中线（大写字母顶端到基线的中点，约在位图高度 45% 处）比位图中线偏上的量，
- * 占位图高度的比例。和同一行的图标、按钮视觉居中时按它向下移回。字标重新渲染后按位图重新量。
+ * xiaole-ai 字标的视觉中线相对位图中线的偏移，占位图高度的比例。
+ * 当前字标按小写字母墨迹居中排布，偏移为 0；字标重新渲染后按位图重新量。
  */
-internal const val MAPLE_CODE_BANNER_OPTICAL_DROP = 0.048f
+internal const val MAPLE_CODE_BANNER_OPTICAL_DROP = 0f

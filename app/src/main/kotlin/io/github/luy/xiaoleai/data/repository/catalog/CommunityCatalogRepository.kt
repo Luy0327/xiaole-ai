@@ -93,10 +93,11 @@ internal object CommunityCatalogRepository {
 
     suspend fun refresh(context: Context): Result<CommunityCatalog> = withContext(Dispatchers.IO) {
         try {
+            val contact = MapleBrand.ACCOUNT_BASE_URL.takeIf { it.isNotBlank() }?.let { " (+$it)" }.orEmpty()
             val request = Request.Builder()
                 .url(CATALOG_URL)
                 .header("Accept", "application/json")
-                .header("User-Agent", "${MapleBrand.USER_AGENT}-Model-Catalog (+${MapleBrand.ACCOUNT_BASE_URL})")
+                .header("User-Agent", "${MapleBrand.USER_AGENT}-Model-Catalog$contact")
                 .get()
                 .build()
             // 目录请求不读取也不转发任何已保存的模型服务 API Key。

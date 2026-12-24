@@ -35,7 +35,8 @@ internal object AlpineEnvironmentPaths {
     const val NATIVE_TOOLS_REVISION = 1
     const val ANDROID_BUILD_TOOLS_REVISION = 2
     const val KIMI_CLI_REVISION = 1
-    const val ANDROID_SDK_REVISION = 1
+    // revision 2：加入随工具链安装的 Gradle，缺 gradlew 的项目也能构建。
+    const val ANDROID_SDK_REVISION = 2
 
     fun environmentDir(context: Context): File =
         LinuxEnvironmentPaths.environmentDir(context, LinuxDistribution.ALPINE)

@@ -123,7 +123,6 @@ class AppUpdateCheckerTest {
         assertFalse(AppUpdateChecker.isNewer(release, "3.0.5", 2026121602L))
         assertFalse(AppUpdateChecker.isNewer(release, "3.0.6", 2026121504L))
         assertFalse(AppUpdateChecker.isNewer(release.copy(versionCode = null), "3.0.5", 2026121504L))
-        assertFalse(AppUpdateChecker.isNewer(release.copy(source = AppUpdateSource.T3), "3.0.5", 2026121504L))
     }
 
     @Test

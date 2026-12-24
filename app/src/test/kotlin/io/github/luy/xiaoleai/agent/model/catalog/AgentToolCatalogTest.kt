@@ -266,6 +266,7 @@ class AgentToolCatalogTest {
             "terminal",
             "terminal_job",
             "terminal_daemon",
+            "android_build",
             "read_file",
             "edit_file",
             "stat_file",

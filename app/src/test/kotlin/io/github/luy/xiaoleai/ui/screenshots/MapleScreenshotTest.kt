@@ -24,7 +24,6 @@ import io.github.luy.xiaoleai.ui.app.AgentAppRoot
 import io.github.luy.xiaoleai.ui.app.AgentAppTheme
 import io.github.luy.xiaoleai.ui.app.RuntimeServiceTestHost
 import io.github.luy.xiaoleai.ui.preview.FakeAgentUiStates
-import io.github.luy.xiaoleai.ui.screens.account.MapleAccountScreen
 import io.github.luy.xiaoleai.ui.screens.providers.ModelProviderListScreen
 import io.github.luy.xiaoleai.ui.screens.settings.AboutScreen
 import io.github.luy.xiaoleai.ui.screens.settings.AppearanceSettingsScreen
@@ -77,7 +76,6 @@ class MapleScreenshotTest {
     private enum class Surface(val fileName: String) {
         Home("01-home"),
         Settings("02-settings"),
-        Account("03-account"),
         Providers("04-providers"),
         LinuxEnvironment("05-linux-environment"),
         InstallLog("06-install-log"),
@@ -178,7 +176,6 @@ class MapleScreenshotTest {
         when (surface) {
             Surface.Home -> AgentAppRoot()
             Surface.Settings -> SettingsScreen(context = activity, onNavigate = {}, onBack = {})
-            Surface.Account -> MapleAccountScreen(onNavigate = {}, onBack = {})
             Surface.Providers -> ModelProviderListScreen(onNavigate = {}, onBack = {})
             Surface.LinuxEnvironment -> LinuxEnvironmentScreen(context = activity, onNavigate = {}, onBack = {})
             Surface.InstallLog -> InstallLogScreen(

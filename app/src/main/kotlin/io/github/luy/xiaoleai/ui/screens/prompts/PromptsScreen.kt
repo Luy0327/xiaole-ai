@@ -64,7 +64,9 @@ import io.github.luy.xiaoleai.data.library.isBusy
 import io.github.luy.xiaoleai.data.library.valueOrNull
 import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
+import io.github.luy.xiaoleai.ui.components.MapleIcons
 import io.github.luy.xiaoleai.ui.components.PreferenceGroupItem
+import io.github.luy.xiaoleai.ui.components.TopBarActionButton
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleActionRow
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
@@ -164,7 +166,10 @@ internal class SystemPromptModel(private val store: CommunityLibraryStore, priva
  * - 我的：本地保存的提示词、GitHub 账号、投稿状态，以及维护者的待审核队列。
  */
 @Composable
-internal fun PromptsScreen(onBack: () -> Unit) {
+internal fun PromptsScreen(
+    onOpenCommunity: () -> Unit,
+    onBack: () -> Unit,
+) {
     val store = rememberCommunityLibraryStore()
     val state by store.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -233,6 +238,13 @@ internal fun PromptsScreen(onBack: () -> Unit) {
         selectedTab = tab,
         onSelectTab = { tab = it },
         onBack = onBack,
+        actions = {
+            TopBarActionButton(
+                icon = MapleIcons.GridView,
+                contentDescription = stringResource(R.string.community_center_entry),
+                onClick = onOpenCommunity,
+            )
+        },
         listStates = listStates,
         overlay = {
             PromptDetailSheet(

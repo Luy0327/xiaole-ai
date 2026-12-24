@@ -23,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.luy.xiaoleai.data.model.CustomProviderSetting
 import io.github.luy.xiaoleai.data.model.ProviderSetting
-import io.github.luy.xiaoleai.ui.components.MapleLeafMark
+import io.github.luy.xiaoleai.ui.components.MapleAiMark
 import io.github.luy.xiaoleai.ui.components.isMapleProvider
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.SettingsGroupCard
@@ -92,7 +92,7 @@ internal fun ProviderIcon(
     modifier: Modifier = Modifier,
 ) {
     if (isMapleProvider(provider)) {
-        MapleLeafMark(
+        MapleAiMark(
             size = MapleDimens.IconSize,
             modifier = modifier.padding(end = MapleDimens.IconEndPadding),
         )

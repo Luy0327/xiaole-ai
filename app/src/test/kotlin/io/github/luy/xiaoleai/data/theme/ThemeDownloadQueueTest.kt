@@ -4,8 +4,6 @@ import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
-import io.github.luy.xiaoleai.data.sync.SettingsSyncSource
-import io.github.luy.xiaoleai.data.sync.syncWireJson
 import java.io.File
 import java.util.ArrayDeque
 import kotlin.coroutines.CoroutineContext
@@ -82,34 +80,6 @@ class ThemeDownloadQueueTest {
     }
 
     @Test
-    fun cloudSnapshotBackfillsTheFixedIdWithoutDownloadingOrChangingTheTheme() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val old = theme(ThemeCatalogParser.storeKey(ThemeSource.FINASU_ID, "leaf", "1", null)).copy(id = "leaf")
-        var requests = 0
-        try {
-            val repo = service(scope, legacyInstalled = old, responseCode = { requests++; 200 }, catalog = """
-                [{"id":"leaf","name":"Renamed Leaf","version":"2","download_url":"https://example.test/leaf.fpt"}]
-            """.trimIndent())
-            val context = RuntimeEnvironment.getApplication() as Context
-            SettingsDataStore.init(context)
-            repo.apply(old.key, setOf(ThemePart.WALLPAPER))
-            repo.updateAdjustments { it.copy(blurDp = 17f) }
-            val before = requireNotNull(repo.active.value)
-
-            val payload = SettingsSyncSource(context, repo).snapshot().getValue("appearance")
-
-            assertTrue(payload.contains("\"entryId\":\"leaf\""))
-            assertEquals(before.copy(manifest = before.manifest.copy(storeEntryId = "leaf")), repo.active.value)
-            assertEquals(1, requests)
-            assertTrue(repo.downloads.value.isEmpty())
-            assertEquals(repo.active.value, repo.activeForSync())
-            assertEquals("Stable IDs must avoid further requests", 1, requests)
-        } finally {
-            scope.cancel()
-        }
-    }
-
-    @Test
     fun fixedIdTakesPriorityOverAnOldKeyFromAnotherEntry() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val alphaKey = ThemeCatalogParser.storeKey(ThemeSource.FINASU_ID, "alpha", "1", null)
@@ -144,32 +114,6 @@ class ThemeDownloadQueueTest {
             assertEquals(1, requests)
             assertTrue(repo.installed.value.isEmpty())
             assertNull(repo.active.value)
-        } finally {
-            scope.cancel()
-        }
-    }
-
-    @Test
-    fun anUnresolvableLocalIdentityDoesNotBlockAValidCloudTheme() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val old = theme("unknown-key")
-        try {
-            val repo = service(scope, legacyInstalled = old, catalog = """
-                [{"id":"leaf","name":"Leaf","version":"2","download_url":"https://example.test/leaf.fpt"}]
-            """.trimIndent())
-            val context = RuntimeEnvironment.getApplication() as Context
-            SettingsDataStore.init(context)
-            repo.apply(old.key, setOf(ThemePart.WALLPAPER))
-            val settings = SettingsSyncSource(context, repo)
-            val snapshot = settings.snapshot().getValue("appearance")
-            val local = syncWireJson.parseToJsonElement(snapshot).jsonObject
-            val remote = JsonObject(local + ("theme" to JsonObject(local.getValue("theme").jsonObject +
-                ("entryId" to JsonPrimitive("leaf")))))
-
-            settings.apply("appearance", remote.toString())
-
-            assertEquals("leaf", repo.active.value?.manifest?.storeEntryId)
-            assertEquals("2", repo.active.value?.manifest?.version)
         } finally {
             scope.cancel()
         }

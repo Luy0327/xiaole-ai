@@ -51,6 +51,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.util.Locale
 
 private const val SOURCE_DISPLAY_LIMIT = 200_000
 
@@ -79,6 +80,11 @@ internal fun WorkDetailScreen(
     var seedData by remember(workId) { mutableStateOf<Map<String, String>?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val exportDoneTemplate = stringResource(R.string.maple_work_export_done)
+    val exportFailedTemplate = stringResource(R.string.maple_work_export_failed)
+    val continueDraftTemplate = stringResource(R.string.maple_work_continue_draft)
+    val restoreDoneTemplate = stringResource(R.string.maple_work_restore_done)
+    val restoreFailedTemplate = stringResource(R.string.maple_work_restore_failed)
     LaunchedEffect(workId) {
         seedData = withContext(Dispatchers.IO) { WorkRepository.data(workId) }
     }
@@ -97,10 +103,10 @@ internal fun WorkDetailScreen(
                     }
                 }
                 val message = result.fold(
-                    onSuccess = { context.getString(R.string.maple_work_export_done, target.version) },
+                    onSuccess = { formatWorkMessage(exportDoneTemplate, target.version) },
                     onFailure = { error ->
-                        context.getString(
-                            R.string.maple_work_export_failed,
+                        formatWorkMessage(
+                            exportFailedTemplate,
                             error.message ?: error.javaClass.simpleName,
                         )
                     },
@@ -185,8 +191,8 @@ internal fun WorkDetailScreen(
                             onClick = {
                                 onOpenConversationWithDraft(
                                     conversationId,
-                                    context.getString(
-                                        R.string.maple_work_continue_draft,
+                                    formatWorkMessage(
+                                        continueDraftTemplate,
                                         workItem.title,
                                         selected.version,
                                     ),
@@ -293,15 +299,15 @@ internal fun WorkDetailScreen(
                                     selectedId = restored.id
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.maple_work_restore_done, restored.version),
+                                        formatWorkMessage(restoreDoneTemplate, restored.version),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                 }
                             }.onFailure { error ->
                                 Toast.makeText(
                                     context,
-                                    context.getString(
-                                        R.string.maple_work_restore_failed,
+                                    formatWorkMessage(
+                                        restoreFailedTemplate,
                                         error.message ?: error.javaClass.simpleName,
                                     ),
                                     Toast.LENGTH_SHORT,
@@ -314,6 +320,9 @@ internal fun WorkDetailScreen(
         }
     }
 }
+
+private fun formatWorkMessage(template: String, vararg args: Any): String =
+    String.format(Locale.getDefault(), template, *args)
 
 private data class RenderedSource(val text: String, val truncated: Boolean)
 

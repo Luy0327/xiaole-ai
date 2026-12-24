@@ -3,8 +3,13 @@ package io.github.luy.xiaoleai.ui.screens.growth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,11 +29,14 @@ import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
+import io.github.luy.xiaoleai.ui.components.maple.MapleInlineError
+import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -162,6 +170,16 @@ internal fun GrowthScreen(onBack: () -> Unit) {
 
     val toVerify = verifyTarget
     if (toVerify != null) {
+        val evidenceState = rememberTextFieldState()
+        LaunchedEffect(toVerify.id) {
+            evidenceState.setTextAndPlaceCursorAtEnd(toVerify.evidence)
+        }
+        val evidence = evidenceState.text.toString()
+        val evidenceError = if (canConfirmExperienceVerification(evidence)) {
+            null
+        } else {
+            stringResource(R.string.maple_growth_verify_evidence_required)
+        }
         GlassDialog(
             show = true,
             backdrop = currentGlassOverlayBackdrop(),
@@ -169,11 +187,23 @@ internal fun GrowthScreen(onBack: () -> Unit) {
             summary = stringResource(R.string.maple_growth_verify_confirm_body),
             onDismissRequest = { verifyTarget = null },
         ) {
+            GlassTextField(
+                state = evidenceState,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
+                label = stringResource(R.string.maple_growth_verify_evidence_label),
+                useLabelAsPlaceholder = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            MapleInlineError(
+                message = evidenceError,
+                modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+            )
             DialogActions(
                 confirmText = stringResource(R.string.maple_growth_verify),
                 cancelText = stringResource(R.string.maple_growth_close),
+                confirmEnabled = canConfirmExperienceVerification(evidence),
                 onConfirm = {
-                    ExperienceRepository.verify(toVerify.id, "")
+                    ExperienceRepository.verify(toVerify.id, evidence.trim())
                     verifyTarget = null
                 },
                 onCancel = { verifyTarget = null },
@@ -203,6 +233,8 @@ internal fun GrowthScreen(onBack: () -> Unit) {
         }
     }
 }
+
+internal fun canConfirmExperienceVerification(evidence: String): Boolean = evidence.trim().isNotEmpty()
 
 @Composable
 private fun ExperienceRow(

@@ -30,6 +30,7 @@ import io.github.luy.xiaoleai.data.db.EtaDatabase
 import io.github.luy.xiaoleai.data.repository.CharacterRepository
 import io.github.luy.xiaoleai.data.repository.AgentPrivacySettingsRepository
 import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
+import io.github.luy.xiaoleai.data.repository.DeviceRegistryRepository
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentEvent
 import io.github.luy.xiaoleai.agent.question.QuestionAnswerStatus
 import io.github.luy.xiaoleai.agent.question.UserQuestion
@@ -60,7 +61,6 @@ import io.github.luy.xiaoleai.data.repository.backup.EtaBackupSummary
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
-import io.github.luy.xiaoleai.data.sync.ConversationSyncAccess
 import io.github.luy.xiaoleai.ui.IncomingShareRequest
 import io.github.luy.xiaoleai.ui.model.AgentChatHomeUiState
 import io.github.luy.xiaoleai.ui.model.AgentChatMessageUi
@@ -107,7 +107,7 @@ internal class AgentAppState(
     private val scope: CoroutineScope,
     initialConversations: AgentConversationStore.Snapshot = AgentConversationStore.load(context),
     private val titleGenerator: ConversationTitleGenerator = ConversationTitleGenerator(),
-) : ConversationSyncAccess {
+) {
     private val appContext = context.applicationContext
     private val runMessageProjector = AgentRunMessageProjector()
     private val runStore = AgentRunStore(scope) { runId, event -> applyRunEvent(runId, event) }
@@ -186,10 +186,6 @@ internal class AgentAppState(
     var modelPickerState by mutableStateOf(AgentModelPickerUiState())
         private set
 
-    /** 模型服务余额或额度用尽时的提示；null 表示不显示。 */
-    var balancePrompt by mutableStateOf<BalancePromptUi?>(null)
-        private set
-
     var conversationPaneState by mutableStateOf(
         ConversationPaneUiState(
             conversations = emptyList(),
@@ -212,7 +208,6 @@ internal class AgentAppState(
         observeRuntimeSelection()
         observeDefaultReasoningPreferences()
         observeCharacterUpdates()
-        observeBalanceRecovery()
         runtimeRecoveryInProgress.set(true)
         scope.launch(Dispatchers.IO) {
             try {
@@ -251,72 +246,6 @@ internal class AgentAppState(
                     }
                 }
         }
-    }
-
-    /** 充值到账后的换用结果：把 Maple_AI 模型绑定到当初失败的会话。 */
-    private fun observeBalanceRecovery() {
-        scope.launch {
-            MapleBalanceRecovery.outcome.collect { outcome ->
-                when (outcome) {
-                    is MapleBalanceRecovery.Outcome.Switch -> {
-                        bindConversationModel(outcome.conversationId, outcome.modelId)
-                        Toast.makeText(appContext, appContext.getString(R.string.maple_balance_switched), Toast.LENGTH_SHORT).show()
-                    }
-                    MapleBalanceRecovery.Outcome.Recharged ->
-                        Toast.makeText(appContext, appContext.getString(R.string.maple_balance_recharged), Toast.LENGTH_SHORT).show()
-                    is MapleBalanceRecovery.Outcome.Failed ->
-                        Toast.makeText(
-                            appContext,
-                            appContext.getString(R.string.maple_balance_switch_failed, outcome.message),
-                            Toast.LENGTH_LONG,
-                        ).show()
-                }
-            }
-        }
-    }
-
-    /**
-     * 把 [modelId] 绑定到会话：当前会话走聊天内切换（同时改默认模型）；
-     * 其他会话直接改它的绑定，默认模型一并更新，新会话也用 Maple_AI。
-     */
-    private fun bindConversationModel(conversationId: String?, modelId: String) {
-        if (conversationId == null || conversationId == selectedConversationId) {
-            selectModel(modelId)
-            return
-        }
-        conversationsById[conversationId]?.let { conversation ->
-            updateConversation(conversationId, conversation.copy(modelId = modelId), updateTimestamp = false)
-            persistConversations()
-        }
-        scope.launch(Dispatchers.IO) {
-            runCatching {
-                RuntimeConfigRepository.setSelectedModelId(modelId)
-                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-            }
-        }
-    }
-
-    /** 失败运行所在会话用的是不是 Maple_AI：会话没有单独绑定模型时按默认模型算。 */
-    private fun showBalancePrompt(conversationId: String?) {
-        val modelId = conversationId?.let { conversationsById[it]?.modelId }?.takeIf(String::isNotBlank) ?: defaultModelId
-        val providerId = providers.enabledModel(modelId)?.provider?.id
-        balancePrompt = BalancePromptUi(conversationId, mapleAi = providerId == MapleBrand.PROVIDER_ID)
-    }
-
-    /** 错误卡片上的“去充值 / 换用 Maple_AI”：重新打开同一个提示。 */
-    fun reopenBalancePrompt(conversationId: String?) {
-        showBalancePrompt(conversationId ?: selectedConversationId)
-    }
-
-    fun dismissBalancePrompt() {
-        balancePrompt = null
-    }
-
-    /** 确认提示：记下会话并请求打开充值面板；不是 Maple_AI 时到账后换用 Maple_AI。界面随后打开账户页。 */
-    fun acceptBalancePrompt() {
-        val prompt = balancePrompt ?: return
-        balancePrompt = null
-        MapleBalanceRecovery.requestTopUp(prompt.conversationId, switchModel = !prompt.mapleAi)
     }
 
     private fun observeCharacterUpdates() {
@@ -532,20 +461,20 @@ internal class AgentAppState(
     suspend fun exportBackup(output: OutputStream): EtaBackupSummary =
         EtaBackupRepository.export(appContext, output)
 
-    override suspend fun flushConversations() {
+    suspend fun flushConversations() {
         check(withContext(Dispatchers.Main.immediate) { persistConversations() }.await()) {
             appContext.getString(R.string.conversation_persistence_failed)
         }
     }
 
-    override suspend fun applyConversations(changed: Set<String>, write: suspend () -> Unit) {
+    suspend fun applyConversations(changed: Set<String>, write: suspend () -> Unit) {
         withContext(Dispatchers.Main.immediate) {
             conversationLoadMutex.withLock {
                 check(changed.none { id ->
                     val state = conversationsById[id]
                     state?.isStreaming == true || state?.messageEdit != null || state?.isCompacting == true ||
                         runStore.activeRunId(id) != null || id in conversationContentPins || id in pendingConversationDeletes
-                }) { appContext.getString(R.string.data_sync_conversation_changed) }
+                }) { appContext.getString(R.string.data_backup_conversation_changed) }
                 val saved = synchronized(persistenceLock) {
                     check(!persistencePaused && branchingConversationId == null) {
                         appContext.getString(R.string.ui_misc_backup_wait_persistence)
@@ -816,12 +745,6 @@ internal class AgentAppState(
                     updateConversation(conversationId, recovery.state)
                     acknowledgeAfterSave += runId
                     stateChanged = true
-                    // 不在前台时结束的运行因余额用尽失败：正在看的会话照常给出充值提示，其他会话只在错误框留按钮。
-                    if (!result.ok && result.errorCode == AgentRuntimeWire.ERROR_BALANCE_EXHAUSTED &&
-                        conversationId == selectedConversationId
-                    ) {
-                        showBalancePrompt(conversationId)
-                    }
                 }
 
                 plan.interrupted.forEach { checkpoint ->
@@ -2544,7 +2467,14 @@ internal class AgentAppState(
         if (operation == AgentRuntimeWire.OP_CHAT && goalObjective == null && state.roleplay == null &&
             ConversationTaskRepository.get(appContext, conversationId).goal == null
         ) {
-            RequestTaskRepository.start(runId, conversationId, prompt)
+            val executionDevice = DeviceRegistryRepository.state.value
+            RequestTaskRepository.start(
+                runId = runId,
+                conversationId = conversationId,
+                prompt = prompt,
+                executionDeviceId = executionDevice?.selfId,
+                executionDeviceName = executionDevice?.selfName,
+            )
         }
         // 发送即绑定：会话记住本轮实际使用的模型，回落到默认模型时也随之更新。
         val runModelId = state.effectiveModelId
@@ -2976,7 +2906,6 @@ internal class AgentAppState(
                         balanceExhausted = balanceExhausted,
                     )
                 }
-                if (balanceExhausted) showBalancePrompt(completedConversationId)
             }
         }
         conversationIdForRun(runId)?.let { id -> conversationsById[id]?.let {

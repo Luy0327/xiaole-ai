@@ -61,6 +61,8 @@ internal object RequestTaskRepository {
         runId: String,
         conversationId: String,
         prompt: String,
+        executionDeviceId: String? = null,
+        executionDeviceName: String? = null,
         now: Long = System.currentTimeMillis(),
     ) {
         synchronized(lock) {
@@ -75,6 +77,8 @@ internal object RequestTaskRepository {
                 status = RequestTaskStatus.RUNNING,
                 detail = "",
                 prompt = prompt.trim().take(MAX_PROMPT_CHARS),
+                executionDeviceId = executionDeviceId?.trim()?.takeIf { it.isNotEmpty() },
+                executionDeviceName = executionDeviceName?.trim()?.takeIf { it.isNotEmpty() },
                 createdAtMs = now,
                 updatedAtMs = now,
             )
@@ -153,6 +157,8 @@ internal object RequestTaskRepository {
                             prompt = item.optString("prompt"),
                             resultPreview = item.optString("result_preview"),
                             durationMs = item.optLong("duration_ms", 0),
+                            executionDeviceId = item.optString("execution_device_id").takeIf { it.isNotBlank() },
+                            executionDeviceName = item.optString("execution_device_name").takeIf { it.isNotBlank() },
                             createdAtMs = item.optLong("created_at_ms"),
                             updatedAtMs = item.optLong("updated_at_ms"),
                         ),
@@ -181,6 +187,8 @@ internal object RequestTaskRepository {
                         .put("prompt", record.prompt)
                         .put("result_preview", record.resultPreview)
                         .put("duration_ms", record.durationMs)
+                        .put("execution_device_id", record.executionDeviceId)
+                        .put("execution_device_name", record.executionDeviceName)
                         .put("created_at_ms", record.createdAtMs)
                         .put("updated_at_ms", record.updatedAtMs),
                 )

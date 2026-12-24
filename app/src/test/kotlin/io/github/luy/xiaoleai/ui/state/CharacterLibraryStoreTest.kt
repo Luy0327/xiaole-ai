@@ -9,6 +9,7 @@ import io.github.luy.xiaoleai.agent.roleplay.CharacterCard
 import io.github.luy.xiaoleai.agent.roleplay.CharacterCardCodec
 import io.github.luy.xiaoleai.data.db.EtaDatabase
 import io.github.luy.xiaoleai.data.repository.CharacterRepository
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -39,6 +40,30 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [36])
 class CharacterLibraryStoreTest {
+    @Test
+    fun importsCommunityCharacterCardFromVerifiedLocalFile() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        EtaDatabase.closeForTests()
+        context.deleteDatabase("eta.db")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val store = CharacterLibraryStore(context, scope)
+        val cardFile = File(context.cacheDir, "community-character.json").apply {
+            writeText(CharacterCardCodec.encodeJson(CharacterCardCodec.create("Community character")))
+        }
+        try {
+            val imported = CompletableDeferred<String>()
+            store.importCard(cardFile) { imported.complete(it) }
+
+            val characterId = withTimeout(10_000) { imported.await() }
+            val character = withContext(Dispatchers.IO) { CharacterRepository.get(characterId) }
+            assertEquals("Community character", character?.card?.name)
+        } finally {
+            cardFile.delete()
+            scope.cancel()
+            EtaDatabase.closeForTests()
+        }
+    }
+
     @Test
     fun saveQueuedDuringAnUnlockedReadRunsExactlyOnceWithTheLastInput() = runBlocking {
         val context = RuntimeEnvironment.getApplication()

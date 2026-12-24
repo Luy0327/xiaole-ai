@@ -10,14 +10,14 @@ import io.github.luy.xiaoleai.data.model.ProviderSourceTypes
 import io.github.luy.xiaoleai.data.provider.ProviderSourceRegistry
 
 /**
- * 内置 Maple_AI 服务商按固定 ID 识别：它走 OpenAI 兼容协议，按来源类型会被当成 OpenAI，
+ * 内置 XiaoLe_Ai 服务商按固定 ID 识别：它走 OpenAI 兼容协议，按来源类型会被当成 OpenAI，
  * 因此品牌判断必须先于 [providerBrandLogoRes]。
  */
 internal fun isMapleProvider(provider: ProviderSetting): Boolean = isMapleProvider(provider.id)
 
 internal fun isMapleProvider(providerId: String?): Boolean = providerId == MapleBrand.PROVIDER_ID
 
-/** 服务商的展示名：Maple_AI 固定取品牌资源，其他服务商沿用调用方已解析好的名称。 */
+/** 服务商的展示名：XiaoLe_Ai 固定取品牌资源，其他服务商沿用调用方已解析好的名称。 */
 @Composable
 internal fun providerBrandDisplayName(providerId: String?, fallback: String): String =
     if (isMapleProvider(providerId)) stringResource(R.string.maple_brand_service_name) else fallback

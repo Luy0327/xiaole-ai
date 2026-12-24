@@ -134,6 +134,7 @@ internal suspend fun slashTools(context: Context, tools: AgentToolsUiState, role
             AgentToolRequirements.requiresGuiControl(id) -> Icons.Rounded.TouchApp
             id.startsWith("skills_") -> Icons.Rounded.Extension
             id.startsWith("linux_tool_") || id.startsWith("terminal") -> Icons.Rounded.Terminal
+            id == "android_build" -> Icons.Rounded.PhoneAndroid
             else -> Icons.Rounded.Build
         }
         SlashItem("tool:$id", cards[id]?.title ?: toolDisplayName(context.resources, id),

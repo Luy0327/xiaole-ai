@@ -87,7 +87,7 @@ internal object MemoryRecordRepository {
     ): MemoryRecord? = synchronized(lock) {
         val record = records.firstOrNull { it.id == id } ?: return null
         val nextText = text?.let(::clean)?.takeIf { it.isNotEmpty() }
-        val nextConditions = conditions?.let(::clean)
+        val nextConditions = conditions?.let { clean(it).orEmpty() }
         if (nextText == null && nextConditions == null && origin == null) return null
         val updated = record.copy(
             text = nextText ?: record.text,

@@ -189,6 +189,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class CommunityCatalogProvider(val catalogId: String) : AppRoute
 
+    /** Community center filtered to the module that opened it. */
+    @Serializable
+    data class CommunityCenter(val kind: String) : AppRoute
+
     @Serializable
     data object McpServers : AppRoute
     @Serializable
@@ -205,27 +209,7 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class ModelProviderNew(val providerType: NewProviderType) : AppRoute
 
-    /** Maple_AI 账户：未登录时是登录 / 注册，登录后是账户概览。 */
-    @Serializable
-    data object MapleAccount : AppRoute
-
-    /** Maple_AI 用量与账务明细。 */
-    @Serializable
-    data object MapleAccountUsage : AppRoute
-
-    /** Maple_AI 充值订单及支付状态。 */
-    @Serializable
-    data object MapleAccountOrders : AppRoute
-
-    /** 需要提交表单的支付网关：在应用内把 [fields] POST 到 [url]。 */
-    @Serializable
-    data class MapleAccountPayment(val url: String, val fields: Map<String, String>) : AppRoute
-
-    /** 第三方账号登录 Maple_AI；[providerId] 是服务端状态里的提供方标识。 */
-    @Serializable
-    data class MapleAccountOAuth(val providerId: String) : AppRoute
-
-    /** 首次使用引导：登录 Maple_AI、核心权限、Linux 环境。 */
+    /** 首次使用引导：模型服务商、核心权限、Linux 环境。 */
     @Serializable
     data object Onboarding : AppRoute
 
@@ -262,10 +246,6 @@ sealed interface AppRoute : NavKey {
     /** 本机 OpenAI 兼容对话服务。 */
     @Serializable
     data object LocalChatServer : AppRoute
-
-    /** Maple_AI 云同步。 */
-    @Serializable
-    data object CloudSync : AppRoute
 
     /** 独立世界书列表。 */
     @Serializable

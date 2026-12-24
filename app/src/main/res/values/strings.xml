@@ -289,6 +289,8 @@
   <string name="tool_terminal_job_description">Start, inspect, and stop background commands. They keep running after the reply ends and notify you when finished.</string>
   <string name="tool_terminal_daemon">Background service</string>
   <string name="tool_terminal_daemon_description">Start, inspect, and stop background services that run across Agent tasks.</string>
+  <string name="tool_android_build">Android build</string>
+  <string name="tool_android_build_description">Prepare the Android SDK toolchain, run Gradle tasks, locate APKs and hand them to the system installer</string>
   <string name="tool_run_command">Run command</string>
   <string name="tool_read_file">Read file</string>
   <string name="tool_write_file">Write file</string>

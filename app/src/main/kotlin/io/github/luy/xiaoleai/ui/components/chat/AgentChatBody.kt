@@ -218,7 +218,6 @@ internal fun AgentChatBody(
     onGoalModeArmedChange: (Boolean) -> Unit = {},
     onDraftGoalMaxContinuationsChange: (Int) -> Unit = {},
     showModelSetup: Boolean = false,
-    onOpenMapleAccount: () -> Unit = {},
     onOpenModelProviders: () -> Unit = {},
     conversationId: String? = null,
     onOpenPhoneSkills: () -> Unit = {},
@@ -430,7 +429,6 @@ internal fun AgentChatBody(
                 onGoalModeArmedChange = onGoalModeArmedChange,
                 onDraftGoalMaxContinuationsChange = onDraftGoalMaxContinuationsChange,
                 showModelSetup = showModelSetup,
-                onOpenMapleAccount = onOpenMapleAccount,
                 onOpenModelProviders = onOpenModelProviders,
                 conversationId = conversationId,
                 onOpenPhoneSkills = onOpenPhoneSkills,
@@ -536,7 +534,6 @@ private fun AgentChatScaffold(
     onGoalModeArmedChange: (Boolean) -> Unit,
     onDraftGoalMaxContinuationsChange: (Int) -> Unit,
     showModelSetup: Boolean,
-    onOpenMapleAccount: () -> Unit,
     onOpenModelProviders: () -> Unit,
     conversationId: String?,
     onOpenPhoneSkills: () -> Unit,
@@ -651,7 +648,6 @@ private fun AgentChatScaffold(
                     showSuggestions = showEmptySuggestions,
                     onSuggestionClick = onSuggestionClick,
                     showModelSetup = showModelSetup,
-                    onOpenMapleAccount = onOpenMapleAccount,
                     onOpenModelProviders = onOpenModelProviders,
                     modifier = Modifier
                         .fillMaxSize()
@@ -1591,7 +1587,6 @@ private fun EmptyChatState(
     showSuggestions: Boolean,
     onSuggestionClick: (String) -> Unit,
     showModelSetup: Boolean,
-    onOpenMapleAccount: () -> Unit,
     onOpenModelProviders: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1625,7 +1620,6 @@ private fun EmptyChatState(
             showSuggestions = showSuggestions,
             showModelSetup = showModelSetup,
             onSuggestionClick = onSuggestionClick,
-            onOpenMapleAccount = onOpenMapleAccount,
             onOpenModelProviders = onOpenModelProviders,
             modifier = modifier.fillMaxSize(),
         )

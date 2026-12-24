@@ -4,10 +4,10 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +63,8 @@ internal fun IdentityScreen(onBack: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 240.dp)
+                        // Lazy 列表条目高度无上限；给编辑区一个上限，内部滚动的测量约束才有界。
+                        .heightIn(min = 240.dp, max = 360.dp)
                         .verticalScroll(rememberScrollState())
                         .padding(MapleDimens.CardContentPadding),
                 ) {

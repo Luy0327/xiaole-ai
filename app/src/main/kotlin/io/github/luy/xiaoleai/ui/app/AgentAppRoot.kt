@@ -66,17 +66,10 @@ import io.github.luy.xiaoleai.ui.screens.settings.theme.ThemeStoreScreen
 import io.github.luy.xiaoleai.ui.IncomingShareRequest
 import io.github.luy.xiaoleai.ui.screens.settings.SettingsScreen
 import io.github.luy.xiaoleai.ui.screens.settings.SettingsCategoryScreen
-import io.github.luy.xiaoleai.ui.screens.account.MapleAccountOAuthScreen
-import io.github.luy.xiaoleai.ui.screens.account.MapleAccountOrdersScreen
-import io.github.luy.xiaoleai.ui.screens.account.MapleAccountPaymentScreen
-import io.github.luy.xiaoleai.ui.screens.account.MapleAccountScreen
-import io.github.luy.xiaoleai.ui.screens.account.MapleAccountUsageScreen
 import io.github.luy.xiaoleai.ui.screens.onboarding.MapleOnboarding
 import io.github.luy.xiaoleai.ui.screens.onboarding.OnboardingScreen
 import io.github.luy.xiaoleai.ui.screens.settings.AppUpdateDialog
 import io.github.luy.xiaoleai.data.update.AppUpdateStore
-import io.github.luy.xiaoleai.data.t3.T3Repository
-import io.github.luy.xiaoleai.ui.components.maple.T3StartupDialogs
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.ui.screens.settings.AboutScreen
@@ -97,6 +90,9 @@ import io.github.luy.xiaoleai.ui.model.AgentChatUiState
 import io.github.luy.xiaoleai.ui.model.AgentModelPickerUiState
 import io.github.luy.xiaoleai.ui.components.chat.LocalSlashHost
 import io.github.luy.xiaoleai.ui.components.chat.SlashHost
+import io.github.luy.xiaoleai.data.library.CommunityItemKind
+import io.github.luy.xiaoleai.data.model.McpServerSetting
+import io.github.luy.xiaoleai.data.repository.McpServerRepository
 import io.github.luy.xiaoleai.ui.model.ConversationHistoryLoadState
 import io.github.luy.xiaoleai.ui.model.ConversationPaneUiState
 import io.github.luy.xiaoleai.ui.model.AgentHomeAction
@@ -122,6 +118,7 @@ import io.github.luy.xiaoleai.ui.screens.characters.CharacterEditorScreen
 import io.github.luy.xiaoleai.ui.screens.characters.CharacterLibraryScreen
 import io.github.luy.xiaoleai.ui.screens.characters.CharacterMemoryScreen
 import io.github.luy.xiaoleai.ui.screens.characters.CharacterPersonaScreen
+import io.github.luy.xiaoleai.ui.screens.community.CommunityCenterScreen
 import io.github.luy.xiaoleai.ui.screens.enhance.SystemEnhanceScreen
 import io.github.luy.xiaoleai.ui.screens.home.AgentHomeScreen
 import io.github.luy.xiaoleai.ui.screens.mcp.McpServerDetailScreen
@@ -169,7 +166,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import io.github.luy.xiaoleai.ui.state.AgentAppState
 import io.github.luy.xiaoleai.ui.state.ArchivedConversationRequest
-import io.github.luy.xiaoleai.ui.state.BalancePromptUi
 import io.github.luy.xiaoleai.ui.state.CharacterLibraryViewModel
 import io.github.luy.xiaoleai.ui.state.CommunityCatalogViewModel
 import io.github.luy.xiaoleai.ui.state.ConversationMarkdownExporter
@@ -314,14 +310,11 @@ fun AgentAppRoot(
         }
     }
 
-    // 前台恢复时静默刷新；T3 账户和心跳由应用级仓库维持。
     val updateStore = remember(context) { AppUpdateStore.get(context) }
-    val t3Repository = remember(context) { T3Repository.get(context) }
-    LifecycleStartEffect(updateStore, t3Repository) {
+    LifecycleStartEffect(updateStore) {
         updateStore.checkAtLaunch()
         onStopOrDispose {}
     }
-    val t3Access by t3Repository.access.collectAsStateWithLifecycle()
     val launchUpdate by updateStore.launchPrompt.collectAsStateWithLifecycle()
 
     LaunchedEffect(requestedConversationId) {
@@ -703,7 +696,6 @@ fun AgentAppRoot(
                                             agentState.navigateQuestion(action.messageId, action.questionId)
                                         is AgentHomeAction.SubmitQuestionAnswer ->
                                             agentState.submitQuestionAnswer(action.messageId, action.questionId, action.customText)
-                                        AgentHomeAction.OpenBalancePrompt -> agentState.reopenBalancePrompt(null)
                                         AgentHomeAction.CompactContext -> agentState.compactCurrentContext()
                                         AgentHomeAction.LoadEarlierMessages -> agentState.loadEarlierMessages()
                                         is AgentHomeAction.HistoryViewportChanged -> agentState.updateHistoryViewport(action.atLatest)
@@ -747,7 +739,6 @@ fun AgentAppRoot(
                                         AgentHomeAction.OpenSettings -> pushRoute(AppRoute.Settings)
                                         AgentHomeAction.OpenBrowser -> openConversationBrowser()
                                         AgentHomeAction.ExpandRunTrace -> Unit
-                                        AgentHomeAction.OpenMapleAccount -> pushRoute(AppRoute.MapleAccount)
                                         AgentHomeAction.OpenModelProviders -> pushRoute(AppRoute.ModelProviders)
                                         is AgentHomeAction.OpenModelProvider ->
                                             pushRoute(AppRoute.ModelProviderDetail(action.providerId))
@@ -809,7 +800,6 @@ fun AgentAppRoot(
                         ImageGenSettingsScreen(
                             onBack = ::popRoute,
                             onOpenGallery = { pushRoute(AppRoute.ImageGenGallery) },
-                            onOpenAccount = { pushRoute(AppRoute.MapleAccount) },
                         )
                     }
                     glassEntry<AppRoute.ImageGenGallery>(swipeDismiss = activeSwipeDismiss) {
@@ -858,6 +848,9 @@ fun AgentAppRoot(
                         SkillLibraryScreen(
                             skillsState = skills.skillsState,
                             onInstallArchive = skills::installSkillArchive,
+                            onOpenCommunity = {
+                                pushRoute(AppRoute.CommunityCenter(CommunityItemKind.Skill.wireValue))
+                            },
                             onSkillsAction = { action ->
                                 when (action) {
                                     AgentSkillsAction.ConfirmZipReplacement -> skills.confirmSkillZipReplacement()
@@ -874,6 +867,25 @@ fun AgentAppRoot(
                             characterStore.loadLibrary()
                         }
                         CharacterLibraryScreen(characterStore, { if (navigator.current() == AppRoute.Characters) pushRoute(it) }, ::popRoute)
+                    }
+                    glassEntry<AppRoute.CommunityCenter>(swipeDismiss = activeSwipeDismiss) { route ->
+                        CommunityCenterScreen(
+                            initialKind = route.kind,
+                            onInstallSkillArchive = { archive ->
+                                skills.installSkillArchive(archive)
+                                navigator.replace(AppRoute.Skills)
+                            },
+                            onImportCharacter = { file ->
+                                characterStore.importCard(file) { characterId ->
+                                    navigator.replace(AppRoute.CharacterDetail(characterId))
+                                }
+                            },
+                            onAddMcpConfiguration = { server ->
+                                withContext(Dispatchers.IO) { McpServerRepository.add(server, "") }
+                                navigator.replace(AppRoute.McpServers)
+                            },
+                            onBack = ::popRoute,
+                        )
                     }
                     glassEntry<AppRoute.CharacterDetail>(swipeDismiss = activeSwipeDismiss) { route ->
                         LaunchedEffect(route.characterId) {
@@ -956,32 +968,6 @@ fun AgentAppRoot(
                             context = context,
                             onNavigate = { target -> pushRoute(target) },
                             onBack = ::popRoute,
-                        )
-                    }
-                    glassEntry<AppRoute.MapleAccount>(swipeDismiss = activeSwipeDismiss) {
-                        MapleAccountScreen(
-                            onNavigate = { route -> pushRoute(route) },
-                            onBack = ::popRoute,
-                        )
-                    }
-                    glassEntry<AppRoute.MapleAccountUsage>(swipeDismiss = activeSwipeDismiss) {
-                        MapleAccountUsageScreen(onBack = ::popRoute)
-                    }
-                    glassEntry<AppRoute.MapleAccountOrders>(swipeDismiss = activeSwipeDismiss) {
-                        MapleAccountOrdersScreen(onBack = ::popRoute)
-                    }
-                    // 支付页与第三方登录页会在流程结束时自行返回；只在仍处于本页时出栈，避免与手动返回叠加。
-                    glassEntry<AppRoute.MapleAccountPayment>(swipeDismiss = activeSwipeDismiss) { route ->
-                        MapleAccountPaymentScreen(
-                            url = route.url,
-                            fields = route.fields,
-                            onBack = { if (navigator.current() == route) popRoute() },
-                        )
-                    }
-                    glassEntry<AppRoute.MapleAccountOAuth>(swipeDismiss = activeSwipeDismiss) { route ->
-                        MapleAccountOAuthScreen(
-                            providerId = route.providerId,
-                            onBack = { if (navigator.current() == route) popRoute() },
                         )
                     }
                     glassEntry<AppRoute.Onboarding>(swipeDismiss = activeSwipeDismiss) {
@@ -1104,7 +1090,12 @@ fun AgentAppRoot(
                         )
                     }
                     glassEntry<AppRoute.Prompts>(swipeDismiss = activeSwipeDismiss) {
-                        PromptsScreen(onBack = ::popRoute)
+                        PromptsScreen(
+                            onOpenCommunity = {
+                                pushRoute(AppRoute.CommunityCenter(CommunityItemKind.SystemPrompt.wireValue))
+                            },
+                            onBack = ::popRoute,
+                        )
                     }
                     glassEntry<AppRoute.LinuxEnvironment>(swipeDismiss = activeSwipeDismiss) {
                         LinuxEnvironmentScreen(
@@ -1144,13 +1135,6 @@ fun AgentAppRoot(
                     }
                     glassEntry<AppRoute.LocalChatServer>(swipeDismiss = activeSwipeDismiss) {
                         io.github.luy.xiaoleai.ui.screens.localserver.LocalServerScreen(onBack = ::popRoute)
-                    }
-                    glassEntry<AppRoute.CloudSync>(swipeDismiss = activeSwipeDismiss) {
-                        io.github.luy.xiaoleai.ui.screens.sync.CloudSyncScreen(
-                            access = agentState,
-                            onBack = ::popRoute,
-                            onOpenAccount = { pushRoute(AppRoute.MapleAccount) },
-                        )
                     }
                     glassEntry<AppRoute.LoreBooks>(swipeDismiss = activeSwipeDismiss) {
                         io.github.luy.xiaoleai.ui.screens.lore.LoreBooksScreen(
@@ -1385,54 +1369,15 @@ fun AgentAppRoot(
         }
     }
 
-    // 余额不足：用的就是 Maple_AI 时不再确认，直接打开账户页的充值面板；
-    // 其他服务商弹窗建议换用 Maple_AI。到账后自动把失败的会话换到 Maple_AI。
-    val balancePrompt = agentState.balancePrompt
-    LaunchedEffect(balancePrompt) {
-        if (balancePrompt?.mapleAi == true) {
-            agentState.acceptBalancePrompt()
-            if (backStack.lastOrNull() != AppRoute.MapleAccount) pushRoute(AppRoute.MapleAccount)
-        }
-    }
-    val switchPrompt = balancePrompt?.takeUnless { it.mapleAi }
-    var retainedSwitchPrompt by remember { mutableStateOf<BalancePromptUi?>(null) }
-    switchPrompt?.let { retainedSwitchPrompt = it }
-    GlassDialog(
-        show = switchPrompt != null,
-        backdrop = sceneBackdrop,
-        largeScreen = true,
-        title = stringResource(R.string.maple_balance_dialog_title_other),
-        summary = stringResource(R.string.maple_balance_dialog_summary_other),
-        onDismissRequest = agentState::dismissBalancePrompt,
-        onDismissFinished = { if (agentState.balancePrompt == null) retainedSwitchPrompt = null },
-    ) {
-        DialogActions(
-            confirmText = stringResource(R.string.maple_balance_dialog_switch),
-            cancelText = stringResource(R.string.maple_balance_dialog_later),
-            onCancel = agentState::dismissBalancePrompt,
-            onConfirm = {
-                agentState.acceptBalancePrompt()
-                if (backStack.lastOrNull() != AppRoute.MapleAccount) pushRoute(AppRoute.MapleAccount)
-            },
-        )
-    }
-
     // 启动时发现的新版本：与关于页同一个更新状态与弹窗。
     AppUpdateDialog(
-        show = launchUpdate != null && t3Access.blockedMessage == null,
+        show = launchUpdate != null,
         store = updateStore,
         onDismiss = updateStore::dismissLaunchPrompt,
     )
-    T3StartupDialogs(repository = t3Repository, suppressNotice = launchUpdate != null)
 
     // 主题背景音乐：只在主界面播放，界面重建时不中断。
     io.github.luy.xiaoleai.ui.theme.ThemeMusicHost(io.github.luy.xiaoleai.ui.theme.LocalThemeRuntime.current)
-
-    // Maple_AI 选择模型与分组：刚登录时自动打开，其他页面通过 MapleModelAccessPrompt 打开同一个面板。
-    io.github.luy.xiaoleai.ui.screens.account.MapleModelAccessHost(
-        accountPageVisible = backStack.lastOrNull() == AppRoute.MapleAccount,
-        onOpenImageGen = { pushRoute(AppRoute.ImageGenSettings) },
-    )
 
     var retainedRename by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     conversationRenameTarget?.let { retainedRename = it }

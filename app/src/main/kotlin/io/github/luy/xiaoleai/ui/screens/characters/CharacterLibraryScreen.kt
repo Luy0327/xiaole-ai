@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.roleplay.CharacterProfile
+import io.github.luy.xiaoleai.data.library.CommunityItemKind
 import io.github.luy.xiaoleai.ui.state.CharacterLibraryStore
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
 import io.github.luy.xiaoleai.ui.components.PageDataKey
@@ -87,6 +88,11 @@ internal fun CharacterLibraryScreen(
         title = libraryTitle,
         onBack = onBack,
         actions = {
+            TopBarActionButton(
+                icon = MapleIcons.GridView,
+                contentDescription = stringResource(R.string.community_center_entry),
+                onClick = { onNavigate(AppRoute.CommunityCenter(CommunityItemKind.Character.wireValue)) },
+            )
             TopBarActionButton(
                 icon = MapleIcons.Import,
                 contentDescription = importCardDesc,

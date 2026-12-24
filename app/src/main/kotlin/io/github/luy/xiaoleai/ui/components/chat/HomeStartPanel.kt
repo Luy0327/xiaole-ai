@@ -95,7 +95,6 @@ internal fun HomeStartPanel(
     showSuggestions: Boolean,
     showModelSetup: Boolean,
     onSuggestionClick: (String) -> Unit,
-    onOpenMapleAccount: () -> Unit,
     onOpenModelProviders: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -144,9 +143,7 @@ internal fun HomeStartPanel(
 
             MapleExpand(visible = showModelSetup) {
                 AgentModelSetupCard(
-                    onOpenMapleAccount = onOpenMapleAccount,
                     onOpenModelProviders = onOpenModelProviders,
-                    providerNeedsKey = context.pendingKeyProvider != null,
                     modifier = Modifier.padding(bottom = MapleDimens.GroupSpacing),
                 )
             }

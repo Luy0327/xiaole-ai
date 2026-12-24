@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="maple_route_onboarding">Get started</string>
-    <string name="maple_onboarding_step_account">Account</string>
+    <string name="maple_onboarding_step_account">Model</string>
     <string name="maple_onboarding_step_permissions">Access</string>
     <string name="maple_onboarding_step_linux">Linux</string>
     <string name="maple_onboarding_step_finish">Finish</string>
     <string name="maple_onboarding_next">Next</string>
     <string name="maple_onboarding_skip">Skip this step</string>
     <string name="maple_onboarding_skip_account_title">Skip this step?</string>
-    <string name="maple_onboarding_skip_account_message">Without signing in to Maple_AI or adding your own API key, the Agent can\'t call any model. You can set this up later in Settings.</string>
+    <string name="maple_onboarding_skip_account_message">Without signing in to XiaoLe_Ai or adding your own API key, the Agent can\'t call any model. You can set this up later in Settings.</string>
     <string name="maple_onboarding_skip_account_confirm">Skip anyway</string>
     <string name="maple_onboarding_skip_account_wait">Skip anyway (%1$d)</string>
     <string name="maple_onboarding_skip_account_cancel">Keep setting up</string>
@@ -16,8 +16,8 @@
     <string name="maple_onboarding_status_pending">Not set up</string>
     <string name="maple_onboarding_status_skipped">Skipped</string>
     <string name="maple_onboarding_status_connecting">Connecting</string>
-    <string name="maple_onboarding_account_title">Sign in to Maple_AI</string>
-    <string name="maple_onboarding_account_summary">After sign-in, xiaole-ai creates a key for this device and adds the Maple_AI models automatically.</string>
+    <string name="maple_onboarding_account_title">Model provider</string>
+    <string name="maple_onboarding_account_summary">Add a model provider and its API key; xiaole-ai uses the selected model for chat and tool calls.</string>
     <string name="maple_onboarding_account_signed_in">Signed in as %1$s</string>
     <string name="maple_onboarding_account_connecting">Creating the key and syncing models</string>
     <string name="maple_onboarding_account_failed">Model connection failed: %1$s</string>
@@ -35,5 +35,5 @@
     <string name="maple_onboarding_finish_summary">Each item below can be changed later in Settings. Tap one to go back to that step.</string>
     <string name="maple_onboarding_start">Start using xiaole-ai</string>
     <string name="maple_onboarding_reopen">Open onboarding again</string>
-    <string name="maple_onboarding_reopen_summary">Maple_AI sign-in, core permissions and Linux environment</string>
+    <string name="maple_onboarding_reopen_summary">Model providers, core permissions and Linux environment</string>
 </resources>

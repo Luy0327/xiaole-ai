@@ -34,7 +34,7 @@ internal class AgentModelFailure(
     cause: Throwable? = null,
     /** 服务端用 Retry-After 指定的最短等待时间，已截到上限。 */
     val retryAfterMs: Long? = null,
-    /** 账户余额不足：充值或换用 Maple_AI 就能继续，界面据此提示。 */
+    /** 账户余额不足：充值或换用 XiaoLe_Ai 就能继续，界面据此提示。 */
     val balanceExhausted: Boolean = false,
     /** API Key 自身的额度用完：充值不一定解除这个 Key 的限额，界面只给出原因，不提示充值。 */
     val keyQuotaExhausted: Boolean = false,
@@ -71,12 +71,7 @@ internal class AgentModelFailure(
         response: JSONObject? = null,
         body: String = "",
     ): AgentModelFailure {
-        if (providerId != MapleBrand.PROVIDER_ID) {
-            return copy(message.orEmpty(), responseDetails(status, error, response, body))
-        }
-        // 先完成协议分类，再替换展示内容；重试、切换密钥及充值入口都沿用原判断。
-        val presentation = MapleInferenceErrors.describe(this, status, error, response, body)
-        return copy(presentation.summary, redactDetails(presentation.details), showErrorCode = false)
+        return copy(message.orEmpty(), responseDetails(status, error, response, body))
     }
 
     private fun copy(
@@ -91,7 +86,7 @@ internal class AgentModelFailure(
         private val transientStatus = setOf(408, 429, 500, 502, 503, 504, 524, 529)
         private val permanentCodes = setOf(
             "insufficient_quota", "quota_exceeded", "billing_error", "usage_limit_reached",
-            // 账户余额或密钥额度不足（Maple_AI 等 OpenAI 兼容服务的错误码）。
+            // 账户余额或密钥额度不足（XiaoLe_Ai 等 OpenAI 兼容服务的错误码）。
             "insufficient_user_quota", "pre_consume_token_quota_failed",
         )
 
@@ -198,11 +193,11 @@ internal class AgentModelFailure(
         internal enum class QuotaKind { Balance, KeyQuota }
 
         /**
-         * 区分账户余额不足与 API Key 自身额度用完：前者充值（或换用 Maple_AI）即可继续，
+         * 区分账户余额不足与 API Key 自身额度用完：前者充值（或换用 XiaoLe_Ai）即可继续，
          * 后者充值到账也不一定解除这个 Key 的限额。只认下面这些明确的信号，
          * 限流、权限不足等其他 401/403/429 不归入，避免把不同问题都引导成充值。
          *
-         * - Maple_AI 两类都返回 403 + `INSUFFICIENT_BALANCE`（type 为 `insufficient_quota`），
+         * - XiaoLe_Ai 两类都返回 403 + `INSUFFICIENT_BALANCE`（type 为 `insufficient_quota`），
          *   Key 预扣不足时说明文字是 `token quota insufficient`，据此区分；说明文字只用于判断，不进入文案。
          * - Key 在鉴权阶段已耗尽：401 + `insufficient_quota`（type 为 `authentication_error`）。
          * - 兼容 `insufficient_user_quota`（账户）、`pre_consume_token_quota_failed`（Key）、
@@ -210,7 +205,7 @@ internal class AgentModelFailure(
          * - 流式错误没有 HTTP 状态（[status] 为 null）：Chat Completions 传 `error` 对象，
          *   Responses 的 `error` 事件传事件本身（顶层 `code`）。
          * - Claude 原生 /v1/messages 的 `permission_error` 通过 `INSUFFICIENT_BALANCE` 分类。
-         * - Gemini 保留数值 403，从 Maple_AI 的标准 ErrorInfo 读取余额标记；普通权限和限流沿用原分类。
+         * - Gemini 保留数值 403，从 XiaoLe_Ai 的标准 ErrorInfo 读取余额标记；普通权限和限流沿用原分类。
          */
         internal fun quotaKind(status: Int?, error: JSONObject?): QuotaKind? {
             val code = error?.wireString("code").orEmpty()
@@ -272,7 +267,7 @@ internal class AgentModelFailure(
         private const val HTTP_PAYMENT_REQUIRED = 402
 
         /**
-         * OpenAI 兼容服务（Maple_AI 等）用 `error.code` 标出失败性质。只认固定白名单里的错误码，
+         * OpenAI 兼容服务（XiaoLe_Ai 等）用 `error.code` 标出失败性质。只认固定白名单里的错误码，
          * 换成本地摘要；原始错误码与服务端说明由独立诊断字段保留。
          */
         private fun serviceFailure(status: Int, error: JSONObject?, waitMs: Long?): AgentModelFailure? {

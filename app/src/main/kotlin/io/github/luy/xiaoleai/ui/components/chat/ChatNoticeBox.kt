@@ -45,12 +45,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 余额不足错误卡片上的主按钮：[mapleAi] 为 true 时是“去充值”，否则是“换用 Maple_AI”。 */
-@androidx.compose.runtime.Immutable
-internal class BalancePromptAction(val mapleAi: Boolean, val open: () -> Unit)
-
-internal val LocalBalancePromptAction = staticCompositionLocalOf<BalancePromptAction?> { null }
-
 /** 这些通知以带底色的提示框呈现，而不是混在助手正文里。 */
 internal fun SystemNoticeMessageUi.rendersAsNoticeBox(): Boolean =
     code == SystemNoticeCode.RuntimeFailed || code == SystemNoticeCode.ModelRetry
@@ -99,7 +93,6 @@ private fun NoticeBoxCard(
     val detail = message.detail?.trim().orEmpty()
     val showCountdown = !failed && message.running && message.retryAttempt > 0 && message.retryAtElapsedMs > 0L
     val visibleDetail = if (showCountdown) message.retryErrorDetail else detail
-    val balanceAction = LocalBalancePromptAction.current?.takeIf { failed && message.balanceExhausted }
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     var copied by remember(message.id) { mutableStateOf(false) }
@@ -175,18 +168,8 @@ private fun NoticeBoxCard(
                     text = stringResource(R.string.maple_action_retry),
                     onClick = onRetry,
                     enabled = actionsEnabled,
-                    primary = balanceAction == null,
+                    primary = true,
                 )
-                // 余额不足：主按钮换成去充值 / 换用 Maple_AI，重试退为次要。
-                if (balanceAction != null) {
-                    MapleInlineButton(
-                        text = stringResource(
-                            if (balanceAction.mapleAi) R.string.maple_balance_card_top_up else R.string.maple_balance_card_switch,
-                        ),
-                        onClick = balanceAction.open,
-                        primary = true,
-                    )
-                }
             }
         }
     }

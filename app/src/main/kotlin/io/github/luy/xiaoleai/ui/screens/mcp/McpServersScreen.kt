@@ -59,6 +59,7 @@ import io.github.luy.xiaoleai.agent.mcp.McpServerManager
 import io.github.luy.xiaoleai.agent.mcp.McpStdioConfigs
 import io.github.luy.xiaoleai.agent.mcp.McpStdioProcessPool
 import io.github.luy.xiaoleai.agent.mcp.validateMcpEndpoint
+import io.github.luy.xiaoleai.data.library.CommunityItemKind
 import io.github.luy.xiaoleai.data.model.McpAuthorizationType
 import io.github.luy.xiaoleai.data.model.McpDiscoveryTruncation
 import io.github.luy.xiaoleai.data.model.McpProtocolMode
@@ -236,6 +237,12 @@ internal fun McpServersScreen(
         title = stringResource(R.string.route_mcp_servers),
         onBack = onBack,
         actions = {
+            TopBarActionButton(
+                icon = MapleIcons.GridView,
+                contentDescription = stringResource(R.string.community_center_entry),
+                onClick = { onNavigate(AppRoute.CommunityCenter(CommunityItemKind.Mcp.wireValue)) },
+            )
+            Spacer(Modifier.width(8.dp))
             TopBarActionButton(
                 icon = MapleIcons.Add,
                 contentDescription = stringResource(R.string.mcp_add_server),

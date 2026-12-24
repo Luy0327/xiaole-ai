@@ -1,6 +1,6 @@
 package io.github.luy.xiaoleai.agent.model.provider
 
-import io.github.luy.xiaoleai.data.account.MapleModelCatalog
+import io.github.luy.xiaoleai.data.provider.ModelVendorMapping
 import io.github.luy.xiaoleai.data.model.ProviderSourceTypes
 import io.github.luy.xiaoleai.data.model.ReasoningEffort
 import io.github.luy.xiaoleai.data.provider.BuiltinProviders
@@ -250,7 +250,7 @@ internal object ProviderReasoning {
     }
 
     /**
-     * Maple_AI 的 OpenAI 兼容接口按模型所属厂商的写法发送思考参数：档位来自同一套按模型名的解析
+     * 默认 OpenAI 兼容服务商按模型所属厂商的写法发送思考参数：档位来自同一套按模型名的解析
      * （[io.github.luy.xiaoleai.data.provider.ReasoningCapabilityResolver.resolveByModelName]），这里只负责写法。
      */
     private fun applyMapleAi(
@@ -259,7 +259,7 @@ internal object ProviderReasoning {
         effort: ReasoningEffort,
     ) {
         val model = config.model.trim().lowercase().substringAfterLast('/')
-        when (MapleModelCatalog.vendorOf(model)) {
+        when (ModelVendorMapping.vendorOf(model)) {
             ProviderSourceTypes.DEEPSEEK -> applyDeepSeek(request, effort)
             ProviderSourceTypes.MOONSHOT -> applyMoonshot(request, config.copy(model = model), effort)
             ProviderSourceTypes.BAILIAN ->

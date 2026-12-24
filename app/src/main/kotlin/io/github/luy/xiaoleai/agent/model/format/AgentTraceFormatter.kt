@@ -13,6 +13,7 @@ import java.net.URI
 import java.util.Locale
 import org.json.JSONObject
 import io.github.luy.xiaoleai.agent.model.AgentScreenObservationContract
+import io.github.luy.xiaoleai.agent.model.catalog.AgentAndroidToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentConversationToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentTerminalToolCatalog
@@ -47,6 +48,7 @@ internal class AgentTraceFormatter {
             "fetch_url" -> summarizeFetchArguments(toolCall.argumentsJson)
             "open_uri" -> summarizeOpenUriArguments(toolCall.argumentsJson)
             in AgentTerminalToolCatalog.names -> summarizeTerminalArguments(toolCall.name, toolCall.argumentsJson)
+            in AgentAndroidToolCatalog.names -> summarizeAndroidBuildArguments(toolCall.argumentsJson)
             "run_command" -> AppStrings.get(R.string.trace_arg_run_command_android, "执行命令 · Android")
             "write_file" -> summarizeTextLength(
                 AppStrings.get(R.string.trace_arg_write_file, "写入文件"),
@@ -159,6 +161,41 @@ internal class AgentTraceFormatter {
                 }
             }
         }
+
+    private fun summarizeAndroidBuildArguments(argumentsJson: String): String = runCatching {
+        val args = JSONObject(argumentsJson)
+        val action = args.optString("action").lowercase()
+        val label = when (action) {
+            "status" -> AppStrings.get(R.string.trace_arg_android_build_status, "检查 Android 构建环境")
+            "prepare" -> AppStrings.get(R.string.trace_arg_android_build_prepare, "准备 Android 构建工具链")
+            "build" -> AppStrings.get(R.string.trace_arg_android_build_build, "构建 Android 项目")
+            "sdk" -> AppStrings.get(R.string.trace_arg_android_build_sdk, "安装 Android SDK 组件")
+            "apks" -> AppStrings.get(R.string.trace_arg_android_build_apks, "查找 Android 构建产物")
+            "install" -> AppStrings.get(R.string.trace_arg_android_build_install, "安装 Android 应用")
+            else -> AppStrings.get(R.string.trace_arg_android_build, "Android 构建")
+        }
+        val task = args.optString("task").trim().takeIf { it.isNotEmpty() && action == "build" }
+        listOfNotNull(label, task).joinToString(" · ")
+    }.getOrElse { AppStrings.get(R.string.trace_arg_android_build, "Android 构建") }
+
+    private fun summarizeAndroidBuildResult(json: JSONObject?): String {
+        val label = AppStrings.get(R.string.trace_arg_android_build, "Android 构建")
+        if (json == null) return label
+        if (!json.optBoolean("ok", true) || json.optString("code").isNotBlank()) return summarizeFailure(json)
+        return when (json.optString("action").lowercase()) {
+            "build" -> AppStrings.get(R.string.trace_res_android_build_started, "后台构建已启动")
+            "sdk" -> AppStrings.get(R.string.trace_res_android_build_sdk_started, "SDK 组件安装已启动")
+            "prepare" -> AppStrings.get(R.string.trace_res_android_build_ready, "Android 构建工具链已就绪")
+            "status" -> if (json.optBoolean("toolchain_ready", false)) {
+                AppStrings.get(R.string.trace_res_android_build_ready, "Android 构建工具链已就绪")
+            } else {
+                AppStrings.get(R.string.trace_res_android_build_not_ready, "Android 构建工具链未就绪")
+            }
+            "apks" -> AppStrings.get(R.string.trace_res_android_build_apks, "找到 %1\$d 个 APK", json.optInt("count", 0))
+            "install" -> AppStrings.get(R.string.trace_res_android_build_installed, "已打开系统安装确认页")
+            else -> label
+        }
+    }
 
     private fun summarizeGoalUpdateArguments(argumentsJson: String): String =
         when (runCatching { JSONObject(argumentsJson).optString("status") }.getOrDefault("")) {
@@ -446,6 +483,7 @@ internal class AgentTraceFormatter {
         if (toolName in AgentTerminalToolCatalog.names || toolName == "run_command") {
             return summarizeTerminalResult(toolName, json)
         }
+        if (toolName in AgentAndroidToolCatalog.names) return summarizeAndroidBuildResult(json)
         if (json?.optString("status") == "unconfirmed") {
             return AppStrings.get(R.string.trace_res_unconfirmed, "操作已提交，效果未确认")
         }

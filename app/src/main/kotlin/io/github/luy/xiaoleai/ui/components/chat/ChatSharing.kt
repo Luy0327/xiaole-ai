@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.runtime.Composable
@@ -53,9 +52,6 @@ import androidx.compose.ui.unit.dp
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.model.AgentFileReferencePromptCodec
 import io.github.luy.xiaoleai.data.share.ConversationShareCodec
-import io.github.luy.xiaoleai.data.share.MapleAppResult
-import io.github.luy.xiaoleai.data.share.MapleShareExpiry
-import io.github.luy.xiaoleai.data.share.MapleShareLinkClient
 import io.github.luy.xiaoleai.data.share.ShareFileExporter
 import io.github.luy.xiaoleai.data.share.SharedChatDocument
 import io.github.luy.xiaoleai.data.share.SharedChatMessage
@@ -67,7 +63,6 @@ import io.github.luy.xiaoleai.ui.components.maple.MapleInlineButton
 import io.github.luy.xiaoleai.ui.components.maple.MapleMotion
 import io.github.luy.xiaoleai.ui.components.maple.MapleTone
 import io.github.luy.xiaoleai.ui.components.maple.SettingsIcon
-import io.github.luy.xiaoleai.ui.components.maple.SteppedSliderPreference
 import io.github.luy.xiaoleai.ui.components.maple.color
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.ui.model.AgentChatMessageUi
@@ -257,8 +252,6 @@ internal fun ChatShareSheet(
     val clipboard = LocalClipboardManager.current
     val layer = rememberGraphicsLayer()
     var state by remember { mutableStateOf<ShareTaskState>(ShareTaskState.Idle) }
-    var expiryIndex by remember { mutableStateOf(1) }
-    var linkUrl by remember { mutableStateOf<String?>(null) }
     val labels = ConversationShareCodec.Labels(
         user = stringResource(R.string.data_share_role_user),
         assistant = stringResource(R.string.maple_brand_app_name),
@@ -305,7 +298,6 @@ internal fun ChatShareSheet(
         onDismissRequest = { if (!busy) onDismiss() },
         onDismissFinished = {
             state = ShareTaskState.Idle
-            linkUrl = null
             onDismissFinished()
         },
         insideMargin = DpSize(0.dp, 0.dp),
@@ -457,57 +449,6 @@ internal fun ChatShareSheet(
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = MapleDimens.PageHorizontal, vertical = 8.dp)) {
-                val expiryLabels = listOf(
-                    stringResource(R.string.data_share_expiry_day),
-                    stringResource(R.string.data_share_expiry_week),
-                    stringResource(R.string.data_share_expiry_month),
-                    stringResource(R.string.data_share_expiry_never),
-                )
-                SteppedSliderPreference(
-                    title = stringResource(R.string.data_share_link_expiry),
-                    labels = expiryLabels,
-                    selectedIndex = expiryIndex,
-                    onSelectedIndexChange = { expiryIndex = it },
-                    enabled = !busy,
-                )
-                ShareOptionRow(
-                    icon = Icons.Rounded.Link,
-                    title = stringResource(R.string.data_share_link),
-                    summary = stringResource(R.string.data_share_link_summary),
-                    enabled = !busy && document.messages.isNotEmpty(),
-                ) {
-                    runShare("link") {
-                        val expiry = MapleShareExpiry.entries[expiryIndex.coerceIn(0, MapleShareExpiry.entries.lastIndex)]
-                        when (val result = MapleShareLinkClient.publish(document, expiry)) {
-                            is MapleAppResult.Success -> {
-                                linkUrl = result.value.url
-                                @Suppress("DEPRECATION")
-                                clipboard.setText(AnnotatedString(result.value.url))
-                                resources.getString(R.string.data_share_link_done, result.value.url) to MapleTone.Positive
-                            }
-                            MapleAppResult.SignedOut ->
-                                resources.getString(R.string.data_share_link_signed_out) to MapleTone.Warning
-                            is MapleAppResult.Unavailable ->
-                                (result.reason ?: resources.getString(R.string.data_share_link_unavailable)) to MapleTone.Warning
-                            is MapleAppResult.Failure ->
-                                resources.getString(R.string.data_share_failed, result.message) to MapleTone.Danger
-                        }
-                    }
-                }
-                MapleExpand(visible = linkUrl != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        MapleInlineButton(
-                            text = stringResource(R.string.data_share_action),
-                            onClick = { linkUrl?.let { ShareFileExporter.shareText(context, it, document.title, chooserTitle) } },
-                            primary = true,
-                        )
-                    }
-                }
-            }
         }
     }
 }

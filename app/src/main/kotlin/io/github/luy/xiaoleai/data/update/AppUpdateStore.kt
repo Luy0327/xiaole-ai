@@ -4,8 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import io.github.luy.xiaoleai.BuildConfig
-import io.github.luy.xiaoleai.data.t3.T3Repository
-import io.github.luy.xiaoleai.data.t3.preferredAppUpdate
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -97,13 +95,6 @@ internal class AppUpdateStore private constructor(
     private var downloadJob: Job? = null
     private var installJob: Job? = null
 
-    /**
-     * 本次运行里选了“下次再说”的 T3 版本（比较用版本号）。只记在内存里：重启应用、后台发布更高的版本，
-     * 或 StrongUpdate 改回强制时都会再次弹出（与 Maple 检测一致）。
-     */
-    @Volatile
-    private var postponedT3Version: String? = null
-
     /** 最近一次下载并通过校验的安装包；重新检查得到同一版本时据此回到“待安装”。 */
     @Volatile
     private var lastDownloaded: AppUpdateState.Downloaded? = null
@@ -120,35 +111,22 @@ internal class AppUpdateStore private constructor(
         checkJob = scope.launch { performCheck() }
     }
 
-    /**
-     * 每次回到前台先检查 T3；T3 更新按服务要求展示，其他更新同一天最多提示一次。
-     */
+    /** 每次回到前台检查更新，同一天最多提示一次。 */
     fun checkAtLaunch() {
         synchronized(this) {
             if (!isConfigured || checkJob?.isActive == true || isBusy()) return
             checkJob = scope.launch {
                 val release = performCheck() ?: return@launch
-                when {
-                    // T3 更新每次回到前台都提示；不强制的版本在本次运行里点过“下次再说”就不再打扰。
-                    release.source == AppUpdateSource.T3 -> {
-                        if (release.mandatory || release.comparisonVersion != postponedT3Version) {
-                            mutableLaunchPrompt.value = release
-                        }
-                    }
-                    !promptedToday() -> {
-                        preferences.edit().putLong(KEY_PROMPT_DAY, today()).apply()
-                        mutableLaunchPrompt.value = release
-                    }
+                if (!promptedToday()) {
+                    preferences.edit().putLong(KEY_PROMPT_DAY, today()).apply()
+                    mutableLaunchPrompt.value = release
                 }
             }
         }
     }
 
-    /** 关掉启动更新弹窗；不强制的 T3 版本记为“下次再说”，本次运行里不再自动弹出。 */
+    /** 关掉启动更新弹窗。 */
     fun dismissLaunchPrompt() {
-        mutableLaunchPrompt.value
-            ?.takeIf { it.source == AppUpdateSource.T3 && !it.mandatory }
-            ?.let { postponedT3Version = it.comparisonVersion }
         mutableLaunchPrompt.value = null
     }
 
@@ -287,10 +265,7 @@ internal class AppUpdateStore private constructor(
         val downloaded = lastDownloaded
         mutableState.value = AppUpdateState.Checking
         val result = try {
-            Result.success(preferredAppUpdate(
-                t3 = { T3Repository.get(appContext).checkUpdate(currentVersion) },
-                github = { withContext(Dispatchers.IO) { AppUpdateChecker.fetchLatest() } },
-            ))
+            Result.success(withContext(Dispatchers.IO) { AppUpdateChecker.fetchLatest() })
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {

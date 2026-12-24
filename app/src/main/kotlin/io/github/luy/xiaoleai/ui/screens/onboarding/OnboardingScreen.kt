@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Layers
@@ -36,9 +35,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.terminal.LinuxDistribution
 import io.github.luy.xiaoleai.agent.terminal.LinuxExecutionBackend
-import io.github.luy.xiaoleai.data.account.MapleAccountRepository
-import io.github.luy.xiaoleai.data.account.MapleAccountState
 import io.github.luy.xiaoleai.data.repository.LinuxEnvironmentSettingsRepository
+import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import io.github.luy.xiaoleai.ui.app.AppIconSwitch
 import io.github.luy.xiaoleai.ui.app.MapleAppIcon
 import io.github.luy.xiaoleai.ui.app.MapleAppIcons
@@ -65,15 +63,6 @@ import io.github.luy.xiaoleai.ui.model.PermissionHealthItemUi
 import io.github.luy.xiaoleai.ui.model.PermissionHealthUiState
 import io.github.luy.xiaoleai.ui.model.PermissionStatusUi
 import io.github.luy.xiaoleai.ui.navigation.AppRoute
-import io.github.luy.xiaoleai.ui.screens.account.MapleAccountSignedOutContent
-import io.github.luy.xiaoleai.ui.screens.account.MapleAuthFields
-import io.github.luy.xiaoleai.ui.screens.account.MapleAuthStore
-import io.github.luy.xiaoleai.ui.screens.account.MapleFeedbackEffect
-import io.github.luy.xiaoleai.ui.screens.account.MapleTwoFactorDialog
-import io.github.luy.xiaoleai.ui.screens.account.openMapleLink
-import io.github.luy.xiaoleai.ui.screens.account.rememberMapleAuthFields
-import io.github.luy.xiaoleai.ui.screens.account.rememberMapleAuthStore
-import io.github.luy.xiaoleai.ui.screens.account.rememberRetained
 import io.github.luy.xiaoleai.ui.screens.permissions.PermissionAttentionIds
 import io.github.luy.xiaoleai.ui.screens.permissions.tone
 import io.github.luy.xiaoleai.ui.screens.settings.OnboardingAppIconGroup
@@ -100,7 +89,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 
 /** 引导的四步；顺序即显示顺序。 */
 private enum class OnboardingStep(@StringRes val titleRes: Int) {
-    Account(R.string.maple_onboarding_step_account),
+    Model(R.string.maple_onboarding_step_account),
     Permissions(R.string.maple_onboarding_step_permissions),
     Linux(R.string.maple_onboarding_step_linux),
     Finish(R.string.maple_onboarding_step_finish),
@@ -110,14 +99,14 @@ private enum class OnboardingStep(@StringRes val titleRes: Int) {
 @get:StringRes
 private val OnboardingStep.headerTitleRes: Int
     get() = when (this) {
-        OnboardingStep.Account -> R.string.maple_onboarding_account_title
+        OnboardingStep.Model -> R.string.maple_onboarding_account_title
         OnboardingStep.Permissions -> R.string.maple_onboarding_permissions_title
         OnboardingStep.Linux -> R.string.maple_onboarding_linux_title
         OnboardingStep.Finish -> R.string.maple_onboarding_finish_title
     }
 
 /**
- * 首次使用引导：Maple_AI 登录（或自己添加 API 密钥）、核心权限、Linux 环境、完成。
+ * 首次使用引导：模型服务商配置（添加服务商与 API 密钥）、核心权限、Linux 环境、完成。
  *
  * 这里不另画一套界面，也不另存一份状态：
  * - 登录直接用账户页的登录内容与两步验证弹窗，结果就是账户层的状态；
@@ -139,7 +128,6 @@ internal fun OnboardingScreen(
     val step = OnboardingStep.entries[stepIndex.coerceIn(0, OnboardingStep.entries.lastIndex)]
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
-    var confirmSkipAccount by rememberSaveable { mutableStateOf(false) }
     val goTo: (OnboardingStep) -> Unit = { target ->
         if (target != step) {
             stepIndex = target.ordinal
@@ -147,7 +135,7 @@ internal fun OnboardingScreen(
         }
     }
 
-    val account = rememberAccountStep()
+    val model = rememberModelStep()
     val linux = rememberLinuxStep()
 
     // 完成步只记下选择，点「开始使用」时提交。
@@ -177,7 +165,7 @@ internal fun OnboardingScreen(
         permissionItems.all { it.status == PermissionStatusUi.Available }
     val done: (OnboardingStep) -> Boolean = { target ->
         when (target) {
-            OnboardingStep.Account -> account.done
+            OnboardingStep.Model -> model.done
             OnboardingStep.Permissions -> permissionsDone
             OnboardingStep.Linux -> linux.done
             OnboardingStep.Finish -> false
@@ -209,21 +197,6 @@ internal fun OnboardingScreen(
                     .padding(top = 6.dp, bottom = 12.dp),
             )
         },
-        overlay = {
-            MapleTwoFactorDialog(
-                show = account.authStore.twoFactorVisible && account.state !is MapleAccountState.SignedIn,
-                store = account.authStore,
-                code = account.fields.twoFactorCode,
-            )
-            SkipAccountDialog(
-                show = confirmSkipAccount,
-                onDismiss = { confirmSkipAccount = false },
-                onConfirm = {
-                    confirmSkipAccount = false
-                    goTo(OnboardingStep.Permissions)
-                },
-            )
-        },
     ) {
         item(key = "onboarding_header", contentType = "onboarding_header") {
             MapleCrossfade(
@@ -243,7 +216,7 @@ internal fun OnboardingScreen(
                 transform = MapleMotion.StateSwap,
             ) { shown ->
                 when (shown) {
-                    OnboardingStep.Account -> AccountStepBody(account = account, onNavigate = onNavigate)
+                    OnboardingStep.Model -> ModelStepBody(model = model, onNavigate = onNavigate)
                     OnboardingStep.Permissions -> PermissionsStepBody(
                         items = permissionItems,
                         onOpenPermission = onOpenPermission,
@@ -291,7 +264,7 @@ internal fun OnboardingScreen(
                             text = stringResource(R.string.maple_onboarding_skip),
                             // 账户这一步跳过后没有可用的模型，先确认；其余步骤直接往后走。
                             onClick = {
-                                if (step == OnboardingStep.Account) confirmSkipAccount = true else goTo(next)
+                                goTo(next)
                             },
                         )
                     }
@@ -305,7 +278,7 @@ internal fun OnboardingScreen(
 private fun StepHeader(step: OnboardingStep, done: Boolean) {
     val title = step.headerTitleRes
     val summary = when (step) {
-        OnboardingStep.Account -> R.string.maple_onboarding_account_summary
+        OnboardingStep.Model -> R.string.maple_onboarding_account_summary
         OnboardingStep.Permissions -> R.string.maple_onboarding_permissions_summary
         OnboardingStep.Linux -> R.string.maple_onboarding_linux_summary
         OnboardingStep.Finish -> R.string.maple_onboarding_finish_summary
@@ -329,184 +302,34 @@ private fun StepStatus(done: Boolean) {
     )
 }
 
-/**
- * 跳过账户这一步前的确认。倒计时结束前“仍要跳过”不可点，避免连点“跳过这一步”时直接越过；
- * 每次打开都重新计时。
- */
-@Composable
-private fun SkipAccountDialog(
-    show: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    var remaining by remember { mutableIntStateOf(SKIP_ACCOUNT_CONFIRM_SECONDS) }
-    LaunchedEffect(show) {
-        if (!show) return@LaunchedEffect
-        remaining = SKIP_ACCOUNT_CONFIRM_SECONDS
-        while (remaining > 0) {
-            delay(1_000L)
-            remaining--
-        }
-    }
-    GlassDialog(
-        show = show,
-        backdrop = currentGlassOverlayBackdrop(),
-        modifier = Modifier.mapleDialogFadeIn(show),
-        largeScreen = true,
-        title = stringResource(R.string.maple_onboarding_skip_account_title),
-        summary = stringResource(R.string.maple_onboarding_skip_account_message),
-        onDismissRequest = onDismiss,
-        onDismissFinished = { remaining = SKIP_ACCOUNT_CONFIRM_SECONDS },
-    ) {
-        DialogActions(
-            confirmText = if (remaining > 0) {
-                stringResource(R.string.maple_onboarding_skip_account_wait, remaining)
-            } else {
-                stringResource(R.string.maple_onboarding_skip_account_confirm)
-            },
-            onCancel = onDismiss,
-            onConfirm = onConfirm,
-            cancelText = stringResource(R.string.maple_onboarding_skip_account_cancel),
-            confirmEnabled = remaining == 0,
-        )
-    }
-}
-
-private const val SKIP_ACCOUNT_CONFIRM_SECONDS = 3
-
-/** 登录这一步的全部状态：账户层状态、登录表单与 Store，以及“本机已有可用模型”。 */
-private class AccountStepState(
-    val state: MapleAccountState,
-    val authStore: MapleAuthStore,
-    val fields: MapleAuthFields,
-    val modelReady: Boolean,
-    val linkError: String?,
-    val onOpenLink: (String) -> Unit,
-) {
-    /** 登录并接入了 Maple_AI 模型，或者用户自己配好了可用的服务商。 */
-    val done: Boolean
-        get() = modelReady || (state as? MapleAccountState.SignedIn)?.connection != null
-}
+/** 模型这一步的状态：本机是否已有可用的模型；回到前台时重新判断，用户可能刚配置好服务商。 */
+private class ModelStepState(val done: Boolean)
 
 @Composable
-private fun rememberAccountStep(): AccountStepState {
-    val context = LocalContext.current
-    val haptics = rememberMapleHaptics()
-    val state by MapleAccountRepository.state.collectAsStateWithLifecycle()
-    val authStore = rememberMapleAuthStore()
-    val fields = rememberMapleAuthFields()
-    var linkError by remember { mutableStateOf<String?>(null) }
+private fun rememberModelStep(): ModelStepState {
     var modelReady by remember { mutableStateOf(false) }
-    // 回到前台时重新判断：用户可能刚在服务商页面里自己填好了密钥。
     var resumeCount by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         resumeCount++
         onPauseOrDispose { }
     }
-    LaunchedEffect(state, resumeCount) {
-        modelReady = MapleAccountRepository.hasUsableModelSelection()
+    LaunchedEffect(resumeCount) {
+        modelReady = RuntimeConfigRepository.hasUsableModelSelection()
     }
-    val signedIn = state is MapleAccountState.SignedIn
-    LaunchedEffect(signedIn) {
-        if (signedIn) fields.clearSecrets()
-    }
-    MapleFeedbackEffect(authStore.feedback)
-    return AccountStepState(
-        state = state,
-        authStore = authStore,
-        fields = fields,
-        modelReady = modelReady,
-        linkError = linkError,
-        onOpenLink = { url ->
-            val error = openMapleLink(context, url)
-            linkError = error
-            if (error != null) haptics.reject()
-        },
-    )
+    return ModelStepState(done = modelReady)
 }
 
 @Composable
-private fun AccountStepBody(
-    account: AccountStepState,
+private fun ModelStepBody(
+    model: ModelStepState,
     onNavigate: (AppRoute) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        val signedIn = account.state as? MapleAccountState.SignedIn
-        val shownSignedIn = rememberRetained(signedIn)
-        // 恢复本机会话期间也直接显示登录与注册，不等待；恢复出会话或登录成功后淡入已登录行。
-        MapleCrossfade(
-            state = signedIn != null,
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.TopCenter,
-            transform = MapleMotion.StateSwap,
-        ) { showSignedIn ->
-            val state = shownSignedIn
-            if (!showSignedIn || state == null) {
-                // 与账户页同一份登录内容：密码登录、注册、第三方账号与人机验证。
-                MapleAccountSignedOutContent(
-                    store = account.authStore,
-                    fields = account.fields,
-                    linkError = account.linkError,
-                    onOpenLink = account.onOpenLink,
-                    onNavigate = onNavigate,
-                )
-            } else {
-                SettingsGroupCard {
-                    val name = state.user.displayName.ifBlank { state.user.username }
-                    val connection = state.connection
-                    // 摘要写模型接入的真实结果（失败时带原因），行尾是简短状态；点按进入账户页查看与重试。
-                    val summary: String
-                    val status: String
-                    val tone: MapleTone
-                    when {
-                        // 刚登录、还没选择模型与分组：点按直接打开选择面板。
-                        state.awaitingChoice -> {
-                            summary = stringResource(R.string.maple_model_access_card_summary)
-                            status = stringResource(R.string.maple_model_access_state_awaiting)
-                            tone = MapleTone.Accent
-                        }
-                        connection != null -> {
-                            summary = pluralStringResource(
-                                R.plurals.maple_account_models_connected,
-                                connection.modelCount,
-                                connection.modelCount,
-                                state.groupDisplayName(connection.group),
-                            )
-                            status = stringResource(R.string.maple_onboarding_status_done)
-                            tone = MapleTone.Positive
-                        }
-                        state.connectionError != null -> {
-                            summary = stringResource(R.string.maple_onboarding_account_failed, state.connectionError.orEmpty())
-                            status = stringResource(R.string.maple_state_failed)
-                            tone = MapleTone.Danger
-                        }
-                        else -> {
-                            summary = stringResource(R.string.maple_onboarding_account_connecting)
-                            status = stringResource(R.string.maple_onboarding_status_connecting)
-                            tone = MapleTone.Accent
-                        }
-                    }
-                    MapleArrowPreference(
-                        title = stringResource(R.string.maple_onboarding_account_signed_in, name),
-                        summary = summary,
-                        icon = Icons.Rounded.AccountCircle,
-                        endActions = { StatusText(text = status, tone = tone) },
-                        onClick = {
-                            if (state.awaitingChoice) {
-                                io.github.luy.xiaoleai.ui.screens.account.MapleModelAccessPrompt.open()
-                            } else {
-                                onNavigate(AppRoute.MapleAccount)
-                            }
-                        },
-                    )
-                }
-            }
-        }
         SettingsGroupCard {
             MapleArrowPreference(
                 title = stringResource(R.string.maple_onboarding_own_key),
                 summary = stringResource(
-                    if (account.modelReady) R.string.maple_onboarding_model_ready else R.string.maple_onboarding_own_key_summary,
+                    if (model.done) R.string.maple_onboarding_model_ready else R.string.maple_onboarding_own_key_summary,
                 ),
                 icon = Icons.Rounded.Key,
                 onClick = { onNavigate(AppRoute.ModelProviders) },
@@ -780,7 +603,7 @@ private fun FinishStepBody(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SettingsGroupCard {
-            listOf(OnboardingStep.Account, OnboardingStep.Permissions, OnboardingStep.Linux).forEach { target ->
+            listOf(OnboardingStep.Model, OnboardingStep.Permissions, OnboardingStep.Linux).forEach { target ->
                 val stepDone = done(target)
                 MapleArrowPreference(
                     // 汇总行宽度充足，用每一步的完整标题（标签栏只放得下短名称）。

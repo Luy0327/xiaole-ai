@@ -56,7 +56,7 @@ val LocalMapleBannerActive = staticCompositionLocalOf<() -> Boolean> { AlwaysAct
 /**
  * 品牌 Banner 的扫光，节奏与 Maple_Detect 的品牌 Banner 一致：
  * 开场字标从左向右揭幕，揭幕前沿带着一道流光；之后流光与扫描线循环扫过字标，
- * 扫描线经过枫叶时取景框锁定一次。字标仍是 `tools/render_brand_banners.py` 渲染的位图，
+ * 扫描线经过徽章图形时取景框锁定一次。字标仍是 `tools/render_xiaole_banners.py` 渲染的位图，
  * 这里只在位图上叠加光效，不重画字形。
  *
  * 省电：只在所在页面处于 RESUMED（导航栈里被盖住的页面仍保留组合，但只到 STARTED）、
@@ -209,19 +209,19 @@ private class BannerArtLayout(
     val leafBottom: Float,
 )
 
-private val MapleCodeArt = BannerArtLayout(0.497f, 0.263f, 0.737f, 0.854f, 0.277f, 0.952f, 0.620f)
-private val MapleAiArt = BannerArtLayout(0.708f, 0.163f, 0.837f, 0.853f, 0.173f, 0.952f, 0.520f)
+private val MapleCodeArt = BannerArtLayout(0.600f, 0.274f, 0.730f, 0.781f, 0.180f, 0.942f, 0.820f)
+private val MapleAiArt = BannerArtLayout(0.550f, 0.293f, 0.711f, 0.777f, 0.160f, 0.942f, 0.840f)
 
 private fun MapleWordmark.artLayout(): BannerArtLayout = when (this) {
     MapleWordmark.MapleCode -> MapleCodeArt
     MapleWordmark.MapleAi -> MapleAiArt
 }
 
-/** 光效颜色取自品牌家族色板（与 `render_brand_banners.py` 的字标渐变同源）。 */
+/** 光效颜色取自 xiaole-ai 品牌色板（与 `render_xiaole_banners.py` 的字标渐变同源）。 */
 private class SweepPalette(val sheen: Color, val scan: Color, val scanAlpha: Float, val reticle: Color)
 
-private val SweepDark = SweepPalette(Color(0xFFFFF3E0), Color(0xFFFFF3E0), 0.75f, Color(0xFFF58B55))
-private val SweepLight = SweepPalette(Color(0xFFFFE3C4), Color(0xFFBC5A1E), 0.7f, Color(0xFFB23F27))
+private val SweepDark = SweepPalette(Color(0xFFEAF8FF), Color(0xFFEAF8FF), 0.75f, Color(0xFF3DD6FF))
+private val SweepLight = SweepPalette(Color(0xFFE8F5FF), Color(0xFF3D6BFF), 0.7f, Color(0xFF7B4DFF))
 
 private class SweepMetrics(
     val width: Float,

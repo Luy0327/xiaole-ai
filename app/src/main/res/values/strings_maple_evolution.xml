@@ -6,6 +6,8 @@
     <string name="maple_evolution_policy_baseline">Baseline (by update time)</string>
     <string name="maple_evolution_policy_candidate">Candidate (durable kinds first)</string>
     <string name="maple_evolution_run">Run experiment</string>
+    <string name="maple_evolution_running">Running experiment…</string>
+    <string name="maple_evolution_failed">Experiment failed</string>
     <string name="maple_evolution_no_report">No experiment yet. Run one above.</string>
     <string name="maple_evolution_problem">Problem</string>
     <string name="maple_evolution_acceptance">Acceptance criteria</string>

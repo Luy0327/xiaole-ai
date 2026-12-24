@@ -69,7 +69,7 @@ internal fun AppIconPicker(
     ) {
         val icons = MapleAppIcon.entries
         val maxColumns = (maxWidth / AppIconCellMinWidth).toInt().coerceIn(AppIconMinColumns, icons.size)
-        // 优先取能整除的列数（八个图标：手机 4 列两行，宽屏 8 列一行），末行不留孤零零的一个。
+        // 优先取能整除的列数（手机 4 列排满，宽屏一行排满）；不能整除又不足一列时用最大列数，避免被压成两列。
         val columns = (maxColumns downTo AppIconMinColumns).firstOrNull { icons.size % it == 0 } ?: maxColumns
         Column(
             modifier = Modifier.selectableGroup(),

@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import io.github.luy.xiaoleai.EtaApp
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.ui.components.PageDataKey
-import io.github.luy.xiaoleai.data.account.MapleAccountRepository
-import io.github.luy.xiaoleai.data.account.MapleAccountState
 import io.github.luy.xiaoleai.data.model.ProviderAuthModes
 import io.github.luy.xiaoleai.data.model.ProviderSetting
 import io.github.luy.xiaoleai.data.model.ProviderSourceTypes
@@ -40,7 +38,6 @@ import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
-import io.github.luy.xiaoleai.ui.components.MapleLeafIcon
 import io.github.luy.xiaoleai.ui.components.PreferenceGroupItem
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
@@ -145,10 +142,6 @@ internal fun ModelProviderListScreen(
                     .padding(horizontal = MapleDimens.PageHorizontal)
                     .padding(top = 8.dp, bottom = 4.dp),
             )
-        }
-
-        item(key = "builtin_service_section") {
-            MapleBuiltinProviderEntry(onNavigate = onNavigate)
         }
 
         item(key = "create_section") {
@@ -275,89 +268,6 @@ internal fun ModelProviderListScreen(
             destructive = true,
             onCancel = { providerToDelete = null },
             onConfirm = onConfirmDelete,
-        )
-    }
-}
-
-@Composable
-private fun MapleBuiltinProviderEntry(onNavigate: (AppRoute) -> Unit) {
-    val state by MapleAccountRepository.state.collectAsStateWithLifecycle()
-    MapleBuiltinProviderEntry(state = state, onNavigate = onNavigate)
-}
-
-@Composable
-internal fun MapleBuiltinProviderEntry(
-    state: MapleAccountState,
-    onNavigate: (AppRoute) -> Unit,
-) {
-    val haptics = rememberMapleHaptics()
-    val (summary, statusLabel, tone) = when (state) {
-        MapleAccountState.Restoring -> Triple(
-            stringResource(R.string.maple_account_restoring),
-            stringResource(R.string.maple_state_loading),
-            MapleTone.Neutral,
-        )
-        MapleAccountState.SignedOut -> Triple(
-            stringResource(R.string.maple_provider_builtin_signed_out),
-            stringResource(R.string.maple_provider_builtin_sign_in),
-            MapleTone.Accent,
-        )
-        is MapleAccountState.SignedIn -> {
-            val connection = state.connection
-            val verification = state.inferenceVerification
-            when {
-                verification != null -> Triple(
-                    verification.error ?: stringResource(R.string.maple_provider_builtin_verification),
-                    stringResource(R.string.maple_provider_builtin_verify),
-                    if (verification.error == null) MapleTone.Warning else MapleTone.Danger,
-                )
-                state.refreshing && state.connectionError == null -> Triple(
-                    stringResource(
-                        if (connection == null) R.string.maple_account_models_connecting else R.string.maple_account_models_resyncing,
-                        state.groupDisplayName(state.selectedGroup),
-                    ),
-                    stringResource(R.string.maple_account_models_state_syncing),
-                    MapleTone.Accent,
-                )
-                state.connectionError != null -> Triple(
-                    state.connectionError,
-                    stringResource(R.string.maple_state_failed),
-                    MapleTone.Danger,
-                )
-                connection != null -> Triple(
-                    pluralStringResource(
-                        R.plurals.maple_account_models_connected,
-                        connection.modelCount,
-                        connection.modelCount,
-                        state.groupDisplayName(connection.group),
-                    ),
-                    stringResource(R.string.maple_account_models_state_connected),
-                    MapleTone.Positive,
-                )
-                else -> Triple(
-                    stringResource(R.string.maple_account_models_none),
-                    stringResource(R.string.maple_account_models_state_none),
-                    MapleTone.Neutral,
-                )
-            }
-        }
-    }
-
-    ProviderSection(
-        title = stringResource(R.string.maple_provider_builtin_section),
-        modifier = Modifier.mapleAnimateContentSize(),
-    ) {
-        ArrowPreference(
-            title = stringResource(R.string.maple_brand_service_name),
-            summary = summary,
-            startAction = {
-                SettingsIcon(icon = MapleLeafIcon.Leaf, tint = MiuixTheme.colorScheme.primary)
-            },
-            endActions = { StatusText(text = statusLabel, tone = tone) },
-            onClick = {
-                haptics.click()
-                onNavigate(AppRoute.MapleAccount)
-            },
         )
     }
 }

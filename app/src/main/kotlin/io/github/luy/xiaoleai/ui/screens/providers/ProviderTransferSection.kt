@@ -199,7 +199,7 @@ internal fun ProviderTransferSection() {
             R.string.data_provider_import_preview_summary,
             shownPreview.count { it.action == ProviderImportAction.Add },
             shownPreview.count { it.action is ProviderImportAction.Merge },
-            shownPreview.count { it.action is ProviderImportAction.SkipDuplicate || it.action == ProviderImportAction.SkipManaged },
+            shownPreview.count { it.action is ProviderImportAction.SkipDuplicate },
         ),
         onDismissRequest = { if (!working) preview = null },
         onDismissFinished = { if (preview == null) retainedPreview = null },
@@ -266,7 +266,6 @@ private fun ImportPreviewRow(item: ProviderImportItem) {
             if (action.newBackupKeys > 0) add(stringResource(R.string.data_provider_import_merge_backup_keys, action.newBackupKeys))
         }.joinToString(" · ") to MapleTone.Accent
         is ProviderImportAction.SkipDuplicate -> stringResource(R.string.data_provider_import_skip_duplicate) to MapleTone.Neutral
-        ProviderImportAction.SkipManaged -> stringResource(R.string.data_provider_import_skip_managed) to MapleTone.Neutral
     }
     Column {
         Text(

@@ -7,10 +7,12 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -64,14 +66,13 @@ import io.github.luy.xiaoleai.BuildConfig
 import io.github.luy.xiaoleai.EtaApp
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.config.Prefs
-import io.github.luy.xiaoleai.data.account.MapleAccountRepository
 import io.github.luy.xiaoleai.data.model.ReasoningEffort
+import io.github.luy.xiaoleai.data.library.CommunityItemKind
 import io.github.luy.xiaoleai.data.provider.BuiltinProviders
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import io.github.luy.xiaoleai.ui.app.AgentAppViewModel
 import io.github.luy.xiaoleai.ui.components.LanguagePreference
-import io.github.luy.xiaoleai.ui.components.MapleGroupSwitcher
 import io.github.luy.xiaoleai.ui.components.ModelPickerSheetContent
 import io.github.luy.xiaoleai.ui.components.PageDataKey
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
@@ -92,7 +93,6 @@ import io.github.luy.xiaoleai.data.repository.AgentPrivacySettingsRepository
 import io.github.luy.xiaoleai.data.repository.DeviceRegistryRepository
 import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 import io.github.luy.xiaoleai.ui.navigation.SettingsCategory
-import io.github.luy.xiaoleai.ui.screens.account.mapleAccountSummary
 import io.github.luy.xiaoleai.ui.screens.permissions.attentionCountOrNull
 import io.github.luy.xiaoleai.ui.screens.terminal.linuxEnvironmentSummary
 import io.github.luy.xiaoleai.ui.state.EnhancementSettingsHistory
@@ -336,8 +336,6 @@ internal fun SettingsScreen(
                         selectedModelId = pickerState.selectedModel?.id,
                         followOption = null,
                         onSelectModel = onDefaultModelSelect,
-                        // 与对话页的模型面板一致：列表里有 Maple_AI 时可在这里切换分组。
-                        header = { groups -> MapleGroupSwitcher(providerGroups = groups) },
                         // 与对话页一致：可在面板里切换服务商，默认停在当前模型所在的服务商。
                         providerTabs = true,
                         onFixKey = { providerId ->
@@ -355,9 +353,6 @@ internal fun SettingsScreen(
             rowKeys = SettingsHomeRows,
         ) { rowKey ->
             when (rowKey) {
-                "account" -> {
-                    AccountSettingsPreference(onNavigate = onNavigate)
-                }
                 "providers" -> {
                     MapleArrowPreference(
                         title = stringResource(R.string.ui_model_provider_e8c7f5),
@@ -535,6 +530,7 @@ private fun SettingsCategoryRow(
             val deviceState by DeviceRegistryRepository.state.collectAsStateWithLifecycle()
             MapleArrowPreference(
                 title = stringResource(R.string.maple_device_route_title),
+                icon = Icons.Rounded.Devices,
                 summary = deviceState?.let { state ->
                     val paired = state.pairedDevices.count { !it.revoked }
                     if (paired == 0) {
@@ -551,6 +547,7 @@ private fun SettingsCategoryRow(
             val records by MemoryRecordRepository.state.collectAsStateWithLifecycle()
             MapleArrowPreference(
                 title = stringResource(R.string.maple_memory_records_route_title),
+                icon = Icons.Rounded.Psychology,
                 summary = stringResource(
                     R.string.maple_memory_records_summary,
                     records.count { it.status == io.github.luy.xiaoleai.data.model.MemoryRecordStatus.ACTIVE },
@@ -562,6 +559,7 @@ private fun SettingsCategoryRow(
         "identity" -> {
             MapleArrowPreference(
                 title = stringResource(R.string.maple_identity_title),
+                icon = Icons.Rounded.Fingerprint,
                 summary = stringResource(R.string.maple_identity_summary),
                 onClick = { onNavigate(AppRoute.Identity) },
             )
@@ -569,6 +567,7 @@ private fun SettingsCategoryRow(
         "evolution_lab" -> {
             MapleArrowPreference(
                 title = stringResource(R.string.maple_evolution_title),
+                icon = Icons.Rounded.Science,
                 summary = stringResource(R.string.maple_evolution_settings_summary),
                 onClick = { onNavigate(AppRoute.EvolutionLab) },
             )
@@ -577,6 +576,7 @@ private fun SettingsCategoryRow(
             val allowed by AgentPrivacySettingsRepository.state.collectAsStateWithLifecycle()
             MapleArrowPreference(
                 title = stringResource(R.string.maple_privacy_models_title),
+                icon = Icons.Rounded.Shield,
                 summary = if (allowed.isEmpty()) {
                     stringResource(R.string.maple_privacy_models_summary_unrestricted)
                 } else {
@@ -604,6 +604,7 @@ private fun SettingsCategoryRow(
             )
             MapleArrowPreference(
                 title = stringResource(R.string.maple_behavior_title),
+                icon = Icons.Rounded.Tune,
                 summary = "$behavior · $resource",
                 onClick = { onNavigate(AppRoute.BehaviorModes) },
             )
@@ -701,6 +702,16 @@ private fun SettingsCategoryRow(
                 title = stringResource(R.string.route_mcp_servers),
                 icon = Icons.Rounded.AccountTree,
                 onClick = { onNavigate(AppRoute.McpServers) },
+            )
+        }
+        "plugin_community" -> {
+            MapleArrowPreference(
+                title = stringResource(R.string.community_center_kind_plugin),
+                summary = stringResource(R.string.community_center_plugin_summary),
+                icon = Icons.Rounded.Extension,
+                onClick = {
+                    onNavigate(AppRoute.CommunityCenter(CommunityItemKind.Plugin.wireValue))
+                },
             )
         }
         "subagents" -> {
@@ -850,14 +861,6 @@ private fun SettingsCategoryRow(
                 onClick = { onNavigate(AppRoute.DataBackup) },
             )
         }
-        "cloud_sync" -> {
-            MapleArrowPreference(
-                title = stringResource(R.string.data_sync_title),
-                summary = stringResource(R.string.data_sync_summary),
-                icon = Icons.Rounded.CloudSync,
-                onClick = { onNavigate(AppRoute.CloudSync) },
-            )
-        }
         "conversation_share" -> {
             MapleArrowPreference(
                 title = stringResource(R.string.data_share_route_title),
@@ -878,17 +881,6 @@ private fun permissionAttentionCount(context: Context): Int? =
             .permissionHealthState
             .attentionCountOrNull()
     }
-
-@Composable
-private fun AccountSettingsPreference(onNavigate: (AppRoute) -> Unit) {
-    val state by MapleAccountRepository.state.collectAsStateWithLifecycle()
-    MapleArrowPreference(
-        title = stringResource(R.string.maple_route_account),
-        summary = mapleAccountSummary(state),
-        icon = Icons.Rounded.AccountCircle,
-        onClick = { onNavigate(AppRoute.MapleAccount) },
-    )
-}
 
 @Composable
 private fun LinuxEnvironmentSettingsPreference(onNavigate: (AppRoute) -> Unit) {
