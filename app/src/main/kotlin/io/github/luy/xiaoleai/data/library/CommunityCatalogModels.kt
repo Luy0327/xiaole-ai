@@ -4,6 +4,7 @@ import java.net.URI
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -71,6 +72,8 @@ internal data class CommunityItemManifest(
     @SerialName("signing_certificate_sha256") val signingCertificateSha256: String? = null,
     @SerialName("host_api") val hostApi: String? = null,
     @SerialName("android_permissions") val androidPermissions: List<String> = emptyList(),
+    /** 由旧提示词库、Skill 库投影来的条目：预览可用，但没有可校验的发布产物。 */
+    @Transient val legacy: Boolean = false,
 ) {
     val itemKind: CommunityItemKind?
         get() = CommunityItemKind.fromWire(kind)

@@ -51,15 +51,28 @@ internal object AppUpdateInstaller {
      * 最后是成功或失败。成功后系统会结束旧进程，成功事件不一定来得及送达。
      * 写入会话失败时流以 [IOException] 结束，消息可直接展示。
      */
-    fun install(context: Context, apk: File): Flow<AppInstallEvent> = callbackFlow {
+    fun install(context: Context, apk: File): Flow<AppInstallEvent> =
+        installSession(context, apk, selfPackageName = context.packageName)
+
+    /** 安装第三方 APK：不绑定自身包名，由系统安装确认页展示并决定是否安装。 */
+    fun installExternal(context: Context, apk: File): Flow<AppInstallEvent> =
+        installSession(context, apk, selfPackageName = null)
+
+    private fun installSession(
+        context: Context,
+        apk: File,
+        selfPackageName: String?,
+    ): Flow<AppInstallEvent> = callbackFlow {
         val appContext = context.applicationContext
         val installer = appContext.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(appContext.packageName)
+            selfPackageName?.let {
+                setAppPackageName(it)
+                // 本应用是自己的安装来源时系统可以免确认更新；不满足条件时系统照常弹确认。
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            }
             setSize(apk.length())
             setInstallReason(PackageManager.INSTALL_REASON_USER)
-            // 本应用是自己的安装来源时系统可以免确认更新；不满足条件时系统照常弹确认。
-            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val sessionId = try {
             installer.createSession(params)

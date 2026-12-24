@@ -11,6 +11,7 @@ import io.github.luy.xiaoleai.config.Prefs
 import io.github.luy.xiaoleai.core.AppStrings
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -20,6 +21,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -235,7 +242,6 @@ internal class CommunityLibraryStore internal constructor(
     // ------------------------------------------------------------------ 浏览
 
     fun refreshCommunityCatalog(force: Boolean = true) {
-        val remote = communityCatalogRemote ?: return
         val current = _state.value.catalog
         if (current.isBusy()) return
         if (!force && current is LibraryLoad.Ready<*>) return
@@ -261,7 +267,7 @@ internal class CommunityLibraryStore internal constructor(
                 )
             }
             try {
-                val index = remote.fetchIndex(token())
+                val index = fetchCommunityCatalog()
                 check(withContext(Dispatchers.IO) { communityCatalogCache.write(index) })
                 _state.update { state -> state.copy(catalog = LibraryLoad.Ready(index)) }
             } catch (error: CancellationException) {
@@ -281,11 +287,72 @@ internal class CommunityLibraryStore internal constructor(
         }
     }
 
+    /**
+     * 统一索引发布前，旧提示词库和 Skill 库仍是可用来源。
+     *
+     * 统一索引不存在或格式无效时读取旧库索引；两个旧库都不可用时抛出统一索引的原始错误。
+     */
+    private suspend fun fetchCommunityCatalog(): CommunityCatalogIndex {
+        val remote = communityCatalogRemote
+            ?: throw GitHubException(0, text(R.string.community_center_not_configured_summary, "当前构建没有配置社区仓库。"))
+        val primary = runCatching { remote.fetchIndex(token()) }
+        val primaryFailure = primary.exceptionOrNull()
+        if (primaryFailure == null) return requireNotNull(primary.getOrNull())
+        if (primaryFailure !is GitHubException || primaryFailure.status !in setOf(404, 422)) {
+            throw primaryFailure
+        }
+        val skipped = mutableListOf<String>()
+        val legacy = LibraryKind.entries.mapNotNull { kind ->
+            val index = runCatching { remote.fetchLegacyIndex(kind, token()) }.getOrNull()
+            if (index == null) {
+                skipped += "${kind.itemsDir}: index unavailable"
+                return@mapNotNull null
+            }
+            val projected = CommunityLegacyProjection.fromLibrary(
+                kind = when (kind) {
+                    LibraryKind.Prompts -> CommunityItemKind.SystemPrompt
+                    LibraryKind.Skills -> CommunityItemKind.Skill
+                },
+                index = index,
+            )
+            index.items.forEach { item ->
+                val id = "${item.author}/${item.slug}".lowercase()
+                if (projected.none { it.id == sanitizeLegacyId(id) }) skipped += "${kind.itemsDir}:${id} invalid"
+            }
+            projected
+        }.flatten()
+        if (legacy.isEmpty()) throw primaryFailure
+        writeMigrationReport(legacy, skipped)
+        val repository = BuildConfig.COMMUNITY_REPOSITORY.takeIf { it.isNotBlank() }
+            ?: LibraryKind.Prompts.fullName
+        return CommunityCatalogIndex(
+            generatedAt = legacy.first().source.commit,
+            repository = repository,
+            commit = legacy.first().source.commit,
+            items = legacy,
+        )
+    }
+
+    private fun sanitizeLegacyId(value: String): String =
+        value.replace(Regex("[^a-z0-9_-]"), "-").trim('-').ifBlank { "item" }
+
+    private fun writeMigrationReport(items: List<CommunityItemManifest>, skipped: List<String>) {
+        runCatching {
+            directory.mkdirs()
+            File(directory, "community_migration.txt")
+                .writeText(CommunityLegacyProjection.migrationReport(items, skipped))
+        }
+    }
+
     fun downloadCommunityArtifact(
         item: CommunityItemManifest,
         artifactIndex: Int = 0,
         maxBytes: Long = CommunityCatalogRemote.DEFAULT_MAX_ARTIFACT_BYTES,
     ) {
+        if (item.legacy) {
+            downloadLegacyItem(item)
+            return
+        }
         val remote = communityCatalogRemote ?: return
         if (_state.value.artifactTask is CommunityArtifactTask.Running) return
         val artifact = item.artifacts.getOrNull(artifactIndex)
@@ -340,6 +407,75 @@ internal class CommunityLibraryStore internal constructor(
         }
     }
 
+    /**
+     * 旧库条目的预览资源：提示词读正文，Skill 读完整目录并打 ZIP。
+     *
+     * 复用旧库的固定提交与逐文件 SHA-256，不把目录 URL 当成可下载产物。
+     */
+    private fun downloadLegacyItem(item: CommunityItemManifest) {
+        if (_state.value.artifactTask is CommunityArtifactTask.Running) return
+        _state.update {
+            it.copy(artifactTask = CommunityArtifactTask.Running(item.id, item.version))
+        }
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    when (item.itemKind) {
+                        CommunityItemKind.SystemPrompt -> legacyPromptFile(item)
+                        CommunityItemKind.Skill -> legacySkillArchive(item)
+                        else -> throw IOException(text(R.string.community_center_artifact_missing, "此社区条目没有可下载资源包。"))
+                    }
+                }
+                _state.update {
+                    it.copy(
+                        artifactTask = CommunityArtifactTask.Succeeded(
+                            itemId = item.id,
+                            version = item.version,
+                            filePath = file.absolutePath,
+                        ),
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(
+                        artifactTask = CommunityArtifactTask.Failed(
+                            itemId = item.id,
+                            version = item.version,
+                            reason = error.communityUserMessage(),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun legacyPromptFile(item: CommunityItemManifest): File {
+        val index = _state.value.prompts.index.valueOrNull ?: remote.fetchIndex(LibraryKind.Prompts, token())
+        val legacyItem = legacyLibraryItem(LibraryKind.Prompts, index, item)
+        val body = remote.fetchPromptBody(index, legacyItem, token())
+        val cache = File(appContext.cacheDir, "library").apply { mkdirs() }
+        return File(cache, "prompt-${item.id}.md").apply { writeText(body) }
+    }
+
+    private suspend fun legacySkillArchive(item: CommunityItemManifest): File {
+        val index = _state.value.skills.index.valueOrNull ?: remote.fetchIndex(LibraryKind.Skills, token())
+        val legacyItem = legacyLibraryItem(LibraryKind.Skills, index, item)
+        val files = remote.downloadSkill(index, legacyItem, token()) { _, _ -> }
+        return writeSkillArchive(legacyItem.slug, files)
+    }
+
+    private fun legacyLibraryItem(
+        kind: LibraryKind,
+        index: LibraryIndex,
+        item: CommunityItemManifest,
+    ): LibraryItem {
+        val slug = item.id.substringAfterLast('/').substringBefore('/')
+        return index.items.firstOrNull { it.slug == slug || "${it.author}/${it.slug}".lowercase() == item.id }
+            ?: throw IOException(text(R.string.community_center_artifact_missing, "此社区条目没有可下载资源包。"))
+    }
+
     fun readCommunityArtifact(
         item: CommunityItemManifest,
         artifactIndex: Int = 0,
@@ -348,6 +484,35 @@ internal class CommunityLibraryStore internal constructor(
         val artifact = item.artifacts.getOrNull(artifactIndex) ?: return null
         return communityArtifactCache.read(item, artifact, maxBytes)
     }
+
+    /**
+     * 已安装的社区插件包名：只认目录里声明过、且当前系统确实安装的包。
+     *
+     * 不读取插件内部数据，也不把任意已安装应用当作社区插件。
+     */
+    fun installedPluginPackagesFlow(): Flow<List<String>> = flow {
+        val catalog = state.map { it.catalog.valueOrNull }.distinctUntilChanged()
+        emitAll(
+            catalog.map { index ->
+                val declared = index?.items.orEmpty()
+                    .filter { it.itemKind == CommunityItemKind.Plugin }
+                    .mapNotNull { it.packageName }
+                    .toSet()
+                if (declared.isEmpty()) {
+                    emptyList()
+                } else {
+                    withContext(Dispatchers.IO) {
+                        val manager = appContext.packageManager
+                        declared.filter { packageName ->
+                            runCatching {
+                                manager.getPackageInfo(packageName, 0)
+                            }.isSuccess
+                        }.sorted()
+                    }
+                }
+            },
+        )
+    }.flowOn(Dispatchers.IO)
 
     fun clearCommunityArtifactTask() {
         if (_state.value.artifactTask is CommunityArtifactTask.Running) return
