@@ -43,4 +43,21 @@
     <string name="community_center_add_mcp_config">Add pending MCP configuration</string>
     <string name="community_center_mcp_adding">Saving pending MCP configuration…</string>
     <string name="community_center_mcp_add_failed">Unable to save the MCP configuration.</string>
+    <string name="community_center_tab_preview">Preview</string>
+    <string name="community_center_tab_mine">Mine</string>
+    <string name="community_center_mine_title">My %1$s</string>
+    <string name="community_center_mine_empty">Nothing here yet</string>
+    <string name="community_center_mine_empty_summary">Local content and published items appear here.</string>
+    <string name="community_center_mine_local">Local</string>
+    <string name="community_center_mine_published">Published</string>
+    <string name="community_center_submissions">Submissions</string>
+    <string name="community_center_install_plugin">Install plugin</string>
+    <string name="community_center_plugin_metadata">Package %1$s · version %2$s · host API %3$s</string>
+    <string name="community_center_plugin_permissions">Android permissions: %1$s</string>
+    <string name="community_center_install_permission_required">Allow xiaole-ai to install unknown apps, then install the plugin again.</string>
+    <string name="community_center_plugin_install_failed">The system installer could not start.</string>
+    <string name="community_center_plugin_unreadable">Unable to read the plugin APK.</string>
+    <string name="community_center_plugin_package_mismatch">The APK package %1$s does not match the catalog entry %2$s.</string>
+    <string name="community_center_plugin_version_mismatch">The APK version code %1$d does not match the catalog entry %2$d.</string>
+    <string name="community_center_plugin_signature_mismatch">The APK signing certificate does not match the catalog entry.</string>
 </resources>

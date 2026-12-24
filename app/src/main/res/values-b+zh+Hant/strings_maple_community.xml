@@ -43,4 +43,21 @@
     <string name="community_center_add_mcp_config">新增待確認的 MCP 設定</string>
     <string name="community_center_mcp_adding">正在儲存待確認的 MCP 設定…</string>
     <string name="community_center_mcp_add_failed">MCP 設定儲存失敗。</string>
+    <string name="community_center_tab_preview">預覽</string>
+    <string name="community_center_tab_mine">我的</string>
+    <string name="community_center_mine_title">我的%1$s</string>
+    <string name="community_center_mine_empty">這裡還沒有內容</string>
+    <string name="community_center_mine_empty_summary">本地內容與已發布項目會顯示在這裡。</string>
+    <string name="community_center_mine_local">本地</string>
+    <string name="community_center_mine_published">已發布</string>
+    <string name="community_center_submissions">投稿</string>
+    <string name="community_center_install_plugin">安裝外掛程式</string>
+    <string name="community_center_plugin_metadata">套件名稱 %1$s · 版本 %2$s · 宿主 API %3$s</string>
+    <string name="community_center_plugin_permissions">Android 權限：%1$s</string>
+    <string name="community_center_install_permission_required">請在「安裝未知應用程式」中允許 xiaole-ai 安裝應用程式，然後再安裝外掛程式。</string>
+    <string name="community_center_plugin_install_failed">系統安裝器未能啟動。</string>
+    <string name="community_center_plugin_unreadable">無法讀取外掛程式 APK。</string>
+    <string name="community_center_plugin_package_mismatch">APK 套件名稱 %1$s 與目錄記錄 %2$s 不一致。</string>
+    <string name="community_center_plugin_version_mismatch">APK 版本碼 %1$d 與目錄記錄 %2$d 不一致。</string>
+    <string name="community_center_plugin_signature_mismatch">APK 簽章憑證與目錄記錄不一致。</string>
 </resources>

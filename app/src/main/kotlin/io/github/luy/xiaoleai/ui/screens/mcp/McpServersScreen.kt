@@ -240,7 +240,7 @@ internal fun McpServersScreen(
             TopBarActionButton(
                 icon = MapleIcons.GridView,
                 contentDescription = stringResource(R.string.community_center_entry),
-                onClick = { onNavigate(AppRoute.CommunityCenter(CommunityItemKind.Mcp.wireValue)) },
+                onClick = { onNavigate(AppRoute.McpCommunity) },
             )
             Spacer(Modifier.width(8.dp))
             TopBarActionButton(

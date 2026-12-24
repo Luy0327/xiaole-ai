@@ -1,121 +1,111 @@
 package io.github.luy.xiaoleai.ui.screens.community
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
-import io.github.luy.xiaoleai.data.library.CommunityArtifactTask
 import io.github.luy.xiaoleai.data.library.CommunityCenterProjection
 import io.github.luy.xiaoleai.data.library.CommunityItemKind
-import io.github.luy.xiaoleai.data.library.CommunityLibraryStore
-import io.github.luy.xiaoleai.data.library.CommunityMcpAdapter
+import io.github.luy.xiaoleai.data.library.CommunityItemManifest
+import io.github.luy.xiaoleai.data.library.CommunityLibraryState
+import io.github.luy.xiaoleai.data.library.GitHubAccountState
+import io.github.luy.xiaoleai.data.library.LibraryKind
+import io.github.luy.xiaoleai.data.library.CommunityLocalItem
+import io.github.luy.xiaoleai.data.library.CommunityLocalProjection
+import io.github.luy.xiaoleai.data.library.CommunityLocalSource
 import io.github.luy.xiaoleai.data.library.LibraryLoad
-import io.github.luy.xiaoleai.data.library.PromptDocument
+import io.github.luy.xiaoleai.data.library.LibrarySubmission
 import io.github.luy.xiaoleai.data.library.isBusy
 import io.github.luy.xiaoleai.data.library.valueOrNull
 import io.github.luy.xiaoleai.data.model.McpServerSetting
-import io.github.luy.xiaoleai.ui.components.ChoiceChip
-import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
+import io.github.luy.xiaoleai.ui.components.MapleIcons
 import io.github.luy.xiaoleai.ui.components.PreferenceGroupItem
-import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.TopBarActionButton
-import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
+import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleErrorState
-import io.github.luy.xiaoleai.ui.components.maple.MapleInlineError
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
 import io.github.luy.xiaoleai.ui.components.maple.MapleTone
-import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.StatusText
 import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
-import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
+import io.github.luy.xiaoleai.ui.screens.library.LibraryLazyList
+import io.github.luy.xiaoleai.ui.screens.library.LibraryTabbedPage
 import io.github.luy.xiaoleai.ui.screens.library.rememberCommunityLibraryStore
-import io.github.luy.xiaoleai.ui.components.MapleIcons
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 
+private const val TAB_PREVIEW = 0
+private const val TAB_MINE = 1
+
+/**
+ * 五类社区库共用页面：路由决定类型，进入后只有“预览 / 我的”。
+ *
+ * 预览是社区目录；我的聚合该类型全部本地内容，并按社区 id 关联投稿与审核状态。
+ */
 @Composable
 internal fun CommunityCenterScreen(
-    initialKind: String,
+    kindValue: String,
+    skills: List<io.github.luy.xiaoleai.ui.model.SkillItemUi> = emptyList(),
+    characters: List<io.github.luy.xiaoleai.agent.roleplay.CharacterProfile> = emptyList(),
+    mcpServers: List<McpServerSetting> = emptyList(),
+    pluginPackages: List<String> = emptyList(),
     onInstallSkillArchive: (File) -> Unit,
     onImportCharacter: (File) -> Unit,
     onAddMcpConfiguration: suspend (McpServerSetting) -> Unit,
+    onInstallPlugin: (CommunityItemManifest, File) -> Unit,
     onBack: () -> Unit,
 ) {
     val store = rememberCommunityLibraryStore()
     val state by store.state.collectAsStateWithLifecycle()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val haptics = rememberMapleHaptics()
+    val kind = CommunityItemKind.fromWire(kindValue) ?: CommunityItemKind.SystemPrompt
     val catalog = state.catalog
-    val initialSelection = CommunityItemKind.fromWire(initialKind) ?: CommunityItemKind.SystemPrompt
-    var selectedKind by rememberSaveable { mutableStateOf(initialSelection.wireValue) }
-    var selectedItem by rememberSaveable { mutableStateOf<String?>(null) }
-    val kind = CommunityItemKind.fromWire(selectedKind) ?: CommunityItemKind.SystemPrompt
     val index = catalog.valueOrNull
-    val items = index?.let { CommunityCenterProjection.itemsFor(it, kind) }.orEmpty()
-    val detail = items.firstOrNull { "${it.kind}/${it.id}" == selectedItem }
-    val promptApplyFailedText = stringResource(R.string.community_center_prompt_apply_failed)
-    var promptPreview by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
-    var promptApplyRunning by androidx.compose.runtime.remember { mutableStateOf(false) }
-    var promptApplied by androidx.compose.runtime.remember { mutableStateOf(false) }
-    var promptApplyError by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
-    var mcpImportRunning by androidx.compose.runtime.remember { mutableStateOf(false) }
-    var mcpImportError by androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
-    val mcpImportFailedText = stringResource(R.string.community_center_mcp_add_failed)
+    val community = index?.let { CommunityCenterProjection.itemsFor(it, kind) }.orEmpty()
+    val localItems = localItemsFor(
+        kind = kind,
+        savedPrompts = state.savedPrompts.valueOrNull.orEmpty(),
+        skills = skills,
+        characters = characters,
+        mcpServers = mcpServers,
+        pluginPackages = pluginPackages,
+    )
+    val mine = CommunityLocalProjection.merge(kind, localItems, community)
+    val submissions = submissionsFor(state, kind)
+    var tab by rememberSaveable { mutableStateOf(TAB_PREVIEW) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val detail = community.firstOrNull { it.id == selectedId }
+    val listStates = listOf(rememberLazyListState(), rememberLazyListState())
 
-    LaunchedEffect(store) {
+    LaunchedEffect(store, kind) {
         store.refreshCommunityCatalog(force = false)
     }
-
-    val artifactTask = state.artifactTask
-    LaunchedEffect(detail?.id, detail?.version, artifactTask) {
-        promptPreview = null
-        promptApplyRunning = false
-        promptApplied = false
-        promptApplyError = null
-        mcpImportRunning = false
-        mcpImportError = null
-        val selected = detail ?: return@LaunchedEffect
-        val completed = artifactTask as? CommunityArtifactTask.Succeeded ?: return@LaunchedEffect
-        if (selected.itemKind != CommunityItemKind.SystemPrompt ||
-            completed.itemId != selected.id || completed.version != selected.version
-        ) return@LaunchedEffect
-        val bytes = withContext(Dispatchers.IO) { store.readCommunityArtifact(selected) } ?: return@LaunchedEffect
-        val source = bytes.toString(Charsets.UTF_8)
-        promptPreview = runCatching {
-            if (source.trimStart().startsWith("---")) PromptDocument.parse(source).body else source.trim()
-        }.getOrNull() ?: source
+    LaunchedEffect(tab, state.account, kind) {
+        if (tab != TAB_MINE || state.account !is GitHubAccountState.SignedIn) return@LaunchedEffect
+        val libraryKind = kind.libraryKind ?: return@LaunchedEffect
+        store.refreshSubmissions(libraryKind)
+        store.refreshReviewQueue(libraryKind)
     }
 
-    ScaffoldPage(
-        title = stringResource(R.string.community_center_title),
+    LibraryTabbedPage(
+        title = stringResource(kind.labelRes),
+        tabs = listOf(
+            stringResource(R.string.community_center_tab_preview),
+            stringResource(R.string.community_center_tab_mine),
+        ),
+        selectedTab = tab,
+        onSelectTab = { tab = it },
         onBack = onBack,
+        listStates = listStates,
         actions = {
             TopBarActionButton(
                 icon = MapleIcons.Refresh,
@@ -125,212 +115,60 @@ internal fun CommunityCenterScreen(
             )
         },
         overlay = {
-            if (detail != null) {
-                val task = state.artifactTask?.takeIf {
-                    it.itemId == detail.id && it.version == detail.version
-                }
-                val completed = task as? CommunityArtifactTask.Succeeded
-                val actionText = when {
-                    promptApplied -> stringResource(R.string.community_center_prompt_applied)
-                    completed != null && kind == CommunityItemKind.SystemPrompt ->
-                        stringResource(R.string.community_center_apply_prompt)
-                    completed != null && kind == CommunityItemKind.Skill ->
-                        stringResource(R.string.community_center_install_skill)
-                    completed != null && kind == CommunityItemKind.Character ->
-                        stringResource(R.string.community_center_import_character)
-                    completed != null && kind == CommunityItemKind.Mcp ->
-                        stringResource(R.string.community_center_add_mcp_config)
-                    else -> stringResource(R.string.community_center_download)
-                }
-                GlassDialog(
-                    show = true,
-                    backdrop = currentGlassOverlayBackdrop(),
-                    largeScreen = true,
-                    title = detail.title,
-                    summary = detail.summary,
-                    onDismissRequest = { selectedItem = null },
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(R.string.community_center_item_version, detail.version),
-                            style = MiuixTheme.textStyles.footnote1,
-                        )
-                        Text(
-                            text = stringResource(R.string.community_center_item_author, detail.author.name),
-                            style = MiuixTheme.textStyles.footnote1,
-                        )
-                        Text(
-                            text = stringResource(R.string.community_center_item_license, detail.license),
-                            style = MiuixTheme.textStyles.footnote1,
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.community_center_item_source,
-                                detail.source.repository,
-                                detail.source.commit,
-                            ),
-                            style = MiuixTheme.textStyles.footnote1,
-                        )
-                        detail.artifacts.forEach { artifact ->
-                            Text(
-                                text = stringResource(R.string.community_center_item_sha256, artifact.sha256),
-                                style = MiuixTheme.textStyles.footnote1,
-                            )
-                        }
-                        detail.minAppVersion?.let { minimum ->
-                            Text(
-                                text = stringResource(R.string.community_center_item_compatibility, minimum),
-                                style = MiuixTheme.textStyles.footnote1,
-                            )
-                        }
-                        detail.compatibility.androidMinSdk?.let { minimum ->
-                            Text(
-                                text = stringResource(R.string.community_center_item_android_min_sdk, minimum),
-                                style = MiuixTheme.textStyles.footnote1,
-                            )
-                        }
-                        detail.compatibility.agentApi?.let { api ->
-                            Text(
-                                text = stringResource(R.string.community_center_item_agent_api, api),
-                                style = MiuixTheme.textStyles.footnote1,
-                            )
-                        }
-                        if (kind == CommunityItemKind.Mcp) {
-                            val endpoint = detail.content["url"]?.jsonPrimitive?.contentOrNull
-                                ?: detail.content["command"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                            val toolScope = detail.content["tool_scope"]?.jsonArray
-                                ?.mapNotNull { it.jsonPrimitive.contentOrNull }
-                                .orEmpty()
-                            Text(
-                                text = stringResource(
-                                    R.string.community_center_mcp_connection,
-                                    detail.content["transport"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                                    endpoint,
-                                ),
-                                style = MiuixTheme.textStyles.footnote1,
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.community_center_mcp_tool_scope,
-                                    toolScope.joinToString(),
-                                ),
-                                style = MiuixTheme.textStyles.footnote1,
-                            )
-                        }
-                        if (detail.permissions.isNotEmpty()) {
-                            Text(
-                                text = stringResource(
-                                    R.string.community_center_item_permissions,
-                                    detail.permissions.joinToString(),
-                                ),
-                                style = MiuixTheme.textStyles.footnote1,
-                            )
-                        }
-                        if (promptPreview != null && kind == CommunityItemKind.SystemPrompt) {
-                            Text(
-                                text = promptPreview.orEmpty().take(1200),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                maxLines = 12,
-                            )
-                        }
-                        MapleInlineError(message = promptApplyError)
-                        MapleInlineError(message = mcpImportError)
-                        if (mcpImportRunning) {
-                            MapleLoadingState(text = stringResource(R.string.community_center_mcp_adding))
-                        }
-                        when (task) {
-                            is CommunityArtifactTask.Running -> MapleLoadingState(
-                                text = stringResource(R.string.community_center_download_running),
-                            )
-                            is CommunityArtifactTask.Succeeded -> Text(
-                                text = stringResource(R.string.community_center_downloaded),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.primary,
-                            )
-                            is CommunityArtifactTask.Failed -> MapleInlineError(message = task.reason)
-                            null -> Unit
-                        }
-                    }
-                    DialogActions(
-                        confirmText = actionText,
-                        cancelText = stringResource(R.string.community_center_close),
-                        confirmEnabled = state.catalogConfigured && task !is CommunityArtifactTask.Running &&
-                            !promptApplyRunning && !mcpImportRunning &&
-                            (!promptApplied || task !is CommunityArtifactTask.Succeeded),
-                        onCancel = { selectedItem = null },
-                        onConfirm = {
-                            when {
-                                completed != null && kind == CommunityItemKind.SystemPrompt -> {
-                                    val body = promptPreview?.trim().orEmpty()
-                                    if (body.isBlank()) {
-                                        promptApplyError = promptApplyFailedText
-                                    } else {
-                                        promptApplyRunning = true
-                                        promptApplyError = null
-                                        scope.launch {
-                                            val committed = store.applySystemPrompt(body)
-                                            promptApplyRunning = false
-                                            promptApplied = committed
-                                            if (committed) haptics.confirm()
-                                            else promptApplyError = promptApplyFailedText
-                                        }
-                                    }
-                                }
-                                completed != null && kind == CommunityItemKind.Skill -> {
-                                    onInstallSkillArchive(File(completed.filePath))
-                                    selectedItem = null
-                                }
-                                completed != null && kind == CommunityItemKind.Character -> {
-                                    onImportCharacter(File(completed.filePath))
-                                    selectedItem = null
-                                }
-                                completed != null && kind == CommunityItemKind.Mcp -> {
-                                    mcpImportRunning = true
-                                    mcpImportError = null
-                                    scope.launch {
-                                        try {
-                                            onAddMcpConfiguration(CommunityMcpAdapter.toPendingServer(detail))
-                                            haptics.confirm()
-                                            selectedItem = null
-                                        } catch (cancelled: CancellationException) {
-                                            throw cancelled
-                                        } catch (failure: Throwable) {
-                                            mcpImportError = failure.message?.takeIf(String::isNotBlank)
-                                                ?: mcpImportFailedText
-                                        } finally {
-                                            mcpImportRunning = false
-                                        }
-                                    }
-                                }
-                                else -> store.downloadCommunityArtifact(detail)
-                            }
-                        },
-                    )
-                }
-            }
+            CommunityItemDetailDialog(
+                item = detail,
+                store = store,
+                onInstallSkillArchive = onInstallSkillArchive,
+                onImportCharacter = onImportCharacter,
+                onAddMcpConfiguration = onAddMcpConfiguration,
+                onInstallPlugin = onInstallPlugin,
+                onDismiss = { selectedId = null },
+            )
         },
-    ) {
-        item(key = "community_center_categories") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = MapleDimens.PageHorizontal)
-                    .padding(bottom = MapleDimens.GroupSpacing),
-                horizontalArrangement = Arrangement.spacedBy(MapleDimens.IconEndPadding),
-            ) {
-                CommunityItemKind.entries.forEach { option ->
-                    ChoiceChip(
-                        text = stringResource(option.labelRes),
-                        selected = option == kind,
-                        onClick = { selectedKind = option.wireValue },
-                    )
-                }
-            }
+    ) { selected, contentPadding, scrollBehavior, sidePadding ->
+        when (selected) {
+            TAB_PREVIEW -> PreviewList(
+                kind = kind,
+                catalog = catalog,
+                items = community,
+                configured = state.catalogConfigured,
+                onRefresh = { store.refreshCommunityCatalog() },
+                onOpen = { selectedId = it.id },
+                contentPadding = contentPadding,
+                scrollBehavior = scrollBehavior,
+                sidePadding = sidePadding,
+                listState = listStates[TAB_PREVIEW],
+            )
+            else -> MineList(
+                kind = kind,
+                items = mine,
+                submissions = submissions,
+                onOpen = { item -> item.communityId?.let { selectedId = it } },
+                contentPadding = contentPadding,
+                scrollBehavior = scrollBehavior,
+                sidePadding = sidePadding,
+                listState = listStates[TAB_MINE],
+            )
         }
+    }
+}
+
+@Composable
+private fun PreviewList(
+    kind: CommunityItemKind,
+    catalog: LibraryLoad<io.github.luy.xiaoleai.data.library.CommunityCatalogIndex>,
+    items: List<CommunityItemManifest>,
+    configured: Boolean,
+    onRefresh: () -> Unit,
+    onOpen: (CommunityItemManifest) -> Unit,
+    contentPadding: PaddingValues,
+    scrollBehavior: ScrollBehavior,
+    sidePadding: Dp,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+) {
+    LibraryLazyList(listState, contentPadding, scrollBehavior, sidePadding) {
         when {
-            !state.catalogConfigured -> item(key = "community_center_not_configured") {
+            !configured -> item(key = "not_configured") {
                 ListEmptyState(
                     title = stringResource(R.string.community_center_not_configured_title),
                     summary = stringResource(R.string.community_center_not_configured_summary),
@@ -338,40 +176,25 @@ internal fun CommunityCenterScreen(
                     modifier = mapleAnimateItem(),
                 )
             }
-            catalog is LibraryLoad.Loading -> item(key = "community_center_loading") {
-                MapleLoadingState(
-                    text = stringResource(R.string.community_center_loading),
-                    modifier = mapleAnimateItem(),
-                )
+            catalog is LibraryLoad.Loading -> item(key = "loading") {
+                MapleLoadingState(text = stringResource(R.string.community_center_loading), modifier = mapleAnimateItem())
             }
-            catalog is LibraryLoad.Failed -> item(key = "community_center_failed") {
+            catalog is LibraryLoad.Failed -> item(key = "failed") {
                 MapleErrorState(
                     title = stringResource(R.string.community_center_error_title),
                     message = catalog.reason,
-                    onAction = { store.refreshCommunityCatalog() },
+                    onAction = onRefresh,
                     modifier = mapleAnimateItem(),
                 )
             }
             else -> {
                 (catalog as? LibraryLoad.Ready)?.error?.let { error ->
-                    item(key = "community_center_refresh_error") {
-                        MapleErrorState(
-                            message = error,
-                            onAction = { store.refreshCommunityCatalog() },
-                            modifier = mapleAnimateItem(),
-                        )
-                    }
-                }
-                if (catalog.isBusy()) {
-                    item(key = "community_center_refreshing") {
-                        MapleLoadingState(
-                            text = stringResource(R.string.community_center_loading),
-                            modifier = mapleAnimateItem(),
-                        )
+                    item(key = "refresh_error") {
+                        MapleErrorState(message = error, onAction = onRefresh, modifier = mapleAnimateItem())
                     }
                 }
                 if (items.isEmpty()) {
-                    item(key = "community_center_empty") {
+                    item(key = "empty") {
                         ListEmptyState(
                             title = stringResource(R.string.community_center_empty_title),
                             summary = stringResource(R.string.community_center_empty_summary),
@@ -380,36 +203,23 @@ internal fun CommunityCenterScreen(
                         )
                     }
                 } else {
-                    item(key = "community_center_count") {
-                        SmallTitle(
-                            text = items.size.toString(),
-                            modifier = mapleAnimateItem(Modifier.padding(horizontal = MapleDimens.PageHorizontal)),
-                        )
+                    item(key = "count") {
+                        SmallTitle(text = items.size.toString(), modifier = mapleAnimateItem())
                     }
-                    itemsIndexed(items, key = { _, item -> "community_${item.kind}_${item.id}" }) { position, item ->
-                        PreferenceGroupItem(
-                            isFirst = position == 0,
-                            isLast = position == items.lastIndex,
-                            modifier = mapleAnimateItem(),
-                        ) {
-                            MapleArrowPreference(
-                                title = item.title,
-                                summary = item.summary,
-                                onClick = { selectedItem = "${item.kind}/${item.id}" },
-                                endActions = {
-                                    val task = state.artifactTask
-                                    val downloaded = task is CommunityArtifactTask.Succeeded &&
-                                        task.itemId == item.id && task.version == item.version
-                                    StatusText(
-                                        text = if (downloaded) {
-                                            stringResource(R.string.community_center_downloaded)
-                                        } else {
-                                            stringResource(R.string.community_center_item_version, item.version)
-                                        },
-                                        tone = if (downloaded) MapleTone.Positive else MapleTone.Neutral,
-                                    )
-                                },
-                            )
+                    items.forEachIndexed { position, item ->
+                        item(key = "community_${item.kind}_${item.id}") {
+                            PreferenceGroupItem(
+                                isFirst = position == 0,
+                                isLast = position == items.lastIndex,
+                                modifier = mapleAnimateItem(),
+                            ) {
+                                MapleArrowPreference(
+                                    title = item.title,
+                                    summary = item.summary,
+                                    onClick = { onOpen(item) },
+                                    endActions = { StatusText(text = stringResource(R.string.community_center_item_version, item.version)) },
+                                )
+                            }
                         }
                     }
                 }
@@ -417,6 +227,137 @@ internal fun CommunityCenterScreen(
         }
     }
 }
+
+@Composable
+private fun MineList(
+    kind: CommunityItemKind,
+    items: List<CommunityLocalItem>,
+    submissions: List<LibrarySubmission>,
+    onOpen: (CommunityLocalItem) -> Unit,
+    contentPadding: PaddingValues,
+    scrollBehavior: ScrollBehavior,
+    sidePadding: Dp,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+) {
+    LibraryLazyList(listState, contentPadding, scrollBehavior, sidePadding) {
+        if (items.isEmpty()) {
+            item(key = "mine_empty") {
+                ListEmptyState(
+                    title = stringResource(R.string.community_center_mine_empty),
+                    summary = stringResource(R.string.community_center_mine_empty_summary),
+                    icon = MapleIcons.GridView,
+                    modifier = mapleAnimateItem(),
+                )
+            }
+        } else {
+            item(key = "mine_title") {
+                SmallTitle(text = stringResource(R.string.community_center_mine_title, stringResource(kind.labelRes)), modifier = mapleAnimateItem())
+            }
+            items.forEachIndexed { position, item ->
+                item(key = "mine_${item.id}") {
+                    PreferenceGroupItem(
+                        isFirst = position == 0,
+                        isLast = position == items.lastIndex,
+                        modifier = mapleAnimateItem(),
+                    ) {
+                        MapleArrowPreference(
+                            title = item.title,
+                            summary = item.summary,
+                            onClick = { onOpen(item) },
+                            endActions = {
+                                StatusText(
+                                    text = item.status ?: if (item.source == CommunityLocalSource.Local) {
+                                        stringResource(R.string.community_center_mine_local)
+                                    } else {
+                                        stringResource(R.string.community_center_mine_published)
+                                    },
+                                    tone = if (item.source == CommunityLocalSource.Local) MapleTone.Neutral else MapleTone.Positive,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (submissions.isNotEmpty()) {
+            item(key = "submission_title") {
+                SmallTitle(text = stringResource(R.string.community_center_submissions), modifier = mapleAnimateItem())
+            }
+            submissions.forEachIndexed { position, submission ->
+                item(key = "submission_${submission.number}") {
+                    PreferenceGroupItem(
+                        isFirst = position == 0,
+                        isLast = position == submissions.lastIndex,
+                        modifier = mapleAnimateItem(),
+                    ) {
+                        MapleArrowPreference(
+                            title = submission.title,
+                            summary = submission.updatedAt,
+                            onClick = {},
+                            endActions = { StatusText(text = submission.status.name) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun localItemsFor(
+    kind: CommunityItemKind,
+    savedPrompts: List<io.github.luy.xiaoleai.data.library.SavedPrompt>,
+    skills: List<io.github.luy.xiaoleai.ui.model.SkillItemUi>,
+    characters: List<io.github.luy.xiaoleai.agent.roleplay.CharacterProfile>,
+    mcpServers: List<McpServerSetting>,
+    pluginPackages: List<String>,
+): List<CommunityLocalItem> = when (kind) {
+    CommunityItemKind.SystemPrompt -> savedPrompts.map {
+        CommunityLocalItem(
+            kind = kind,
+            id = it.id,
+            title = it.name.ifBlank { it.body.lineSequence().firstOrNull().orEmpty() },
+            summary = it.description,
+            communityId = it.sourceId,
+        )
+    }
+    CommunityItemKind.Skill -> skills.filter { it.installed }.map {
+        CommunityLocalItem(kind = kind, id = it.id, title = it.name, summary = it.description)
+    }
+    CommunityItemKind.Character -> characters.map {
+        CommunityLocalItem(kind = kind, id = it.id, title = it.card.name, summary = it.card.description)
+    }
+    CommunityItemKind.Mcp -> mcpServers.map {
+        CommunityLocalItem(kind = kind, id = it.id, title = it.name, summary = it.url.ifBlank { it.stdio?.command.orEmpty() })
+    }
+    CommunityItemKind.Plugin -> pluginPackages.map { packageName ->
+        CommunityLocalItem(
+            kind = kind,
+            id = packageName,
+            title = packageName,
+            summary = "",
+            source = CommunityLocalSource.Community,
+            communityId = packageName,
+        )
+    }
+}
+
+private fun submissionsFor(
+    state: CommunityLibraryState,
+    kind: CommunityItemKind,
+): List<LibrarySubmission> = when (kind) {
+    CommunityItemKind.SystemPrompt -> state.prompts.submissions.valueOrNull.orEmpty()
+    CommunityItemKind.Skill -> state.skills.submissions.valueOrNull.orEmpty()
+    // 统一仓库尚未提供 MCP、角色卡、插件的投稿协议；这里不展示不属于该类型的状态。
+    else -> emptyList()
+}
+
+/** 提示词与 Skill 仍有旧库投稿协议；其余三类等统一仓库协议。 */
+private val CommunityItemKind.libraryKind: LibraryKind?
+    get() = when (this) {
+        CommunityItemKind.SystemPrompt -> LibraryKind.Prompts
+        CommunityItemKind.Skill -> LibraryKind.Skills
+        else -> null
+    }
 
 private val CommunityItemKind.labelRes: Int
     get() = when (this) {

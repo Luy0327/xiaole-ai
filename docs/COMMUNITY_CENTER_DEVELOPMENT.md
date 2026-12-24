@@ -51,12 +51,13 @@
 - 已完成社区产物的 HTTPS/大小/SHA-256 校验、下载预算、凭据不转发和私有文件缓存。
 - 已将统一索引刷新状态接入现有 `CommunityLibraryStore.catalog`，与原有提示词/Skill 状态共用一个 App 级 Store。
 - 已将社区产物下载、校验、缓存和失败状态接入 `CommunityLibraryStore.artifactTask`。
-- 已新增共享社区中心页：五类筛选、来源与许可证详情、加载/错误/空态和已校验下载状态。
-- 提示词入口可预览并应用为系统提示词；Skill 入口复用 Skills 页 ZIP 安装器；角色卡入口复用现有角色导入流程。
-- MCP 和 APK 插件目前只提供校验下载；尚未把社区 MCP 配置转为待确认服务器，也未实现独立插件 APK 的安装协议。
-- 提示词、Skills、MCP、角色页及“扩展与自动化”设置均可进入同一社区页，并带入对应分类。
+- 五类内容各有独立路由（`PromptCommunity`、`SkillCommunity`、`McpCommunity`、`CharacterCommunity`、`PluginCommunity`），进入后只有“预览 / 我的”，不再先选类型。
+- 共享页面与 Store：五类复用同一套加载/错误/空态、来源与许可证详情、哈希与兼容性展示；下载与校验仍由 App 级 `CommunityLibraryStore` 持有。
+- 预览动作：提示词可应用为系统提示词；Skill 复用 Skills 页 ZIP 安装器；角色卡复用现有角色导入流程；MCP 转成待确认服务器后写入现有 `McpServerRepository`；插件 APK 交给系统 PackageInstaller 确认安装，不载入宿主进程。
+- “我的”聚合：提示词保存项、已安装 Skill、角色、MCP 与插件包按 `kind + id` 去重，并显示本地/已发布状态；提示词与 Skill 的投稿列表来自现有投稿状态。
+- 统一索引尚未发布时，页面回退读取旧 `Maple_Prompts` 与 `Maple_Skills` 索引并投影成同一类型；统一索引出现后以统一索引为准。
 - 仓库通过构建配置 `MAPLE_COMMUNITY_REPOSITORY=owner/repository` 注入；可以写入根目录 `maple.local.properties` 或构建环境变量。未配置时 APP 明确显示未配置，不会请求猜测地址。
-- 尚未接入投稿/审核 UI、MCP 配置导入、独立 APK 安装和旧双库迁移。
+- 仍需在 `xiaole-sq` 发布 `catalog/index.json` 并迁入旧条目；迁移前旧库只提供提示词与 Skill，MCP、角色卡、插件在统一索引发布前为空。
 
 ---
 

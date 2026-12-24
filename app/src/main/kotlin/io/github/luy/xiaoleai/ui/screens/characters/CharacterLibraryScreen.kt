@@ -91,7 +91,7 @@ internal fun CharacterLibraryScreen(
             TopBarActionButton(
                 icon = MapleIcons.GridView,
                 contentDescription = stringResource(R.string.community_center_entry),
-                onClick = { onNavigate(AppRoute.CommunityCenter(CommunityItemKind.Character.wireValue)) },
+                onClick = { onNavigate(AppRoute.CharacterCommunity) },
             )
             TopBarActionButton(
                 icon = MapleIcons.Import,

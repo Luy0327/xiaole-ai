@@ -189,9 +189,21 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class CommunityCatalogProvider(val catalogId: String) : AppRoute
 
-    /** Community center filtered to the module that opened it. */
+    /** 社区内容库：五类各自独立入口，进入后只有预览与我的。 */
     @Serializable
-    data class CommunityCenter(val kind: String) : AppRoute
+    data object PromptCommunity : AppRoute
+
+    @Serializable
+    data object SkillCommunity : AppRoute
+
+    @Serializable
+    data object McpCommunity : AppRoute
+
+    @Serializable
+    data object CharacterCommunity : AppRoute
+
+    @Serializable
+    data object PluginCommunity : AppRoute
 
     @Serializable
     data object McpServers : AppRoute

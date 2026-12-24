@@ -72,6 +72,7 @@ import io.github.luy.xiaoleai.ui.screens.settings.AppUpdateDialog
 import io.github.luy.xiaoleai.data.update.AppUpdateStore
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.io.File
 import io.github.luy.xiaoleai.ui.screens.settings.AboutScreen
 import io.github.luy.xiaoleai.ui.screens.settings.BackgroundRunSettingsScreen
 import io.github.luy.xiaoleai.ui.screens.phone.PhoneApprovalDialogHost
@@ -91,8 +92,12 @@ import io.github.luy.xiaoleai.ui.model.AgentModelPickerUiState
 import io.github.luy.xiaoleai.ui.components.chat.LocalSlashHost
 import io.github.luy.xiaoleai.ui.components.chat.SlashHost
 import io.github.luy.xiaoleai.data.library.CommunityItemKind
+import io.github.luy.xiaoleai.data.library.CommunityItemManifest
+import io.github.luy.xiaoleai.data.library.CommunityPluginVerifier
 import io.github.luy.xiaoleai.data.model.McpServerSetting
 import io.github.luy.xiaoleai.data.repository.McpServerRepository
+import io.github.luy.xiaoleai.data.update.AppInstallEvent
+import io.github.luy.xiaoleai.data.update.AppUpdateInstaller
 import io.github.luy.xiaoleai.ui.model.ConversationHistoryLoadState
 import io.github.luy.xiaoleai.ui.model.ConversationPaneUiState
 import io.github.luy.xiaoleai.ui.model.AgentHomeAction
@@ -106,6 +111,7 @@ import io.github.luy.xiaoleai.ui.model.PermissionHealthAction
 import io.github.luy.xiaoleai.ui.model.roleplayChatUi
 import io.github.luy.xiaoleai.ui.navigation.AgentNavigator
 import io.github.luy.xiaoleai.ui.navigation.AppRoute
+import io.github.luy.xiaoleai.ui.screens.library.rememberCommunityLibraryStore
 import io.github.luy.xiaoleai.ui.screens.providers.CommunityCatalogProviderScreen
 import io.github.luy.xiaoleai.ui.screens.providers.CommunityCatalogScreen
 import io.github.luy.xiaoleai.ui.screens.providers.ModelProviderDetailScreen
@@ -149,6 +155,7 @@ import io.github.luy.xiaoleai.ui.screens.voice.SpeechSettingsScreen
 import io.github.luy.xiaoleai.ui.screens.voice.SpeechSynthesisScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
@@ -619,6 +626,56 @@ fun AgentAppRoot(
                 referencePreviewId = conversationId
             }
         }
+        val pluginInstallFailedText = stringResource(R.string.community_center_plugin_install_failed)
+        val pluginInstallPermissionText = stringResource(R.string.community_center_install_permission_required)
+
+        fun launchExternalPluginInstall(apk: File) {
+            uiScope.launch {
+                AppUpdateInstaller.installExternal(context, apk)
+                    .catch { failure ->
+                        android.widget.Toast.makeText(
+                            context,
+                            failure.message ?: pluginInstallFailedText,
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                    .collect { event ->
+                        when (event) {
+                            is AppInstallEvent.NeedsConfirmation -> runCatching {
+                                context.startActivity(event.confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                            is AppInstallEvent.Failed -> android.widget.Toast.makeText(
+                                context,
+                                event.reason,
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                            AppInstallEvent.Succeeded -> Unit
+                        }
+                    }
+            }
+        }
+
+        val installCommunityPlugin: (CommunityItemManifest, File) -> Unit = { manifest, apk ->
+            if (!AppUpdateInstaller.canRequestInstalls(context)) {
+                android.widget.Toast.makeText(
+                    context,
+                    pluginInstallPermissionText,
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+                runCatching { context.startActivity(AppUpdateInstaller.unknownSourcesSettingsIntent(context)) }
+            } else {
+                runCatching { CommunityPluginVerifier.verify(context, manifest, apk) }
+                    .onSuccess { launchExternalPluginInstall(apk) }
+                    .onFailure { failure ->
+                        android.widget.Toast.makeText(
+                            context,
+                            failure.message ?: pluginInstallFailedText,
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    }
+            }
+        }
+
         key(navigationResetKey) {
             val activeSwipeDismiss = LocalAppearanceSettings.current.swipeDismissEnabled
                 .let { enabled -> swipeBackDirection.takeIf { enabled } }
@@ -849,7 +906,7 @@ fun AgentAppRoot(
                             skillsState = skills.skillsState,
                             onInstallArchive = skills::installSkillArchive,
                             onOpenCommunity = {
-                                pushRoute(AppRoute.CommunityCenter(CommunityItemKind.Skill.wireValue))
+                                pushRoute(AppRoute.SkillCommunity)
                             },
                             onSkillsAction = { action ->
                                 when (action) {
@@ -868,9 +925,9 @@ fun AgentAppRoot(
                         }
                         CharacterLibraryScreen(characterStore, { if (navigator.current() == AppRoute.Characters) pushRoute(it) }, ::popRoute)
                     }
-                    glassEntry<AppRoute.CommunityCenter>(swipeDismiss = activeSwipeDismiss) { route ->
+                    glassEntry<AppRoute.PromptCommunity>(swipeDismiss = activeSwipeDismiss) {
                         CommunityCenterScreen(
-                            initialKind = route.kind,
+                            kindValue = CommunityItemKind.SystemPrompt.wireValue,
                             onInstallSkillArchive = { archive ->
                                 skills.installSkillArchive(archive)
                                 navigator.replace(AppRoute.Skills)
@@ -884,6 +941,98 @@ fun AgentAppRoot(
                                 withContext(Dispatchers.IO) { McpServerRepository.add(server, "") }
                                 navigator.replace(AppRoute.McpServers)
                             },
+                            onInstallPlugin = installCommunityPlugin,
+                            onBack = ::popRoute,
+                        )
+                    }
+                    glassEntry<AppRoute.SkillCommunity>(swipeDismiss = activeSwipeDismiss) {
+                        LaunchedEffect(Unit) { skills.refreshSkills() }
+                        CommunityCenterScreen(
+                            kindValue = CommunityItemKind.Skill.wireValue,
+                            skills = skills.skillsState.skills,
+                            onInstallSkillArchive = { archive ->
+                                skills.installSkillArchive(archive)
+                                navigator.replace(AppRoute.Skills)
+                            },
+                            onImportCharacter = { file ->
+                                characterStore.importCard(file) { characterId ->
+                                    navigator.replace(AppRoute.CharacterDetail(characterId))
+                                }
+                            },
+                            onAddMcpConfiguration = { server ->
+                                withContext(Dispatchers.IO) { McpServerRepository.add(server, "") }
+                                navigator.replace(AppRoute.McpServers)
+                            },
+                            onInstallPlugin = installCommunityPlugin,
+                            onBack = ::popRoute,
+                        )
+                    }
+                    glassEntry<AppRoute.McpCommunity>(swipeDismiss = activeSwipeDismiss) {
+                        val servers by remember { McpServerRepository.serversFlow() }.collectAsStateWithLifecycle(initialValue = emptyList())
+                        CommunityCenterScreen(
+                            kindValue = CommunityItemKind.Mcp.wireValue,
+                            mcpServers = servers,
+                            onInstallSkillArchive = { archive ->
+                                skills.installSkillArchive(archive)
+                                navigator.replace(AppRoute.Skills)
+                            },
+                            onImportCharacter = { file ->
+                                characterStore.importCard(file) { characterId ->
+                                    navigator.replace(AppRoute.CharacterDetail(characterId))
+                                }
+                            },
+                            onAddMcpConfiguration = { server ->
+                                withContext(Dispatchers.IO) { McpServerRepository.add(server, "") }
+                                navigator.replace(AppRoute.McpServers)
+                            },
+                            onInstallPlugin = installCommunityPlugin,
+                            onBack = ::popRoute,
+                        )
+                    }
+                    glassEntry<AppRoute.CharacterCommunity>(swipeDismiss = activeSwipeDismiss) {
+                        LaunchedEffect(Unit) { characterStore.loadLibrary() }
+                        CommunityCenterScreen(
+                            kindValue = CommunityItemKind.Character.wireValue,
+                            characters = characterStore.characters,
+                            onInstallSkillArchive = { archive ->
+                                skills.installSkillArchive(archive)
+                                navigator.replace(AppRoute.Skills)
+                            },
+                            onImportCharacter = { file ->
+                                characterStore.importCard(file) { characterId ->
+                                    navigator.replace(AppRoute.CharacterDetail(characterId))
+                                }
+                            },
+                            onAddMcpConfiguration = { server ->
+                                withContext(Dispatchers.IO) { McpServerRepository.add(server, "") }
+                                navigator.replace(AppRoute.McpServers)
+                            },
+                            onInstallPlugin = installCommunityPlugin,
+                            onBack = ::popRoute,
+                        )
+                    }
+                    glassEntry<AppRoute.PluginCommunity>(swipeDismiss = activeSwipeDismiss) {
+                        val pluginStore = rememberCommunityLibraryStore()
+                        val installedPlugins by remember(pluginStore) {
+                            pluginStore.installedPluginPackagesFlow()
+                        }.collectAsStateWithLifecycle(initialValue = emptyList())
+                        CommunityCenterScreen(
+                            kindValue = CommunityItemKind.Plugin.wireValue,
+                            pluginPackages = installedPlugins,
+                            onInstallSkillArchive = { archive ->
+                                skills.installSkillArchive(archive)
+                                navigator.replace(AppRoute.Skills)
+                            },
+                            onImportCharacter = { file ->
+                                characterStore.importCard(file) { characterId ->
+                                    navigator.replace(AppRoute.CharacterDetail(characterId))
+                                }
+                            },
+                            onAddMcpConfiguration = { server ->
+                                withContext(Dispatchers.IO) { McpServerRepository.add(server, "") }
+                                navigator.replace(AppRoute.McpServers)
+                            },
+                            onInstallPlugin = installCommunityPlugin,
                             onBack = ::popRoute,
                         )
                     }
@@ -1092,7 +1241,7 @@ fun AgentAppRoot(
                     glassEntry<AppRoute.Prompts>(swipeDismiss = activeSwipeDismiss) {
                         PromptsScreen(
                             onOpenCommunity = {
-                                pushRoute(AppRoute.CommunityCenter(CommunityItemKind.SystemPrompt.wireValue))
+                                pushRoute(AppRoute.PromptCommunity)
                             },
                             onBack = ::popRoute,
                         )

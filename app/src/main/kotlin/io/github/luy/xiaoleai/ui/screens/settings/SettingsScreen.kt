@@ -710,7 +710,7 @@ private fun SettingsCategoryRow(
                 summary = stringResource(R.string.community_center_plugin_summary),
                 icon = Icons.Rounded.Extension,
                 onClick = {
-                    onNavigate(AppRoute.CommunityCenter(CommunityItemKind.Plugin.wireValue))
+                    onNavigate(AppRoute.PluginCommunity)
                 },
             )
         }
