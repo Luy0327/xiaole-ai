@@ -123,6 +123,7 @@ class ConversationPanePanelTest {
         var modelsClicks = 0
         var charactersClicks = 0
         var toolsClicks = 0
+        var pluginsClicks = 0
         var skillsClicks = 0
         var permissionsClicks = 0
         var settingsClicks = 0
@@ -153,6 +154,7 @@ class ConversationPanePanelTest {
                         onOpenModelProviders = { modelsClicks++ },
                         onOpenTools = { toolsClicks++ },
                         onOpenSkills = { skillsClicks++ },
+                        onOpenPlugins = { pluginsClicks++ },
                         onOpenCharacters = { charactersClicks++ },
                         onOpenPermissions = { permissionsClicks++ },
                         activeModelLabel = "claude-sonnet-4",
@@ -205,6 +207,7 @@ class ConversationPanePanelTest {
             clickByLabel(activity, activity.getString(R.string.conversation_dock_models))
             clickByLabel(activity, activity.getString(R.string.conversation_dock_characters))
             clickByLabel(activity, activity.getString(R.string.route_tools))
+            clickByLabel(activity, activity.getString(R.string.route_plugins))
             clickByLabel(activity, activity.getString(R.string.route_skills))
             clickByLabel(activity, activity.getString(R.string.conversation_permission_attention))
             clickByLabel(activity, activity.getString(R.string.route_settings))
@@ -214,6 +217,7 @@ class ConversationPanePanelTest {
             assertEquals(1, modelsClicks)
             assertEquals(1, charactersClicks)
             assertEquals(1, toolsClicks)
+            assertEquals(1, pluginsClicks)
             assertEquals(1, skillsClicks)
             assertEquals(1, permissionsClicks)
             assertEquals(1, settingsClicks)

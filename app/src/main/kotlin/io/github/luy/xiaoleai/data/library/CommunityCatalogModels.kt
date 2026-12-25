@@ -4,7 +4,6 @@ import java.net.URI
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -16,6 +15,9 @@ internal enum class CommunityItemKind(val wireValue: String) {
     Mcp("mcp"),
     Character("character"),
     Plugin("plugin"),
+
+    /** 手机 Root 后可刷入的模块（Magisk / KernelSU / APatch 模块 ZIP）。 */
+    Module("module"),
     ;
 
     companion object {
@@ -66,14 +68,6 @@ internal data class CommunityItemManifest(
     val content: JsonObject = JsonObject(emptyMap()),
     val artifacts: List<CommunityArtifact> = emptyList(),
     val source: CommunitySource,
-    @SerialName("package_name") val packageName: String? = null,
-    @SerialName("apk_version_code") val apkVersionCode: Long? = null,
-    @SerialName("apk_version_name") val apkVersionName: String? = null,
-    @SerialName("signing_certificate_sha256") val signingCertificateSha256: String? = null,
-    @SerialName("host_api") val hostApi: String? = null,
-    @SerialName("android_permissions") val androidPermissions: List<String> = emptyList(),
-    /** 由旧提示词库、Skill 库投影来的条目：预览可用，但没有可校验的发布产物。 */
-    @Transient val legacy: Boolean = false,
 ) {
     val itemKind: CommunityItemKind?
         get() = CommunityItemKind.fromWire(kind)
@@ -112,6 +106,7 @@ internal enum class CommunityCatalogIssueCode {
     DUPLICATE_ID,
     PLUGIN_METADATA_MISSING,
     MCP_METADATA_INVALID,
+    MODULE_METADATA_INVALID,
 }
 
 internal data class CommunityCatalogIssue(
@@ -140,7 +135,6 @@ internal object CommunityCatalogManifestParser {
     )
     private val sha256Regex = Regex("^[0-9a-f]{64}$")
     private val repositoryRegex = Regex("^[^/\\s]+/[^/\\s]+$")
-    private val packageNameRegex = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
 
     fun parseItem(raw: String): CommunityItemManifest {
         val manifest = try {
@@ -217,11 +211,14 @@ internal object CommunityCatalogManifestParser {
         if (!repositoryRegex.matches(manifest.source.repository) || !isCommit(manifest.source.commit)) {
             issues += issue(CommunityCatalogIssueCode.INVALID_SOURCE, "source", "必须绑定 owner/repository 和固定提交")
         }
-        if (manifest.itemKind == CommunityItemKind.Plugin && !hasValidPluginMetadata(manifest)) {
-            issues += issue(CommunityCatalogIssueCode.PLUGIN_METADATA_MISSING, "plugin", "插件必须声明包名、版本、签名摘要和宿主 API")
+        if (manifest.itemKind == CommunityItemKind.Plugin) {
+            issues += validatePluginContent(manifest)
         }
         if (manifest.itemKind == CommunityItemKind.Mcp) {
             issues += validateMcpContent(manifest.content)
+        }
+        if (manifest.itemKind == CommunityItemKind.Module) {
+            issues += validateModuleContent(manifest)
         }
         return issues
     }
@@ -248,15 +245,40 @@ internal object CommunityCatalogManifestParser {
         return issues
     }
 
-    private fun hasValidPluginMetadata(manifest: CommunityItemManifest): Boolean =
-        !manifest.packageName.isNullOrBlank() &&
-            packageNameRegex.matches(manifest.packageName) &&
-            (manifest.apkVersionCode ?: 0L) > 0L &&
-            !manifest.apkVersionName.isNullOrBlank() &&
-            semVerRegex.matches(manifest.apkVersionName) &&
-            !manifest.signingCertificateSha256.isNullOrBlank() &&
-            sha256Regex.matches(manifest.signingCertificateSha256) &&
-            !manifest.hostApi.isNullOrBlank()
+    /** 插件是应用内扩展包：产物必须是 ZIP，包里是 SKILL.md 与附属目录，由 Skill 安装器装入。 */
+    private fun validatePluginContent(manifest: CommunityItemManifest): List<CommunityCatalogIssue> {
+        val issues = mutableListOf<CommunityCatalogIssue>()
+        // 产物列表本身已在 validateItem 里检查过非空；这里要求每个产物都是 ZIP，避免第 2 个产物绕过校验。
+        if (manifest.artifacts.any { !it.mediaType.equals("application/zip", ignoreCase = true) }) {
+            issues += issue(
+                CommunityCatalogIssueCode.PLUGIN_METADATA_MISSING,
+                "artifacts.media_type",
+                "插件产物必须是 ZIP 扩展包",
+            )
+        }
+        return issues
+    }
+
+    /** 模块 ZIP 必须由 Root 管理器安装，目录里要能说明它的模块 id 与目标管理器。 */
+    private fun validateModuleContent(manifest: CommunityItemManifest): List<CommunityCatalogIssue> {
+        val issues = mutableListOf<CommunityCatalogIssue>()
+        if (manifest.artifacts.any { !it.mediaType.equals("application/zip", ignoreCase = true) }) {
+            issues += issue(CommunityCatalogIssueCode.MODULE_METADATA_INVALID, "artifacts.media_type", "模块产物必须是 ZIP")
+        }
+        val moduleId = manifest.content.string("module_id")
+        if (moduleId.isNullOrBlank() || !idRegex.matches(moduleId)) {
+            issues += issue(CommunityCatalogIssueCode.MODULE_METADATA_INVALID, "content.module_id", "模块必须声明合法的 module.prop id")
+        }
+        val manager = manifest.content.string("root_manager")
+        if (manager != null && manager !in MODULE_ROOT_MANAGERS) {
+            issues += issue(
+                CommunityCatalogIssueCode.MODULE_METADATA_INVALID,
+                "content.root_manager",
+                "root_manager 只能是 magisk、kernelsu 或 apatch",
+            )
+        }
+        return issues
+    }
 
     private fun validateMcpContent(content: JsonObject): List<CommunityCatalogIssue> {
         val issues = mutableListOf<CommunityCatalogIssue>()
@@ -313,3 +335,5 @@ internal object CommunityCatalogManifestParser {
 }
 
 private inline fun <T> Iterable<T>.anyNot(predicate: (T) -> Boolean): Boolean = any { !predicate(it) }
+
+private val MODULE_ROOT_MANAGERS = setOf("magisk", "kernelsu", "apatch")

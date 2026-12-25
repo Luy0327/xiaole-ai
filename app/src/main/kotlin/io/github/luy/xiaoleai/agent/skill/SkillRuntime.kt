@@ -19,6 +19,8 @@ import java.util.zip.ZipInputStream
 private const val BUILTIN_SKILL_MANIFEST_ASSET = "builtin_skills/manifest.json"
 internal const val BUILTIN_SKILL_SOURCE = "builtin"
 internal const val USER_SKILL_SOURCE = "user"
+/** 以扩展包形式安装的插件：与 Skill 共用目录、注册表与安装器，界面按来源分开展示。 */
+internal const val PLUGIN_SKILL_SOURCE = "plugin"
 private const val BUILTIN_SOURCE = BUILTIN_SKILL_SOURCE
 private const val USER_SOURCE = USER_SKILL_SOURCE
 private const val INSTALL_STATE_INSTALLED = "installed"
@@ -624,8 +626,15 @@ class SkillIndexService(
         }
     }
 
-    /** 文件提交成功后，以单次 Room 事务登记用户 Skill，并同步清除索引缓存。 */
-    internal fun registerInstalledUserSkills(skillIds: List<String>) {
+    /**
+     * 文件提交成功后，以单次 Room 事务登记用户 Skill 或插件，并同步清除索引缓存。
+     * [source] 为 [USER_SKILL_SOURCE] 或 [PLUGIN_SKILL_SOURCE]。
+     */
+    internal fun registerInstalledUserSkills(
+        skillIds: List<String>,
+        source: String = USER_SOURCE,
+    ) {
+        require(source == USER_SOURCE || source == PLUGIN_SKILL_SOURCE) { "不支持的安装来源：$source" }
         withMutationLock {
             synchronized(indexLock) {
                 require(skillIds.none { builtinStore.findBuiltin(it) != null }) {
@@ -635,7 +644,7 @@ class SkillIndexService(
                 skillIds.distinct().forEach { skillId ->
                     registry[skillId] = SkillRegistryEntry(
                         enabled = true,
-                        source = USER_SOURCE,
+                        source = source,
                         installState = INSTALL_STATE_INSTALLED,
                     )
                 }

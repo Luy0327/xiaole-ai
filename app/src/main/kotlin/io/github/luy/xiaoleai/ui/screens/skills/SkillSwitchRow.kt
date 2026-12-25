@@ -61,10 +61,7 @@ internal fun SkillSwitchRow(
     BasicComponent(
         enabled = enabled,
         // 点整行切换时 Switch 本身不发触感，这里补上与开关一致的切换波形。
-        onClick = {
-            haptics.toggle(!skill.enabled)
-            onToggle(!skill.enabled)
-        },
+        onClick = { onToggle(!skill.enabled) },
         endActions = {
             Box(
                 modifier = Modifier
@@ -75,7 +72,7 @@ internal fun SkillSwitchRow(
                     )
                     .size(MapleDimens.InlineButtonHeight)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button) {
+                    .clickable(role = Role.Button, enabled = enabled) {
                         haptics.click()
                         showMenu = true
                     },
@@ -142,13 +139,10 @@ internal fun SkillSwitchRow(
                 GlassPopupItem(
                     text = stringResource(R.string.maple_skills_group_move_skill),
                     icon = Icons.Rounded.Folder,
-                    enabled = enabled,
                     onClick = {
                         showMenu = false
-                        if (enabled) {
-                            haptics.click()
-                            onMove()
-                        }
+                        haptics.click()
+                        onMove()
                     },
                 )
             }
@@ -163,12 +157,11 @@ internal fun SkillSwitchRow(
                 GlassPopupItem(
                     text = stringResource(R.string.ui_delete_3755f5),
                     icon = MapleIcons.Delete,
-                    enabled = enabled,
                     contentColor = MiuixTheme.colorScheme.error,
                     onClick = {
                         haptics.click()
                         showMenu = false
-                        if (enabled) onDelete()
+                        onDelete()
                     },
                 )
             }

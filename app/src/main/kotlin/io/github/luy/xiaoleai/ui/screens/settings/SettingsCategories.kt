@@ -79,7 +79,7 @@ private val ExtensionGroups = listOf(
     SettingsRowGroup(
         key = "extensions",
         titleRes = R.string.maple_settings_sub_extensions,
-        rows = listOf("skills", "mcp", "plugin_community"),
+        rows = listOf("modules", "plugins", "skills", "mcp"),
     ),
     SettingsRowGroup(
         key = "automation",

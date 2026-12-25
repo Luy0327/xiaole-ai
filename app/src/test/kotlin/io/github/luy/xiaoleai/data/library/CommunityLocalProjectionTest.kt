@@ -59,17 +59,26 @@ class CommunityLocalProjectionTest {
     }
 
     @Test
-    fun installedPluginLinksToCommunityItemByPackageName() {
+    fun installedPluginLinksToCommunityItemById() {
         val merged = CommunityLocalProjection.merge(
             kind = CommunityItemKind.Plugin,
-            local = listOf(CommunityLocalItem(CommunityItemKind.Plugin, "com.example.plugin", "com.example.plugin", "")),
-            community = listOf(
-                manifest("plugin-1", CommunityItemKind.Plugin, "社区插件").copy(packageName = "com.example.plugin"),
+            local = listOf(
+                CommunityLocalItem(
+                    kind = CommunityItemKind.Plugin,
+                    id = "plugin-1",
+                    title = "本地插件",
+                    summary = "",
+                    communityId = "plugin-1",
+                ),
             ),
+            community = listOf(manifest("plugin-1", CommunityItemKind.Plugin, "社区插件")),
+            // “我的”只列本地内容；社区独有条目不在这里重复出现。
+            includeCommunityOnly = false,
         )
 
         assertEquals(1, merged.size)
         assertEquals("plugin-1", merged.single().communityId)
+        assertEquals("本地插件", merged.single().title)
         assertEquals(CommunityLocalSource.Community, merged.single().source)
     }
 

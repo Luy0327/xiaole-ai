@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.skill.BuiltinSkillGroup
+import io.github.luy.xiaoleai.agent.skill.PLUGIN_SKILL_SOURCE
 import io.github.luy.xiaoleai.agent.skill.SkillGroupError
 import io.github.luy.xiaoleai.agent.skill.SkillGroupException
 import io.github.luy.xiaoleai.agent.skill.SkillRuntime
@@ -16,6 +17,7 @@ import io.github.luy.xiaoleai.ui.model.SkillGroupUi
 import io.github.luy.xiaoleai.ui.model.SkillItemUi
 import io.github.luy.xiaoleai.ui.model.SkillNoticeUi
 import io.github.luy.xiaoleai.ui.model.SkillReplacementUi
+import io.github.luy.xiaoleai.ui.model.canDeletePlugin
 import io.github.luy.xiaoleai.ui.model.canDeleteUserSkill
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,12 +42,18 @@ internal class AgentSkillsStore(
     private var pendingSkillZipSource: (() -> InputStream)? = null
     private var pendingSkillZipSha256: String? = null
     private var pendingImportGroupId: String? = null
+    /** 当前安装流程的来源：Skill 为 user，插件库安装为 plugin。 */
+    private var pendingInstallSource: String = "user"
     private val toggleMutex = Mutex()
     private val toggleGeneration = HashMap<String, Long>()
     private val toggleRevision = AtomicLong(0L)
     private var pendingToggleCount = 0
 
     var skillsState by mutableStateOf(AgentSkillsUiState(isLoading = true))
+        private set
+
+    /** 插件页使用的已安装扩展包；与 Skill 共用安装与启停，但按来源分开。 */
+    var pluginsState by mutableStateOf(AgentSkillsUiState(isLoading = true))
         private set
 
     fun refreshSkills() {
@@ -56,18 +64,17 @@ internal class AgentSkillsStore(
                     .listGroupedSkillsForManagement(forceRefresh = true)
             }.getOrElse {
                 withContext(Dispatchers.Main) {
-                    skillsState = skillsState.copy(
-                        isLoading = false,
-                        notice = skillsState.notice ?: newSkillNotice(
-                            title = appContext.getString(R.string.state_unable_to_read_skills_599082),
-                            message = appContext.getString(R.string.state_the_skill_list_is_temporarily_unavailable_please_try_29b0be),
-                            isError = true,
-                        ),
+                    val notice = skillsState.notice ?: newSkillNotice(
+                        title = appContext.getString(R.string.state_unable_to_read_skills_599082),
+                        message = appContext.getString(R.string.state_the_skill_list_is_temporarily_unavailable_please_try_29b0be),
+                        isError = true,
                     )
+                    skillsState = skillsState.copy(isLoading = false, notice = notice)
+                    pluginsState = pluginsState.copy(isLoading = false, notice = notice)
                 }
                 return@launch
             }
-            val items = snapshot.skills.map { entry ->
+            val allItems = snapshot.skills.map { entry ->
                 val capabilities = buildList {
                     if (entry.hasScripts) add("scripts")
                     if (entry.hasReferences) add("references")
@@ -91,12 +98,19 @@ internal class AgentSkillsStore(
                     skillIds = group.skillIds,
                 )
             }
+            val skillItems = allItems.filter { it.source != PLUGIN_SKILL_SOURCE }
+            val pluginItems = allItems.filter { it.source == PLUGIN_SKILL_SOURCE }
+            val skillGroups = groups.mapNotNull { group ->
+                val ids = group.skillIds.filter { id -> skillItems.any { it.id == id } }
+                group.copy(skillIds = ids).takeIf { ids.isNotEmpty() || group.id in BuiltinSkillGroup.entries.map { it.id } }
+            }
             withContext(Dispatchers.Main) {
                 if (pendingToggleCount > 0 || skillsState.isUpdatingGroups) return@withContext
                 if (toggleRevision.get() != startRevision) {
                     refreshSkills()
                 } else {
-                    skillsState = skillsState.copy(skills = items, groups = groups, isLoading = false)
+                    skillsState = skillsState.copy(skills = skillItems, groups = skillGroups, isLoading = false)
+                    pluginsState = pluginsState.copy(skills = pluginItems, isLoading = false)
                 }
             }
         }
@@ -117,7 +131,8 @@ internal class AgentSkillsStore(
 
     private fun toggleSkills(ids: Set<String>, enabled: Boolean, persist: () -> Unit) {
         if (mutationPending) return
-        val previous = skillsState.skills.filter { it.id in ids && it.installed && it.enabled != enabled }
+        val previous = (skillsState.skills + pluginsState.skills)
+            .filter { it.id in ids && it.installed && it.enabled != enabled }
         if (previous.isEmpty()) return
         val generations = previous.associate { item ->
             val generation = (toggleGeneration[item.id] ?: 0L) + 1L
@@ -126,11 +141,11 @@ internal class AgentSkillsStore(
         }
         pendingToggleCount++
         toggleRevision.incrementAndGet()
-        skillsState = skillsState.copy(
-            skills = skillsState.skills.map { item ->
-                if (item.id in generations) item.copy(enabled = enabled) else item
-            },
-        )
+        val optimisticallyEnabled: (SkillItemUi) -> SkillItemUi = { item ->
+            if (item.id in generations) item.copy(enabled = enabled) else item
+        }
+        skillsState = skillsState.copy(skills = skillsState.skills.map(optimisticallyEnabled))
+        pluginsState = pluginsState.copy(skills = pluginsState.skills.map(optimisticallyEnabled))
         scope.launch(Dispatchers.Main.immediate) {
             toggleMutex.withLock {
                 val succeeded = withContext(Dispatchers.IO) {
@@ -140,18 +155,20 @@ internal class AgentSkillsStore(
                 toggleRevision.incrementAndGet()
                 if (!succeeded) {
                     val rollback = previous.associateBy { it.id }
-                    skillsState = skillsState.copy(
-                        skills = skillsState.skills.map { item ->
-                            if (item.id in generations && toggleGeneration[item.id] == generations[item.id]) {
-                                item.copy(enabled = rollback.getValue(item.id).enabled)
-                            } else item
-                        },
-                        notice = newSkillNotice(
-                            title = appContext.getString(R.string.state_unable_to_update_skills_04e56c),
-                            message = appContext.getString(R.string.state_the_skill_switch_has_not_changed_please_try_again_la_fa262f),
-                            isError = true,
-                        ),
+                    val notice = newSkillNotice(
+                        title = appContext.getString(R.string.state_unable_to_update_skills_04e56c),
+                        message = appContext.getString(R.string.state_the_skill_switch_has_not_changed_please_try_again_la_fa262f),
+                        isError = true,
                     )
+                    val restored: (SkillItemUi) -> SkillItemUi = { item ->
+                        if (item.id in generations && toggleGeneration[item.id] == generations[item.id]) {
+                            item.copy(enabled = rollback.getValue(item.id).enabled)
+                        } else {
+                            item
+                        }
+                    }
+                    skillsState = skillsState.copy(skills = skillsState.skills.map(restored), notice = notice)
+                    pluginsState = pluginsState.copy(skills = pluginsState.skills.map(restored), notice = notice)
                 }
                 if (pendingToggleCount == 0) refreshSkills()
             }
@@ -186,7 +203,8 @@ internal class AgentSkillsStore(
     }
 
     fun moveSkill(skillId: String, groupId: String) {
-        if (skillsState.skills.none { it.id == skillId && it.installed }) return
+        val installed = (skillsState.skills + pluginsState.skills).any { it.id == skillId && it.installed }
+        if (!installed) return
         updateGroups {
             SkillRuntime.createIndexService(appContext).moveSkillToGroup(skillId, groupId)
             null
@@ -240,31 +258,38 @@ internal class AgentSkillsStore(
 
     fun deleteSkill(skillId: String) {
         if (mutationPending) return
-        val skill = skillsState.skills.firstOrNull { it.id == skillId }
-            ?.takeIf { it.canDeleteUserSkill }
+        val skill = (skillsState.skills + pluginsState.skills).firstOrNull { it.id == skillId }
+            ?.takeIf { it.canDeleteUserSkill || it.canDeletePlugin }
             ?: return
         val skillName = skill.name.safeSkillDisplayName()
         skillsState = skillsState.copy(busySkillId = skillId, notice = null)
+        pluginsState = pluginsState.copy(busySkillId = skillId, notice = null)
         scope.launch(Dispatchers.IO) {
             val succeeded = runCatching {
                 SkillRuntime.createIndexService(appContext).deleteSkill(skillId)
             }.getOrDefault(false)
             withContext(Dispatchers.Main) {
+                val notice = if (succeeded) {
+                    newSkillNotice(
+                        title = appContext.getString(R.string.state_skill_has_been_deleted_34c29b),
+                        message = appContext.getString(R.string.skill_deleted_message, skillName),
+                        isError = false,
+                    )
+                } else {
+                    newSkillNotice(
+                        title = appContext.getString(R.string.state_unable_to_delete_skill_1583c9),
+                        message = appContext.getString(R.string.state_deletion_is_not_complete_eta_will_try_to_recover_whe_c4297e),
+                        isError = true,
+                    )
+                }
+                val pluginSource = skill.source == PLUGIN_SKILL_SOURCE
                 skillsState = skillsState.copy(
                     busySkillId = null,
-                    notice = if (succeeded) {
-                        newSkillNotice(
-                            title = appContext.getString(R.string.state_skill_has_been_deleted_34c29b),
-                            message = appContext.getString(R.string.skill_deleted_message, skillName),
-                            isError = false,
-                        )
-                    } else {
-                        newSkillNotice(
-                            title = appContext.getString(R.string.state_unable_to_delete_skill_1583c9),
-                            message = appContext.getString(R.string.state_deletion_is_not_complete_eta_will_try_to_recover_whe_c4297e),
-                            isError = true,
-                        )
-                    },
+                    notice = notice.takeUnless { pluginSource },
+                )
+                pluginsState = pluginsState.copy(
+                    busySkillId = null,
+                    notice = notice.takeIf { pluginSource },
                 )
             }
             refreshSkills()
@@ -289,7 +314,7 @@ internal class AgentSkillsStore(
             appContext.contentResolver.openInputStream(uri)
                 ?: error(appContext.getString(R.string.state_ui_unable_to_open_selection_9f0004))
         }
-        startSkillZipInstall(source)
+        startSkillZipInstall(source = source)
     }
 
     /** 安装 Skill 库下载并打包好的归档；同名用户 Skill 走与本地 ZIP 相同的替换确认。 */
@@ -298,15 +323,27 @@ internal class AgentSkillsStore(
         startSkillZipInstall { archive.inputStream() }
     }
 
-    private fun startSkillZipInstall(source: () -> InputStream) {
+    /**
+     * 安装插件库下载并打包好的扩展包：与 Skill 共用同一安装器、目录与恢复事务，
+     * 只是注册来源记为 plugin，Skills 页不显示，插件页按来源读取。
+     */
+    fun installPluginArchive(archive: File) {
+        if (mutationPending) return
+        startSkillZipInstall(installSource = "plugin") { archive.inputStream() }
+    }
+
+    private fun startSkillZipInstall(installSource: String = "user", source: () -> InputStream) {
         pendingSkillZipSource = source
         pendingSkillZipSha256 = null
-        pendingImportGroupId = skillsState.importGroupId
+        // 插件不进入 Skill 分组；只有 Skill 安装才记录目标分组。
+        pendingImportGroupId = if (installSource == PLUGIN_SKILL_SOURCE) null else skillsState.importGroupId
+        pendingInstallSource = installSource
         launchSkillZipImport(
             openStream = source,
             replaceUserSkill = false,
             expectedReplacementId = null,
             expectedArchiveSha256 = null,
+            installSource = installSource,
         )
     }
 
@@ -345,6 +382,7 @@ internal class AgentSkillsStore(
             replaceUserSkill = true,
             expectedReplacementId = replacementId,
             expectedArchiveSha256 = archiveSha256,
+            installSource = pendingInstallSource,
         )
     }
 
@@ -353,7 +391,9 @@ internal class AgentSkillsStore(
         pendingSkillZipSource = null
         pendingSkillZipSha256 = null
         pendingImportGroupId = null
+        pendingInstallSource = "user"
         skillsState = skillsState.copy(replacement = null)
+        pluginsState = pluginsState.copy(replacement = null)
     }
 
     private fun launchSkillZipImport(
@@ -361,12 +401,17 @@ internal class AgentSkillsStore(
         replaceUserSkill: Boolean,
         expectedReplacementId: String?,
         expectedArchiveSha256: String?,
+        installSource: String,
     ) {
+        val pluginInstall = installSource == PLUGIN_SKILL_SOURCE
         skillsState = skillsState.copy(
             isImporting = true,
             replacement = null,
             notice = null,
         )
+        if (pluginInstall) {
+            pluginsState = pluginsState.copy(isImporting = true, replacement = null, notice = null)
+        }
         scope.launch(Dispatchers.IO) {
             val outcome = runCatching {
                 skillZipImportGateway.installLocalZip(
@@ -374,11 +419,12 @@ internal class AgentSkillsStore(
                     replaceUserSkill = replaceUserSkill,
                     expectedReplacementId = expectedReplacementId,
                     expectedArchiveSha256 = expectedArchiveSha256,
+                    source = installSource,
                 )
             }.getOrElse {
                 SkillZipImportOutcome.Failure(SkillZipImportOutcome.FailureCode.READ_FAILED)
             }
-            val groupError = if (outcome is SkillZipImportOutcome.Success) {
+            val groupError = if (outcome is SkillZipImportOutcome.Success && !pluginInstall) {
                 outcome.skills.singleOrNull()?.let { installed ->
                     runCatching {
                         SkillRuntime.createIndexService(appContext).moveSkillToGroup(
@@ -389,43 +435,51 @@ internal class AgentSkillsStore(
                 }
             } else null
             withContext(Dispatchers.Main) {
-                applySkillZipImportOutcome(outcome, groupError)
+                applySkillZipImportOutcome(outcome, groupError, pluginInstall)
             }
         }
     }
 
-    private fun applySkillZipImportOutcome(outcome: SkillZipImportOutcome, groupError: Throwable? = null) {
+    private fun applySkillZipImportOutcome(
+        outcome: SkillZipImportOutcome,
+        groupError: Throwable? = null,
+        pluginInstall: Boolean = false,
+    ) {
+        fun publishNotice(notice: SkillNoticeUi) {
+            skillsState = skillsState.copy(notice = notice)
+            if (pluginInstall) pluginsState = pluginsState.copy(notice = notice)
+        }
         when (outcome) {
             is SkillZipImportOutcome.Success -> {
                 val installed = outcome.skills.singleOrNull()
                 pendingSkillZipSource = null
                 pendingSkillZipSha256 = null
                 pendingImportGroupId = null
-                skillsState = skillsState.copy(
-                    isImporting = false,
-                    replacement = null,
-                    notice = if (installed == null) {
-                        skillZipFailureNotice(SkillZipImportOutcome.FailureCode.MULTIPLE_SKILLS)
-                    } else if (groupError != null) {
-                        newSkillNotice(
-                            title = appContext.getString(R.string.maple_skills_group_operation_failed),
-                            message = appContext.getString(
-                                R.string.maple_skills_group_import_failed,
-                                groupFailureMessage(groupError),
-                            ),
-                            isError = true,
-                        )
-                    } else {
-                        newSkillNotice(
-                            title = appContext.getString(R.string.state_skill_installed_b07e54),
-                            message = appContext.getString(
-                                R.string.skill_enabled_message,
-                                installed.name.safeSkillDisplayName(),
-                            ),
-                            isError = false,
-                        )
-                    },
-                )
+                pendingInstallSource = "user"
+                val notice = if (installed == null) {
+                    skillZipFailureNotice(SkillZipImportOutcome.FailureCode.MULTIPLE_SKILLS)
+                } else if (groupError != null) {
+                    newSkillNotice(
+                        title = appContext.getString(R.string.maple_skills_group_operation_failed),
+                        message = appContext.getString(
+                            R.string.maple_skills_group_import_failed,
+                            groupFailureMessage(groupError),
+                        ),
+                        isError = true,
+                    )
+                } else {
+                    newSkillNotice(
+                        title = appContext.getString(R.string.state_skill_installed_b07e54),
+                        message = appContext.getString(
+                            R.string.skill_enabled_message,
+                            installed.name.safeSkillDisplayName(),
+                        ),
+                        isError = false,
+                    )
+                }
+                skillsState = skillsState.copy(isImporting = false, replacement = null)
+                if (pluginInstall) pluginsState = pluginsState.copy(isImporting = false, replacement = null)
+                publishNotice(notice)
                 if (installed != null) refreshSkills()
             }
 
@@ -434,39 +488,40 @@ internal class AgentSkillsStore(
                 val archiveSha256 = outcome.archiveSha256
                 if (
                     conflict != null &&
-                    conflict.source == "user" &&
+                    conflict.source == pendingInstallSource &&
                     conflict.replaceAllowed &&
                     archiveSha256 != null
                 ) {
-                    val existingName = skillsState.skills
+                    val existingName = (skillsState.skills + pluginsState.skills)
                         .firstOrNull { it.id == conflict.id && it.installed }
                         ?.name
                         .orEmpty()
                         .ifBlank { conflict.name }
                     pendingSkillZipSha256 = archiveSha256
-                    skillsState = skillsState.copy(
-                        isImporting = false,
-                        replacement = SkillReplacementUi(
-                            id = conflict.id,
-                            name = existingName.safeSkillDisplayName(),
-                        ),
-                        notice = null,
+                    val replacement = SkillReplacementUi(
+                        id = conflict.id,
+                        name = existingName.safeSkillDisplayName(),
                     )
+                    skillsState = skillsState.copy(isImporting = false, replacement = replacement, notice = null)
+                    if (pluginInstall) {
+                        pluginsState = pluginsState.copy(isImporting = false, replacement = replacement, notice = null)
+                    }
                 } else {
                     pendingSkillZipSource = null
                     pendingSkillZipSha256 = null
-                    skillsState = skillsState.copy(
-                        isImporting = false,
-                        replacement = null,
-                        notice = skillZipFailureNotice(
-                            if (conflict?.source == "builtin") {
-                                SkillZipImportOutcome.FailureCode.BUILTIN_CONFLICT
-                            } else if (conflict != null && conflict.replaceAllowed) {
-                                SkillZipImportOutcome.FailureCode.PACKAGE_CHANGED
-                            } else if (conflict != null && !conflict.replaceAllowed) {
-                                SkillZipImportOutcome.FailureCode.TARGET_NOT_REPLACEABLE
-                            } else {
-                                SkillZipImportOutcome.FailureCode.MULTIPLE_SKILLS
+                    pendingInstallSource = "user"
+                    skillsState = skillsState.copy(isImporting = false, replacement = null)
+                    if (pluginInstall) pluginsState = pluginsState.copy(isImporting = false, replacement = null)
+                    publishNotice(
+                        skillZipFailureNotice(
+                            when {
+                                conflict?.source == "builtin" -> SkillZipImportOutcome.FailureCode.BUILTIN_CONFLICT
+                                conflict != null && conflict.source == pendingInstallSource && conflict.replaceAllowed ->
+                                    SkillZipImportOutcome.FailureCode.PACKAGE_CHANGED
+                                // 同名被另一种来源占用：明确提示不可替换，而不是误判成包变化。
+                                conflict != null && !conflict.replaceAllowed ->
+                                    SkillZipImportOutcome.FailureCode.TARGET_NOT_REPLACEABLE
+                                else -> SkillZipImportOutcome.FailureCode.MULTIPLE_SKILLS
                             },
                         ),
                     )
@@ -476,11 +531,10 @@ internal class AgentSkillsStore(
             is SkillZipImportOutcome.Failure -> {
                 pendingSkillZipSource = null
                 pendingSkillZipSha256 = null
-                skillsState = skillsState.copy(
-                    isImporting = false,
-                    replacement = null,
-                    notice = skillZipFailureNotice(outcome.code),
-                )
+                pendingInstallSource = "user"
+                skillsState = skillsState.copy(isImporting = false, replacement = null)
+                if (pluginInstall) pluginsState = pluginsState.copy(isImporting = false, replacement = null)
+                publishNotice(skillZipFailureNotice(outcome.code))
                 if (outcome.code == SkillZipImportOutcome.FailureCode.RECOVERY_REQUIRED) {
                     refreshSkills()
                 }
@@ -539,6 +593,7 @@ internal class AgentSkillsStore(
 
     fun dismissSkillNotice() {
         skillsState = skillsState.copy(notice = null)
+        pluginsState = pluginsState.copy(notice = null)
     }
 
     private fun newSkillNotice(

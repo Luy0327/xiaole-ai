@@ -10,4 +10,9 @@
     <string name="maple_model_key_missing_summary">%1$s · %2$s 還沒有填寫 API Key</string>
     <string name="maple_provider_key_missing">未填寫 API Key</string>
     <string name="maple_model_picker_provider_title">選擇提供商</string>
+    <string name="provider_list_title">已設定供應商</string>
+    <string name="provider_none_selected">未選擇供應商</string>
+    <string name="provider_card_summary">已設定 %1$d 個</string>
+    <string name="provider_card_long_press_hint">長按切換供應商</string>
+    <string name="provider_switch_action">切換</string>
 </resources>

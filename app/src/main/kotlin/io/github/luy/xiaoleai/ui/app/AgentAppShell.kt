@@ -109,6 +109,7 @@ internal fun AgentAppShell(
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
+    onOpenPlugins: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
@@ -209,6 +210,7 @@ internal fun AgentAppShell(
                 onOpenSettings = onOpenSettings,
                 onOpenModelProviders = onOpenModelProviders,
                 onOpenTools = onOpenTools,
+                onOpenPlugins = onOpenPlugins,
                 onOpenSkills = onOpenSkills,
                 onOpenScheduledTasks = onOpenScheduledTasks,
                 onOpenWorks = onOpenWorks,
@@ -484,6 +486,8 @@ internal fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.WebToolsSettings -> stringResource(R.string.web_tools_settings_title)
     is AppRoute.ImageGenSettings -> stringResource(R.string.image_gen_settings_title)
     is AppRoute.ImageGenGallery -> stringResource(R.string.image_gen_gallery_title)
+    is AppRoute.Modules -> stringResource(R.string.route_modules)
+    is AppRoute.Plugins -> stringResource(R.string.route_plugins)
     is AppRoute.Skills -> stringResource(R.string.route_skills)
     is AppRoute.SkillLibrary -> stringResource(R.string.maple_library_skill_title)
     is AppRoute.Works -> stringResource(R.string.maple_work_route_title)
@@ -532,11 +536,13 @@ internal fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.ModelProviders -> stringResource(R.string.route_model_providers)
     is AppRoute.CommunityCatalog -> stringResource(R.string.catalog_i18n_title)
     is AppRoute.CommunityCatalogProvider -> stringResource(R.string.catalog_i18n_select_models)
+    is AppRoute.CommunityHub -> stringResource(R.string.community_center_title)
     is AppRoute.PromptCommunity -> stringResource(R.string.community_center_kind_system_prompt)
     is AppRoute.SkillCommunity -> stringResource(R.string.community_center_kind_skill)
     is AppRoute.McpCommunity -> stringResource(R.string.community_center_kind_mcp)
     is AppRoute.CharacterCommunity -> stringResource(R.string.community_center_kind_character)
-    is AppRoute.PluginCommunity -> stringResource(R.string.community_center_kind_plugin)
+    is AppRoute.PluginCommunity -> stringResource(R.string.maple_plugin_library_entry)
+    is AppRoute.ModuleCommunity -> stringResource(R.string.community_center_kind_module)
     is AppRoute.McpServers -> stringResource(R.string.route_mcp_servers)
     is AppRoute.McpServerHost -> stringResource(R.string.mcp_host_title)
     is AppRoute.McpServerCalls -> stringResource(R.string.mcp_host_calls)

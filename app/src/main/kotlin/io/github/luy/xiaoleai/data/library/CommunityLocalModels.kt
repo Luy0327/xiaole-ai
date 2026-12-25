@@ -32,11 +32,8 @@ internal object CommunityLocalProjection {
     ): List<CommunityLocalItem> {
         val scoped = community.filter { it.itemKind == kind }
         val communityById = scoped.associateBy { it.id }
-        val communityByPackage = scoped
-            .mapNotNull { manifest -> manifest.packageName?.let { it to manifest } }
-            .toMap()
         val merged = local.map { item ->
-            val remote = item.communityId?.let { communityById[it] ?: communityByPackage[it] }
+            val remote = item.communityId?.let { communityById[it] }
             if (remote == null) {
                 item.copy(communityId = null)
             } else {

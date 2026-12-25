@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WebAsset
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -690,6 +691,22 @@ private fun SettingsCategoryRow(
         }
 
         // 扩展与自动化
+        "modules" -> {
+            MapleArrowPreference(
+                title = stringResource(R.string.route_modules),
+                summary = stringResource(R.string.maple_module_settings_summary),
+                icon = Icons.Rounded.Extension,
+                onClick = { onNavigate(AppRoute.Modules) },
+            )
+        }
+        "plugins" -> {
+            MapleArrowPreference(
+                title = stringResource(R.string.route_plugins),
+                summary = stringResource(R.string.maple_plugin_settings_summary),
+                icon = Icons.Rounded.Widgets,
+                onClick = { onNavigate(AppRoute.Plugins) },
+            )
+        }
         "skills" -> {
             MapleArrowPreference(
                 title = stringResource(R.string.route_skills),
@@ -702,16 +719,6 @@ private fun SettingsCategoryRow(
                 title = stringResource(R.string.route_mcp_servers),
                 icon = Icons.Rounded.AccountTree,
                 onClick = { onNavigate(AppRoute.McpServers) },
-            )
-        }
-        "plugin_community" -> {
-            MapleArrowPreference(
-                title = stringResource(R.string.community_center_kind_plugin),
-                summary = stringResource(R.string.community_center_plugin_summary),
-                icon = Icons.Rounded.Extension,
-                onClick = {
-                    onNavigate(AppRoute.PluginCommunity)
-                },
             )
         }
         "subagents" -> {

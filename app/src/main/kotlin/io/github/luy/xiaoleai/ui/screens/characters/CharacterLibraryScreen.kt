@@ -91,7 +91,7 @@ internal fun CharacterLibraryScreen(
             TopBarActionButton(
                 icon = MapleIcons.GridView,
                 contentDescription = stringResource(R.string.community_center_entry),
-                onClick = { onNavigate(AppRoute.CharacterCommunity) },
+                onClick = { onNavigate(AppRoute.CommunityHub) },
             )
             TopBarActionButton(
                 icon = MapleIcons.Import,
@@ -202,6 +202,13 @@ internal fun CharacterLibraryScreen(
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
+        }
+        settingsGroup(key = "character-library") {
+            ArrowPreference(
+                title = stringResource(R.string.community_center_character_library_title),
+                summary = stringResource(R.string.community_center_character_library_summary),
+                onClick = { onNavigate(AppRoute.CharacterCommunity) },
+            )
         }
         settingsGroup(key = "persona", titleRes = R.string.character_library_section_mine) {
             ArrowPreference(

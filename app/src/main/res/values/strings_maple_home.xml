@@ -10,4 +10,9 @@
     <string name="maple_model_key_missing_summary">%1$s · %2$s has no API key</string>
     <string name="maple_provider_key_missing">No API key</string>
     <string name="maple_model_picker_provider_title">Choose provider</string>
+    <string name="provider_list_title">Configured providers</string>
+    <string name="provider_none_selected">No provider selected</string>
+    <string name="provider_card_summary">%1$d configured</string>
+    <string name="provider_card_long_press_hint">Long press to switch providers</string>
+    <string name="provider_switch_action">Switch</string>
 </resources>

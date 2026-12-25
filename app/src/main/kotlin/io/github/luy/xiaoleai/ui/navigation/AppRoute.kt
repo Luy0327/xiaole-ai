@@ -27,6 +27,14 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object ImageGenGallery : AppRoute
 
+    /** 模块：Root 后可刷入的 Magisk / KernelSU / APatch 模块，入口在 Skills 之上。 */
+    @Serializable
+    data object Modules : AppRoute
+
+    /** 插件：以独立 APK 安装的社区插件，入口在 Skills 之上；插件库是它的社区目录。 */
+    @Serializable
+    data object Plugins : AppRoute
+
     @Serializable
     data object Skills : AppRoute
 
@@ -189,6 +197,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class CommunityCatalogProvider(val catalogId: String) : AppRoute
 
+    /** 社区中心：跨五类内容的入口页，五类库仍各自独立。 */
+    @Serializable
+    data object CommunityHub : AppRoute
+
     /** 社区内容库：五类各自独立入口，进入后只有预览与我的。 */
     @Serializable
     data object PromptCommunity : AppRoute
@@ -204,6 +216,10 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object PluginCommunity : AppRoute
+
+    /** 模块库：浏览、下载与投稿 Root 模块 ZIP。 */
+    @Serializable
+    data object ModuleCommunity : AppRoute
 
     @Serializable
     data object McpServers : AppRoute

@@ -47,5 +47,10 @@ data class SkillItemUi(
     val capabilities: List<String>,
 )
 
+/** Skills 页只删除用户安装的 Skill；插件在插件页按来源单独管理。 */
 internal val SkillItemUi.canDeleteUserSkill: Boolean
     get() = installed && source == "user"
+
+/** 插件页删除扩展包：只允许 plugin 来源。 */
+internal val SkillItemUi.canDeletePlugin: Boolean
+    get() = installed && source == "plugin"

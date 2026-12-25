@@ -13,6 +13,8 @@ internal fun themePageSlotFor(route: NavKey?): ThemePageSlot = when (route) {
     is AppRoute.Home -> ThemePageSlot.HOME
 
     is AppRoute.Tools,
+    is AppRoute.Modules,
+    is AppRoute.Plugins,
     is AppRoute.Skills,
     is AppRoute.McpServers,
     is AppRoute.McpServerDetail,
@@ -23,11 +25,13 @@ internal fun themePageSlotFor(route: NavKey?): ThemePageSlot = when (route) {
     is AppRoute.ImageGenGallery,
     is AppRoute.CommunityCatalog,
     is AppRoute.CommunityCatalogProvider,
+    is AppRoute.CommunityHub,
     is AppRoute.PromptCommunity,
     is AppRoute.SkillCommunity,
     is AppRoute.McpCommunity,
     is AppRoute.CharacterCommunity,
     is AppRoute.PluginCommunity,
+    is AppRoute.ModuleCommunity,
     is AppRoute.ModelProviders,
     is AppRoute.ModelProviderDetail,
     is AppRoute.ModelProviderNew,

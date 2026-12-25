@@ -17,6 +17,7 @@ internal fun interface SkillZipImportGateway {
         replaceUserSkill: Boolean,
         expectedReplacementId: String?,
         expectedArchiveSha256: String?,
+        source: String,
     ): SkillZipImportOutcome
 }
 
@@ -31,6 +32,7 @@ internal class CoreSkillZipImportGateway(
         replaceUserSkill: Boolean,
         expectedReplacementId: String?,
         expectedArchiveSha256: String?,
+        source: String,
     ): SkillZipImportOutcome {
         val callingContext = currentCoroutineContext()
         return installer.installLocalZip(
@@ -39,6 +41,7 @@ internal class CoreSkillZipImportGateway(
             expectedReplacementId = expectedReplacementId,
             expectedArchiveSha256 = expectedArchiveSha256,
             isCancelled = { !callingContext.isActive },
+            source = source,
         ).toZipImportOutcome()
     }
 }

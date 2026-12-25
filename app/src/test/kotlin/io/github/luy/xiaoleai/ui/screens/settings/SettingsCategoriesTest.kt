@@ -11,7 +11,7 @@ class SettingsCategoriesTest {
         "providers", "default_model", "thinking", "appearance", "language", "about",
         "system_prompt", "identity", "memory", "memory_records", "conversation_groups", "auto_compaction",
         "conversation_title", "quick_messages", "behavior_modes", "privacy_models", "evolution_lab",
-        "characters", "lore_books", "regex_rules", "skills", "mcp", "plugin_community", "subagents",
+        "characters", "lore_books", "regex_rules", "modules", "plugins", "skills", "mcp", "subagents",
         "scheduled_tasks", "tools", "browser_tools", "web_tools", "image_generation", "speech",
         "blocked_paths", "terminal", "linux_environment", "local_server", "phone", "virtual_display",
         "system_entry", "permissions", "background_run", "data_backup", "conversation_share",

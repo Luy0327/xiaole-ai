@@ -1,13 +1,18 @@
 package io.github.luy.xiaoleai.ui.screens.community
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -23,14 +28,18 @@ import io.github.luy.xiaoleai.data.library.CommunityLocalItem
 import io.github.luy.xiaoleai.data.library.CommunityLocalProjection
 import io.github.luy.xiaoleai.data.library.CommunityLocalSource
 import io.github.luy.xiaoleai.data.library.LibraryLoad
+import io.github.luy.xiaoleai.data.library.LibraryKindState
+import io.github.luy.xiaoleai.data.library.LibraryReviewItem
 import io.github.luy.xiaoleai.data.library.LibrarySubmission
 import io.github.luy.xiaoleai.data.library.isBusy
 import io.github.luy.xiaoleai.data.library.valueOrNull
 import io.github.luy.xiaoleai.data.model.McpServerSetting
+import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
 import io.github.luy.xiaoleai.ui.components.MapleIcons
 import io.github.luy.xiaoleai.ui.components.PreferenceGroupItem
 import io.github.luy.xiaoleai.ui.components.TopBarActionButton
+import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleErrorState
@@ -41,11 +50,13 @@ import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
 import io.github.luy.xiaoleai.ui.screens.library.LibraryLazyList
 import io.github.luy.xiaoleai.ui.screens.library.LibraryTabbedPage
 import io.github.luy.xiaoleai.ui.screens.library.labelRes
+import io.github.luy.xiaoleai.ui.screens.library.libraryReviewItems
 import io.github.luy.xiaoleai.ui.screens.library.openUrl
 import io.github.luy.xiaoleai.ui.screens.library.tone
 import io.github.luy.xiaoleai.ui.screens.library.rememberCommunityLibraryStore
 import java.io.File
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 
 private const val TAB_PREVIEW = 0
@@ -62,11 +73,14 @@ internal fun CommunityCenterScreen(
     skills: List<io.github.luy.xiaoleai.ui.model.SkillItemUi> = emptyList(),
     characters: List<io.github.luy.xiaoleai.agent.roleplay.CharacterProfile> = emptyList(),
     mcpServers: List<McpServerSetting> = emptyList(),
-    pluginPackages: List<String> = emptyList(),
+    rootModules: List<io.github.luy.xiaoleai.agent.root.RootModuleEntry> = emptyList(),
     onInstallSkillArchive: (File) -> Unit,
     onImportCharacter: (File) -> Unit,
     onAddMcpConfiguration: suspend (McpServerSetting) -> Unit,
-    onInstallPlugin: (CommunityItemManifest, File) -> Unit,
+    onInstallModule: (File) -> Unit = {},
+    /** 插件扩展包安装：与 Skill 共用安装器，由调用方交给 AgentSkillsStore 并以 plugin 来源登记。 */
+    onInstallPluginArchive: (File) -> Unit = {},
+    onOpenHub: () -> Unit,
     onBack: () -> Unit,
 ) {
     val store = rememberCommunityLibraryStore()
@@ -81,17 +95,22 @@ internal fun CommunityCenterScreen(
         skills = skills,
         characters = characters,
         mcpServers = mcpServers,
-        pluginPackages = pluginPackages,
+        rootModules = rootModules,
+        communityTitles = community.associate { it.title.trim().lowercase() to it.id },
     )
     val mine = CommunityLocalProjection.merge(kind, localItems, community, includeCommunityOnly = false)
+    val context = LocalContext.current
+    val mineOpenHint = stringResource(R.string.community_center_local_item_detail_missing)
     val submissions = submissionsFor(state, kind)
     var tab by rememberSaveable { mutableStateOf(TAB_PREVIEW) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var localItemNotice by remember { mutableStateOf<String?>(null) }
     val detail = community.firstOrNull { it.id == selectedId }
     val listStates = listOf(rememberLazyListState(), rememberLazyListState())
 
     LaunchedEffect(store, kind) {
         store.refreshCommunityCatalog(force = false)
+        if (kind == CommunityItemKind.SystemPrompt) store.reloadSavedPrompts()
     }
     LaunchedEffect(tab, state.account, kind) {
         if (tab != TAB_MINE || state.account !is GitHubAccountState.SignedIn) return@LaunchedEffect
@@ -117,6 +136,11 @@ internal fun CommunityCenterScreen(
                 enabled = state.catalogConfigured && !catalog.isBusy(),
                 onClick = { store.refreshCommunityCatalog() },
             )
+            TopBarActionButton(
+                icon = MapleIcons.GridView,
+                contentDescription = stringResource(R.string.community_center_title),
+                onClick = onOpenHub,
+            )
         },
         overlay = {
             CommunityItemDetailDialog(
@@ -125,9 +149,25 @@ internal fun CommunityCenterScreen(
                 onInstallSkillArchive = onInstallSkillArchive,
                 onImportCharacter = onImportCharacter,
                 onAddMcpConfiguration = onAddMcpConfiguration,
-                onInstallPlugin = onInstallPlugin,
+                onInstallModule = onInstallModule,
+                onInstallPluginArchive = onInstallPluginArchive,
                 onDismiss = { selectedId = null },
             )
+            localItemNotice?.let { message ->
+                GlassDialog(
+                    show = true,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    title = stringResource(R.string.community_center_tab_mine),
+                    summary = message,
+                    onDismissRequest = { localItemNotice = null },
+                ) {
+                    DialogActions(
+                        confirmText = stringResource(R.string.community_center_close),
+                        onCancel = { localItemNotice = null },
+                        onConfirm = { localItemNotice = null },
+                    )
+                }
+            }
         },
     ) { selected, contentPadding, scrollBehavior, sidePadding ->
         when (selected) {
@@ -145,9 +185,24 @@ internal fun CommunityCenterScreen(
             )
             else -> MineList(
                 kind = kind,
+                libraryState = kind.libraryKind?.let { state.of(it) },
                 items = mine,
                 submissions = submissions,
-                onOpen = { item -> item.communityId?.let { selectedId = it } },
+                onRetryReview = {
+                    kind.libraryKind?.let { libraryKind ->
+                        store.refreshSubmissions(libraryKind)
+                        store.refreshReviewQueue(libraryKind)
+                    }
+                },
+                onOpenReview = { review -> openUrl(context, review.url) },
+                onOpen = { item ->
+                    val communityId = item.communityId
+                    if (communityId != null) {
+                        selectedId = communityId
+                    } else {
+                        localItemNotice = mineOpenHint
+                    }
+                },
                 contentPadding = contentPadding,
                 scrollBehavior = scrollBehavior,
                 sidePadding = sidePadding,
@@ -208,7 +263,10 @@ private fun PreviewList(
                     }
                 } else {
                     item(key = "count") {
-                        SmallTitle(text = items.size.toString(), modifier = mapleAnimateItem())
+                        SmallTitle(
+                            text = stringResource(R.string.community_center_hub_count, items.size),
+                            modifier = mapleAnimateItem(),
+                        )
                     }
                     items.forEachIndexed { position, item ->
                         item(key = "community_${item.kind}_${item.id}") {
@@ -235,8 +293,11 @@ private fun PreviewList(
 @Composable
 private fun MineList(
     kind: CommunityItemKind,
+    libraryState: LibraryKindState?,
     items: List<CommunityLocalItem>,
     submissions: List<LibrarySubmission>,
+    onRetryReview: () -> Unit,
+    onOpenReview: (LibraryReviewItem) -> Unit,
     onOpen: (CommunityLocalItem) -> Unit,
     contentPadding: PaddingValues,
     scrollBehavior: ScrollBehavior,
@@ -284,7 +345,18 @@ private fun MineList(
                 }
             }
         }
+        if (libraryState != null) {
+            libraryReviewItems(
+                kind = kind.libraryKind ?: LibraryKind.Skills,
+                state = libraryState,
+                onRetry = onRetryReview,
+                onOpen = onOpenReview,
+            )
+        }
         if (submissions.isNotEmpty()) {
+            item(key = "submission_spacer") {
+                Spacer(Modifier.height(MapleDimens.GroupSpacing))
+            }
             item(key = "submission_title") {
                 SmallTitle(text = stringResource(R.string.community_center_submissions), modifier = mapleAnimateItem())
             }
@@ -312,67 +384,3 @@ private fun MineList(
         }
     }
 }
-
-private fun localItemsFor(
-    kind: CommunityItemKind,
-    savedPrompts: List<io.github.luy.xiaoleai.data.library.SavedPrompt>,
-    skills: List<io.github.luy.xiaoleai.ui.model.SkillItemUi>,
-    characters: List<io.github.luy.xiaoleai.agent.roleplay.CharacterProfile>,
-    mcpServers: List<McpServerSetting>,
-    pluginPackages: List<String>,
-): List<CommunityLocalItem> = when (kind) {
-    CommunityItemKind.SystemPrompt -> savedPrompts.map {
-        CommunityLocalItem(
-            kind = kind,
-            id = it.id,
-            title = it.name.ifBlank { it.body.lineSequence().firstOrNull().orEmpty() },
-            summary = it.description,
-            communityId = it.sourceId,
-        )
-    }
-    CommunityItemKind.Skill -> skills.filter { it.installed }.map {
-        CommunityLocalItem(kind = kind, id = it.id, title = it.name, summary = it.description)
-    }
-    CommunityItemKind.Character -> characters.map {
-        CommunityLocalItem(kind = kind, id = it.id, title = it.card.name, summary = it.card.description)
-    }
-    CommunityItemKind.Mcp -> mcpServers.map {
-        CommunityLocalItem(kind = kind, id = it.id, title = it.name, summary = it.url.ifBlank { it.stdio?.command.orEmpty() })
-    }
-    CommunityItemKind.Plugin -> pluginPackages.map { packageName ->
-        CommunityLocalItem(
-            kind = kind,
-            id = packageName,
-            title = packageName,
-            summary = "",
-            communityId = packageName,
-        )
-    }
-}
-
-private fun submissionsFor(
-    state: CommunityLibraryState,
-    kind: CommunityItemKind,
-): List<LibrarySubmission> = when (kind) {
-    CommunityItemKind.SystemPrompt -> state.prompts.submissions.valueOrNull.orEmpty()
-    CommunityItemKind.Skill -> state.skills.submissions.valueOrNull.orEmpty()
-    // 统一仓库尚未提供 MCP、角色卡、插件的投稿协议；这里不展示不属于该类型的状态。
-    else -> emptyList()
-}
-
-/** 提示词与 Skill 仍有旧库投稿协议；其余三类等统一仓库协议。 */
-private val CommunityItemKind.libraryKind: LibraryKind?
-    get() = when (this) {
-        CommunityItemKind.SystemPrompt -> LibraryKind.Prompts
-        CommunityItemKind.Skill -> LibraryKind.Skills
-        else -> null
-    }
-
-private val CommunityItemKind.labelRes: Int
-    get() = when (this) {
-        CommunityItemKind.SystemPrompt -> R.string.community_center_kind_system_prompt
-        CommunityItemKind.Skill -> R.string.community_center_kind_skill
-        CommunityItemKind.Mcp -> R.string.community_center_kind_mcp
-        CommunityItemKind.Character -> R.string.community_center_kind_character
-        CommunityItemKind.Plugin -> R.string.community_center_kind_plugin
-    }

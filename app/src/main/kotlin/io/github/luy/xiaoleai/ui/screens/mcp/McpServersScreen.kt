@@ -240,7 +240,7 @@ internal fun McpServersScreen(
             TopBarActionButton(
                 icon = MapleIcons.GridView,
                 contentDescription = stringResource(R.string.community_center_entry),
-                onClick = { onNavigate(AppRoute.McpCommunity) },
+                onClick = { onNavigate(AppRoute.CommunityHub) },
             )
             Spacer(Modifier.width(8.dp))
             TopBarActionButton(
@@ -333,6 +333,13 @@ internal fun McpServersScreen(
             }
         },
     ) {
+        settingsGroup(key = "mcp-library") {
+            ArrowPreference(
+                title = stringResource(R.string.community_center_mcp_library_title),
+                summary = stringResource(R.string.community_center_mcp_library_summary),
+                onClick = { onNavigate(AppRoute.McpCommunity) },
+            )
+        }
         if (loadedServers != null) {
             settingsGroup(key = "local-mcp-host") {
                 ArrowPreference(

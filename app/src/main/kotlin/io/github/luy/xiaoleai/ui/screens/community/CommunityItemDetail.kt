@@ -2,7 +2,10 @@ package io.github.luy.xiaoleai.ui.screens.community
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.root.RootModule
 import io.github.luy.xiaoleai.data.library.CommunityArtifactTask
 import io.github.luy.xiaoleai.data.library.CommunityItemKind
 import io.github.luy.xiaoleai.data.library.CommunityItemManifest
@@ -51,7 +55,9 @@ internal fun CommunityItemDetailDialog(
     onInstallSkillArchive: (File) -> Unit,
     onImportCharacter: (File) -> Unit,
     onAddMcpConfiguration: suspend (io.github.luy.xiaoleai.data.model.McpServerSetting) -> Unit,
-    onInstallPlugin: (CommunityItemManifest, File) -> Unit,
+    onInstallModule: (File) -> Unit = {},
+    /** 插件扩展包安装：与 Skill 共用安装器，由调用方交给 AgentSkillsStore 并以 plugin 来源登记。 */
+    onInstallPluginArchive: (File) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     if (item == null) return
@@ -64,11 +70,26 @@ internal fun CommunityItemDetailDialog(
     val completed = task as? CommunityArtifactTask.Succeeded
     val promptFailed = stringResource(R.string.community_center_prompt_apply_failed)
     val mcpFailed = stringResource(R.string.community_center_mcp_add_failed)
+    val moduleInvalid = stringResource(R.string.community_center_module_zip_invalid)
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    val moduleIdMismatch: (String, String) -> String = { expected, actual ->
+        resources.getString(R.string.community_center_module_id_mismatch, expected, actual)
+    }
     var promptPreview by remember(item.id, item.version) { mutableStateOf<String?>(null) }
     var promptApplied by remember(item.id, item.version) { mutableStateOf(false) }
     var actionRunning by remember(item.id, item.version) { mutableStateOf(false) }
     var actionError by remember(item.id, item.version) { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(item.id, item.version) {
+        // 重新打开条目时清掉上一次留下的成功/失败结果，避免直接落到“可安装”而无法重新校验；
+        // 正在下载的任务保留，关闭再打开不会中断。
+        val previous = store.state.value.artifactTask
+        if (previous != null && previous !is CommunityArtifactTask.Running &&
+            previous.itemId == item.id && previous.version == item.version
+        ) {
+            store.clearCommunityArtifactTask()
+        }
+    }
     LaunchedEffect(item.id, item.version, completed?.filePath) {
         if (kind != CommunityItemKind.SystemPrompt || completed == null) return@LaunchedEffect
         val source = withContext(Dispatchers.IO) {
@@ -89,7 +110,12 @@ internal fun CommunityItemDetailDialog(
         summary = item.summary,
         onDismissRequest = onDismiss,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = androidx.compose.ui.Modifier
+                .heightIn(max = 420.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
             Text(
                 text = stringResource(R.string.community_center_item_version, item.version),
                 style = MiuixTheme.textStyles.footnote1,
@@ -156,25 +182,15 @@ internal fun CommunityItemDetailDialog(
                     style = MiuixTheme.textStyles.footnote1,
                 )
             }
-            if (kind == CommunityItemKind.Plugin) {
+            if (kind == CommunityItemKind.Module) {
                 Text(
                     text = stringResource(
-                        R.string.community_center_plugin_metadata,
-                        item.packageName.orEmpty(),
-                        item.apkVersionName.orEmpty(),
-                        item.hostApi.orEmpty(),
+                        R.string.community_center_module_metadata,
+                        item.content.string("module_id").orEmpty(),
+                        item.content.string("root_manager") ?: stringResource(R.string.community_center_module_any_manager),
                     ),
                     style = MiuixTheme.textStyles.footnote1,
                 )
-                if (item.androidPermissions.isNotEmpty()) {
-                    Text(
-                        text = stringResource(
-                            R.string.community_center_plugin_permissions,
-                            item.androidPermissions.joinToString(" · "),
-                        ),
-                        style = MiuixTheme.textStyles.footnote1,
-                    )
-                }
             }
             promptPreview?.let { body ->
                 Text(
@@ -238,8 +254,22 @@ internal fun CommunityItemDetailDialog(
                             }
                         }
                         kind == CommunityItemKind.Plugin -> {
-                            onInstallPlugin(item, File(completed.filePath))
+                            onInstallPluginArchive(File(completed.filePath))
                             onDismiss()
+                        }
+                        kind == CommunityItemKind.Module -> {
+                            val zip = File(completed.filePath)
+                            val packageInfo = RootModule.readPackage(zip)
+                            val expectedId = item.content.string("module_id")
+                            when {
+                                packageInfo == null -> actionError = moduleInvalid
+                                !expectedId.isNullOrBlank() && packageInfo.id != expectedId ->
+                                    actionError = moduleIdMismatch(expectedId, packageInfo.id)
+                                else -> {
+                                    onInstallModule(zip)
+                                    onDismiss()
+                                }
+                            }
                         }
                     }
                 },
@@ -257,6 +287,7 @@ private fun actionText(kind: CommunityItemKind, downloaded: Boolean, promptAppli
     kind == CommunityItemKind.Character -> stringResource(R.string.community_center_import_character)
     kind == CommunityItemKind.Mcp -> stringResource(R.string.community_center_add_mcp_config)
     kind == CommunityItemKind.Plugin -> stringResource(R.string.community_center_install_plugin)
+    kind == CommunityItemKind.Module -> stringResource(R.string.community_center_install_module)
     else -> stringResource(R.string.community_center_download)
 }
 

@@ -131,23 +131,25 @@ internal fun LibraryTabbedPage(
         isContentScrolled = isContentScrolled,
         overlay = overlay,
         topBarBottomContent = { backdrop ->
-            val fallbackBackdrop = rememberLayerBackdrop()
-            GlassSegmentedTabRow(
-                tabs = tabs,
-                selectedIndex = selectedTab,
-                onSelect = { index ->
-                    if (index != selectedTab) {
-                        haptics.step()
-                        onSelectTab(index)
-                    }
-                },
-                backdrop = backdrop ?: fallbackBackdrop,
-                surfaceAlpha = if (backdrop != null && isContentScrolled) 1f else 0f,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding)
-                    .padding(top = 6.dp, bottom = 12.dp),
-            )
+            if (tabs.size > 1) {
+                val fallbackBackdrop = rememberLayerBackdrop()
+                GlassSegmentedTabRow(
+                    tabs = tabs,
+                    selectedIndex = selectedTab,
+                    onSelect = { index ->
+                        if (index != selectedTab) {
+                            haptics.step()
+                            onSelectTab(index)
+                        }
+                    },
+                    backdrop = backdrop ?: fallbackBackdrop,
+                    surfaceAlpha = if (backdrop != null && isContentScrolled) 1f else 0f,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding)
+                        .padding(top = 6.dp, bottom = 12.dp),
+                )
+            }
         },
     ) { contentPadding, behavior, sidePadding ->
         MapleCrossfade(

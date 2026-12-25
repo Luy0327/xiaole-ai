@@ -144,7 +144,7 @@ class AgentSkillsStoreTest {
         index.registerInstalledUserSkills(listOf(id))
         val digest = "a".repeat(64)
         var calls = 0
-        val gateway = SkillZipImportGateway { _, replacing, expectedId, expectedDigest ->
+        val gateway = SkillZipImportGateway { _, replacing, expectedId, expectedDigest, source ->
             calls++
             if (!replacing) {
                 SkillZipImportOutcome.Conflict(
@@ -176,6 +176,33 @@ class AgentSkillsStoreTest {
         assertTrue(id in store.skillsState.groups.single { it.id == "research" }.skillIds)
         assertFalse(id in store.skillsState.groups.single { it.id == "documents" }.skillIds)
         assertTrue(id in index.listGroupedSkillsForManagement().groups.single { it.id == "research" }.skillIds)
+    }
+
+    @Test
+    fun pluginArchiveInstallUsesPluginSourceAndKeepsReplacementPolicy() = runBlocking {
+        val id = "example-plugin"
+        val digest = "b".repeat(64)
+        var seenSource: String? = null
+        val gateway = SkillZipImportGateway { _, replacing, expectedId, expectedDigest, source ->
+            seenSource = source
+            if (!replacing) {
+                SkillZipImportOutcome.Conflict(
+                    listOf(SkillZipImportOutcome.ConflictingSkill(id, id, "plugin", true)),
+                    digest,
+                )
+            } else {
+                assertEquals(id, expectedId)
+                assertEquals(digest, expectedDigest)
+                SkillZipImportOutcome.Success(listOf(SkillZipImportOutcome.InstalledSkill(id, id)))
+            }
+        }
+        val store = AgentSkillsStore(context, scope, gateway)
+        store.installPluginArchive(File.createTempFile("plugin", ".zip"))
+        awaitIdle()
+
+        assertEquals("plugin", seenSource)
+        assertNotNull(store.skillsState.replacement)
+        assertEquals(id, store.skillsState.replacement?.id)
     }
 
     private suspend fun awaitIdle() {

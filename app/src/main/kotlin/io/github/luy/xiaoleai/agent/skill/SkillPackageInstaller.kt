@@ -53,6 +53,7 @@ class SkillPackageInstaller internal constructor(
         expectedReplacementId: String? = null,
         expectedArchiveSha256: String? = null,
         isCancelled: () -> Boolean = { false },
+        source: String = USER_SKILL_SOURCE,
     ): SkillInstallResult = withArchive(openStream, isCancelled) { operation, extractedRoot ->
         val candidates = discoverCandidates(extractedRoot, extractedRoot, isCancelled)
         when {
@@ -126,6 +127,7 @@ class SkillPackageInstaller internal constructor(
             replaceUserSkills = replaceUserSkill,
             isCancelled = isCancelled,
             conflictArchiveSha256 = operation.archiveSha256,
+            source = source,
         )
     }
 
@@ -228,6 +230,7 @@ class SkillPackageInstaller internal constructor(
                 replaceUserSkills = replaceUserSkills,
                 isCancelled = isCancelled,
                 conflictArchiveSha256 = null,
+                source = USER_SKILL_SOURCE,
             )
         }
     }
@@ -238,6 +241,7 @@ class SkillPackageInstaller internal constructor(
         replaceUserSkills: Boolean,
         isCancelled: () -> Boolean,
         conflictArchiveSha256: String?,
+        source: String,
     ): SkillInstallResult = indexService.withMutationLock {
         checkCancelled(isCancelled)
         installCandidatesLocked(
@@ -246,6 +250,7 @@ class SkillPackageInstaller internal constructor(
             replaceUserSkills,
             isCancelled,
             conflictArchiveSha256,
+            source,
         )
     }
 
@@ -255,6 +260,7 @@ class SkillPackageInstaller internal constructor(
         replaceUserSkills: Boolean,
         isCancelled: () -> Boolean,
         conflictArchiveSha256: String?,
+        source: String,
     ): SkillInstallResult {
         val duplicateIds = candidates.groupBy { it.id }.filterValues { it.size > 1 }.keys
         if (duplicateIds.isNotEmpty()) {
@@ -285,7 +291,7 @@ class SkillPackageInstaller internal constructor(
                     id = candidate.id,
                     name = candidate.name,
                     existingSource = existing.source,
-                    replaceAllowed = existing.source == USER_SKILL_SOURCE &&
+                    replaceAllowed = existing.source == source &&
                         isReplaceableTarget(existing, target),
                 )
                 existing != null && !isReplaceableTarget(existing, target) -> conflicts +=
@@ -363,7 +369,7 @@ class SkillPackageInstaller internal constructor(
                 directoryMover.move(candidate.directory, target)
                 recoveryJournal.markNewTargetCommitted(candidate.id)
             }
-            indexService.registerInstalledUserSkills(candidates.map { it.id })
+            indexService.registerInstalledUserSkills(candidates.map { it.id }, source)
             recoveryJournal.clear()
         } catch (error: Exception) {
             val journalExists = Files.exists(
@@ -404,7 +410,7 @@ class SkillPackageInstaller internal constructor(
     }
 
     private fun isReplaceableTarget(entry: SkillIndexEntry, expectedTarget: File): Boolean {
-        if (entry.source != USER_SKILL_SOURCE || !entry.installed) return false
+        if (entry.source !in setOf(USER_SKILL_SOURCE, PLUGIN_SKILL_SOURCE) || !entry.installed) return false
         val existingRoot = runCatching { File(entry.rootPath).canonicalFile }.getOrNull() ?: return false
         if (existingRoot != expectedTarget.canonicalFile || !existingRoot.isDirectory) return false
         return isRecoverableSkillDirectoryTree(canonicalSkillsRoot, existingRoot)

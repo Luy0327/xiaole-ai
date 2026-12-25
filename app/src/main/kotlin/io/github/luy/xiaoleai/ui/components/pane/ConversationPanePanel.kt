@@ -3,6 +3,7 @@ package io.github.luy.xiaoleai.ui.components.pane
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.TaskAlt
 import io.github.luy.xiaoleai.ui.components.MapleIcons
 import android.content.ClipData
@@ -167,6 +168,7 @@ internal fun ConversationPanePanel(
     onOpenModelProviders: () -> Unit,
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
+    onOpenPlugins: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
@@ -293,6 +295,7 @@ internal fun ConversationPanePanel(
                                         onOpenModelProviders = onOpenModelProviders,
                                         onOpenCharacters = onOpenCharacters,
                                         onOpenTools = onOpenTools,
+                                        onOpenPlugins = onOpenPlugins,
                                         onOpenSkills = onOpenSkills,
                                         onOpenScheduledTasks = onOpenScheduledTasks,
                                         onOpenWorks = onOpenWorks,
@@ -419,6 +422,7 @@ private fun PaneWorkbenchSection(
     onOpenCharacters: () -> Unit,
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
+    onOpenPlugins: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
@@ -457,6 +461,11 @@ private fun PaneWorkbenchSection(
             icon = MapleIcons.GridView,
             title = stringResource(R.string.route_tools),
             onClick = onOpenTools,
+        ),
+        WorkbenchEntry(
+            icon = Icons.Rounded.Widgets,
+            title = stringResource(R.string.route_plugins),
+            onClick = onOpenPlugins,
         ),
         WorkbenchEntry(
             icon = MapleIcons.BookOutline,

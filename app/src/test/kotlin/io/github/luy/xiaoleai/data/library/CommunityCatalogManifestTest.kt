@@ -51,21 +51,37 @@ class CommunityCatalogManifestTest {
     }
 
     @Test
-    fun pluginRequiresPackageVersionSignatureAndHostApi() {
-        val issues = CommunityCatalogManifestParser.validateItem(
-            CommunityItemManifest(
-                id = "native-plugin",
-                kind = CommunityItemKind.Plugin.wireValue,
-                title = "Native plugin",
-                summary = "A plugin",
-                version = "1.0.0",
-                author = CommunityAuthor(name = "作者"),
-                license = "MIT",
-                source = CommunitySource(repository = "owner/community", commit = "deadbeef"),
-            ),
+    fun pluginRequiresZipExtensionPackage() {
+        val raw = validManifest(CommunityItemKind.Plugin.wireValue).replace(
+            "\"media_type\": \"application/zip\"",
+            "\"media_type\": \"application/vnd.android.package-archive\"",
         )
 
-        assertTrue(issues.any { it.code == CommunityCatalogIssueCode.PLUGIN_METADATA_MISSING })
+        val failure = runCatching { CommunityCatalogManifestParser.parseItem(raw) }.exceptionOrNull()
+
+        assertTrue(failure is CommunityCatalogFormatException)
+        assertTrue(
+            (failure as? CommunityCatalogFormatException)?.issues?.any { issue ->
+                issue.code == CommunityCatalogIssueCode.PLUGIN_METADATA_MISSING
+            } == true,
+        )
+    }
+
+    @Test
+    fun moduleRequiresModuleIdAndZipArtifact() {
+        val raw = validManifest(CommunityItemKind.Module.wireValue).replace(
+            "\"content\": {\"module_id\": \"sample_module\", \"root_manager\": \"magisk\"}",
+            "\"content\": {}",
+        )
+
+        val failure = runCatching { CommunityCatalogManifestParser.parseItem(raw) }.exceptionOrNull()
+
+        assertTrue(failure is CommunityCatalogFormatException)
+        assertTrue(
+            (failure as? CommunityCatalogFormatException)?.issues?.any { issue ->
+                issue.code == CommunityCatalogIssueCode.MODULE_METADATA_INVALID
+            } == true,
+        )
     }
 
     @Test
@@ -154,14 +170,8 @@ class CommunityCatalogManifestTest {
         } else {
             ""
         }
-        val pluginFields = if (kind == CommunityItemKind.Plugin.wireValue) {
-            """
-            ,"package_name":"io.example.xiaole.plugin",
-            "apk_version_code":1,
-            "apk_version_name":"1.0.0",
-            "signing_certificate_sha256":"${"b".repeat(64)}",
-            "host_api":"xiaole.plugin.v1"
-            """.trimIndent()
+        val moduleFields = if (kind == CommunityItemKind.Module.wireValue) {
+            """, "content": {"module_id": "sample_module", "root_manager": "magisk"}"""
         } else {
             ""
         }
@@ -186,7 +196,7 @@ class CommunityCatalogManifestTest {
             "sha256": "${"a".repeat(64)}",
             "media_type": "application/zip"
           }],
-          "source": {"repository": "owner/community", "commit": "deadbeef"}$pluginFields
+          "source": {"repository": "owner/community", "commit": "deadbeef"}$moduleFields
         }
         """.trimIndent()
     }

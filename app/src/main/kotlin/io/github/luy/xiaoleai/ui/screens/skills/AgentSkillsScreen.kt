@@ -27,6 +27,8 @@ import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleInlineButton
+import io.github.luy.xiaoleai.ui.components.MapleIcons
+import io.github.luy.xiaoleai.ui.components.TopBarActionButton
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
 import io.github.luy.xiaoleai.ui.components.maple.SettingsIcon
 import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
@@ -89,6 +91,13 @@ fun AgentSkillsScreen(
         title = stringResource(R.string.route_skills),
         onBack = { onAction(AgentSkillsAction.NavigateBack) },
         modifier = modifier,
+        actions = {
+            TopBarActionButton(
+                icon = MapleIcons.GridView,
+                contentDescription = stringResource(R.string.community_center_entry),
+                onClick = { onAction(AgentSkillsAction.OpenCommunityHub) },
+            )
+        },
         overlay = {
             val overlayBackdrop = currentGlassOverlayBackdrop()
             CreateSkillGroupDialog(
