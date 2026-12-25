@@ -33,9 +33,10 @@ val githubClientId = (
 val communityRepository = providers.environmentVariable("MAPLE_COMMUNITY_REPOSITORY").orNull
     ?.takeIf { it.isNotBlank() }
     ?: mapleLocalProperties.getProperty("MAPLE_COMMUNITY_REPOSITORY", "")
+// 仓库地址优先取构建配置；未配置时用默认仓库，和 docs/COMMUNITY_CENTER_DEVELOPMENT.md 的基线一致。
 val communityRepositoryValue = communityRepository.trim()
     .takeIf { it.matches(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) }
-    .orEmpty()
+    ?: "Luy0327/xiaole-sq"
 
 java {
     toolchain {
