@@ -20,6 +20,17 @@ For example, ask it to build an expense tracker that saves entries on your phone
 
 Runs on **ARM64 devices with Android 13 or later**. Core features work without root. Your phone coordinates tasks, and the model service you configure handles inference.
 
+## QQ community group
+
+**Group number: 567058874.** Search for this number in QQ or scan the QR code to join.
+
+<details>
+<summary>Show the QR code</summary>
+
+<img src="assets/qq-group-qr.jpg" alt="QR code for the xiaole-ai QQ community group" width="320">
+
+</details>
+
 ## Available now
 
 - **Chat and tasks**: Switch models, use voice, search the web, and generate images. Schedule tasks or let several subagents work in parallel.
