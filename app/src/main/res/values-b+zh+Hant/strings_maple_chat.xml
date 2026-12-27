@@ -5,11 +5,18 @@
     <string name="maple_chat_reference_missing">引用的對話已不存在。</string>
     <string name="maple_chat_branch_conversation">分支對話</string>
     <string name="maple_chat_armor">破甲</string>
-    <string name="maple_chat_armor_preview">僅預覽特效</string>
+    <string name="maple_chat_armor_styles">破甲</string>
+    <string name="maple_chat_armor_scope">僅此對話，下輪生效</string>
     <string name="maple_chat_armor_gpt">GPT 破甲</string>
     <string name="maple_chat_armor_fish">大肥魚破甲</string>
-    <string name="maple_chat_armor_version_title">版本</string>
-    <string name="maple_chat_armor_version">V%1$d</string>
+    <string name="maple_chat_armor_sol_56">GPT-5.6 Sol v45</string>
+    <string name="maple_chat_armor_astra">GPT-6 Astra v2 RC1</string>
+    <string name="maple_chat_armor_sol_61">GPT-6.1 Sol v1 RC2</string>
+    <string name="maple_chat_armor_report">ReiPenFlow</string>
+    <string name="maple_chat_armor_outline">Reverse Flow</string>
+    <string name="maple_chat_armor_deepseek">DeepSeek v4.0</string>
+    <string name="maple_chat_armor_fujiang">富江 DSH v0.4.3</string>
+    <string name="maple_chat_armor_laoda">老大 Hermes v0.7.1</string>
     <string name="maple_chat_armor_selection">%1$s · %2$s</string>
     <!-- 思考强度拉条 -->
     <string name="maple_chat_effort_sheet_title">思考強度</string>

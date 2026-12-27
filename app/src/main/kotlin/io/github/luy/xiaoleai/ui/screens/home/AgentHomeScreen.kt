@@ -205,17 +205,15 @@ internal fun AgentHomeScreen(
                     modifier = modifier,
                     ultraMode = state.ultraMode,
                     onUltraModeChange = { enabled -> onAction(AgentHomeAction.UltraModeChanged(enabled)) },
+                    armor = state.armor,
+                    onArmorChange = { onAction(AgentHomeAction.ArmorChanged(conversationKey, it)) },
                     // 角色会话只开放任务列表，不提供目标模式。
                     goalMode = AgentGoalModeUi(
                         conversationId = conversationKey,
                         available = state.isConversationLoaded && state.roleplay == null,
-                        armed = state.goalModeArmed,
-                        draftMaxContinuations = state.draftGoalMaxContinuations,
                     ),
-                    onGoalModeArmedChange = { armed -> onAction(AgentHomeAction.GoalModeArmedChanged(armed)) },
                     mapleDiveArmed = state.mapleDiveArmed,
                     onMapleDiveArmedChange = { armed -> onAction(AgentHomeAction.MapleDiveArmedChanged(armed)) },
-                    onDraftGoalMaxContinuationsChange = { limit -> onAction(AgentHomeAction.DraftGoalMaxContinuationsChanged(limit)) },
                     // 服务商列表加载完成且没有任何可用模型时才显示接入引导，避免启动瞬间闪现。
                     showModelSetup = modelPickerState.isLoaded && modelPickerState.providerGroups.isEmpty(),
                     onOpenModelProviders = { onAction(AgentHomeAction.OpenModelProviders) },

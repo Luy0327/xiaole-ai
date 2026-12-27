@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.res.Configuration
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.plugin.ArmorPlugin
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentRuntimeWire
 import io.github.luy.xiaoleai.data.db.EtaDatabase
 import io.github.luy.xiaoleai.data.db.ConversationMessageEntity
@@ -141,6 +143,50 @@ class AgentAppStateConversationLoadingTest {
         awaitLoaded(state, "cloud")
         assertEquals("received", (state.homeState.messages.single() as UserMessageUi).content)
         assertEquals("from cloud", AgentConversationStore.load(context).titles["cloud"])
+    }
+
+    @Test
+    fun finishingARunningTurnDoesNotRestoreThePreviousStyle() {
+        val enabled = ArmorSelection(true, ArmorPlugin.SOL_61)
+        seed("active" to conversation("active").copy(armor = enabled))
+        val state = AgentAppState(context, scope)
+        state.registerRunForTest("running", "active")
+        assertTrue(state.homeState.isStreaming)
+        state.updateArmor("active", enabled.copy(enabled = false))
+        state.completeRunForTest("running", "Finished")
+        awaitCondition { !state.homeState.isStreaming }
+        assertEquals(enabled.copy(enabled = false), state.homeState.armor)
+        assertEquals("Finished", state.homeState.messages.filterIsInstance<AgentMessageUi>().last().content)
+    }
+
+    @Test
+    fun oldChatsAndNewDraftsKeepTheirOwnArmorAndIgnoreStalePickerEvents() {
+        seed("first" to conversation("first"), "second" to conversation("second"))
+        val state = AgentAppState(context, scope)
+        val first = ArmorSelection(true, ArmorPlugin.ASTRA)
+        val second = ArmorSelection(true, ArmorPlugin.FUJIANG)
+        state.updateArmor("first", first)
+        assertEquals(first, state.homeState.armor)
+        state.selectConversation("second")
+        awaitLoaded(state, "second")
+        state.updateArmor("first", first)
+        assertEquals(ArmorSelection.DEFAULT, state.homeState.armor)
+        state.updateArmor("second", second)
+        state.updateArmor("second", second.copy(enabled = false))
+        state.selectConversation("first")
+        awaitLoaded(state, "first")
+        assertEquals(first, state.homeState.armor)
+        state.selectConversation("second")
+        awaitLoaded(state, "second")
+        assertEquals(second.copy(enabled = false), state.homeState.armor)
+        state.updateArmor("second", state.homeState.armor.copy(enabled = true))
+        assertEquals(second, state.homeState.armor)
+        state.createConversation()
+        assertEquals(ArmorSelection.DEFAULT, state.homeState.armor)
+        state.updateArmor(null, first)
+        state.sendCurrentMessage("Hello")
+        assertEquals(first, state.homeState.armor)
+        assertEquals("Hello", state.homeState.messages.filterIsInstance<UserMessageUi>().single().content)
     }
 
     @Test

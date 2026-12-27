@@ -1120,7 +1120,7 @@ class AgentModelClientLoopTest {
     }
 
     @Test
-    fun autonomousLoopContinuesPastFormerLocalLimitsUntilProviderFinishes() {
+    fun unlimitedLoopContinuesPastFormerLocalLimitsUntilProviderFinishes() {
         val toolRounds = 257
         val responses = List<(ProviderRequest, AgentRunController) -> JSONObject>(toolRounds) { index ->
             { _, _ ->
@@ -1151,7 +1151,7 @@ class AgentModelClientLoopTest {
         )
         val previousMode = AgentBehaviorSettingsRepository.state.value.resourceMode
         val result = try {
-            AgentBehaviorSettingsRepository.setResourceMode(AgentResourceMode.AUTONOMOUS)
+            AgentBehaviorSettingsRepository.setResourceMode(AgentResourceMode.UNLIMITED)
             loop.run()
         } finally {
             AgentBehaviorSettingsRepository.setResourceMode(previousMode)

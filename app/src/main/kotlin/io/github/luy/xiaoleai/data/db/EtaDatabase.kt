@@ -50,7 +50,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun workDao(): WorkDao
 
     companion object {
-        const val VERSION = 38
+        const val VERSION = 39
 
         @Volatile
         private var instance: EtaDatabase? = null
@@ -98,6 +98,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                     MIGRATION_35_36,
                     MIGRATION_36_37,
                     MIGRATION_37_38,
+                    MIGRATION_38_39,
                 )
                 .addCallback(object : Callback() {
                     override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -119,6 +120,10 @@ internal abstract class EtaDatabase : RoomDatabase() {
 
         internal val MIGRATION_37_38 = Migration(37, 38) { database ->
             database.execSQL("ALTER TABLE conversations ADD COLUMN privacy_mode INTEGER NOT NULL DEFAULT 0")
+        }
+
+        internal val MIGRATION_38_39 = Migration(38, 39) { database ->
+            database.execSQL("ALTER TABLE conversations ADD COLUMN armor_json TEXT NOT NULL DEFAULT ''")
         }
 
         internal val MIGRATION_36_37 = Migration(36, 37) { database ->

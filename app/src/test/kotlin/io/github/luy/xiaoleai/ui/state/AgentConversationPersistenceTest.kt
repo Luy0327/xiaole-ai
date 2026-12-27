@@ -3,6 +3,8 @@ package io.github.luy.xiaoleai.ui.state
 import android.content.Context
 import io.github.luy.xiaoleai.agent.model.AgentConversationCodec
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.plugin.ArmorPlugin
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.agent.roleplay.RoleplayBinding
 import io.github.luy.xiaoleai.agent.roleplay.RoleplayMessageLink
 import io.github.luy.xiaoleai.agent.roleplay.RoleplayMessageState
@@ -32,6 +34,35 @@ class AgentConversationPersistenceTest {
         context = RuntimeEnvironment.getApplication()
         EtaDatabase.closeForTests()
         context.deleteDatabase("eta.db")
+    }
+
+    @Test
+    fun togglingArmorOnlyUpdatesOneChatsMetadataAndRetainsBothChoicesAfterRestart() = runBlocking {
+        val persistence = AgentConversationPersistence()
+        val original = state("active").copy(ultraMode = true)
+        val initial = snapshot(mapOf("active" to original, "other" to state("other")))
+        persistence.save(context, initial)
+        installAudit()
+
+        val enabled = ArmorSelection(true, ArmorPlugin.ASTRA).select(ArmorPlugin.FUJIANG)
+        for (selection in listOf(enabled, enabled.copy(enabled = false))) {
+            val updated = original.copy(armor = selection)
+            persistence.save(context, initial.copy(conversationsById = initial.conversationsById + ("active" to updated)))
+            assertEquals(selection, AgentConversationStore.loadConversation(context, "active")!!.armor)
+        }
+        assertEquals(0, events("conversations", "other"))
+        assertEquals(0, events("conversation_messages", "active-user"))
+        assertEquals(0, events("conversation_messages", "active-thinking"))
+        assertEquals(0, events("conversation_context_checkpoints", "active"))
+        EtaDatabase.closeForTests()
+
+        val restored = AgentConversationStore.load(context).conversationsById
+        val active = restored.getValue("active")
+        assertEquals(enabled.copy(enabled = false), active.armor)
+        assertEquals(ArmorSelection.DEFAULT, restored.getValue("other").armor)
+        assertTrue(active.ultraMode)
+        assertEquals(original.history, active.history)
+        assertEquals(original.journal, active.journal)
     }
 
     @Test

@@ -102,6 +102,7 @@ import androidx.compose.ui.unit.sp
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.voice.MapleDiveEntry
 import io.github.luy.xiaoleai.data.lore.ContextExtensionsRepository
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.data.model.ReasoningEffort
 import io.github.luy.xiaoleai.data.repository.SpeechSettingsRepository
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -208,11 +209,11 @@ internal fun AgentChatInputBar(
     modifier: Modifier = Modifier,
     ultraMode: Boolean = false,
     onUltraModeChange: (Boolean) -> Unit = {},
+    armor: ArmorSelection = ArmorSelection.DEFAULT,
+    onArmorChange: (ArmorSelection) -> Unit = {},
     goalMode: AgentGoalModeUi = AgentGoalModeUi(),
-    onGoalModeArmedChange: (Boolean) -> Unit = {},
     mapleDiveArmed: Boolean = false,
     onMapleDiveArmedChange: (Boolean) -> Unit = {},
-    onDraftGoalMaxContinuationsChange: (Int) -> Unit = {},
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val haptics = rememberMapleHaptics()
@@ -368,12 +369,10 @@ internal fun AgentChatInputBar(
         syncedVersion = inputSyncVersion
     }
 
-    // 目标与任务列表：输入框上方的进度条和控制行的目标按钮共用同一个面板。
     val conversationTasks = rememberConversationTasks(goalMode.conversationId)
-    var showGoalSheet by rememberSaveable(goalMode.conversationId) { mutableStateOf(false) }
+    var goalPanel by rememberSaveable(goalMode.conversationId) { mutableStateOf<GoalPanel?>(null) }
     val accessSheet = rememberSaveable { mutableStateOf(false) }
     val reasoningSheet = rememberSaveable { mutableStateOf(false) }
-    val armor = rememberSaveable(goalMode.conversationId) { mutableStateOf(ArmorPreview()) }
     val armorPopup = remember(goalMode.conversationId, isEditingMessage) { mutableStateOf(false) }
     val contextPopover = remember { mutableStateOf(false) }
     var attachmentRequest by remember { mutableStateOf<SlashAction.Attach?>(null) }
@@ -389,7 +388,7 @@ internal fun AgentChatInputBar(
         AgentUltraMode.thinkingStops(availableReasoningEfforts.ifEmpty { listOf(ReasoningEffort.DEFAULT) }).size > 1
     }
     val suggestionsActive = inputFocused && !dictationState.active && !showPhoneSetup && !showMapleDiveSheet &&
-        !showGoalSheet && !accessSheet.value && !reasoningSheet.value && !armorPopup.value && !contextPopover.value
+        goalPanel == null && !accessSheet.value && !reasoningSheet.value && !armorPopup.value && !contextPopover.value
 
     Column(
         modifier = modifier
@@ -424,7 +423,7 @@ internal fun AgentChatInputBar(
                     SlashAction.Chat.Compact -> onCompactContext()
                     SlashAction.Chat.Model -> host.requestModel.value = true
                     SlashAction.Chat.Reasoning -> reasoningSheet.value = true
-                    SlashAction.Chat.Goal -> showGoalSheet = true
+                    SlashAction.Chat.Goal -> goalPanel = GoalPanel.MODES
                     SlashAction.Chat.Access -> accessSheet.value = true
                     SlashAction.Chat.Status -> contextPopover.value = true
                     SlashAction.Chat.New -> host.newConversation()
@@ -452,7 +451,7 @@ internal fun AgentChatInputBar(
         if (recognitionEnabled) SpeechInputFeedback(dictation, holdCancelling = holdCancelling)
         AgentTaskStripSlot(
             tasks = conversationTasks,
-            onClick = { showGoalSheet = true },
+            onClick = { goalPanel = GoalPanel.DETAILS },
             modifier = Modifier.padding(bottom = 8.dp),
         )
         SubagentShelfSlot(modifier = Modifier.padding(bottom = 8.dp))
@@ -598,7 +597,7 @@ internal fun AgentChatInputBar(
         )
         val inputShape = remember { GlassShape(24.dp) }
         val pluginComposer = pluginComposerSurface(inputShape)
-        val effects = rememberComposerEffects(ultraMode, armor.value.active, isHoldingSpeech)
+        val effects = rememberComposerEffects(ultraMode, armor.active, isHoldingSpeech)
         var inputContainerTopPx by remember { mutableFloatStateOf(0f) }
         Box(
             modifier = Modifier
@@ -757,15 +756,15 @@ internal fun AgentChatInputBar(
 
                             if (goalMode.available) {
                                 AgentGoalButton(
-                                    goalMode = goalMode,
                                     goal = conversationTasks.goal,
-                                    onClick = { showGoalSheet = true },
+                                    onClick = { goalPanel = GoalPanel.MODES },
                                 )
                                 Spacer(modifier = Modifier.width(gap))
                             }
 
                             AgentArmorControl(
                                 selection = armor,
+                                onChange = onArmorChange,
                                 popup = armorPopup,
                                 effects = effects,
                                 inputContainerTopPx = inputContainerTopPx,
@@ -781,7 +780,7 @@ internal fun AgentChatInputBar(
                                 enabled = !isStreaming,
                                 onEffortChange = onReasoningEffortChange,
                                 onUltraModeChange = onUltraModeChange,
-                                armor = armor.value.active,
+                                armor = armor.active,
                                 // 运行中打开输入框（聚焦或已有内容）时右侧会多出停止键：思考胶囊收成图标让出宽度。
                                 compact = compact || (isStreaming && (inputFocused || canSend)),
                             )
@@ -984,15 +983,13 @@ internal fun AgentChatInputBar(
     )
 
     AgentGoalSheet(
-        show = showGoalSheet,
-        goalMode = goalMode,
+        panel = goalPanel,
+        conversationId = goalMode.conversationId,
         tasks = conversationTasks,
         resumeSubmits = !isStreaming && !isCompacting && !isEditingMessage &&
             textFieldState.text.isBlank() && pendingImages.isEmpty() && pendingFileReferences.isEmpty(),
-        onArmedChange = onGoalModeArmedChange,
-        onDraftMaxContinuationsChange = onDraftGoalMaxContinuationsChange,
         onSubmitPrompt = onSubmit,
-        onDismiss = { showGoalSheet = false },
+        onDismiss = { goalPanel = null },
     )
 }
 

@@ -1,6 +1,5 @@
 package io.github.luy.xiaoleai.ui.components.chat
 
-import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,11 +20,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +36,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
@@ -48,6 +48,8 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.plugin.ArmorProfile
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.ui.components.TopLayer
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.LocalMapleDarkTheme
@@ -56,9 +58,9 @@ import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleMotion
 import io.github.luy.xiaoleai.ui.components.maple.MapleTone
 import io.github.luy.xiaoleai.ui.components.maple.color
+import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateContentSize
 import io.github.luy.xiaoleai.ui.components.maple.maplePressScale
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
-import java.io.Serializable
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.CheckboxDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -73,41 +75,24 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-internal enum class ArmorProfile(@StringRes val title: Int, val tone: MapleTone, val versions: List<Int>) {
-    GPT(R.string.maple_chat_armor_gpt, MapleTone.ArmorIndigo, listOf(1, 2)),
-    BIG_FISH(R.string.maple_chat_armor_fish, MapleTone.ArmorBlue, listOf(1, 2)),
-}
-
-@Immutable
-internal data class ArmorPreview(
-    val enabled: Boolean = false,
-    val selected: ArmorProfile = ArmorProfile.GPT,
-    private val gptVersion: Int = ArmorProfile.GPT.versions.first(),
-    private val fishVersion: Int = ArmorProfile.BIG_FISH.versions.first(),
-) : Serializable {
-    val active: ArmorProfile? get() = selected.takeIf { enabled }
-
-    fun version(profile: ArmorProfile): Int = when (profile) {
-        ArmorProfile.GPT -> gptVersion
-        ArmorProfile.BIG_FISH -> fishVersion
+internal val ArmorProfile.tone: MapleTone
+    get() = when (this) {
+        ArmorProfile.GPT -> MapleTone.ArmorIndigo
+        ArmorProfile.BIG_FISH -> MapleTone.ArmorBlue
     }
-
-    fun select(profile: ArmorProfile, version: Int = version(profile)): ArmorPreview = when (profile) {
-        ArmorProfile.GPT -> copy(selected = profile, gptVersion = version)
-        ArmorProfile.BIG_FISH -> copy(selected = profile, fishVersion = version)
-    }
-}
 
 @Composable
 internal fun AgentArmorControl(
-    selection: MutableState<ArmorPreview>,
+    selection: ArmorSelection,
+    onChange: (ArmorSelection) -> Unit,
     popup: MutableState<Boolean>,
     effects: ComposerEffects,
     inputContainerTopPx: Float,
     glassBackdrop: Backdrop?,
 ) {
     val anchor = rememberGlassPopupAnchor()
-    var preview by selection
+    val currentSelection by rememberUpdatedState(selection)
+    val currentChange by rememberUpdatedState(onChange)
     var show by popup
     var top by remember { mutableFloatStateOf(0f) }
     var bottom by remember { mutableFloatStateOf(0f) }
@@ -116,23 +101,23 @@ internal fun AgentArmorControl(
     val haptics = rememberMapleHaptics()
     val interaction = remember { MutableInteractionSource() }
     val dark = LocalMapleDarkTheme.current
-    val accent = preview.selected.tone.color()
+    val accent = selection.selected.profile.tone.color()
     val ink = MiuixTheme.colorScheme.onSurface
     val tint by animateColorAsState(
-        if (preview.enabled) accent else ink.copy(alpha = if (dark) 0.58f else 0.54f),
+        if (selection.enabled) accent else ink.copy(alpha = if (dark) 0.58f else 0.54f),
         MapleMotion.fast(), label = "armor_icon",
     )
     val fill by animateColorAsState(
-        if (preview.enabled) accent.copy(alpha = if (dark) 0.18f else 0.1f)
+        if (selection.enabled) accent.copy(alpha = if (dark) 0.18f else 0.1f)
         else ink.copy(alpha = if (dark) 0.06f else 0.038f),
         MapleMotion.fast(), label = "armor_fill",
     )
     val title = stringResource(R.string.maple_chat_armor)
-    val status = preview.active?.let { profile ->
+    val status = selection.activePlugin?.let { plugin ->
         stringResource(
             R.string.maple_chat_armor_selection,
-            stringResource(profile.title),
-            stringResource(R.string.maple_chat_armor_version, preview.version(profile)),
+            stringResource(plugin.profile.title),
+            stringResource(plugin.title),
         )
     } ?: stringResource(R.string.maple_chat_effort_name_off)
     val icon: @Composable () -> Unit = {
@@ -169,7 +154,8 @@ internal fun AgentArmorControl(
         icon()
     }
     TopLayer {
-        val layout = rememberInputBarPopupLayout(inputContainerTopPx, top, bottom, height)
+        val layout = rememberInputBarPopupLayout(inputContainerTopPx, top, bottom, height,
+            defaultMaxHeightDp = MapleDimens.Composer.ArmorPopupMaxHeight)
         GlassTransformPopup(
             show = show,
             onDismissRequest = { show = false },
@@ -186,16 +172,16 @@ internal fun AgentArmorControl(
             onMeasured = { height = it.height },
             anchorContent = icon,
         ) {
-            ArmorPopupContent(preview, { preview = it }, effects)
+            ArmorPopupContent(currentSelection, currentChange, effects)
         }
     }
 }
 
 @Composable
-private fun ArmorPopupContent(preview: ArmorPreview, onChange: (ArmorPreview) -> Unit, effects: ComposerEffects) {
-    val accent by animateColorAsState(preview.selected.tone.color(), MapleMotion.fast(), label = "armor_switch")
+private fun ArmorPopupContent(selection: ArmorSelection, onChange: (ArmorSelection) -> Unit, effects: ComposerEffects) {
+    val accent by animateColorAsState(selection.selected.profile.tone.color(), MapleMotion.fast(), label = "armor_switch")
     Box(Modifier.fillMaxWidth()) {
-        MapleCrossfade(state = preview.active, modifier = Modifier.matchParentSize()) { profile ->
+        MapleCrossfade(state = selection.active, modifier = Modifier.matchParentSize()) { profile ->
             val palette = effects.palette
             val color = profile?.tone?.color()
             val field = rememberUltraAmbientField(remember(palette, color) {
@@ -208,10 +194,10 @@ private fun ArmorPopupContent(preview: ArmorPreview, onChange: (ArmorPreview) ->
         }
         Column(Modifier.fillMaxWidth().padding(bottom = MapleDimens.GroupSpacing)) {
             SwitchPreference(
-                title = stringResource(R.string.maple_chat_armor),
-                summary = stringResource(R.string.maple_chat_armor_preview),
-                checked = preview.enabled,
-                onCheckedChange = { onChange(preview.copy(enabled = it)) },
+                title = stringResource(R.string.maple_chat_armor_styles),
+                summary = stringResource(R.string.maple_chat_armor_scope),
+                checked = selection.enabled,
+                onCheckedChange = { onChange(selection.copy(enabled = it)) },
                 switchColors = SwitchDefaults.switchColors(checkedTrackColor = accent),
                 insideMargin = PaddingValues(horizontal = MapleDimens.CardContentPadding, vertical = MapleDimens.GroupSpacing),
             )
@@ -219,7 +205,7 @@ private fun ArmorPopupContent(preview: ArmorPreview, onChange: (ArmorPreview) ->
                 Modifier.padding(horizontal = MapleDimens.PageHorizontal).selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(MapleDimens.PageTopSpacing),
             ) {
-                ArmorProfile.entries.forEach { profile -> ArmorOption(profile, preview, onChange, effects) }
+                ArmorProfile.entries.forEach { profile -> ArmorOption(profile, selection, onChange, effects) }
             }
         }
     }
@@ -228,13 +214,16 @@ private fun ArmorPopupContent(preview: ArmorPreview, onChange: (ArmorPreview) ->
 @Composable
 private fun ArmorOption(
     profile: ArmorProfile,
-    preview: ArmorPreview,
-    onChange: (ArmorPreview) -> Unit,
+    selection: ArmorSelection,
+    onChange: (ArmorSelection) -> Unit,
     effects: ComposerEffects,
 ) {
     val title = stringResource(profile.title)
     val accent = profile.tone.color()
-    val selected = preview.active == profile
+    val selected = selection.active == profile
+    val plugin = selection.version(profile)
+    val largeText = LocalDensity.current.fontScale > 1f
+    val mascot = Modifier.armorDevilBackdrop(profile, effects)
     val surface by animateColorAsState(
         if (selected) accent.copy(alpha = 0.11f) else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.04f),
         MapleMotion.fast(), label = "armor_option",
@@ -243,34 +232,35 @@ private fun ArmorOption(
     Column(
         Modifier.fillMaxWidth()
             .background(surface, RoundedCornerShape(MapleDimens.ButtonCorner))
-            .armorDevilBackdrop(profile, effects)
+            .then(if (largeText) Modifier else mascot)
+            .mapleAnimateContentSize()
             .padding(horizontal = MapleDimens.GroupSpacing, vertical = MapleDimens.Composer.ControlGap),
     ) {
         ArmorChoice(
             label = title,
             selected = selected,
-            enabled = preview.enabled,
+            enabled = selection.enabled,
             accent = accent,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(if (largeText) mascot else Modifier),
         ) {
             haptics.step()
-            onChange(preview.select(profile))
+            onChange(selection.select(plugin))
         }
-        val labels = profile.versions.map { stringResource(R.string.maple_chat_armor_version, it) }
-        val index = profile.versions.indexOf(preview.version(profile)).coerceAtLeast(0)
+        val labels = profile.versions.map { stringResource(it.title) }
+        val index = profile.versions.indexOf(plugin)
         val description = stringResource(R.string.maple_chat_armor_selection, title, labels[index])
         GlassDropdownPreference(
-            title = stringResource(R.string.maple_chat_armor_version_title),
+            title = labels[index],
+            showValue = false,
             items = labels,
             selectedIndex = index,
-            onSelectedIndexChange = { onChange(preview.select(profile, profile.versions[it])) },
-            enabled = preview.enabled,
+            onSelectedIndexChange = { onChange(selection.select(profile.versions[it])) },
+            enabled = selection.enabled,
             backdrop = currentGlassOverlayBackdrop(),
             renderInRootScaffold = true,
             insideMargin = PaddingValues(0.dp),
             modifier = Modifier
-                .padding(end = MapleDimens.Composer.ArmorMascot + MapleDimens.Composer.ControlGap)
-                .heightIn(max = MapleDimens.CommandRowHeight)
+                .padding(end = if (largeText) 0.dp else MapleDimens.Composer.ArmorMascot + MapleDimens.Composer.ControlGap)
                 .semantics { contentDescription = description },
         )
     }

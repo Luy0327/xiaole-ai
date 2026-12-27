@@ -4,23 +4,27 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,31 +37,34 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.TaskAlt
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
@@ -66,9 +73,7 @@ import io.github.luy.xiaoleai.agent.goal.AgentGoalStatus
 import io.github.luy.xiaoleai.agent.goal.AgentPlanStepStatus
 import io.github.luy.xiaoleai.agent.goal.AgentTaskPlan
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
-import io.github.luy.xiaoleai.agent.goal.parseGoalContinuationLimit
 import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
-import io.github.luy.xiaoleai.data.model.AgentBudget
 import io.github.luy.xiaoleai.data.model.AgentBehaviorSettings
 import io.github.luy.xiaoleai.data.model.AgentResourceMode
 import io.github.luy.xiaoleai.data.model.AgentTaskMode
@@ -78,7 +83,6 @@ import io.github.luy.xiaoleai.ui.app.LocalAppearanceSettings
 import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleActionRow
-import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleCrossfade
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleExpand
@@ -86,7 +90,6 @@ import io.github.luy.xiaoleai.ui.components.maple.MapleInlineError
 import io.github.luy.xiaoleai.ui.components.maple.MapleMotion
 import io.github.luy.xiaoleai.ui.components.maple.MapleTone
 import io.github.luy.xiaoleai.ui.components.maple.SettingsGroupCard
-import io.github.luy.xiaoleai.ui.components.maple.SettingsIcon
 import io.github.luy.xiaoleai.ui.components.maple.StatusText
 import io.github.luy.xiaoleai.ui.components.maple.SteppedSliderPreference
 import io.github.luy.xiaoleai.ui.components.maple.animateMapleProgress
@@ -105,25 +108,18 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.glass.GlassDialogButton
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.glassPress
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/**
- * 输入栏里的目标模式状态。[available] 为 false 的会话（角色会话）不提供目标，只显示任务列表；
- * [armed] 表示下一条发出的消息会成为本会话的目标，由 AgentAppState 在发送时消费。
- */
+internal enum class GoalPanel { MODES, DETAILS }
+
 @Immutable
 internal data class AgentGoalModeUi(
     val conversationId: String? = null,
     val available: Boolean = false,
-    val armed: Boolean = false,
-    val draftMaxContinuations: Int = ConversationTaskState.DEFAULT_MAX_CONTINUATIONS,
 )
 
 /** 订阅当前会话的目标与任务列表；Runtime 写入后界面立即更新。 */
@@ -141,7 +137,6 @@ internal fun rememberConversationTasks(conversationId: String?): ConversationTas
 /** 输入栏控制行的目标按钮：与访问权限按钮同尺寸；点开目标与任务面板。 */
 @Composable
 internal fun AgentGoalButton(
-    goalMode: AgentGoalModeUi,
     goal: AgentGoal?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -150,8 +145,10 @@ internal fun AgentGoalButton(
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
     val ink = colors.onSurface.copy(alpha = 1f)
+    val settings by AgentBehaviorSettingsRepository.state.collectAsStateWithLifecycle()
+    val startsGoal = settings.taskMode == AgentTaskMode.GOAL && goal?.isOpen != true
     val accent = when {
-        goalMode.armed -> MapleTone.Accent.color()
+        startsGoal -> MapleTone.Accent.color()
         goal?.status == AgentGoalStatus.ACTIVE -> MapleTone.Accent.color()
         goal?.status == AgentGoalStatus.BLOCKED -> MapleTone.Warning.color()
         else -> null
@@ -174,7 +171,7 @@ internal fun AgentGoalButton(
         label = "goal_border",
     )
     val stateLabel = when {
-        goalMode.armed -> stringResource(R.string.goal_button_state_armed)
+        startsGoal -> stringResource(R.string.goal_button_state_armed)
         goal != null -> goalStatusLabel(goal.status)
         else -> stringResource(R.string.goal_button_state_off)
     }
@@ -199,7 +196,7 @@ internal fun AgentGoalButton(
             )
             .semantics { contentDescription = description },
     ) {
-        MapleCrossfade(state = goal?.status == AgentGoalStatus.COMPLETE && !goalMode.armed) { complete ->
+        MapleCrossfade(state = goal?.status == AgentGoalStatus.COMPLETE && !startsGoal) { complete ->
             Icon(
                 imageVector = if (complete) Icons.Rounded.TaskAlt else Icons.Rounded.Flag,
                 contentDescription = null,
@@ -323,48 +320,27 @@ internal fun AgentTaskStrip(
     }
 }
 
-/**
- * 目标与任务面板：查看目标状态与任务列表，暂停、恢复、编辑、清除目标，设置目标模式与续跑轮数。
- * 目标状态与内容在下一次续跑判断时读取；续跑轮数由每次运行开始时冻结。
- * [resumeSubmits] 为 true（没有运行、输入栏没有草稿）时，恢复目标后立即用 [onSubmitPrompt]
- * 发出一条继续推进的消息；否则只恢复状态，由进行中的运行或下一条消息接着推进。
- */
 @Composable
 internal fun AgentGoalSheet(
-    show: Boolean,
-    goalMode: AgentGoalModeUi,
+    panel: GoalPanel?,
+    conversationId: String?,
     tasks: ConversationTaskState,
     resumeSubmits: Boolean,
-    onArmedChange: (Boolean) -> Unit,
-    onDraftMaxContinuationsChange: (Int) -> Unit,
     onSubmitPrompt: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberMapleHaptics()
-    val behaviorSettings by AgentBehaviorSettingsRepository.state.collectAsStateWithLifecycle()
-    val conversationId = goalMode.conversationId
-    val defaultBudget = behaviorSettings.budget
-    val currentBudget = tasks.budgetOverride ?: AgentBudget(
-        modelRounds = if (conversationId == null &&
-            goalMode.draftMaxContinuations != ConversationTaskState.DEFAULT_MAX_CONTINUATIONS
-        ) {
-            goalMode.draftMaxContinuations
-        } else if (conversationId == null) {
-            defaultBudget.modelRounds
-        } else {
-            tasks.maxContinuations
-        },
-        maxConcurrentSubagents = defaultBudget.maxConcurrentSubagents,
-    )
+    val shownPanel = rememberLastNonNull(panel)
+    val empty = tasks.goal == null && tasks.plan == null
+    LaunchedEffect(panel, empty) {
+        if (panel == GoalPanel.DETAILS && empty) onDismiss()
+    }
     var actionError by remember { mutableStateOf<String?>(null) }
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
-    var showBudgetDialog by rememberSaveable(conversationId) { mutableStateOf(false) }
     val editState = remember { TextFieldState() }
-    val roundsState = rememberTextFieldState()
-    val subagentsState = rememberTextFieldState()
     val resumePrompt = stringResource(R.string.goal_resume_prompt)
     val failureFormat = stringResource(R.string.goal_action_failed)
 
@@ -387,7 +363,7 @@ internal fun AgentGoalSheet(
     }
 
     GlassBottomSheet(
-        show = show,
+        show = panel != null,
         backdrop = currentGlassOverlayBackdrop(),
         progressiveBlur = LocalAppearanceSettings.current.progressiveBlurEnabled,
         title = stringResource(R.string.goal_sheet_title),
@@ -404,6 +380,16 @@ internal fun AgentGoalSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = MapleDimens.CardContentPadding),
         ) {
+            if (shownPanel == GoalPanel.MODES) {
+                val settings by AgentBehaviorSettingsRepository.state.collectAsStateWithLifecycle()
+                RunModeSection(
+                    settings = settings,
+                    onBehaviorModeChange = AgentBehaviorSettingsRepository::setBehaviorMode,
+                    onTaskModeChange = AgentBehaviorSettingsRepository::setTaskMode,
+                    onResourceModeChange = AgentBehaviorSettingsRepository::setResourceMode,
+                )
+                return@Column
+            }
             val goal = tasks.goal
             // 收起动画期间沿用最后一次的内容，避免内容先消失再收起。
             val shownGoal = rememberLastNonNull(goal)
@@ -423,8 +409,6 @@ internal fun AgentGoalSheet(
                                 afterSuccess = {
                                     if (submit) {
                                         onDismiss()
-                                        // 继续推进的消息不能被当成新目标。
-                                        if (goalMode.armed) onArmedChange(false)
                                         onSubmitPrompt(resumePrompt)
                                     }
                                 },
@@ -455,141 +439,6 @@ internal fun AgentGoalSheet(
                 message = actionError,
                 modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal),
             )
-            RunModeSection(
-                settings = behaviorSettings,
-                onBehaviorModeChange = AgentBehaviorSettingsRepository::setBehaviorMode,
-                onTaskModeChange = AgentBehaviorSettingsRepository::setTaskMode,
-                onResourceModeChange = AgentBehaviorSettingsRepository::setResourceMode,
-            )
-            Text(
-                text = stringResource(R.string.maple_behavior_note),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal + MapleDimens.CardContentPadding),
-            )
-            if (goalMode.available) {
-                SettingsGroupCard {
-                    SwitchPreference(
-                        checked = goalMode.armed,
-                        onCheckedChange = onArmedChange,
-                        title = stringResource(R.string.goal_mode_switch),
-                        summary = stringResource(
-                            if (goal?.isOpen == true) {
-                                R.string.goal_mode_switch_summary_replace
-                            } else {
-                                R.string.goal_mode_switch_summary
-                            },
-                        ),
-                        startAction = { SettingsIcon(icon = Icons.Rounded.Flag) },
-                    )
-                    MapleArrowPreference(
-                        title = stringResource(R.string.goal_budget_title),
-                        summary = stringResource(
-                            R.string.goal_budget_summary,
-                            currentBudget.modelRounds?.toString() ?: stringResource(R.string.goal_budget_auto),
-                            currentBudget.maxConcurrentSubagents?.toString() ?: stringResource(R.string.goal_budget_auto),
-                        ),
-                        icon = Icons.Rounded.Repeat,
-                        endActions = {
-                            StatusText(text = stringResource(R.string.goal_budget_edit))
-                        },
-                        onClick = {
-                            roundsState.setTextAndPlaceCursorAtEnd(currentBudget.modelRounds?.toString().orEmpty())
-                            subagentsState.setTextAndPlaceCursorAtEnd(currentBudget.maxConcurrentSubagents?.toString().orEmpty())
-                            showBudgetDialog = true
-                        },
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.goal_budget_footnote),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal + MapleDimens.CardContentPadding),
-                )
-            }
-        }
-    }
-
-    val enteredRounds = roundsState.text.toString().trim()
-    val enteredSubagents = subagentsState.text.toString().trim()
-    val rounds = enteredRounds.takeIf(String::isNotEmpty)?.let(::parseGoalContinuationLimit)
-    val subagents = enteredSubagents.takeIf(String::isNotEmpty)?.let { AgentBudget.parseCount(it, minimum = 0) }
-    val budgetValid = (enteredRounds.isEmpty() || rounds != null) && (enteredSubagents.isEmpty() || subagents != null)
-    GlassDialog(
-        show = showBudgetDialog,
-        backdrop = currentGlassOverlayBackdrop(),
-        title = stringResource(R.string.goal_budget_title),
-        summary = stringResource(
-            R.string.goal_budget_summary,
-            rounds?.toString() ?: stringResource(R.string.goal_budget_auto),
-            subagents?.toString() ?: stringResource(R.string.goal_budget_auto),
-        ),
-        onDismissRequest = { showBudgetDialog = false },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(MapleDimens.GroupSpacing)) {
-            GlassTextField(
-                state = roundsState,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                label = stringResource(R.string.goal_budget_rounds_label),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            MapleInlineError(
-                message = if (enteredRounds.isNotEmpty() && rounds == null) {
-                    stringResource(R.string.goal_rounds_range, 1, Int.MAX_VALUE)
-                } else {
-                    null
-                },
-            )
-            GlassTextField(
-                state = subagentsState,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                label = stringResource(R.string.goal_budget_subagents_label),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            MapleInlineError(
-                message = if (enteredSubagents.isNotEmpty() && subagents == null) {
-                    stringResource(R.string.goal_budget_subagents_range)
-                } else {
-                    null
-                },
-            )
-            GlassDialogButton(
-                onClick = {
-                    if (!budgetValid) return@GlassDialogButton
-                    haptics.click()
-                    showBudgetDialog = false
-                    val budget = AgentBudget(rounds, subagents ?: currentBudget.maxConcurrentSubagents)
-                    if (conversationId == null) {
-                        rounds?.let(onDraftMaxContinuationsChange)
-                        AgentBehaviorSettingsRepository.setBudget(behaviorSettings.resourceMode, budget)
-                    } else {
-                        runAction { ConversationTaskRepository.setBudgetOverride(context, it, budget) }
-                    }
-                },
-                enabled = budgetValid,
-                role = GlassDialogButtonRole.Primary,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.goal_edit_save),
-                    style = MiuixTheme.textStyles.button,
-                )
-            }
-            GlassDialogButton(
-                onClick = {
-                    haptics.click()
-                    showBudgetDialog = false
-                },
-                role = GlassDialogButtonRole.Normal,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.action_cancel),
-                    style = MiuixTheme.textStyles.button,
-                )
-            }
         }
     }
 
@@ -642,15 +491,13 @@ internal fun AgentGoalSheet(
     }
 }
 
-/** 行为模式与资源模式决定每次运行如何推进；与续跑轮数同属目标与任务的运行控制。 */
 @Composable
-private fun RunModeSection(
+internal fun RunModeSection(
     settings: AgentBehaviorSettings,
     onBehaviorModeChange: (AgentBehaviorMode) -> Unit,
     onTaskModeChange: (AgentTaskMode) -> Unit,
     onResourceModeChange: (AgentResourceMode) -> Unit,
 ) {
-    SmallTitle(text = stringResource(R.string.goal_section_run_mode))
     SettingsGroupCard {
         SteppedSliderPreference(
             title = stringResource(R.string.maple_behavior_mode_title),
@@ -660,68 +507,93 @@ private fun RunModeSection(
                 stringResource(R.string.maple_behavior_autonomous),
             ),
             selectedIndex = settings.behaviorMode.ordinal,
-            onSelectedIndexChange = { index ->
-                AgentBehaviorMode.entries.getOrNull(index)?.let(onBehaviorModeChange)
-            },
-            summary = stringResource(
-                when (settings.behaviorMode) {
-                    AgentBehaviorMode.ASSISTANT -> R.string.maple_behavior_assistant_summary
-                    AgentBehaviorMode.PARTNER -> R.string.maple_behavior_partner_summary
-                    AgentBehaviorMode.AUTONOMOUS -> R.string.maple_behavior_autonomous_summary
-                },
-            ),
-            icon = Icons.Rounded.Tune,
-        )
-        SteppedSliderPreference(
-            title = stringResource(R.string.maple_task_mode_title),
-            labels = listOf(
-                stringResource(R.string.maple_task_goal),
-                stringResource(R.string.maple_task_default),
-                stringResource(R.string.maple_task_plan),
-            ),
-            selectedIndex = settings.taskMode.ordinal,
-            onSelectedIndexChange = { index ->
-                AgentTaskMode.entries.getOrNull(index)?.let(onTaskModeChange)
-            },
-            summary = stringResource(
-                when (settings.taskMode) {
-                    AgentTaskMode.GOAL -> R.string.maple_task_goal_summary
-                    AgentTaskMode.DEFAULT -> R.string.maple_task_default_summary
-                    AgentTaskMode.PLAN -> R.string.maple_task_plan_summary
-                },
-            ),
-            icon = Icons.Rounded.Flag,
+            onSelectedIndexChange = { onBehaviorModeChange(AgentBehaviorMode.entries[it]) },
+            showLabels = true,
+            endActions = { TaskModeSwitch(settings.taskMode, onTaskModeChange) },
         )
         SteppedSliderPreference(
             title = stringResource(R.string.maple_resource_mode_title),
             labels = listOf(
                 stringResource(R.string.maple_resource_economy),
                 stringResource(R.string.maple_resource_daily),
-                stringResource(R.string.maple_resource_autonomous),
+                stringResource(R.string.maple_resource_unlimited),
             ),
             selectedIndex = settings.resourceMode.ordinal,
-            onSelectedIndexChange = { index ->
-                AgentResourceMode.entries.getOrNull(index)?.let(onResourceModeChange)
-            },
-            summary = resourceModeSummary(settings.resourceMode),
-            icon = Icons.Rounded.Tune,
+            onSelectedIndexChange = { onResourceModeChange(AgentResourceMode.entries[it]) },
+            showLabels = true,
         )
     }
 }
 
 @Composable
-private fun resourceModeSummary(mode: AgentResourceMode): String {
-    val base = stringResource(
-        when (mode) {
-            AgentResourceMode.ECONOMY -> R.string.maple_resource_economy_summary
-            AgentResourceMode.DAILY -> R.string.maple_resource_daily_summary
-            AgentResourceMode.AUTONOMOUS -> R.string.maple_resource_autonomous_summary
-        },
-    )
-    val budget = AgentBehaviorSettingsRepository.state.value.budgets[mode] ?: mode.defaultBudget
-    val rounds = budget.modelRounds?.toString() ?: stringResource(R.string.maple_resource_budget_auto)
-    val agents = budget.maxConcurrentSubagents?.toString() ?: stringResource(R.string.maple_resource_budget_auto)
-    return "$base ${stringResource(R.string.maple_resource_budget_summary, rounds, agents)}"
+private fun TaskModeSwitch(mode: AgentTaskMode, onModeChange: (AgentTaskMode) -> Unit) {
+    val modes = AgentTaskMode.entries
+    val colors = MiuixTheme.colorScheme
+    val haptics = rememberMapleHaptics()
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var dragMode by remember { mutableStateOf<AgentTaskMode?>(null) }
+    val highlighted = dragMode ?: mode
+    val position by animateMapleProgress(highlighted.ordinal.toFloat() / modes.lastIndex)
+    val select by rememberUpdatedState { next: AgentTaskMode ->
+        if (next != mode) {
+            haptics.step()
+            onModeChange(next)
+        }
+    }
+    Box(
+        modifier = Modifier
+            .width(MapleDimens.Composer.TaskSwitchWidth)
+            .height(MapleDimens.CommandRowHeight)
+            .clip(CircleShape)
+            .background(colors.surfaceContainerHigh)
+            .padding(MapleDimens.Composer.MinControlGap)
+            .selectableGroup()
+            .pointerInput(isRtl) {
+                detectHorizontalDragGestures(
+                    onDragCancel = { dragMode = null },
+                    onDragEnd = {
+                        dragMode?.let(select)
+                        dragMode = null
+                    },
+                ) { change, _ ->
+                    val index = (change.position.x * modes.size / size.width).toInt().coerceIn(0, modes.lastIndex)
+                    dragMode = modes[if (isRtl) modes.lastIndex - index else index]
+                }
+            },
+        contentAlignment = BiasAlignment(position * 2f - 1f, 0f),
+    ) {
+        Box(Modifier.fillMaxWidth(1f / modes.size).fillMaxHeight().background(colors.primary, CircleShape))
+        Row(Modifier.fillMaxSize()) {
+            modes.forEach { option ->
+                val color by animateColorAsState(
+                    if (option == highlighted) colors.onPrimary else colors.onSurfaceVariantSummary,
+                    animationSpec = MapleMotion.fast(),
+                    label = "taskModeLabel",
+                )
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                        .selectable(selected = option == mode, role = Role.Tab) { select(option) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val label = when (option) {
+                        AgentTaskMode.PLAN -> R.string.maple_task_rules
+                        AgentTaskMode.DEFAULT -> R.string.maple_task_default
+                        AgentTaskMode.GOAL -> R.string.maple_task_goal
+                    }
+                    Text(
+                        text = stringResource(label),
+                        style = MiuixTheme.textStyles.body2,
+                        color = color,
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = MiuixTheme.textStyles.footnote2.fontSize,
+                            maxFontSize = MiuixTheme.textStyles.body2.fontSize,
+                        ),
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

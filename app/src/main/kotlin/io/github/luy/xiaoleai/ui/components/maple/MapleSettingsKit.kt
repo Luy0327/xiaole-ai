@@ -1,6 +1,7 @@
 package io.github.luy.xiaoleai.ui.components.maple
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,7 +123,9 @@ object MapleDimens {
         val MinControlGap: Dp = 2.dp
         val ControlBorder: Dp = 0.5.dp
         val ThinkingLabelRoom: Dp = 56.dp
-        val ArmorPopupWidth: Dp = 244.dp
+        val TaskSwitchWidth: Dp = 168.dp
+        val ArmorPopupWidth: Dp = 304.dp
+        val ArmorPopupMaxHeight: Dp = 460.dp
         val ArmorMascot: Dp = 50.dp
         val ArmorRunner: Dp = 18.dp
     }
@@ -460,6 +465,8 @@ fun SteppedSliderPreference(
     summary: String? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    showLabels: Boolean = false,
+    endActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val lastIndex = (labels.size - 1).coerceAtLeast(1)
     val safeIndex = selectedIndex.coerceIn(0, lastIndex)
@@ -482,7 +489,8 @@ fun SteppedSliderPreference(
         title = title,
         summary = summary,
         startAction = icon?.let { { SettingsIcon(icon = it, enabled = usable) } },
-        valueText = labels.getOrNull(shownIndex),
+        valueText = if (showLabels) null else labels.getOrNull(shownIndex),
+        endActions = endActions,
         enabled = usable,
         valueRange = 0f..lastIndex.toFloat(),
         steps = (lastIndex - 1).coerceAtLeast(0),
@@ -491,6 +499,35 @@ fun SteppedSliderPreference(
         showKeyPoints = true,
         keyPoints = List(lastIndex + 1) { it.toFloat() },
     )
+    if (showLabels) {
+        val haptics = rememberMapleHaptics()
+        Row(Modifier.fillMaxWidth().padding(horizontal = MapleDimens.CardContentPadding)) {
+            labels.forEachIndexed { index, label ->
+                val selected = index == shownIndex
+                val color by animateColorAsState(
+                    targetValue = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    animationSpec = MapleMotion.fast(),
+                    label = "sliderLabel",
+                )
+                Text(
+                    text = label,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = color,
+                    textAlign = when (index) {
+                        0 -> TextAlign.Start
+                        lastIndex -> TextAlign.End
+                        else -> TextAlign.Center
+                    },
+                    modifier = Modifier.weight(1f).selectable(selected, enabled = usable, role = Role.RadioButton) {
+                        if (!selected) {
+                            haptics.step()
+                            currentOnChange(index)
+                        }
+                    }.padding(vertical = MapleDimens.PageTopSpacing),
+                )
+            }
+        }
+    }
 }
 
 /** 页面或卡片内的加载态：转圈 + 一句正在做什么。 */

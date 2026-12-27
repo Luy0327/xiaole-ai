@@ -141,17 +141,17 @@ class AgentTaskToolExecutorTest {
     }
 
     @Test
-    fun creatingAndReplacingGoalsPreservesTheUserContinuationLimit() {
-        val store = InMemoryTaskStore(ConversationTaskState(maxContinuations = 2))
+    fun creatingAndReplacingGoalsAllowsContinuedWork() {
+        val store = InMemoryTaskStore(ConversationTaskState.EMPTY)
         val tool = executor(store)
         val first = tool.execute(call(AgentTaskToolCatalog.CREATE_GOAL, JSONObject().put("objective", "第一个目标"))).json()
         assertTrue(first.getBoolean("ok"))
-        assertEquals(2, store.state.maxContinuations)
+        assertEquals("第一个目标", store.state.goal?.objective)
 
         store.update { it.copy(goal = it.goal!!.copy(status = AgentGoalStatus.COMPLETE)) }
         val replacement = tool.execute(call(AgentTaskToolCatalog.CREATE_GOAL, JSONObject().put("objective", "下一个目标"))).json()
         assertTrue(replacement.getBoolean("ok"))
-        assertEquals(2, store.state.maxContinuations)
+        assertEquals("下一个目标", store.state.goal?.objective)
 
         val controller = AgentGoalContinuationController(store)
         controller.onRunStart()

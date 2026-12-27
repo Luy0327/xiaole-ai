@@ -5,11 +5,18 @@
     <string name="maple_chat_reference_missing">The referenced conversation no longer exists.</string>
     <string name="maple_chat_branch_conversation">Branch conversation</string>
     <string name="maple_chat_armor">Armor Break</string>
-    <string name="maple_chat_armor_preview">Effects preview only</string>
+    <string name="maple_chat_armor_styles">Armor Break</string>
+    <string name="maple_chat_armor_scope">This chat, starting next turn</string>
     <string name="maple_chat_armor_gpt">GPT Armor Break</string>
     <string name="maple_chat_armor_fish">Big Fish Armor Break</string>
-    <string name="maple_chat_armor_version_title">Version</string>
-    <string name="maple_chat_armor_version">V%1$d</string>
+    <string name="maple_chat_armor_sol_56">GPT-5.6 Sol v45</string>
+    <string name="maple_chat_armor_astra">GPT-6 Astra v2 RC1</string>
+    <string name="maple_chat_armor_sol_61">GPT-6.1 Sol v1 RC2</string>
+    <string name="maple_chat_armor_report">ReiPenFlow</string>
+    <string name="maple_chat_armor_outline">Reverse Flow</string>
+    <string name="maple_chat_armor_deepseek">DeepSeek v4.0</string>
+    <string name="maple_chat_armor_fujiang">Fujiang DSH v0.4.3</string>
+    <string name="maple_chat_armor_laoda">Laoda Hermes v0.7.1</string>
     <string name="maple_chat_armor_selection">%1$s · %2$s</string>
     <!-- 思考强度拉条 -->
     <string name="maple_chat_effort_sheet_title">Reasoning effort</string>

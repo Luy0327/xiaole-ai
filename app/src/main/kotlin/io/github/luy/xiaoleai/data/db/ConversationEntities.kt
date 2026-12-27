@@ -27,6 +27,7 @@ internal data class ConversationEntity(
     @ColumnInfo(name = "is_pinned", defaultValue = "0") val isPinned: Boolean = false,
     /** 隐私对话：不进入长期记忆、经验学习与跨端同步。 */
     @ColumnInfo(name = "privacy_mode", defaultValue = "0") val privacyMode: Boolean = false,
+    @ColumnInfo(name = "armor_json", defaultValue = "''") val armorJson: String = "",
 )
 
 internal data class ConversationMetadata(
@@ -42,6 +43,7 @@ internal data class ConversationMetadata(
     @ColumnInfo(name = "model_id") val modelId: String? = null,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     @ColumnInfo(name = "privacy_mode") val privacyMode: Boolean = false,
+    @ColumnInfo(name = "armor_json") val armorJson: String = "",
 )
 
 /** 会话侧栏只读取定长预览，不读取上下文、角色卡与修订正文。 */
@@ -59,6 +61,7 @@ internal data class ConversationIndexRow(
     @ColumnInfo(name = "has_roleplay") val hasRoleplay: Boolean,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     @ColumnInfo(name = "privacy_mode") val privacyMode: Boolean = false,
+    @ColumnInfo(name = "armor_json") val armorJson: String = "",
 )
 
 internal data class ConversationIdentity(

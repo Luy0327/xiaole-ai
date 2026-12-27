@@ -1,7 +1,8 @@
 package io.github.luy.xiaoleai.agent.goal
 
-import io.github.luy.xiaoleai.data.model.AgentBudget
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -9,7 +10,6 @@ class AgentTaskCodecTest {
     @Test
     fun goalAndPlanRoundTrip() {
         val state = ConversationTaskState(
-            maxContinuations = 120,
             goal = AgentGoal(
                 id = "goal-1",
                 objective = "让 CI 全绿",
@@ -36,10 +36,16 @@ class AgentTaskCodecTest {
     }
 
     @Test
-    fun budgetOverrideRoundTripsAutomaticSubagentCapacity() {
-        val state = ConversationTaskState(budgetOverride = AgentBudget(modelRounds = null, maxConcurrentSubagents = null))
-
-        assertEquals(state, AgentTaskCodec.decode(AgentTaskCodec.encode(state)))
+    fun oldBudgetsAreNotReadOrWrittenBack() {
+        val decoded = AgentTaskCodec.decode(
+            """{"version":2,"max_continuations":1,"budget_override":{"modelRounds":1,"maxConcurrentSubagents":0},
+                "goal":{"id":"g","objective":"继续已有任务","status":"active"},"execution_device_id":"phone"}""",
+        )
+        assertEquals("继续已有任务", decoded.goal?.objective)
+        assertEquals("phone", decoded.executionDeviceId)
+        val encoded = JSONObject(AgentTaskCodec.encode(decoded))
+        assertFalse(encoded.has("budget_override"))
+        assertFalse(encoded.has("max_continuations"))
     }
 
     @Test
@@ -68,41 +74,5 @@ class AgentTaskCodecTest {
         assertEquals(0, goal.continuationTurns)
         assertEquals(0, goal.turnsSinceActivation)
         assertEquals("", goal.statusNote)
-        assertEquals(40, decoded.maxContinuations)
-    }
-
-    @Test
-    fun continuationLimitPersistsBeforeAnyGoalExists() {
-        val state = ConversationTaskState(maxContinuations = 17)
-
-        assertEquals(state, AgentTaskCodec.decode(AgentTaskCodec.encode(state)))
-        assertNull(AgentTaskCodec.decode(AgentTaskCodec.encode(state)).goal)
-    }
-
-    @Test
-    fun missingOrInvalidContinuationLimitsUseTheExistingDefault() {
-        val invalidValues = listOf("0", "-1", "2147483648", "1.5", "null", "true", "\"abc\"", "\"+1\"", "\"\"")
-        invalidValues.forEach { value ->
-            assertEquals(value, 40, AgentTaskCodec.decode("""{"max_continuations":$value}""").maxContinuations)
-        }
-        assertEquals(40, AgentTaskCodec.decode("{}").maxContinuations)
-    }
-
-    @Test
-    fun continuationLimitSupportsItsEntirePositiveIntegerRange() {
-        listOf(1, 40, 1_000, Int.MAX_VALUE).forEach { limit ->
-            val state = ConversationTaskState(maxContinuations = limit)
-            assertEquals(state, AgentTaskCodec.decode(AgentTaskCodec.encode(state)))
-        }
-    }
-
-    @Test
-    fun continuationLimitInputRejectsFractionsSignsAndOverflow() {
-        assertEquals(1, parseGoalContinuationLimit("1"))
-        assertEquals(42, parseGoalContinuationLimit(" 042 "))
-        assertEquals(Int.MAX_VALUE, parseGoalContinuationLimit(Int.MAX_VALUE.toString()))
-        listOf("", " ", "0", "-1", "+1", "1.5", "1e2", "1 2", "2147483648", "四十").forEach { value ->
-            assertNull(value, parseGoalContinuationLimit(value))
-        }
     }
 }

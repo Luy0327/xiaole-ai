@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.LayoutDirection
+import io.github.luy.xiaoleai.agent.plugin.ArmorProfile
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import kotlin.math.abs
 import kotlin.math.sin
@@ -19,7 +20,7 @@ import kotlin.math.sin
 internal fun Modifier.armorDevilBackdrop(profile: ArmorProfile, effects: ComposerEffects): Modifier = drawWithCache {
     val gpt = profile == ArmorProfile.GPT
     val face = ArmorDevil(effects, gpt)
-    val diameter = MapleDimens.Composer.ArmorMascot.toPx()
+    val diameter = minOf(MapleDimens.Composer.ArmorMascot.toPx(), size.height)
     val inset = diameter / 2f + MapleDimens.GroupSpacing.toPx()
     val center = if (layoutDirection == LayoutDirection.Ltr) size.width - inset else inset
     onDrawBehind {

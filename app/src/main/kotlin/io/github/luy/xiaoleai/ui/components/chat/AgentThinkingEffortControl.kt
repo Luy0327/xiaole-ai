@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.plugin.ArmorProfile
 import io.github.luy.xiaoleai.data.model.ReasoningEffort
 import io.github.luy.xiaoleai.ui.app.LocalAppearanceSettings
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop

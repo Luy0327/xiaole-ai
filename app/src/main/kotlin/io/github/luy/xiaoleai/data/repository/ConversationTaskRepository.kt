@@ -8,7 +8,6 @@ import io.github.luy.xiaoleai.agent.goal.AgentTaskCodec
 import io.github.luy.xiaoleai.agent.goal.AgentTaskToolCatalog
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskStore
-import io.github.luy.xiaoleai.data.model.AgentBudget
 import io.github.luy.xiaoleai.core.AndroidAgentLogger
 import io.github.luy.xiaoleai.core.safeLogType
 import java.io.File
@@ -87,28 +86,27 @@ internal object ConversationTaskRepository {
         }
     }
 
-    /** 目标模式下发送的消息成为新目标，替换已完成或尚未完成的旧目标；旧任务列表属于旧目标，一并清空。 */
     fun startGoal(context: Context, conversationId: String, objective: String): AgentGoal {
         val text = objective.trim().take(AgentTaskToolCatalog.MAX_OBJECTIVE_CHARS)
         require(text.isNotEmpty()) { "goal objective is blank" }
-        val now = System.currentTimeMillis()
-        val goal = AgentGoal(
-            id = UUID.randomUUID().toString(),
-            objective = text,
-            status = AgentGoalStatus.ACTIVE,
-            createdAtMs = now,
-            updatedAtMs = now,
-        )
-        update(context, conversationId) {
+        val state = update(context, conversationId) {
+            if (it.goal?.isOpen == true) return@update it
+            val now = System.currentTimeMillis()
             val device = DeviceRegistryRepository.state.value
             it.copy(
-                goal = goal,
+                goal = AgentGoal(
+                    id = UUID.randomUUID().toString(),
+                    objective = text,
+                    status = AgentGoalStatus.ACTIVE,
+                    createdAtMs = now,
+                    updatedAtMs = now,
+                ),
                 plan = null,
                 executionDeviceId = device?.selfId,
                 executionDeviceName = device?.selfName,
             )
         }
-        return goal
+        return checkNotNull(state.goal)
     }
 
     fun pauseGoal(context: Context, conversationId: String): ConversationTaskState =
@@ -168,21 +166,6 @@ internal object ConversationTaskRepository {
 
     fun clearPlan(context: Context, conversationId: String): ConversationTaskState =
         update(context, conversationId) { it.copy(plan = null) }
-
-    /** 仅更新下次运行使用的配置；当前运行持有自己的冻结值。 */
-    fun setBudgetOverride(context: Context, conversationId: String, budget: AgentBudget?): ConversationTaskState =
-        update(context, conversationId) { it.copy(budgetOverride = budget) }
-
-    @Deprecated("Use setBudgetOverride; retained for local data migration")
-    fun setMaxContinuations(context: Context, conversationId: String, maxContinuations: Int): ConversationTaskState {
-        require(maxContinuations > 0) { "maxContinuations must be positive" }
-        return update(context, conversationId) {
-            it.copy(
-                budgetOverride = AgentBudget(maxContinuations, it.budgetOverride?.maxConcurrentSubagents),
-                maxContinuations = maxContinuations,
-            )
-        }
-    }
 
     private fun loadLocked(context: Context, conversationId: String): ConversationTaskState {
         cache[conversationId]?.let { return it }

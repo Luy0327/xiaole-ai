@@ -2,10 +2,10 @@ package io.github.luy.xiaoleai.data.repository
 
 import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
 import io.github.luy.xiaoleai.data.model.AgentBehaviorSettings
-import io.github.luy.xiaoleai.data.model.AgentBudget
 import io.github.luy.xiaoleai.data.model.AgentResourceMode
 import io.github.luy.xiaoleai.data.model.AgentTaskMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.json.JSONObject
 
@@ -33,13 +33,17 @@ class AgentBehaviorSettingsRepositoryTest {
     }
 
     @Test
-    fun nullableBudgetFieldsRemainNullable() {
-        val settings = AgentBehaviorSettings(
-            budgets = AgentResourceMode.entries.associateWith { AgentBudget(null, null) },
+    fun oldQuotasAreDiscardedWhileModeSelectionsSurvive() {
+        val settings = AgentBehaviorSettingsRepository.decode(
+            JSONObject("""{"resource":"AUTONOMOUS","taskMode":"GOAL","budgets":{"AUTONOMOUS":{"modelRounds":2}}}"""),
         )
-
-        val decoded = AgentBehaviorSettingsRepository.decode(AgentBehaviorSettingsRepository.encode(settings))
-
-        assertEquals(settings.budgets, decoded.budgets)
+        assertEquals(AgentResourceMode.UNLIMITED, settings.resourceMode)
+        assertEquals(AgentTaskMode.GOAL, settings.taskMode)
+        AgentResourceMode.entries.forEach { mode ->
+            val selected = settings.copy(resourceMode = mode)
+            val encoded = AgentBehaviorSettingsRepository.encode(selected)
+            assertFalse(encoded.has("budgets"))
+            assertEquals(selected, AgentBehaviorSettingsRepository.decode(encoded))
+        }
     }
 }

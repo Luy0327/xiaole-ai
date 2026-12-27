@@ -20,7 +20,6 @@
     <string name="goal_sheet_title">目标与任务</string>
     <string name="goal_section_goal">会话目标</string>
     <string name="goal_section_plan">任务列表</string>
-    <string name="goal_section_run_mode">运行方式</string>
     <string name="goal_status_active">进行中</string>
     <string name="goal_status_paused">已暂停</string>
     <string name="goal_status_blocked">受阻</string>
@@ -51,23 +50,6 @@
     <string name="goal_plan_step_pending">未开始</string>
     <string name="goal_plan_step_in_progress">进行中</string>
     <string name="goal_plan_step_completed">已完成</string>
-    <string name="goal_mode_switch">目标模式</string>
-    <string name="goal_mode_switch_summary">发送的下一条消息会成为本会话的目标</string>
-    <string name="goal_mode_switch_summary_replace">发送的下一条消息会替换当前目标</string>
-    <string name="goal_rounds_title">自动续跑轮数</string>
-    <string name="goal_rounds_summary">每次运行最多自动续跑 %1$d 轮，不含你发送消息的首轮；修改后下次运行生效</string>
-    <string name="goal_rounds_label">轮数</string>
-    <string name="goal_rounds_value">%1$d 轮</string>
-    <string name="goal_rounds_range">输入 %1$d 到 %2$d 之间的整数</string>
-    <string name="goal_budget_title">当前任务预算</string>
-    <string name="goal_budget_summary">建议模型回合：%1$s · 并发子代理：%2$s</string>
-    <string name="goal_budget_edit">编辑</string>
-    <string name="goal_budget_auto">自动</string>
-    <string name="goal_budget_rounds_label">建议模型回合（留空=自动）</string>
-    <string name="goal_budget_subagents_label">并发子代理（留空=保持默认）</string>
-    <string name="goal_budget_subagents_range">输入 0 或正整数</string>
-    <string name="goal_budget_footnote">预算用于辅助模型调度。达到预算不会关闭未完成的目标，模型会自行判断是否继续。</string>
-    <string name="goal_sheet_footnote">目标未完成时，Agent 每轮结束会自动继续，每次运行最多续跑 %1$d 轮，不含你发送消息的首轮；逐条核对完成、报告受阻或你暂停时结束。连续三轮没有实际操作时，本次运行停止，目标保持进行中。</string>
     <string name="goal_start_failed">目标保存失败：%1$s</string>
 
     <!-- 运行轨迹 -->

@@ -3,6 +3,8 @@ package io.github.luy.xiaoleai.ui.state
 import android.content.Context
 import io.github.luy.xiaoleai.agent.model.AgentConversationCodec
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient.ConversationMessage
+import io.github.luy.xiaoleai.agent.plugin.ArmorPlugin
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.agent.roleplay.CharacterCardCodec
 import io.github.luy.xiaoleai.agent.roleplay.RoleplayBinding
 import io.github.luy.xiaoleai.agent.roleplay.RoleplayMessageLink
@@ -49,9 +51,9 @@ class AgentConversationBranchPersistenceTest {
 
     @Test
     fun branchCopiesUnloadedPrefixAndRebuildsHistoryWithoutFutureSummary() = runBlocking {
-        val original = conversation(180).let { it.copy(history = listOf(ConversationMessage(
+        val original = conversation(180).copy(armor = ArmorSelection(true, ArmorPlugin.LAODA), history = listOf(ConversationMessage(
             "assistant", "含后续秘密的摘要", contextSummary = true, compactedUserTurns = 180, summaryThroughUserTurn = 180,
-        ))) }
+        )))
         val persistence = AgentConversationPersistence()
         persistence.save(context, snapshot(original))
         val source = AgentConversationStore.loadConversation(context, "source")!!
@@ -73,6 +75,7 @@ class AgentConversationBranchPersistenceTest {
         assertTrue(child.pendingImages.isEmpty())
         assertTrue(child.queuedMessages.isEmpty())
         assertEquals("model-local", child.modelId)
+        assertEquals(original.armor, child.armor)
         assertEquals(ReasoningEffort.HIGH, child.reasoningEffort)
         assertFalse(dao.conversation("child")!!.isPinned)
     }

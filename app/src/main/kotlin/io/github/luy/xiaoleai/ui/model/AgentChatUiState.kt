@@ -1,9 +1,9 @@
 package io.github.luy.xiaoleai.ui.model
 
 import androidx.compose.runtime.Immutable
-import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.agent.model.AgentFileReference
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.agent.question.UserQuestion
 import io.github.luy.xiaoleai.agent.question.UserQuestionnaire
 import io.github.luy.xiaoleai.agent.question.UserQuestionReply
@@ -52,14 +52,11 @@ internal data class AgentChatUiState(
      * 不扩展 ReasoningEffort 这一协议枚举；开启时 [reasoningEffort] 恒为当前模型的最高档。
      */
     val ultraMode: Boolean = false,
-    /** 目标模式已开启：下一条发出的消息成为本会话的目标。只在内存里保留，发出后自动关闭。 */
-    val goalModeArmed: Boolean = false,
     /** 下一条正常发送的消息使用 MapleDive；只保留在草稿与排队状态中。 */
     val mapleDiveArmed: Boolean = false,
-    /** 未绑定会话的轮数设置；首次发送时写入该会话的 ConversationTaskRepository。 */
-    val draftGoalMaxContinuations: Int = ConversationTaskState.DEFAULT_MAX_CONTINUATIONS,
     /** 隐私对话：不进入长期记忆、经验学习与跨端同步。 */
     val privacyMode: Boolean = false,
+    val armor: ArmorSelection = ArmorSelection.DEFAULT,
 ) {
     val canCompactContext: Boolean get() = !isStreaming && messageEdit == null && history.any {
         !it.contextSummary && (it.role == "assistant" || it.role == "tool")

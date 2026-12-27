@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.luy.xiaoleai.EtaApp
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.plugin.ArmorPlugin
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.data.model.AppearanceSettings
 import io.github.luy.xiaoleai.data.model.AppearanceThemeMode
 import io.github.luy.xiaoleai.data.model.ReasoningEffort
@@ -83,12 +85,13 @@ class AgentArmorControlTest {
         val looper = shadowOf(Looper.getMainLooper())
         val mode = if (dark) AppearanceThemeMode.DARK else AppearanceThemeMode.LIGHT
         var ultra by mutableStateOf(false)
+        var armor by mutableStateOf(ArmorSelection.DEFAULT)
         val submissions = mutableListOf<String>()
         val title = activity.getString(R.string.maple_chat_armor)
         val gpt = activity.getString(R.string.maple_chat_armor_gpt)
         val fish = activity.getString(R.string.maple_chat_armor_fish)
-        fun version(profile: String, number: Int) = activity.getString(R.string.maple_chat_armor_selection,
-            profile, activity.getString(R.string.maple_chat_armor_version, number))
+        fun version(plugin: ArmorPlugin) = activity.getString(R.string.maple_chat_armor_selection,
+            activity.getString(plugin.profile.title), activity.getString(plugin.title))
         fun settle() {
             repeat(52) {
                 Snapshot.sendApplyNotifications()
@@ -103,8 +106,8 @@ class AgentArmorControlTest {
         }
         fun nodes() = requireNotNull(root(decor)).semanticsOwner.rootSemanticsNode.nodes()
         fun controls() = nodes().filter { it.config.contains(SemanticsActions.OnClick) }.toList()
-        fun dropdown(profile: String, number: Int) = nodes().first { node ->
-            node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(version(profile, number)) == true
+        fun dropdown(plugin: ArmorPlugin) = nodes().first { node ->
+            node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(version(plugin)) == true
         }
         fun button(description: String) = controls().firstOrNull {
             it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(description) == true
@@ -143,6 +146,7 @@ class AgentArmorControlTest {
                                 canCompactContext = false, onSubmit = { submissions += it }, onStop = {}, onAttachImage = {},
                                 onRemoveImage = {}, onAttachFiles = {}, onAttachFolder = {}, onAttachFilePath = {},
                                 onRemoveFileReference = {}, onCancelMessageEdit = {}, ultraMode = ultra,
+                                armor = armor, onArmorChange = { armor = it },
                                 goalMode = AgentGoalModeUi(available = true),
                             )
                         }
@@ -161,35 +165,50 @@ class AgentArmorControlTest {
             devil.click()
             capture("off")
             assertTrue(button(gpt).config.contains(SemanticsProperties.Disabled))
-            assertTrue(dropdown(fish, 1).boundsInWindow.bottom < devil.boundsInWindow.top)
-            assertTrue(dropdown(gpt, 1).nodes().none { it.config.contains(SemanticsActions.OnClick) })
+            assertTrue(dropdown(ArmorPlugin.DEEPSEEK).boundsInWindow.bottom < devil.boundsInWindow.top)
+            assertTrue(dropdown(ArmorPlugin.SOL_56).nodes().none { it.config.contains(SemanticsActions.OnClick) })
             toggle()
             assertTrue(button(gpt).config[SemanticsProperties.Selected])
-            dropdown(gpt, 1).nodes().first { it.config.contains(SemanticsActions.OnClick) }.click()
+            dropdown(ArmorPlugin.SOL_56).nodes().first { it.config.contains(SemanticsActions.OnClick) }.click()
             capture("versions")
-            val second = activity.getString(R.string.maple_chat_armor_version, 2)
-            controls().single { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == second } == true
-            }.click()
-            assertEquals(version(gpt, 2), button(title).config[SemanticsProperties.StateDescription])
+            fun choose(plugin: ArmorPlugin) {
+                controls().single { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == activity.getString(plugin.title) } == true
+                }.click()
+                assertEquals(plugin, armor.activePlugin)
+                assertEquals(version(plugin), button(title).config[SemanticsProperties.StateDescription])
+            }
+            choose(ArmorPlugin.ASTRA)
             capture("gpt")
             button(fish).click()
             assertTrue(button(fish).config[SemanticsProperties.Selected])
             assertTrue(!button(gpt).config[SemanticsProperties.Selected])
-            assertEquals(version(fish, 1), button(title).config[SemanticsProperties.StateDescription])
+            assertEquals(version(ArmorPlugin.DEEPSEEK), button(title).config[SemanticsProperties.StateDescription])
+            dropdown(ArmorPlugin.DEEPSEEK).nodes().first { it.config.contains(SemanticsActions.OnClick) }.click()
+            capture("fish-versions")
+            choose(ArmorPlugin.LAODA)
+            val versionRow = requireNotNull(root(decor)).semanticsOwner.unmergedRootSemanticsNode.nodes().first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any {
+                    it.text == activity.getString(ArmorPlugin.LAODA.title)
+                } == true
+            }
+            assertTrue(versionRow.boundsInWindow.bottom < devil.boundsInWindow.top)
             capture("fish")
             ultra = true
             settle()
             capture("ultra-fish")
             button(gpt).click()
-            assertEquals(version(gpt, 2), button(title).config[SemanticsProperties.StateDescription])
+            assertEquals(version(ArmorPlugin.ASTRA), button(title).config[SemanticsProperties.StateDescription])
             capture("ultra-gpt")
             toggle()
+            assertEquals(null, armor.activePlugin)
             assertTrue(button(gpt).config.contains(SemanticsProperties.Disabled))
             capture("ultra")
             toggle()
-            assertTrue(dropdown(gpt, 2).nodes().any { it.config.contains(SemanticsActions.OnClick) })
-            assertEquals(version(gpt, 2), button(title).config[SemanticsProperties.StateDescription])
+            assertTrue(dropdown(ArmorPlugin.ASTRA).nodes().any { it.config.contains(SemanticsActions.OnClick) })
+            assertEquals(version(ArmorPlugin.ASTRA), button(title).config[SemanticsProperties.StateDescription])
+            button(fish).click()
+            assertEquals(ArmorPlugin.LAODA, armor.activePlugin)
             assertTrue(!button(activity.getString(R.string.chat_reasoning_effort,
                 activity.getString(R.string.maple_chat_effort_name_ultra))).boundsInWindow.isEmpty)
             assertEquals(emptyList<String>(), submissions)

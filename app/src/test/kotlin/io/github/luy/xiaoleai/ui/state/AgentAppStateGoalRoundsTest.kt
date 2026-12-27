@@ -1,20 +1,19 @@
 package io.github.luy.xiaoleai.ui.state
 
 import android.content.Context
-import android.content.res.Configuration
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.goal.AgentGoalContinuationController
-import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.config.Prefs
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
 import io.github.luy.xiaoleai.data.db.EtaDatabase
 import io.github.luy.xiaoleai.data.lore.AndroidAtomicFileRenameShadow
+import io.github.luy.xiaoleai.data.model.AgentTaskMode
 import io.github.luy.xiaoleai.data.model.Model
 import io.github.luy.xiaoleai.data.model.OpenAiCompatibleProviderSetting
+import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
 import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +22,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -66,6 +64,7 @@ class AgentAppStateGoalRoundsTest {
 
     @After
     fun tearDown() {
+        AgentBehaviorSettingsRepository.setTaskMode(AgentTaskMode.DEFAULT)
         scope.cancel()
         try {
             configureUnboundRuntimeForStateTest(context)
@@ -78,91 +77,40 @@ class AgentAppStateGoalRoundsTest {
     }
 
     @Test
-    fun newDraftCanSetRoundsBeforeItHasAConversationOrGoal() {
+    fun goalSelectionStartsWorkWithoutASeparateSwitchOrRoundCount() {
         val state = newState()
-        assertNull(state.conversationPaneState.selectedConversationId)
-        assertFalse(state.homeState.goalModeArmed)
-
-        state.updateDraftGoalMaxContinuations(7)
-        assertEquals(7, state.homeState.draftGoalMaxContinuations)
-        assertNull(state.conversationPaneState.selectedConversationId)
-
-        listOf(0, -1, Int.MIN_VALUE).forEach { invalid ->
-            state.updateDraftGoalMaxContinuations(invalid)
-            assertEquals(7, state.homeState.draftGoalMaxContinuations)
-        }
-        state.updateDraftGoalMaxContinuations(Int.MAX_VALUE)
-        assertEquals(Int.MAX_VALUE, state.homeState.draftGoalMaxContinuations)
-    }
-
-    @Test
-    fun aNewDraftUsesItsOwnDefaultRatherThanThePreviousDraftSetting() {
-        val state = newState()
-        state.updateDraftGoalMaxContinuations(73)
-        state.updateGoalModeArmed(true)
-
-        state.createConversation()
-
-        assertNull(state.conversationPaneState.selectedConversationId)
-        assertEquals(ConversationTaskState.DEFAULT_MAX_CONTINUATIONS, state.homeState.draftGoalMaxContinuations)
-        assertFalse(state.homeState.goalModeArmed)
-    }
-
-    @Test
-    fun firstMessageTransfersDraftLimitToTheGoalAndItsContinuationController() {
-        val state = newState()
-        state.updateDraftGoalMaxContinuations(2)
-        state.updateGoalModeArmed(true)
+        AgentBehaviorSettingsRepository.setTaskMode(AgentTaskMode.GOAL)
         state.sendCurrentMessage("Finish the requested work")
         val id = checkNotNull(state.conversationPaneState.selectedConversationId).also(conversationIds::add)
         awaitCondition { ConversationTaskRepository.get(context, id).goal != null }
-
-        assertEquals(2, ConversationTaskRepository.get(context, id).maxContinuations)
-        assertFalse(state.homeState.goalModeArmed)
+        assertEquals("Finish the requested work", ConversationTaskRepository.get(context, id).goal?.objective)
         val controller = AgentGoalContinuationController(ConversationTaskRepository.storeFor(context, id))
         controller.onRunStart()
-        assertEquals(1, controller.next(listOf("terminal"))?.turn)
-        assertEquals(2, controller.next(listOf("terminal"))?.turn)
-        assertEquals(3, controller.next(listOf("terminal"))?.turn)
+        repeat(4) { assertEquals(it + 1, controller.next(listOf("terminal"))?.turn) }
     }
 
     @Test
-    fun draftLimitPersistsWithoutAGoalAndLaterRunsKeepTheSavedConversationSetting() {
+    fun defaultAndRulesDoNotStartGoalsButSwitchingToGoalDoes() {
         val state = newState()
-        state.updateDraftGoalMaxContinuations(5)
-        state.sendCurrentMessage("First message without goal mode")
+        AgentBehaviorSettingsRepository.setTaskMode(AgentTaskMode.PLAN)
+        state.sendCurrentMessage("Make a plan")
         val id = checkNotNull(state.conversationPaneState.selectedConversationId).also(conversationIds::add)
         awaitCondition { !state.homeState.isStreaming }
-        assertEquals(5, ConversationTaskRepository.get(context, id).maxContinuations)
         assertNull(ConversationTaskRepository.get(context, id).goal)
-
-        ConversationTaskRepository.setMaxContinuations(context, id, 9)
-        state.updateDraftGoalMaxContinuations(3)
-        state.updateGoalModeArmed(true)
-        state.sendCurrentMessage("Start a goal in the existing conversation")
-        awaitCondition { ConversationTaskRepository.get(context, id).goal != null }
-
-        assertEquals(9, ConversationTaskRepository.get(context, id).maxContinuations)
-        state.createConversation()
-        assertEquals(ConversationTaskState.DEFAULT_MAX_CONTINUATIONS, state.homeState.draftGoalMaxContinuations)
-        state.selectConversation(id)
-        awaitCondition { state.homeState.isConversationLoaded && state.conversationPaneState.selectedConversationId == id }
-        assertEquals(9, ConversationTaskRepository.get(context, id).maxContinuations)
-    }
-
-    @Test
-    fun taskBudgetSummaryShowsTheSelectedRoundCountInEverySupportedLanguage() {
-        listOf("en-US", "zh-Hans", "zh-Hant").forEach { language ->
-            val configuration = Configuration(context.resources.configuration).apply {
-                setLocale(Locale.forLanguageTag(language))
-            }
-            val localized = context.createConfigurationContext(configuration)
-            val first = localized.getString(R.string.goal_budget_summary, "7", "1")
-            val changed = localized.getString(R.string.goal_budget_summary, "73", "1")
-            assertTrue("$language must show 7: $first", first.contains("7"))
-            assertTrue("$language must show 73: $changed", changed.contains("73"))
-            assertFalse("$language description must update", first == changed)
-        }
+        AgentBehaviorSettingsRepository.setTaskMode(AgentTaskMode.DEFAULT)
+        state.sendCurrentMessage("A normal message")
+        awaitCondition { !state.homeState.isStreaming }
+        assertNull(ConversationTaskRepository.get(context, id).goal)
+        AgentBehaviorSettingsRepository.setTaskMode(AgentTaskMode.GOAL)
+        state.sendCurrentMessage("Start a goal")
+        awaitCondition { ConversationTaskRepository.get(context, id).goal != null && !state.homeState.isStreaming }
+        val goal = ConversationTaskRepository.get(context, id).goal
+        assertEquals("Start a goal", goal?.objective)
+        ConversationTaskRepository.pauseGoal(context, id)
+        ConversationTaskRepository.resumeGoal(context, id)
+        state.sendCurrentMessage(context.getString(R.string.goal_resume_prompt))
+        awaitCondition { !state.homeState.isStreaming }
+        assertEquals(goal?.id, ConversationTaskRepository.get(context, id).goal?.id)
     }
 
     private fun newState(): AgentAppState = AgentAppState(context, scope).also { state ->

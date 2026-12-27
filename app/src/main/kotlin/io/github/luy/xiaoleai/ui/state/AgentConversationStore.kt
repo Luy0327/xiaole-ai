@@ -9,6 +9,7 @@ import io.github.luy.xiaoleai.agent.model.format.AgentFileChange
 import io.github.luy.xiaoleai.agent.model.format.AgentFileReference
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
 import io.github.luy.xiaoleai.agent.roleplay.RoleplayBinding
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.agent.roleplay.RoleplayMessageState
 import io.github.luy.xiaoleai.data.db.ConversationContextCheckpointEntity
 import io.github.luy.xiaoleai.data.db.ConversationEntity
@@ -100,6 +101,7 @@ internal object AgentConversationStore {
                     title = title,
                     thinkingEnabled = state.reasoningEffort.enablesReasoning,
                     reasoningEffort = AgentUltraMode.encodeStored(state.reasoningEffort, state.ultraMode),
+                    armorJson = state.armor.encode(),
                     createdAt = now,
                     updatedAt = now,
                     modelId = state.modelId,
@@ -172,6 +174,7 @@ internal object AgentConversationStore {
                                     modelId = state.modelId,
                                     isPinned = state.isPinned,
                                     privacyMode = state.privacyMode,
+                                    armorJson = state.armor.encode(),
                                 )
                                 phase = "write_metadata"
                                 dao.insertConversations(listOf(row))
@@ -269,6 +272,7 @@ internal object AgentConversationStore {
                 }),
                 input = "", isStreaming = false, thinkingEnabled = effort.enablesReasoning,
                 reasoningEffort = effort, ultraMode = reasoning.ultraMode,
+                armor = ArmorSelection.decode(conversation.armorJson),
                 modelId = conversation.modelId, isConversationLoaded = false, privacyMode = conversation.privacyMode,
                 conversationCharacterId = character?.id,
                 conversationCharacterName = character?.name, conversationCharacterAvatarPath = character?.avatarPath,
@@ -329,6 +333,7 @@ internal object AgentConversationStore {
                 thinkingEnabled = conversation.reasoningEffortValue.enablesReasoning,
                 reasoningEffort = conversation.reasoningEffortValue,
                 ultraMode = AgentUltraMode.decodeStored(conversation.reasoningEffort).ultraMode,
+                armor = ArmorSelection.decode(conversation.armorJson),
                 modelId = conversation.modelId,
                 privacyMode = conversation.privacyMode,
                 messageStartIndex = page.startIndex,

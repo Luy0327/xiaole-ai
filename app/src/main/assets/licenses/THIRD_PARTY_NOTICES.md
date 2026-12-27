@@ -14,6 +14,10 @@ Maple Code 基于 [Mangi-11/Eta](https://github.com/Mangi-11/Eta)，保留 Eta �
 
 原始发布程序不作修改，以 `lib/arm64-v8a/libartseek_exec.so` 打包并由独立 Root 子进程运行；其 SHA-256 为 `f74f2de9b7c7c5098e4f69a2902e6a631f6892de277a9cc70d2ce16203574aef`。对应源码提交为 `04e5b62b3f5c6ffaf999c40b89c02f33f98dd3db`。完整版权和 MIT 许可全文保留在本目录 `artseek-0.1.2-MIT.txt`，并可在应用内“开源许可”查看。
 
+## 破甲提示词
+
+小恶魔菜单中的破甲版本使用用户提供的第三方提示词，来源与许可记录见本目录 `armor-prompts-NOTICES.md`，对应许可全文一并保存在本目录。
+
 ## 内置技能
 
 内置技能的独立版权与许可记录见本目录 `BUILTIN_SKILL_NOTICES.md`。离线 HAR 工具的 MIT 许可全文保留在 `builtin-har-MIT.txt` 及对应 Skill 包内。

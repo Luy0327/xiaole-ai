@@ -20,7 +20,6 @@
     <string name="goal_sheet_title">Goal and tasks</string>
     <string name="goal_section_goal">Conversation goal</string>
     <string name="goal_section_plan">Task list</string>
-    <string name="goal_section_run_mode">Run mode</string>
     <string name="goal_status_active">In progress</string>
     <string name="goal_status_paused">Paused</string>
     <string name="goal_status_blocked">Blocked</string>
@@ -51,23 +50,6 @@
     <string name="goal_plan_step_pending">pending</string>
     <string name="goal_plan_step_in_progress">in progress</string>
     <string name="goal_plan_step_completed">done</string>
-    <string name="goal_mode_switch">Goal mode</string>
-    <string name="goal_mode_switch_summary">The next message you send becomes this conversation\'s goal</string>
-    <string name="goal_mode_switch_summary_replace">The next message you send replaces the current goal</string>
-    <string name="goal_rounds_title">Automatic continuation limit</string>
-    <string name="goal_rounds_summary">Up to %1$d automatic rounds per run, excluding your first message. Changes apply to the next run.</string>
-    <string name="goal_rounds_label">Number of rounds</string>
-    <string name="goal_rounds_value">%1$d rounds</string>
-    <string name="goal_rounds_range">Enter a whole number from %1$d to %2$d</string>
-    <string name="goal_budget_title">Current task budget</string>
-    <string name="goal_budget_summary">Suggested rounds: %1$s · concurrent subagents: %2$s</string>
-    <string name="goal_budget_edit">Edit</string>
-    <string name="goal_budget_auto">Auto</string>
-    <string name="goal_budget_rounds_label">Suggested model rounds (blank = auto)</string>
-    <string name="goal_budget_subagents_label">Concurrent subagents (blank = keep default)</string>
-    <string name="goal_budget_subagents_range">Enter 0 or a positive whole number</string>
-    <string name="goal_budget_footnote">The budget guides model scheduling. Reaching it does not close an unfinished goal; the model evaluates whether to continue.</string>
-    <string name="goal_sheet_footnote">While the goal is unfinished, the agent continues for up to %1$d automatic rounds per run, excluding your first message. It stops when every requirement is checked, a blocker is reported, or you pause it. A run also stops after three rounds in a row without real work; the goal stays in progress.</string>
     <string name="goal_start_failed">Goal could not be saved: %1$s</string>
 
     <!-- Run trace -->

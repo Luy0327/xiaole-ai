@@ -3,6 +3,7 @@ package io.github.luy.xiaoleai.ui.state
 import android.content.Context
 import androidx.room.withTransaction
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.agent.roleplay.RoleplayBinding
 import io.github.luy.xiaoleai.agent.roleplay.RoleplayMessageState
 import io.github.luy.xiaoleai.data.model.ReasoningEffort
@@ -87,6 +88,7 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
         val ultraMode: Boolean = false,
         val replyVersions: Map<String, ReplyVersions<ReplyTail>> = emptyMap(),
         val privacyMode: Boolean = false,
+        val armor: ArmorSelection = ArmorSelection.DEFAULT,
     ) {
         constructor(
             state: AgentChatHomeUiState,
@@ -98,6 +100,7 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
             state.roleplay, if (state.roleplay == null) RoleplayMessageState() else state.roleplayMessages,
             state.modelId, state.messages, state.history, state.journal.ifEmpty { state.history },
             state.isConversationLoaded, state.messageStartIndex, state.ultraMode, state.replyVersions, state.privacyMode,
+            state.armor,
         )
 
         fun sameMetadata(other: Content): Boolean =
@@ -105,6 +108,6 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
                 reasoningEffort == other.reasoningEffort && ultraMode == other.ultraMode &&
                 appliedRuntimeRunIds == other.appliedRuntimeRunIds && roleplay == other.roleplay &&
                 roleplayMessages == other.roleplayMessages && modelId == other.modelId && replyVersions == other.replyVersions &&
-                privacyMode == other.privacyMode
+                privacyMode == other.privacyMode && armor == other.armor
     }
 }

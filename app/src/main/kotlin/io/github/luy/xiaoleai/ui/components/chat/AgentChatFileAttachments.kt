@@ -167,6 +167,7 @@ internal fun rememberInputBarPopupLayout(
     anchorTopPx: Float,
     anchorBottomPx: Float,
     measuredHeightPx: Float,
+    defaultMaxHeightDp: Dp = GlassPopupDefaults.MaxHeight,
 ): InputBarPopupLayout {
     val density = LocalDensity.current
     val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
@@ -184,6 +185,7 @@ internal fun rememberInputBarPopupLayout(
             safeMarginPx = GlassPopupDefaults.SafeMargin.toPx(),
             marginPx = ChatInputPopupMargin.toPx(),
             density = this.density,
+            defaultMaxHeightDp = defaultMaxHeightDp,
         )
     }
 }

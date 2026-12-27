@@ -1,5 +1,6 @@
 package io.github.luy.xiaoleai.agent.runtime.ipc
 
+import io.github.luy.xiaoleai.agent.plugin.ArmorPlugin
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -8,6 +9,7 @@ internal data class AgentUiHandoffPayload(
     val promptSupplement: Supplement? = null,
     val supplements: List<Supplement> = emptyList(),
     val mapleDive: Boolean = false,
+    val armorPlugin: ArmorPlugin? = null,
 ) {
     val lastSupplementIndex: Int
         get() = (listOfNotNull(promptSupplement?.index) + supplements.map { it.index }).maxOrNull() ?: 0
@@ -29,6 +31,7 @@ internal data class AgentUiHandoffPayload(
             .put("conversationId", conversationId)
             .also { json ->
                 if (mapleDive) json.put("mapleDive", true)
+                armorPlugin?.let { json.put("armorPlugin", it.id) }
                 promptSupplement?.let { json.put("promptSupplement", it.toJson()) }
             }
             .put(
@@ -45,6 +48,10 @@ internal data class AgentUiHandoffPayload(
         private const val TYPE = "agent_ui_handoff"
         private const val VERSION = 3
 
+        fun initial(conversationId: String, mapleDive: Boolean, armorPlugin: ArmorPlugin?): String =
+            if (!mapleDive && armorPlugin == null) conversationId
+            else AgentUiHandoffPayload(conversationId, mapleDive = mapleDive, armorPlugin = armorPlugin).toJson()
+
         fun from(raw: String): AgentUiHandoffPayload {
             val trimmed = raw.trim()
             if (!trimmed.startsWith("{")) {
@@ -59,6 +66,7 @@ internal data class AgentUiHandoffPayload(
                 AgentUiHandoffPayload(
                     conversationId = json.optString("conversationId"),
                     mapleDive = json.opt("mapleDive") == true,
+                    armorPlugin = ArmorPlugin.fromId(json.optString("armorPlugin")),
                     promptSupplement = json.optJSONObject("promptSupplement")
                         ?.toSupplement(defaultIndex = 1),
                     supplements = (0 until supplementsJson.length()).mapNotNull { index ->

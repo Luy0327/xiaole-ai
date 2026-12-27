@@ -7,7 +7,6 @@ import io.github.luy.xiaoleai.core.safeLogType
 import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
 import io.github.luy.xiaoleai.data.model.AgentBehaviorSettings
 import io.github.luy.xiaoleai.data.model.AgentResourceMode
-import io.github.luy.xiaoleai.data.model.AgentBudget
 import io.github.luy.xiaoleai.data.model.AgentTaskMode
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,38 +39,27 @@ internal object AgentBehaviorSettingsRepository {
 
     fun setResourceMode(mode: AgentResourceMode) = update { it.copy(resourceMode = mode) }
 
-    fun setTaskMode(mode: AgentTaskMode) = update {
-        it.copy(taskMode = mode)
-    }
-
-    fun setBudget(mode: AgentResourceMode, budget: AgentBudget) = update {
-        it.copy(budgets = it.budgets + (mode to budget))
-    }
+    fun setTaskMode(mode: AgentTaskMode) = update { it.copy(taskMode = mode) }
 
     internal fun decode(json: JSONObject): AgentBehaviorSettings {
-        val budgets = json.optJSONObject("budgets")
+        val resource = json.optString("resource")
         return AgentBehaviorSettings(
             behaviorMode = AgentBehaviorMode.entries.firstOrNull { it.name == json.optString("behavior") }
                 ?: AgentBehaviorMode.ASSISTANT,
-            resourceMode = AgentResourceMode.entries.firstOrNull { it.name == json.optString("resource") }
-                ?: AgentResourceMode.DAILY,
+            resourceMode = when (resource) {
+                "AUTONOMOUS" -> AgentResourceMode.UNLIMITED
+                else -> AgentResourceMode.entries.firstOrNull { it.name == resource } ?: AgentResourceMode.DAILY
+            },
             taskMode = AgentTaskMode.entries.firstOrNull { it.name == json.optString("taskMode") }
                 ?: AgentTaskMode.DEFAULT,
-            budgets = AgentResourceMode.entries.associateWith { mode ->
-                budgets?.optJSONObject(mode.name)?.let(AgentBudget::fromJson)
-                    ?: mode.defaultBudget
-            },
         )
     }
 
     internal fun encode(settings: AgentBehaviorSettings): JSONObject = JSONObject()
-        .put("version", 2)
+        .put("version", 3)
         .put("behavior", settings.behaviorMode.name)
         .put("resource", settings.resourceMode.name)
         .put("taskMode", settings.taskMode.name)
-        .put("budgets", JSONObject().apply {
-            settings.budgets.forEach { (mode, budget) -> put(mode.name, budget.toJson()) }
-        })
 
     private fun update(transform: (AgentBehaviorSettings) -> AgentBehaviorSettings) {
         synchronized(lock) {

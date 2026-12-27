@@ -747,10 +747,8 @@ fun AgentAppRoot(
                                             agentState.updateReasoningEffort(action.effort)
                                         is AgentHomeAction.UltraModeChanged ->
                                             agentState.updateUltraMode(action.enabled)
-                                        is AgentHomeAction.GoalModeArmedChanged ->
-                                            agentState.updateGoalModeArmed(action.armed)
-                                        is AgentHomeAction.DraftGoalMaxContinuationsChanged ->
-                                            agentState.updateDraftGoalMaxContinuations(action.limit)
+                                        is AgentHomeAction.ArmorChanged ->
+                                            agentState.updateArmor(action.conversationId, action.selection)
                                         is AgentHomeAction.MoveSubagentToBackground ->
                                             agentState.moveSubagentToBackground(action.messageId)
                                         is AgentHomeAction.QuestionOptionToggled ->

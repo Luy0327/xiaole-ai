@@ -94,7 +94,10 @@ class AgentGoalContinuationControllerTest {
 
     @Test
     fun legacyConversationLimitIsNotAHardStop() {
-        val store = InMemoryTaskStore(ConversationTaskState(goal = activeGoal(), maxContinuations = 1))
+        val stored = AgentTaskCodec.decode(
+            """{"max_continuations":1,"goal":{"id":"g","objective":"继续","status":"active"}}""",
+        )
+        val store = InMemoryTaskStore(stored)
         val controller = AgentGoalContinuationController(store)
         controller.onRunStart()
 
@@ -105,38 +108,11 @@ class AgentGoalContinuationControllerTest {
     }
 
     @Test
-    fun changingLegacyConversationLimitDoesNotCutShortTheCurrentRun() {
-        val store = InMemoryTaskStore(ConversationTaskState(goal = activeGoal(), maxContinuations = 1))
-        val currentRun = AgentGoalContinuationController(store)
-        currentRun.onRunStart()
-        store.update { it.copy(maxContinuations = 3) }
-
-        assertNotNull(currentRun.next(work))
-        assertNotNull(currentRun.next(work))
-
-        val nextRun = AgentGoalContinuationController(store)
-        nextRun.onRunStart()
-        repeat(3) { assertNotNull(nextRun.next(work)) }
-        assertNotNull(nextRun.next(work))
-    }
-
-    @Test
-    fun decreasingLegacyLimitDoesNotCutShortTheCurrentRun() {
-        val store = InMemoryTaskStore(ConversationTaskState(goal = activeGoal(), maxContinuations = 3))
-        val controller = AgentGoalContinuationController(store)
-        controller.onRunStart()
-        store.update { it.copy(maxContinuations = 1) }
-
-        repeat(3) { assertNotNull(controller.next(work)) }
-        assertNotNull(controller.next(work))
-    }
-
-    @Test
     fun goalCreatedAfterRunStartDoesNotInheritAHardLimit() {
-        val store = InMemoryTaskStore(ConversationTaskState(maxContinuations = 1))
+        val store = InMemoryTaskStore(ConversationTaskState.EMPTY)
         val controller = AgentGoalContinuationController(store)
         assertNull(controller.onRunStart())
-        store.update { it.copy(goal = activeGoal(), maxContinuations = 3) }
+        store.update { it.copy(goal = activeGoal()) }
 
         assertNotNull(controller.next(work))
         assertNotNull(controller.next(work))
@@ -150,7 +126,6 @@ class AgentGoalContinuationControllerTest {
                     continuationTurns = Int.MAX_VALUE - 1,
                     turnsSinceActivation = Int.MAX_VALUE - 1,
                 ),
-                maxContinuations = Int.MAX_VALUE,
             ),
         )
         val controller = AgentGoalContinuationController(store)

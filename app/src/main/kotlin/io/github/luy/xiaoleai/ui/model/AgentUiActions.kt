@@ -1,5 +1,6 @@
 package io.github.luy.xiaoleai.ui.model
 
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.data.model.ReasoningEffort
 
 sealed interface AgentHomeAction {
@@ -11,9 +12,8 @@ sealed interface AgentHomeAction {
     data object CompactContext : AgentHomeAction
     data class ReasoningEffortChanged(val effort: ReasoningEffort) : AgentHomeAction
     data class UltraModeChanged(val enabled: Boolean) : AgentHomeAction
-    data class GoalModeArmedChanged(val armed: Boolean) : AgentHomeAction
+    data class ArmorChanged(val conversationId: String?, val selection: ArmorSelection) : AgentHomeAction
     data class MapleDiveArmedChanged(val armed: Boolean) : AgentHomeAction
-    data class DraftGoalMaxContinuationsChanged(val limit: Int) : AgentHomeAction
     /** 把子代理工具行 [messageId] 对应的前台子代理转到后台。 */
     data class MoveSubagentToBackground(val messageId: String) : AgentHomeAction
     data class QuestionOptionToggled(val messageId: String, val questionId: String, val optionId: String) : AgentHomeAction

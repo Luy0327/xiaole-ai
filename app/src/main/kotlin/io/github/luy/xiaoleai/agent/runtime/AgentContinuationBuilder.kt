@@ -34,11 +34,7 @@ internal object AgentContinuationBuilder {
             )
             original.copy(
                 id = newRunId,
-                payload = AgentUiHandoffPayload(
-                    conversationId = payload.conversationId,
-                    mapleDive = payload.mapleDive,
-                    promptSupplement = nextSupplement,
-                ).toJson(),
+                payload = payload.copy(promptSupplement = nextSupplement, supplements = emptyList()).toJson(),
             )
         }
         return request.copy(

@@ -33,11 +33,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class EtaDatabaseMigrationTest {
     private fun upgradeFrom(context: Context, databaseName: String, version: Int): EtaDatabase {
-        require(version in 32..37)
+        require(version in 32..38)
         SQLiteDatabase.openDatabase(
             context.getDatabasePath(databaseName).absolutePath, null, SQLiteDatabase.OPEN_READWRITE,
         ).use { database ->
-            database.execSQL("ALTER TABLE conversations DROP COLUMN privacy_mode")
+            database.execSQL("ALTER TABLE conversations DROP COLUMN armor_json")
+            if (version < 38) database.execSQL("ALTER TABLE conversations DROP COLUMN privacy_mode")
             if (version < 37) {
                 database.execSQL("DROP TABLE work_data")
                 database.execSQL("DROP TABLE work_versions")
@@ -55,6 +56,28 @@ class EtaDatabaseMigrationTest {
             database.version = version
         }
         return EtaDatabase.builder(context, databaseName).build()
+    }
+
+    @Test
+    fun migration38To39LeavesOldChatsOffAndPreservesPrivacyAndHistory() = runBlocking {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val name = "armor-migration-${UUID.randomUUID()}.db"
+        val chat = ConversationEntity("old", "Existing", true, createdAt = 1L, updatedAt = 2L, privacyMode = true)
+        val message = ConversationMessageEntity("user", chat.id, 0, "user", "Stored message")
+        try {
+            val original = EtaDatabase.builder(context, name).build()
+            try {
+                original.conversationDao().insertConversations(listOf(chat))
+                original.conversationDao().insertMessages(listOf(message))
+            } finally { original.close() }
+            val upgraded = upgradeFrom(context, name, 38)
+            try {
+                val dao = upgraded.conversationDao()
+                assertEquals(chat, dao.conversationEntities().single())
+                assertEquals("", dao.conversationIndex().single().armorJson)
+                assertEquals(message, dao.messagesPage(chat.id, 1, 0).single())
+            } finally { upgraded.close() }
+        } finally { context.deleteDatabase(name) }
     }
 
     @Test

@@ -12,9 +12,8 @@ import java.security.MessageDigest
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,76 +32,50 @@ class ConversationTaskRepositoryTest {
     }
 
     @Test
-    fun continuationPreferencePersistsWithoutAnActiveGoal() {
+    fun loadingAndUpdatingAnExistingGoalDropsObsoleteBudgets() {
         val id = newConversationId()
-        val state = ConversationTaskRepository.setMaxContinuations(context, id, 75)
-
-        assertEquals(75, state.maxContinuations)
-        assertNull(state.goal)
-        assertEquals(state, AgentTaskCodec.decode(stateFile(id).readText()))
-        assertEquals(state, ConversationTaskRepository.get(context, id))
-    }
-
-    @Test
-    fun continuationPreferenceIsLoadedFromDiskForANewConversation() {
-        val id = newConversationId()
-        val stored = ConversationTaskState(maxContinuations = Int.MAX_VALUE)
         stateFile(id).apply {
             parentFile?.mkdirs()
-            writeText(AgentTaskCodec.encode(stored))
+            writeText("""{"version":2,"max_continuations":1,"budget_override":{"modelRounds":1},
+                "goal":{"id":"saved","objective":"已有目标","status":"active"}}""")
         }
-
-        assertEquals(stored, ConversationTaskRepository.get(context, id))
+        assertEquals("已有目标", ConversationTaskRepository.get(context, id).goal?.objective)
+        val paused = ConversationTaskRepository.pauseGoal(context, id)
+        val saved = stateFile(id).readText()
+        assertEquals(AgentGoalStatus.PAUSED, paused.goal?.status)
+        assertEquals(paused, AgentTaskCodec.decode(saved))
+        assertFalse(saved.contains("max_continuations"))
+        assertFalse(saved.contains("budget_override"))
     }
 
     @Test
-    fun goalLifecyclePreservesTheConversationLimit() {
+    fun resumingAndSendingMoreMessagesKeepsTheOriginalGoalUntilCleared() {
         val id = newConversationId()
-        ConversationTaskRepository.setMaxContinuations(context, id, 5)
         val goal = ConversationTaskRepository.startGoal(context, id, "完成测试")
-        val configured = ConversationTaskRepository.setMaxContinuations(context, id, 7)
-        assertEquals(goal, configured.goal)
-
         ConversationTaskRepository.pauseGoal(context, id)
+        val paused = ConversationTaskRepository.startGoal(context, id, "补充说明")
+        assertEquals(AgentGoalStatus.PAUSED, paused.status)
         val resumed = ConversationTaskRepository.resumeGoal(context, id)
-        assertEquals(7, resumed.maxContinuations)
         assertEquals(AgentGoalStatus.ACTIVE, resumed.goal?.status)
         assertEquals(0, resumed.goal?.turnsSinceActivation)
+        assertEquals(goal.id, ConversationTaskRepository.startGoal(context, id, "继续推进目标。").id)
+        assertEquals(goal.objective, ConversationTaskRepository.get(context, id).goal?.objective)
         ConversationTaskRepository.editGoal(context, id, "完成全部测试")
-        assertEquals(7, ConversationTaskRepository.get(context, id).maxContinuations)
+        assertEquals("完成全部测试", ConversationTaskRepository.get(context, id).goal?.objective)
         ConversationTaskRepository.clearGoal(context, id)
         assertNull(ConversationTaskRepository.get(context, id).goal)
-        assertEquals(7, AgentTaskCodec.decode(stateFile(id).readText()).maxContinuations)
-
-        ConversationTaskRepository.startGoal(context, id, "下一项目标")
-        assertEquals(7, ConversationTaskRepository.get(context, id).maxContinuations)
+        assertEquals("下一项目标", ConversationTaskRepository.startGoal(context, id, "下一项目标").objective)
     }
 
     @Test
-    fun invalidLimitsLeaveTheExistingConfigurationAndGoalUntouched() {
-        val id = newConversationId()
-        ConversationTaskRepository.startGoal(context, id, "保留目标")
-        val previous = ConversationTaskRepository.get(context, id)
-        val persisted = stateFile(id).readText()
-
-        listOf(0, -1, Int.MIN_VALUE).forEach { invalid ->
-            val failure = runCatching { ConversationTaskRepository.setMaxContinuations(context, id, invalid) }.exceptionOrNull()
-            assertTrue(failure is IllegalArgumentException)
-            assertEquals(previous, ConversationTaskRepository.get(context, id))
-            assertEquals(persisted, stateFile(id).readText())
-        }
-    }
-
-    @Test
-    fun continuationPreferencesAreScopedToEachConversation() {
+    fun goalChangesStayScopedToEachConversation() {
         val first = newConversationId()
         val second = newConversationId()
-        ConversationTaskRepository.setMaxContinuations(context, first, 9)
+        ConversationTaskRepository.startGoal(context, first, "第一个目标")
         ConversationTaskRepository.startGoal(context, second, "另一个目标")
-
-        assertEquals(9, ConversationTaskRepository.get(context, first).maxContinuations)
-        assertEquals(40, ConversationTaskRepository.get(context, second).maxContinuations)
-        assertNotNull(ConversationTaskRepository.get(context, second).goal)
+        ConversationTaskRepository.pauseGoal(context, first)
+        assertEquals(AgentGoalStatus.PAUSED, ConversationTaskRepository.get(context, first).goal?.status)
+        assertEquals(AgentGoalStatus.ACTIVE, ConversationTaskRepository.get(context, second).goal?.status)
     }
 
     @Test

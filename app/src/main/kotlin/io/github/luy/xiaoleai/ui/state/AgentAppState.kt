@@ -49,8 +49,8 @@ import io.github.luy.xiaoleai.agent.runtime.archive.AgentRunArchiveStore
 import io.github.luy.xiaoleai.agent.runtime.archive.AgentRunCheckpointStore
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentRuntimeClient
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentRuntimeWire
+import io.github.luy.xiaoleai.agent.plugin.ArmorSelection
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentUiHandoffPayload
-import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.agent.voice.MapleDiveEntry
 import io.github.luy.xiaoleai.agent.scheduler.ScheduledTaskRunContext
 import io.github.luy.xiaoleai.data.model.ScheduledTaskSessionMode
@@ -573,8 +573,7 @@ internal class AgentAppState(
             if (previous != null) restored[id] = state.copy(
                 input = previous.input, pendingImages = previous.pendingImages,
                 pendingFileReferences = previous.pendingFileReferences, queuedMessages = previous.queuedMessages,
-                goalModeArmed = previous.goalModeArmed, mapleDiveArmed = previous.mapleDiveArmed,
-                draftGoalMaxContinuations = previous.draftGoalMaxContinuations,
+                mapleDiveArmed = previous.mapleDiveArmed,
             )
             conversationPersistence.adoptConversation(id, state, snapshot.titles[id].orEmpty(),
                 snapshot.updatedAt.getValue(id), id in snapshot.pinnedIds)
@@ -1203,6 +1202,12 @@ internal class AgentAppState(
         updateReasoningEffort(ReasoningEffort.fromLegacy(enabled))
     }
 
+    fun updateArmor(conversationId: String?, selection: ArmorSelection) {
+        if (conversationId != selectedConversationId || !homeState.isConversationLoaded || homeState.armor == selection) return
+        updateCurrentConversation(homeState.copy(armor = selection), updateTimestamp = false)
+        if (conversationId != null) persistConversations()
+    }
+
     fun updateReasoningEffort(effort: ReasoningEffort) {
         if (!homeState.isConversationLoaded) return
         if (isUnboundBlankDraft()) {
@@ -1224,21 +1229,9 @@ internal class AgentAppState(
         if (selectedConversationId != null) persistConversations()
     }
 
-    /** 目标模式开关：开启后下一条发出的消息成为本会话目标（见 dispatchMessageToConversation）。角色会话不提供。 */
-    fun updateGoalModeArmed(armed: Boolean) {
-        if (!homeState.isConversationLoaded || homeState.goalModeArmed == armed) return
-        if (armed && homeState.roleplay != null) return
-        updateCurrentConversation(homeState.copy(goalModeArmed = armed), updateTimestamp = false)
-    }
-
     fun updateMapleDiveArmed(armed: Boolean) {
         if (!homeState.isConversationLoaded || homeState.mapleDiveArmed == armed) return
         updateCurrentConversation(homeState.copy(mapleDiveArmed = armed), updateTimestamp = false)
-    }
-
-    fun updateDraftGoalMaxContinuations(limit: Int) {
-        if (selectedConversationId != null || !homeState.isConversationLoaded || homeState.roleplay != null || limit <= 0) return
-        updateCurrentConversation(homeState.copy(draftGoalMaxContinuations = limit), updateTimestamp = false)
     }
 
     /**
@@ -2339,10 +2332,9 @@ internal class AgentAppState(
 
         val currentTitle = conversationTitles[conversationId]
         val roleplay = state.roleplay
-        // 目标模式下发出的这条消息成为会话目标；Runtime 读取目标前在准备阶段写入，发出后关闭开关。
-        val goalModeEnabled = state.goalModeArmed ||
-            AgentBehaviorSettingsRepository.state.value.taskMode == AgentTaskMode.GOAL
-        val goalObjective = prompt.trim().takeIf { goalModeEnabled && roleplay == null && it.isNotEmpty() }
+        val goalObjective = prompt.trim().takeIf {
+            roleplay == null && it.isNotEmpty() && AgentBehaviorSettingsRepository.state.value.taskMode == AgentTaskMode.GOAL
+        }
         val oldAutoTitle = editBoundary
             ?.takeIf { it.userMessageIndex == 0 }
             ?.userMessage
@@ -2403,7 +2395,6 @@ internal class AgentAppState(
                     history = history,
                     journal = editBoundary?.journalPrefix ?: state.journal,
                     messageEdit = null,
-                    goalModeArmed = state.goalModeArmed && goalObjective == null,
                 )
             } else {
                 sendState.copy(
@@ -2414,7 +2405,6 @@ internal class AgentAppState(
                     pendingFileReferences = emptyList(),
                     messageEdit = null,
                     mapleDiveArmed = false,
-                    goalModeArmed = state.goalModeArmed && goalObjective == null,
                 )
             },
             reasoningEffort = state.reasoningEffort,
@@ -2677,10 +2667,6 @@ internal class AgentAppState(
         val runReasoningEffort = runSelection.effort
         // 只有普通对话轮次按 Ultra 编排；压缩与角色改写不开放子代理。
         val ultraRun = runSelection.ultraMode && operation == AgentRuntimeWire.OP_CHAT
-        val draftGoalMaxContinuations = state.draftGoalMaxContinuations.takeIf {
-            it != ConversationTaskState.DEFAULT_MAX_CONTINUATIONS &&
-                operation == AgentRuntimeWire.OP_CHAT && state.roleplay == null && conversationId !in conversationsById
-        }
 
         updateConversation(
             conversationId,
@@ -2778,15 +2764,9 @@ internal class AgentAppState(
                 }
                 return@launch
             }
-            if (draftGoalMaxContinuations != null || (goalObjective != null && operation == AgentRuntimeWire.OP_CHAT)) {
-                // 草稿轮数和目标必须在 Runtime 开始本轮之前落盘。
+            if (goalObjective != null && operation == AgentRuntimeWire.OP_CHAT) {
                 val goalFailure = runCatching {
-                    draftGoalMaxContinuations?.let {
-                        ConversationTaskRepository.setMaxContinuations(appContext, conversationId, it)
-                    }
-                    if (goalObjective != null) {
-                        ConversationTaskRepository.startGoal(appContext, conversationId, goalObjective)
-                    }
+                    ConversationTaskRepository.startGoal(appContext, conversationId, goalObjective)
                 }.exceptionOrNull()
                 if (goalFailure != null) {
                     AndroidAgentLogger.warnThrottled("goal_start_failed") {
@@ -2836,8 +2816,9 @@ internal class AgentAppState(
                         handoff = AgentRuntimeWire.EntryHandoff(
                             id = runId,
                             source = AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
-                            payload = if (mapleDive) AgentUiHandoffPayload(conversationId, mapleDive = true).toJson()
-                                else conversationId,
+                            payload = AgentUiHandoffPayload.initial(
+                                conversationId, mapleDive, state.armor.activePlugin.takeIf { operation == AgentRuntimeWire.OP_CHAT },
+                            ),
                         ),
                     ),
                     onEvent = { event -> enqueueRunEvent(runId, event) },
@@ -3382,9 +3363,8 @@ internal class AgentAppState(
             reasoningEffort = draft.reasoningEffort,
             availableReasoningEfforts = AgentUltraMode.selectableEfforts(currentReasoningCapabilities),
             ultraMode = draft.ultraMode,
-            goalModeArmed = draft.goalModeArmed,
+            armor = draft.armor,
             mapleDiveArmed = draft.mapleDiveArmed,
-            draftGoalMaxContinuations = draft.draftGoalMaxContinuations,
             pendingImages = draft.pendingImages,
             pendingFileReferences = draft.pendingFileReferences,
             modelId = draft.modelId,

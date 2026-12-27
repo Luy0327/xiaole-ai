@@ -9,13 +9,9 @@ import io.github.luy.xiaoleai.data.model.AgentTaskMode
 internal object BehaviorGuidance {
     fun build(settings: AgentBehaviorSettings): String = buildString {
         appendLine("行为模式：${behaviorLabel(settings.behaviorMode)}。${behaviorRule(settings.behaviorMode)}")
+        appendLine("执行方式：${taskLabel(settings.taskMode)}。${taskRule(settings.taskMode)}")
         appendLine("资源模式：${resourceLabel(settings.resourceMode)}。${resourceRule(settings.resourceMode)}")
-        appendLine("任务模式：${taskLabel(settings.taskMode)}。${taskRule(settings.taskMode)}")
-        val budget = settings.budget
-        appendLine(
-            "资源软预算：模型回合建议 ${budget.modelRounds?.toString() ?: "自动"}，同时运行子代理建议 " +
-                (budget.maxConcurrentSubagents?.toString() ?: "自动") + "。达到建议值后先评估是否仍有必要继续，不要因预算提示把未完成目标判定为完成。",
-        )
+        appendLine("根据任务进展自行安排模型回合和子代理并发。资源模式不改变授权范围和完成标准，不能因为节约资源而提前结束未完成的任务。")
         append("无论哪种模式：删除用户数据、支付、发布、扩大权限和高风险安装都要先确认；发送消息、修改已有项目和调用其他设备遵循单独授权；隐私对话不进入长期记忆、学习和跨设备同步。")
     }
 
@@ -34,23 +30,23 @@ internal object BehaviorGuidance {
     private fun resourceLabel(mode: AgentResourceMode): String = when (mode) {
         AgentResourceMode.ECONOMY -> "节能"
         AgentResourceMode.DAILY -> "日常"
-        AgentResourceMode.AUTONOMOUS -> "自主"
+        AgentResourceMode.UNLIMITED -> "无限"
     }
 
     private fun resourceRule(mode: AgentResourceMode): String = when (mode) {
         AgentResourceMode.ECONOMY -> "优先使用较少的模型回合和子代理，走最短路径完成当前要求。"
         AgentResourceMode.DAILY -> "按任务需要使用模型回合和子代理，保持适度，不做无关扩展。"
-        AgentResourceMode.AUTONOMOUS -> "允许在授权范围内自行安排更多模型回合和并行子代理，直到完成、受阻或用户暂停。"
+        AgentResourceMode.UNLIMITED -> "以完成和验证任务为先，需要时可继续深入或并行处理，不预设回合或并发配额。"
     }
 
     private fun taskLabel(mode: AgentTaskMode): String = when (mode) {
         AgentTaskMode.GOAL -> "目标"
         AgentTaskMode.DEFAULT -> "默认"
-        AgentTaskMode.PLAN -> "规划"
+        AgentTaskMode.PLAN -> "规则"
     }
 
     private fun taskRule(mode: AgentTaskMode): String = when (mode) {
-        AgentTaskMode.GOAL -> "把下一条明确任务作为会话目标，持续核对完成条件；目标完成、受阻或用户暂停后停止。"
+        AgentTaskMode.GOAL -> "按当前会话目标持续核对完成条件；目标完成、受阻或用户暂停后停止。"
         AgentTaskMode.DEFAULT -> "完成当前请求后结束，不把普通消息自动变成持续目标。"
         AgentTaskMode.PLAN -> "先用任务列表拆成可核验步骤，再按计划自动推进并更新步骤状态。"
     }

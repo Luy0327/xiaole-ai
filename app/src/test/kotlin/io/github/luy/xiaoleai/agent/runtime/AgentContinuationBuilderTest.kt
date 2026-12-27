@@ -1,6 +1,7 @@
 package io.github.luy.xiaoleai.agent.runtime
 
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.plugin.ArmorPlugin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -119,12 +120,14 @@ class AgentContinuationBuilderTest {
         val request = AgentRuntimeWire.RunRequest(
             runId = "dive-run", prompt = "original", config = modelConfig(), images = emptyList(),
             handoff = AgentRuntimeWire.EntryHandoff("dive-run", AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
-                AgentUiHandoffPayload("conversation", mapleDive = true).toJson()),
+                AgentUiHandoffPayload.initial("conversation", mapleDive = true, armorPlugin = ArmorPlugin.LAODA)),
         )
         val next = AgentContinuationBuilder.build(request, AgentModelClient.ModelResponse.Text("done"), "continue")
         assertEquals("continue", next.prompt)
         assertEquals(AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE, next.handoff?.source)
-        assertTrue(AgentUiHandoffPayload.from(next.handoff!!.payload).mapleDive)
+        val payload = AgentUiHandoffPayload.from(next.handoff!!.payload)
+        assertTrue(payload.mapleDive)
+        assertEquals(ArmorPlugin.LAODA, payload.armorPlugin)
         assertEquals("conversation", next.effectiveModelSessionId)
     }
 
