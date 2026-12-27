@@ -39,4 +39,10 @@
     <string name="maple_growth_verify_confirm_body">已驗證的經驗會按適用條件注入後續任務的上下文，之後可以隨時撤回。</string>
     <string name="maple_growth_verify_evidence_label">驗證依據</string>
     <string name="maple_growth_verify_evidence_required">請填寫驗證這條經驗的結果或觀察記錄。</string>
+    <string name="maple_growth_skill_tags">技能標籤</string>
+    <string name="maple_growth_skill_tag_all">全部</string>
+    <string name="maple_growth_skill_tag_active">目前技能標籤：%1$s</string>
+    <string name="maple_growth_skill_tags_detail">技能標籤：%1$s</string>
+    <string name="maple_growth_open">開啟成長頁</string>
+    <string name="maple_growth_card_expanded_summary">開啟成長頁查看依據和狀態。</string>
 </resources>

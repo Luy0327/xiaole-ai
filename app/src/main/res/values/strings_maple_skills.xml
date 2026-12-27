@@ -32,4 +32,8 @@
     <string name="maple_skills_group_skill_not_found">Skill is not installed. Refresh and try again.</string>
     <string name="maple_skills_group_error_retry">%1$s. Try again.</string>
     <string name="maple_skills_group_import_failed">Skill installed, but saving its group failed: %1$s</string>
+    <string name="skill_i18n_export_not_found">This item is no longer on this device. Refresh and try again.</string>
+    <string name="skill_i18n_export_unreadable">Couldn’t read this item’s folder.</string>
+    <string name="skill_i18n_export_unsafe_path">This item’s folder is outside the Skills directory, so export stopped.</string>
+    <string name="skill_i18n_export_output_unavailable">Couldn’t write to the selected location.</string>
 </resources>

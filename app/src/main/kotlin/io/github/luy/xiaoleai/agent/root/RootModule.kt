@@ -182,6 +182,22 @@ internal object RootModule {
     }
 
     /**
+     * 安全模式：把所有仍启用的模块打上 disable 标记。
+     * 只处理 [ids] 中当前未停用的模块，调用方负责记录这次被停用的集合，关闭时原样恢复。
+     */
+    fun disableAllScript(ids: Collection<String>): String = buildString {
+        append("changed=\n")
+        ids.distinct().filter(ModuleIdRegex::matches).sorted().forEach { id ->
+            val module = SystemizerModule.quote("$MODULES_DIR/$id")
+            val update = SystemizerModule.quote("$MODULES_UPDATE_DIR/$id")
+            append("hit=0; for d in $module $update; do [ -d \"\$d\" ] || continue; hit=1; ")
+            append("[ -e \"\$d/disable\" ] || { touch \"\$d/disable\" || exit 1; }; done; ")
+            append("[ \"\$hit\" = 0 ] || echo \"$id\"\n")
+        }
+        append("exit 0")
+    }
+
+    /**
      * 卸载：更新目录直接删除，生效目录打 remove 标记，重启后由管理器清理。
      * 只有更新目录（尚未重启生效）的模块也算卸载成功，不能报“未安装”。
      */

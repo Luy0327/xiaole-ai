@@ -74,13 +74,14 @@ internal object AccessibilityNodeTreeCollector {
             if (depth > 0 && !visible) return
 
             val bounds = node.boundsInScreenRect()
-            val text = node.realText().take(120)
-            val hint = node.hintText?.toString().orEmpty().take(60)
-            val desc = node.contentDescription?.toString().orEmpty().take(120)
+            // 采集时保留全文供身份校验和匹配使用；展示长度只在打码之后限制。
+            val text = if (node.isPassword) "" else node.realText()
+            val hint = node.hintText?.toString().orEmpty()
+            val desc = node.contentDescription?.toString().orEmpty()
             val clickable = node.isClickable
             val longClickable = node.isLongClickable
             val focused = node.isFocused
-            val editable = node.isEditable
+            val editable = node.supportsTextInput()
             val password = node.isPassword
             val enabled = node.isEnabled
             val clickTarget = if (clickable && enabled) {
@@ -178,11 +179,14 @@ internal fun AccessibilityNodeInfo.boundsInScreenRect(): Rect =
 internal fun AccessibilityNodeInfo.realText(): String =
     if (isShowingHintText) "" else text?.toString().orEmpty()
 
+internal fun AccessibilityNodeInfo.supportsTextInput(): Boolean =
+    isEditable || actionList.any { it.id == AccessibilityNodeInfo.ACTION_SET_TEXT }
+
 internal fun AccessibilityNodeInfo.isUsableInputTarget(): Boolean =
-    isEditable && isEnabled && isVisibleToUser
+    isEnabled && isVisibleToUser && supportsTextInput()
 
 internal fun AccessibilityNodeInfo.incrementalTextValidationError(): AgentAccessibilityService.NodeActionResult? {
-    val currentText = text
+    val currentText = if (isShowingHintText) "" else text
     if (isPassword || currentText == null) {
         return AgentAccessibilityService.NodeActionResult.failure(
             "TEXT_CONTENT_UNAVAILABLE",

@@ -2,11 +2,14 @@ package io.github.luy.xiaoleai.ui.screens.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.TheaterComedy
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.luy.xiaoleai.R
@@ -19,51 +22,63 @@ internal class SettingsRowGroup(
     val rows: List<String>,
 )
 
-/** 设置主页直接展示的一组：账户、模型服务商、默认模型与思考，进入设置后最常改的几项。 */
-internal val SettingsHomeRows = listOf(
-    "providers",
-    "default_model",
-    "thinking",
-)
-
-/** “关于”留在设置主页最后一行，版本号一眼可见。 */
 internal const val SETTINGS_ABOUT_ROW = "about"
 
-/** 设置主页“Agent 能力”组里的分类入口；角色扮演单独一项，不再收在对话与上下文里。 */
-internal val SettingsAgentCategories = listOf(
-    SettingsCategory.Conversation,
-    SettingsCategory.Roleplay,
-    SettingsCategory.Extensions,
-    SettingsCategory.Tools,
-    SettingsCategory.PhoneSystem,
+internal val SettingsHomeGroups = listOf(
+    SettingsRowGroup(
+        key = "models",
+        titleRes = R.string.maple_settings_group_models,
+        rows = listOf("providers", "default_model", "thinking"),
+    ),
+    SettingsRowGroup(
+        key = "assistant",
+        titleRes = R.string.maple_settings_group_agent,
+        rows = listOf(
+            SettingsCategory.Conversation.name,
+            SettingsCategory.PhoneSystem.name,
+            SettingsCategory.Tools.name,
+            SettingsCategory.Automation.name,
+        ),
+    ),
+    SettingsRowGroup(
+        key = "extensions",
+        titleRes = R.string.maple_settings_group_extensions,
+        rows = listOf(SettingsCategory.Extensions.name, SettingsCategory.Runtime.name),
+    ),
+    SettingsRowGroup(
+        key = "personalization",
+        titleRes = R.string.maple_settings_group_personalization,
+        rows = listOf("appearance", SettingsCategory.Roleplay.name, "language"),
+    ),
+    SettingsRowGroup(
+        key = "accounts_data",
+        titleRes = R.string.maple_settings_group_accounts_data,
+        rows = listOf(SettingsCategory.Accounts.name, SettingsCategory.Data.name, "devices"),
+    ),
 )
 
-/** 设置主页“应用设置”组里直接展示的设置项：外观（主题）与语言各占一行，不再收进分类。 */
-internal val SettingsAppRows = listOf(
-    "appearance",
-    "language",
-)
+internal val SettingsCategoriesByKey = SettingsCategory.entries.associateBy { it.name }
+internal val HomePluginGroups = setOf("ai", "appearance", "general")
+internal val SettingsCategory.pluginGroups: Set<String>
+    get() = when (this) {
+        SettingsCategory.Extensions -> setOf("plugins")
+        SettingsCategory.Tools -> setOf("host")
+        SettingsCategory.PhoneSystem -> setOf("phone")
+        else -> emptySet()
+    }
 
-/** 设置主页“应用设置”组里的分类入口，排在 [SettingsAppRows] 之后，组末再接“关于”。 */
-internal val SettingsAppCategories = listOf(
-    SettingsCategory.Data,
-)
+internal val AllSettingsPluginGroups = HomePluginGroups + SettingsCategory.entries.flatMap { it.pluginGroups }
 
 private val ConversationGroups = listOf(
     SettingsRowGroup(
         key = "context",
         titleRes = R.string.maple_settings_sub_context,
-        rows = listOf("system_prompt", "identity", "memory", "memory_records", "conversation_groups", "auto_compaction", "conversation_title", "quick_messages"),
+        rows = listOf("memory", "system_prompt", "quick_messages", "conversation_groups", "conversation_title", "auto_compaction"),
     ),
     SettingsRowGroup(
-        key = "behavior",
-        titleRes = R.string.maple_settings_sub_behavior,
-        rows = listOf("behavior_modes", "privacy_models"),
-    ),
-    SettingsRowGroup(
-        key = "evolution",
-        titleRes = R.string.maple_settings_sub_evolution,
-        rows = listOf("evolution_lab"),
+        key = "privacy",
+        titleRes = R.string.maple_privacy_chat_title,
+        rows = listOf("privacy_models"),
     ),
 )
 
@@ -79,12 +94,15 @@ private val ExtensionGroups = listOf(
     SettingsRowGroup(
         key = "extensions",
         titleRes = R.string.maple_settings_sub_extensions,
-        rows = listOf("modules", "plugins", "skills", "mcp"),
+        rows = listOf("skills", "mcp", "plugins", "modules"),
     ),
+)
+
+private val AutomationGroups = listOf(
     SettingsRowGroup(
         key = "automation",
-        titleRes = R.string.maple_settings_sub_automation,
-        rows = listOf("subagents", "scheduled_tasks"),
+        titleRes = null,
+        rows = listOf("scheduled_tasks", "subagents"),
     ),
 )
 
@@ -94,9 +112,12 @@ private val ToolGroups = listOf(
         titleRes = R.string.maple_settings_sub_tools,
         rows = listOf("tools", "browser_tools", "web_tools", "image_generation", "speech", "blocked_paths"),
     ),
+)
+
+private val RuntimeGroups = listOf(
     SettingsRowGroup(
         key = "runtime",
-        titleRes = R.string.maple_settings_sub_runtime,
+        titleRes = null,
         rows = listOf("terminal", "linux_environment", "local_server"),
     ),
 )
@@ -105,12 +126,20 @@ private val PhoneSystemGroups = listOf(
     SettingsRowGroup(
         key = "phone",
         titleRes = R.string.maple_settings_sub_phone,
-        rows = listOf("phone", "virtual_display"),
+        rows = listOf("phone", "maple_dive", "virtual_display"),
     ),
     SettingsRowGroup(
         key = "system",
         titleRes = R.string.maple_settings_sub_system,
-        rows = listOf("system_entry", "permissions", "background_run"),
+        rows = listOf("permissions", "background_run", "system_entry"),
+    ),
+)
+
+private val AccountGroups = listOf(
+    SettingsRowGroup(
+        key = "accounts",
+        titleRes = R.string.maple_library_account_title,
+        rows = listOf("github_account"),
     ),
 )
 
@@ -118,7 +147,7 @@ private val DataGroups = listOf(
     SettingsRowGroup(
         key = "data",
         titleRes = null,
-        rows = listOf("data_backup", "conversation_share", "devices"),
+        rows = listOf("data_backup", "conversation_share"),
     ),
 )
 
@@ -127,8 +156,11 @@ internal val SettingsCategory.groups: List<SettingsRowGroup>
         SettingsCategory.Conversation -> ConversationGroups
         SettingsCategory.Roleplay -> RoleplayGroups
         SettingsCategory.Extensions -> ExtensionGroups
+        SettingsCategory.Automation -> AutomationGroups
         SettingsCategory.Tools -> ToolGroups
+        SettingsCategory.Runtime -> RuntimeGroups
         SettingsCategory.PhoneSystem -> PhoneSystemGroups
+        SettingsCategory.Accounts -> AccountGroups
         SettingsCategory.Data -> DataGroups
     }
 
@@ -138,8 +170,11 @@ internal val SettingsCategory.titleRes: Int
         SettingsCategory.Conversation -> R.string.maple_settings_cat_conversation
         SettingsCategory.Roleplay -> R.string.maple_settings_sub_roleplay
         SettingsCategory.Extensions -> R.string.maple_settings_cat_extensions
-        SettingsCategory.Tools -> R.string.maple_settings_group_tools_runtime
+        SettingsCategory.Automation -> R.string.maple_settings_cat_automation
+        SettingsCategory.Tools -> R.string.maple_settings_cat_tools
+        SettingsCategory.Runtime -> R.string.maple_settings_sub_runtime
         SettingsCategory.PhoneSystem -> R.string.maple_settings_cat_phone_system
+        SettingsCategory.Accounts -> R.string.maple_settings_cat_accounts
         SettingsCategory.Data -> R.string.maple_settings_cat_data
     }
 
@@ -149,8 +184,11 @@ internal val SettingsCategory.summaryRes: Int
         SettingsCategory.Conversation -> R.string.maple_settings_cat_conversation_summary
         SettingsCategory.Roleplay -> R.string.maple_settings_cat_roleplay_summary
         SettingsCategory.Extensions -> R.string.maple_settings_cat_extensions_summary
+        SettingsCategory.Automation -> R.string.maple_settings_cat_automation_summary
         SettingsCategory.Tools -> R.string.maple_settings_cat_tools_summary
+        SettingsCategory.Runtime -> R.string.maple_settings_cat_runtime_summary
         SettingsCategory.PhoneSystem -> R.string.maple_settings_cat_phone_system_summary
+        SettingsCategory.Accounts -> R.string.maple_library_account_title
         SettingsCategory.Data -> R.string.maple_settings_cat_data_summary
     }
 
@@ -159,7 +197,10 @@ internal val SettingsCategory.icon: ImageVector
         SettingsCategory.Conversation -> Icons.Rounded.ChatBubble
         SettingsCategory.Roleplay -> Icons.Rounded.TheaterComedy
         SettingsCategory.Extensions -> Icons.Rounded.Extension
+        SettingsCategory.Automation -> Icons.Rounded.Schedule
         SettingsCategory.Tools -> Icons.Rounded.Build
+        SettingsCategory.Runtime -> Icons.Rounded.Terminal
         SettingsCategory.PhoneSystem -> Icons.Rounded.Smartphone
+        SettingsCategory.Accounts -> Icons.Rounded.AccountCircle
         SettingsCategory.Data -> Icons.Rounded.CloudSync
     }

@@ -12,6 +12,7 @@ internal data class AgentMemoryContext(
     val coreBudgetChars: Int,
     /** 会话所在分组的组内记忆；不在分组中时为 null。 */
     val group: AgentGroupMemoryContext? = null,
+    val recordContent: String = "",
 ) {
     companion object {
         val DISABLED = AgentMemoryContext(

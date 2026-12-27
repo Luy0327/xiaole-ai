@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.memory.AgentMemoryContextBuilder
+import io.github.luy.xiaoleai.config.Prefs
 import io.github.luy.xiaoleai.core.AndroidAgentLogger
 import io.github.luy.xiaoleai.core.safeLogType
 import io.github.luy.xiaoleai.data.repository.AgentMemoryRepository
@@ -15,6 +16,8 @@ import io.github.luy.xiaoleai.ui.model.AgentMemoryUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** 记忆页的读取、编辑与保存状态；与会话和 Agent run 无共享状态。[source] 决定读写全局记忆还是某个分组的组内记忆。 */
@@ -24,6 +27,7 @@ internal class AgentMemoryStore(
     private val source: AgentMemorySource = AgentMemorySource.Global,
 ) {
     private val appContext = context.applicationContext
+    private val autoUpdateWrites = Mutex()
 
     private var hasLoadedOnce = false
 
@@ -31,29 +35,31 @@ internal class AgentMemoryStore(
         private set
 
     fun refreshMemory() {
-        if (!hasLoadedOnce) {
-            memoryState = memoryState.copy(isLoading = true, notice = null)
+        if (!hasLoadedOnce || memoryState.loadError != null) {
+            memoryState = memoryState.copy(isLoading = true, notice = null, loadError = null)
         }
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val snapshot = source.snapshot()
                 val enabled = AgentMemoryRepository.isEnabled()
                 val contextWindow = RuntimeConfigRepository.currentRuntimeConfig()?.contextWindow
-                Triple(snapshot, enabled, AgentMemoryContextBuilder.coreBudgetChars(contextWindow))
+                AgentMemoryUiState(
+                    enabled = enabled,
+                    isLoading = false,
+                    savedContent = snapshot.content,
+                    draft = snapshot.content,
+                    draftBytes = snapshot.byteSize,
+                    coreBudgetChars = AgentMemoryContextBuilder.coreBudgetChars(contextWindow),
+                    autoUpdate = source === AgentMemorySource.Global && Prefs.memoryAutoUpdateEnabled(),
+                )
             }.fold(
-                onSuccess = { (snapshot, enabled, coreBudget) ->
+                onSuccess = { loaded ->
                     withContext(Dispatchers.Main) {
                         val keepDraft = hasLoadedOnce && memoryState.hasUnsavedChanges
-                        val nextDraft = if (keepDraft) memoryState.draft else snapshot.content
-                        val nextBytes = if (keepDraft) memoryState.draftBytes else snapshot.byteSize
                         hasLoadedOnce = true
-                        memoryState = AgentMemoryUiState(
-                            enabled = enabled,
-                            isLoading = false,
-                            draft = nextDraft,
-                            savedContent = snapshot.content,
-                            draftBytes = nextBytes,
-                            coreBudgetChars = coreBudget,
+                        memoryState = loaded.copy(
+                            draft = if (keepDraft) memoryState.draft else loaded.draft,
+                            draftBytes = if (keepDraft) memoryState.draftBytes else loaded.draftBytes,
                             notice = memoryState.notice,
                         )
                     }
@@ -65,7 +71,8 @@ internal class AgentMemoryStore(
                     withContext(Dispatchers.Main) {
                         memoryState = memoryState.copy(
                             isLoading = false,
-                            notice = appContext.getString(R.string.state_ui_failed_to_read_memory_please_try_again_later_caeaa6),
+                            loadError = throwable.message?.takeIf { it.isNotBlank() }
+                                ?: appContext.getString(R.string.state_ui_failed_to_read_memory_please_try_again_later_caeaa6),
                         )
                     }
                 },
@@ -99,6 +106,22 @@ internal class AgentMemoryStore(
                         }
                     },
                 )
+        }
+    }
+
+    fun setAutoUpdate(enabled: Boolean) {
+        if (source !== AgentMemorySource.Global || !memoryState.enabled) return
+        scope.launch {
+            autoUpdateWrites.withLock {
+                val committed = withContext(Dispatchers.IO) {
+                    runCatching { Prefs.setMemoryAutoUpdateEnabled(enabled) }.getOrDefault(false)
+                }
+                memoryState = if (committed) {
+                    memoryState.copy(autoUpdate = enabled)
+                } else {
+                    memoryState.copy(notice = appContext.getString(R.string.state_ui_memory_switch_failed_to_save_83b5d6))
+                }
+            }
         }
     }
 

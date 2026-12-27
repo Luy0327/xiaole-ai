@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.Display
+import io.github.luy.xiaoleai.agent.accessibility.AgentAccessibilityService
 import io.github.luy.xiaoleai.agent.device.RootShellDeviceController
 import io.github.luy.xiaoleai.agent.model.AgentScreenObservationContract
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
@@ -12,6 +13,7 @@ import io.github.luy.xiaoleai.agent.overlay.AgentOverlayClearance
 import io.github.luy.xiaoleai.agent.overlay.ui.GestureIndicator
 import io.github.luy.xiaoleai.agent.runtime.AgentRunCancelledException
 import io.github.luy.xiaoleai.agent.tool.AgentAfterActionSummary
+import io.github.luy.xiaoleai.agent.tool.AgentScreenObservationProjection
 import io.github.luy.xiaoleai.agent.tool.ObservationReferencePolicy
 import io.github.luy.xiaoleai.agent.tool.requiredText
 import io.github.luy.xiaoleai.agent.virtualdisplay.CanvasRoutingPolicy
@@ -42,7 +44,9 @@ internal class GuiInteractionTools(
     private val setActiveDisplayId: (Int) -> Unit,
     private val isClosed: () -> Boolean,
     private val checkCancellation: () -> Unit,
+    private val mapleDive: Boolean = false,
     private val requireVirtualDisplay: () -> Boolean = { false },
+    private val supportsImageInput: () -> Boolean = { false },
 ) {
 
     private val publishedObservation = AtomicReference(PublishedObservation())
@@ -54,25 +58,38 @@ internal class GuiInteractionTools(
     fun matchesGeneration(generation: Long): Boolean =
         publishedObservation.get().generation == generation
 
-    fun observeScreen(args: JSONObject, generation: Long?): AgentModelClient.ToolResult {
-        clearObservation()
-        val startedAt = SystemClock.elapsedRealtime()
+    fun observeScreen(
+        args: JSONObject,
+        generation: Long?,
+        supplement: io.github.luy.xiaoleai.agent.artseek.ArtseekObservationEnhancer? = null,
+        forModel: Boolean = true,
+    ): AgentModelClient.ToolResult {
         val options = AgentScreenObservationContract.resolve(args)
         val displayId = currentActiveDisplayId()
+        if (options.index != null) {
+            if (options.includeScreenshot || !options.includeUiTree) {
+                throw InvalidToolArgumentException("单节点续读只读取原快照；需要截图时请重新观察")
+            }
+            val snapshot = requireElementObservation(args)
+                ?: return AgentModelClient.ToolResult(observationError(args))
+            if ((snapshot.accessibilitySnapshot?.displayId ?: Display.DEFAULT_DISPLAY) != displayId) {
+                return AgentModelClient.ToolResult(errorResult("STALE_OBSERVATION", "目标屏幕已切换，请重新观察"))
+            }
+            return AgentModelClient.ToolResult(deviceController.readNode(snapshot, options.index, options.textWindow))
+        }
+        clearObservation()
+        val startedAt = SystemClock.elapsedRealtime()
         val observation = screenObservationProvider?.takeIf { displayId == Display.DEFAULT_DISPLAY }?.invoke(options)
             ?: deviceController.observe(
                 includeScreenshot = options.includeScreenshot,
                 includeUiTree = options.includeUiTree,
                 maxNodes = options.maxNodes,
                 displayId = displayId,
-                allowAutoScreenshotFallback = true,
+                allowAutoScreenshotFallback = forModel,
+                textWindow = options.textWindow,
             )
         publishObservation(
-            PublishedObservation(
-                elements = observation.elementObservation,
-                coordinateSpace = observation.coordinateSpace,
-                generation = generation.takeIf { JSONObject(observation.content).optBoolean("ok") },
-            ),
+            observation.snapshot(generation),
         )
         logger.debug {
             "Agent local tool action=observe_screen outcome=completed " +
@@ -81,29 +98,43 @@ internal class GuiInteractionTools(
                 "image=${observation.image?.bytes ?: 0} elapsed_ms=${SystemClock.elapsedRealtime() - startedAt} " +
                 "coordinate=${observation.coordinateSpace?.summary()}"
         }
+        val enhanced = if (forModel && supplement != null) {
+            val enhanceStart = SystemClock.elapsedRealtime()
+            supplement.enhance(observation, options, args.opt("target_label") as? String).also {
+                logger.debug { "MapleDive artseek_ms=${SystemClock.elapsedRealtime() - enhanceStart} supplemented=${it !== observation}" }
+            }
+        } else observation
         return AgentModelClient.ToolResult(
-            content = observation.content,
+            content = if (mapleDive && forModel) AgentScreenObservationProjection.compact(enhanced.content) else enhanced.content,
             images = listOfNotNull(observation.image),
+            sensitive = enhanced !== observation,
         )
     }
 
     /**
-     * 成功的 GUI 动作附带一次轻量观察：只读 UI 树、不截图，节点数减半。
+     * 动作后只读一次；MapleDive 视觉模型随结果获得截图，本地计划的中间步骤只校验节点。
      * 模型据此确认动作生效并直接用新的 observation_id 继续操作，不必再单独 observe_screen；
      * 失败或结果未知的动作不附带，保持"先重新观察"的既有约束。
      */
-    fun afterAction(raw: String): AgentModelClient.ToolResult {
+    fun afterAction(raw: String, forPlan: Boolean = false, planFeedback: Boolean = false): AgentModelClient.ToolResult {
         checkCancellation()
         val result = runCatching { JSONObject(raw) }.getOrNull()
         if (result == null || !result.optBoolean("ok")) return AgentModelClient.ToolResult(raw)
         val before = publishedObservation.get().elements
+        // 本地计划按全树核对唯一性，使用和首次观察一样的上限，避免轻量回读在第 31 个节点截断。
+        val base = if (forPlan) PLAN_ACTION_OPTIONS else AFTER_ACTION_OPTIONS
+        val options = if (mapleDive && (!forPlan || planFeedback) && supportsImageInput()) {
+            base.copy(includeScreenshot = true)
+        } else base
+        val startedAt = SystemClock.elapsedRealtime()
         val after = runCatching {
             val displayId = currentActiveDisplayId()
-            screenObservationProvider?.takeIf { displayId == Display.DEFAULT_DISPLAY }?.invoke(AFTER_ACTION_OPTIONS)
+            screenObservationProvider?.takeIf { displayId == Display.DEFAULT_DISPLAY }?.invoke(options)
                 ?: deviceController.observe(
-                    includeScreenshot = false,
+                    includeScreenshot = options.includeScreenshot,
                     includeUiTree = true,
-                    maxNodes = AFTER_ACTION_OPTIONS.maxNodes,
+                    captureAlongsideTree = options.includeScreenshot,
+                    maxNodes = options.maxNodes,
                     displayId = displayId,
                 )
         }.getOrElse { throwable ->
@@ -124,37 +155,34 @@ internal class GuiInteractionTools(
             )
         }
         // 新快照取代动作前的快照：旧 index 在界面变化后本就不可靠，继续保留只会让模型误用。
+        if (mapleDive) logger.debug { "MapleDive after_ms=${SystemClock.elapsedRealtime() - startedAt} plan=$forPlan" }
         publishObservation(
-            if (after.elementObservation == null) PublishedObservation()
-            else publishedObservation.get().copy(elements = after.elementObservation, coordinateSpace = after.coordinateSpace),
+            if (after.elementObservation == null && after.coordinateSpace == null) PublishedObservation()
+            else after.snapshot(publishedObservation.get().generation),
         )
-        result.put("after", AgentAfterActionSummary.build(before, after))
-        return AgentModelClient.ToolResult(result.toString())
+        // 计划只在本机读取原始节点（包括跨包信息），不生成给模型的压缩副本。
+        result.put("after", if (forPlan && after.elementObservation != null) JSONObject(after.content)
+            else AgentAfterActionSummary.build(before, after))
+        return AgentModelClient.ToolResult(result.toString(), images = listOfNotNull(after.image.takeIf { options.includeScreenshot }))
     }
 
     fun tap(args: JSONObject): String {
         val displayId = currentActiveDisplayId()
         val point = convertPoint(
-            x = args.getInt("x"),
-            y = args.getInt("y"),
+            x = args.coordinate("x"),
+            y = args.coordinate("y"),
             coordinateSpace = args.optString("coordinate_space"),
             displayId = displayId,
         )
-        return clearOverlay(displayId, point) {
-            if (!CanvasRoutingPolicy.isVirtualDisplay(displayId)) {
-                AgentHapticFeedback.perform(context, AgentHapticFeedback.Type.TAP)
-            }
-            showTap(point.x, point.y, displayId)
-            deviceController.tap(point.x, point.y, displayId)
-        }
+        return dispatchTap(displayId, point)
     }
 
     fun tapArea(args: JSONObject): String {
         val displayId = currentActiveDisplayId()
-        val x1 = args.getInt("x1")
-        val y1 = args.getInt("y1")
-        val x2 = args.getInt("x2")
-        val y2 = args.getInt("y2")
+        val x1 = args.coordinate("x1")
+        val y1 = args.coordinate("y1")
+        val x2 = args.coordinate("x2")
+        val y2 = args.coordinate("y2")
         val coordinateSpace = args.optString("coordinate_space")
         val first = convertPoint(x1, y1, coordinateSpace, displayId)
         val second = convertPoint(x2, y2, coordinateSpace, displayId)
@@ -162,21 +190,44 @@ internal class GuiInteractionTools(
             x = ((first.x.toLong() + second.x.toLong()) / 2L).toInt(),
             y = ((first.y.toLong() + second.y.toLong()) / 2L).toInt(),
         )
-        return clearOverlay(displayId, point) {
-            if (!CanvasRoutingPolicy.isVirtualDisplay(displayId)) {
-                AgentHapticFeedback.perform(context, AgentHapticFeedback.Type.TAP)
-            }
-            showTap(point.x, point.y, displayId)
-            deviceController.tap(point.x, point.y, displayId)
-        }
+        return dispatchTap(displayId, point)
     }
+
+    private fun dispatchTap(displayId: Int, point: ScreenPoint, holdMs: Int? = null): String =
+        clearOverlay(displayId, point) {
+            val snapshot = publishedObservation.get().elements?.accessibilitySnapshot
+            if (mapleDive && snapshot != null &&
+                AgentAccessibilityService.current()?.matchesTapTarget(snapshot, point.x, point.y) != true) {
+                clearObservation()
+                return@clearOverlay errorResult("STALE_OBSERVATION", context.getString(
+                    io.github.luy.xiaoleai.R.string.maple_dive_tap_target_moved))
+            }
+            checkCancellation()
+            if (!CanvasRoutingPolicy.isVirtualDisplay(displayId)) {
+                AgentHapticFeedback.perform(context, if (holdMs == null) AgentHapticFeedback.Type.TAP
+                    else AgentHapticFeedback.Type.LONG_PRESS)
+            }
+            if (holdMs == null) {
+                showTap(point.x, point.y, displayId)
+                deviceController.tap(point.x, point.y, displayId)
+            } else {
+                showLongPress(point.x, point.y, holdMs, displayId)
+                deviceController.longPress(point.x, point.y, holdMs, displayId)
+            }
+        }
 
     fun tapElement(args: JSONObject): String {
         val displayId = currentActiveDisplayId()
-        val index = args.optInt("index", -1)
+        val index = args.optNullableInt("index") ?: -1
         val observation = requireElementObservation(args) ?: return observationError(args)
         val node = observation.nodes.firstOrNull { it.index == index }
             ?: return errorResult("INVALID_NODE_INDEX", "观察快照中不存在节点 index=$index")
+        if (mapleDive && !args.isNull("expected_label")) {
+            val label = args.getString("expected_label").trim()
+            if (label.isEmpty() || label != node.text.trim() && label != node.desc.trim()) {
+                return errorResult("TARGET_MISMATCH", "标签与节点不一致，未点击。请核对最新节点或重新观察")
+            }
+        }
         return clearOverlay(displayId, ScreenPoint(node.centerX, node.centerY)) {
             deviceController.tapElement(
                 observation = observation,
@@ -193,7 +244,7 @@ internal class GuiInteractionTools(
 
     fun longPressElement(args: JSONObject): String {
         val displayId = currentActiveDisplayId()
-        val index = args.optInt("index", -1)
+        val index = args.optNullableInt("index") ?: -1
         val observation = requireElementObservation(args) ?: return observationError(args)
         val node = observation.nodes.firstOrNull { it.index == index }
         val durationMs = args.optInt("duration_ms", 800)
@@ -218,32 +269,26 @@ internal class GuiInteractionTools(
     fun longPress(args: JSONObject): String {
         val displayId = currentActiveDisplayId()
         val point = convertPoint(
-            x = args.getInt("x"),
-            y = args.getInt("y"),
+            x = args.coordinate("x"),
+            y = args.coordinate("y"),
             coordinateSpace = args.optString("coordinate_space"),
             displayId = displayId,
         )
         val durationMs = args.optInt("duration_ms", 800).coerceIn(300, 3_000)
-        return clearOverlay(displayId, point) {
-            if (!CanvasRoutingPolicy.isVirtualDisplay(displayId)) {
-                AgentHapticFeedback.perform(context, AgentHapticFeedback.Type.LONG_PRESS)
-            }
-            showLongPress(point.x, point.y, durationMs, displayId)
-            deviceController.longPress(point.x, point.y, durationMs, displayId)
-        }
+        return dispatchTap(displayId, point, durationMs)
     }
 
     fun swipe(args: JSONObject): String {
         val displayId = currentActiveDisplayId()
         val start = convertPoint(
-            x = args.getInt("x1"),
-            y = args.getInt("y1"),
+            x = args.coordinate("x1"),
+            y = args.coordinate("y1"),
             coordinateSpace = args.optString("coordinate_space"),
             displayId = displayId,
         )
         val end = convertPoint(
-            x = args.getInt("x2"),
-            y = args.getInt("y2"),
+            x = args.coordinate("x2"),
+            y = args.coordinate("y2"),
             coordinateSpace = args.optString("coordinate_space"),
             displayId = displayId,
         )
@@ -290,7 +335,7 @@ internal class GuiInteractionTools(
     fun scrollElement(args: JSONObject): String {
         val displayId = currentActiveDisplayId()
         val observation = requireElementObservation(args) ?: return observationError(args)
-        val index = args.optInt("index", -1)
+        val index = args.optNullableInt("index") ?: -1
         val direction = args.optString("direction")
         val amount = args.optString("amount")
         val node = observation.nodes.firstOrNull { it.index == index }
@@ -341,20 +386,29 @@ internal class GuiInteractionTools(
         val text = args.requiredText("text")
         val mode = args.optString("mode", "replace").trim().lowercase(Locale.ROOT).ifBlank { "replace" }
         val written = when (mode) {
-            "replace" -> replaceText(args)
+            "replace" -> {
+                if (mapleDive && args.isNull("index")) {
+                    val current = publishedObservation.get().elements
+                    if (current == null || !args.isNull("observation_id") && args.optString("observation_id") != current.id) {
+                        return observationError(args)
+                    }
+                    return errorResult("EDITOR_REQUIRED",
+                        "未确定唯一输入框。请从最新观察选 editable 节点，传 observation_id 和 index 直接写入")
+                } else replaceText(args)
+            }
             "append" -> {
                 if (text.isEmpty()) return errorResult("INVALID_ARGUMENT", "append 模式的 text 不能为空")
                 if (args.optNullableInt("index") != null) {
                     return errorResult("INVALID_ARGUMENT", "append 只作用于当前输入焦点；要写入指定输入框请用 mode=replace")
                 }
-                // 长文本走选区插入加粘贴回退，比逐字键入更稳定。
-                if (text.length > TYPE_TEXT_INCREMENTAL_CHARS) pasteText(args) else deviceController.inputText(text, displayId)
+                deviceController.inputText(text, displayId)
             }
             else -> return errorResult("INVALID_ARGUMENT", "mode 只能是 replace 或 append")
         }
         val json = runCatching { JSONObject(written) }.getOrNull() ?: return written
         json.put("tool", "type_text").put("mode", mode)
         if (!json.optBoolean("ok") || !args.optBoolean("submit")) return json.toString()
+        checkCancellation()
         val submitted = runCatching { JSONObject(deviceController.pressKey("ENTER", displayId)) }.getOrNull()
         json.put("submitted", submitted?.optBoolean("ok") == true)
         if (submitted?.optBoolean("ok") != true) {
@@ -433,6 +487,7 @@ internal class GuiInteractionTools(
             includeDesc = args.optBoolean("include_desc", true),
             matchMode = args.optString("match", "contains"),
             displayId = currentActiveDisplayId(),
+            textWindow = AgentScreenObservationContract.textWindow(args, single = true),
         )
 
     fun waitForPackage(args: JSONObject): String =
@@ -485,7 +540,18 @@ internal class GuiInteractionTools(
         coordinateSpace: String,
         displayId: Int = Display.DEFAULT_DISPLAY,
     ): ScreenPoint {
-        val space = publishedObservation.get().coordinateSpace
+        val latest = publishedObservation.get()
+        val space = latest.coordinateSpace
+        if (mapleDive) {
+            val window = latest.windowId?.let {
+                AgentAccessibilityService.current()?.observeNodeSnapshot(1, displayId, includeNodes = false)?.window
+            }
+            if (latest.displayId != displayId || latest.dimensions != deviceController.screenDimensions(displayId) ||
+                latest.windowId != null && (window?.windowId != latest.windowId || window.packageName != latest.packageName)) {
+                clearObservation()
+                throw InvalidToolArgumentException("屏幕尺寸、方向或窗口已改变，请重新观察后定位")
+            }
+        }
         val requestedSpace = coordinateSpace.trim().lowercase(Locale.ROOT)
         if (requestedSpace.isBlank()) {
             throw InvalidToolArgumentException(
@@ -499,8 +565,8 @@ internal class GuiInteractionTools(
             val (width, height) = space?.let { it.screenWidth to it.screenHeight }
                 ?: deviceController.screenDimensions(displayId)
             return ScreenPoint(
-                x = (x.toLong() * (width - 1) / NORMALIZED_MAX).toInt(),
-                y = (y.toLong() * (height - 1) / NORMALIZED_MAX).toInt(),
+                x = normalizedPixel(x, width),
+                y = normalizedPixel(y, height),
             )
         }
         if (requestedSpace == "screen") {
@@ -573,7 +639,10 @@ internal class GuiInteractionTools(
             points.maxOf { it.x } + 1,
             points.maxOf { it.y } + 1,
         )
-        return AgentOverlayClearance.around(area, gesture)
+        return AgentOverlayClearance.around(area) {
+            checkCancellation()
+            gesture()
+        }
     }
 
     private fun showTap(x: Int, y: Int, displayId: Int = Display.DEFAULT_DISPLAY) {
@@ -628,8 +697,13 @@ internal class GuiInteractionTools(
         }
     }
 
+    // JSONObject.getInt 会把 0.52 之类的小数截成 0，甚至将溢出值绕回屏幕内。
+    private fun JSONObject.coordinate(name: String): Int =
+        optNullableInt(name) ?: throw InvalidToolArgumentException("$name 必须是整数")
+
     private fun JSONObject.optNullableInt(name: String): Int? =
-        if (has(name) && !isNull(name)) optInt(name) else null
+        if (isNull(name)) null else opt(name)?.toString()?.toIntOrNull()
+            ?: throw InvalidToolArgumentException("$name 必须是整数")
 
     private fun errorResult(code: String, message: String): String =
         JSONObject()
@@ -640,21 +714,51 @@ internal class GuiInteractionTools(
 
     private data class ScreenPoint(val x: Int, val y: Int)
 
+    private fun RootShellDeviceController.Observation.snapshot(generation: Long?): PublishedObservation {
+        val metadata = JSONObject(content)
+        val focus = metadata.optJSONObject("focus")
+        val screen = metadata.optJSONObject("screen")
+        return PublishedObservation(
+            elements = elementObservation,
+            coordinateSpace = coordinateSpace,
+            generation = generation.takeIf { metadata.optBoolean("ok") },
+            displayId = metadata.optInt("display_id", Display.DEFAULT_DISPLAY),
+            dimensions = screen?.let { it.optInt("width") to it.optInt("height") }
+                ?: coordinateSpace?.let { it.screenWidth to it.screenHeight },
+            windowId = focus?.optNullableInt("window_id"),
+            packageName = focus?.optString("package"),
+        )
+    }
+
     private data class PublishedObservation(
         val elements: RootShellDeviceController.ElementObservation? = null,
         val coordinateSpace: RootShellDeviceController.CoordinateSpace? = null,
         val generation: Long? = null,
+        val displayId: Int? = null,
+        val dimensions: Pair<Int, Int>? = null,
+        val windowId: Int? = null,
+        val packageName: String? = null,
     )
 }
+
+/** 缺少 index 时不猜多个编辑框，也不覆盖未聚焦的已有内容。最终写入仍走快照身份复核。 */
+internal fun RootShellDeviceController.ElementObservation.diveEditor(): RootShellDeviceController.UiNode? {
+    if (truncated || packageName.isBlank()) return null
+    val fields = nodes.filter { it.editable }
+    val target = fields.singleOrNull { it.focused } ?: fields.singleOrNull() ?: return null
+    return target.takeIf { it.enabled && !it.password && it.packageName == packageName &&
+        (it.focused || it.text.isEmpty()) }
+}
+
+internal fun normalizedPixel(value: Int, extent: Int): Int =
+    ((value.toLong() * (extent - 1) + NORMALIZED_MAX / 2) / NORMALIZED_MAX).toInt()
 
 private val AFTER_ACTION_OPTIONS = AgentScreenObservationContract.Options(
     includeScreenshot = false,
     includeUiTree = true,
     maxNodes = 30,
 )
-
-/** append 超过该长度改走粘贴路径；逐字键入的增量重建对长文本既慢又容易被输入法打断。 */
-private const val TYPE_TEXT_INCREMENTAL_CHARS = 200
+private val PLAN_ACTION_OPTIONS = AFTER_ACTION_OPTIONS.copy(maxNodes = AgentScreenObservationContract.MAX_MAX_NODES)
 
 /** 归一化坐标上界：0–999，与主流 GUI 模型的输出习惯一致。 */
 private const val NORMALIZED_MAX = 999

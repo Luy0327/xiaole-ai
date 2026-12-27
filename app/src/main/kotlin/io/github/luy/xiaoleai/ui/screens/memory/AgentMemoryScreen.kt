@@ -1,21 +1,17 @@
 package io.github.luy.xiaoleai.ui.screens.memory
 
-import io.github.luy.xiaoleai.ui.components.MapleIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Notes
@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,38 +38,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.luy.xiaoleai.R
-import io.github.luy.xiaoleai.config.Prefs
+import io.github.luy.xiaoleai.data.model.MemoryRecord
 import io.github.luy.xiaoleai.ui.components.DialogActions
-import io.github.luy.xiaoleai.ui.components.PageScaffold
+import io.github.luy.xiaoleai.ui.components.ListEmptyState
+import io.github.luy.xiaoleai.ui.components.MapleIcons
+import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.TopBarActionButton
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
+import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleCrossfade
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.maple.MapleErrorState
 import io.github.luy.xiaoleai.ui.components.maple.MapleExpand
 import io.github.luy.xiaoleai.ui.components.maple.MapleInlineButton
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
+import io.github.luy.xiaoleai.ui.components.maple.MapleRowIconButton
 import io.github.luy.xiaoleai.ui.components.maple.SettingsGroupCard
+import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateContentSize
+import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
+import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import io.github.luy.xiaoleai.ui.components.rememberDraftTextFieldState
-import io.github.luy.xiaoleai.ui.layout.horizontalCutoutPadding
 import io.github.luy.xiaoleai.ui.markdown.LazyStaticMarkdown
 import io.github.luy.xiaoleai.ui.markdown.MarkdownTone
 import io.github.luy.xiaoleai.ui.model.AgentMemoryAction
 import io.github.luy.xiaoleai.ui.model.AgentMemoryUiState
 import java.text.NumberFormat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -78,16 +79,17 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class MemoryViewMode { Preview, Edit }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AgentMemoryScreen(
     state: AgentMemoryUiState,
     onAction: (AgentMemoryAction) -> Unit,
+    records: List<MemoryRecord> = emptyList(),
     /** 组内记忆页复用本页时传入分组名作标题。 */
     title: String? = null,
     /** 替换顶部的记忆开关分组（组内记忆页放分组信息与操作）；为 null 时显示全局记忆的设置。 */
@@ -110,20 +112,31 @@ internal fun AgentMemoryScreen(
             mode = if (state.savedContent.isBlank()) MemoryViewMode.Edit else MemoryViewMode.Preview
         }
     }
-    val currentMode = mode
-    val imeVisible = WindowInsets.isImeVisible
-    val canClear = !state.isLoading && !state.isSaving && state.draft.isNotEmpty()
-    val savedContent = state.savedContent
+    val document = rememberDraftTextFieldState(state.draft) { onAction(AgentMemoryAction.DraftChanged(it)) }
+    val search = rememberTextFieldState()
+    val keyword = search.text.toString().trim()
+    val filtered = remember(records, keyword) {
+        if (keyword.isEmpty()) records else records.filter {
+            it.text.contains(keyword, ignoreCase = true) || it.conditions.contains(keyword, ignoreCase = true)
+        }
+    }
+    val match = remember(state.draft, keyword) { memoryDocumentMatch(state.draft, keyword) }
+    var pendingSelection by remember { mutableStateOf<TextRange?>(null) }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    val focus = LocalFocusManager.current
+    val ready = !state.isLoading && state.loadError == null
+    val canClear = ready && !state.isSaving && state.draft.isNotEmpty() && keyword.isEmpty()
     val haptics = rememberMapleHaptics()
 
     val pageTitle = title ?: stringResource(R.string.ui_memory_b55ff5)
-    PageScaffold(
+    ScaffoldPage(
         title = pageTitle,
+        modifier = Modifier.imePadding(),
         onBack = { onAction(AgentMemoryAction.NavigateBack) },
         actions = {
             TopBarActionButton(
                 icon = MapleIcons.Delete,
-                contentDescription = stringResource(R.string.ui_clear_all_memory_a43bd3),
+                contentDescription = stringResource(R.string.maple_memory_clear_document),
                 enabled = canClear,
                 onClick = { showClearDialog = true },
             )
@@ -133,8 +146,8 @@ internal fun AgentMemoryScreen(
             GlassDialog(
                 show = showClearDialog,
                 backdrop = overlayBackdrop,
-                title = stringResource(R.string.ui_clear_all_memory_a43bd3),
-                summary = stringResource(R.string.ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac),
+                title = stringResource(R.string.maple_memory_clear_document),
+                summary = stringResource(R.string.maple_memory_clear_document_summary),
                 onDismissRequest = { showClearDialog = false },
             ) {
                 DialogActions(
@@ -150,6 +163,10 @@ internal fun AgentMemoryScreen(
             }
 
             extraOverlay()
+            selectedId?.let { id ->
+                val record = records.firstOrNull { it.id == id }
+                if (record != null) MemoryRecordDialogs(record) { selectedId = null }
+            }
 
             val activeNotice = state.notice ?: retainedNotice
             GlassDialog(
@@ -175,67 +192,140 @@ internal fun AgentMemoryScreen(
                 }
             }
         },
-    ) { paddingValues, scrollBehavior, sidePadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .horizontalCutoutPadding()
-                .padding(top = paddingValues.calculateTopPadding() + MapleDimens.PageTopSpacing)
-                .padding(horizontal = sidePadding)
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .imePadding()
-                .navigationBarsPadding(),
-        ) {
-            MapleExpand(visible = !imeVisible) {
-                if (header != null) {
-                    header()
-                } else {
-                    MemorySettingsGroup(
-                        enabled = state.enabled,
-                        isLoading = state.isLoading,
-                        coreBudgetChars = state.coreBudgetChars,
-                        onAction = onAction,
+        bottomBar = {
+            Column(Modifier.navigationBarsPadding().padding(bottom = MapleDimens.GroupSpacing)) {
+                MemorySaveBar(
+                    visible = ready && (state.hasUnsavedChanges || state.isSaving),
+                    isSaving = state.isSaving,
+                    canSave = state.canSave,
+                    overLimit = state.draftBytes > state.maxBytes,
+                    onDiscard = { onAction(AgentMemoryAction.DraftChanged(state.savedContent)) },
+                    onSave = { onAction(AgentMemoryAction.Save) },
+                )
+            }
+        },
+    ) {
+        item(key = "memory_settings") {
+            if (header != null) {
+                header()
+            } else {
+                MemorySettingsGroup(
+                    enabled = state.enabled,
+                    autoUpdate = state.autoUpdate,
+                    isLoading = !ready,
+                    coreBudgetChars = state.coreBudgetChars,
+                    onAction = onAction,
+                )
+            }
+        }
+        if (header == null) {
+            item(key = "memory_search") {
+                MemorySearch(search, modifier = mapleAnimateItem())
+            }
+        }
+        when {
+            state.isLoading -> item(key = "memory_loading") {
+                MapleLoadingState(text = stringResource(R.string.maple_state_loading), modifier = mapleAnimateItem())
+            }
+            state.loadError != null -> item(key = "memory_error") {
+                MapleErrorState(
+                    message = state.loadError,
+                    onAction = { onAction(AgentMemoryAction.Retry) },
+                    modifier = mapleAnimateItem(),
+                )
+            }
+            keyword.isEmpty() -> item(key = "memory_document") {
+                MemoryDocumentCard(
+                    state = state,
+                    mode = mode,
+                    onModeChange = { mode = it },
+                    modifier = mapleAnimateItem(),
+                ) {
+                    MemoryEditor(
+                        document = document,
+                        enabled = !state.isSaving,
+                        pendingSelection = pendingSelection,
+                        onSelectionApplied = { pendingSelection = null },
                     )
                 }
             }
-            MemoryDocumentCard(
-                state = state,
-                mode = currentMode,
-                onModeChange = { mode = it },
-                onDraftChange = { onAction(AgentMemoryAction.DraftChanged(it)) },
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
-            )
-            MemorySaveBar(
-                visible = !state.isLoading && (state.hasUnsavedChanges || state.isSaving),
-                isSaving = state.isSaving,
-                canSave = state.canSave,
-                overLimit = state.draftBytes > state.maxBytes,
-                onDiscard = { onAction(AgentMemoryAction.DraftChanged(savedContent)) },
-                onSave = { onAction(AgentMemoryAction.Save) },
-            )
-            Spacer(Modifier.height(12.dp))
+            match != null -> settingsGroup(key = "memory_document_match") {
+                MapleArrowPreference(
+                    title = stringResource(R.string.maple_memory_document),
+                    summary = match.excerpt,
+                    enabled = !state.isSaving,
+                    onClick = {
+                        focus.clearFocus()
+                        pendingSelection = match.selection
+                        search.clearText()
+                        mode = MemoryViewMode.Edit
+                    },
+                )
+            }
+            filtered.isEmpty() -> item(key = "memory_no_matches") {
+                ListEmptyState(
+                    title = stringResource(R.string.maple_memory_records_search_empty_title),
+                    summary = stringResource(R.string.maple_memory_records_search_empty_summary),
+                    modifier = mapleAnimateItem(),
+                )
+            }
+        }
+        memoryRecordItems(filtered) { id ->
+            focus.clearFocus()
+            selectedId = id
         }
     }
+}
+
+private data class MemoryDocumentMatch(val excerpt: String, val selection: TextRange)
+
+private fun memoryDocumentMatch(draft: String, keyword: String): MemoryDocumentMatch? {
+    if (keyword.isEmpty()) return null
+    val start = draft.indexOf(keyword, ignoreCase = true)
+    if (start < 0) return null
+    val end = start + keyword.length
+    val excerpt = draft.substring((start - 40).coerceAtLeast(0), (end + 60).coerceAtMost(draft.length))
+    return MemoryDocumentMatch(excerpt.replace('\n', ' ').trim(), TextRange(start, end))
+}
+
+@Composable
+private fun MemorySearch(search: TextFieldState, modifier: Modifier) {
+    GlassTextField(
+        state = search,
+        modifier = modifier.fillMaxWidth().padding(horizontal = MapleDimens.PageHorizontal)
+            .padding(bottom = MapleDimens.GroupSpacing),
+        label = stringResource(R.string.maple_memory_records_search_label),
+        useLabelAsPlaceholder = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        leadingIcon = {
+            Icon(
+                imageVector = MapleIcons.Search,
+                contentDescription = null,
+                modifier = Modifier.size(MapleDimens.ButtonIconSize),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        },
+        trailingIcon = {
+            if (search.text.isNotEmpty()) {
+                MapleRowIconButton(
+                    icon = MapleIcons.SearchBoxClear,
+                    contentDescription = stringResource(R.string.maple_memory_search_clear),
+                    onClick = { search.clearText() },
+                )
+            }
+        },
+    )
 }
 
 @Composable
 private fun MemorySettingsGroup(
     enabled: Boolean,
+    autoUpdate: Boolean,
     isLoading: Boolean,
     coreBudgetChars: Int,
     onAction: (AgentMemoryAction) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    val writes = remember { Mutex() }
-    var autoUpdate by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(writes) {
-        writes.withLock {
-            autoUpdate = withContext(Dispatchers.IO) { Prefs.memoryAutoUpdateEnabled() }
-        }
-    }
-    SettingsGroupCard(modifier = Modifier.padding(top = 8.dp)) {
+    SettingsGroupCard {
         SwitchPreference(
             title = stringResource(R.string.ui_enable_memory_4b69b7),
             summary = stringResource(R.string.ui_after_closing_no_memory_will_be_injected_and_the_mod_db3d23),
@@ -249,16 +339,9 @@ private fun MemorySettingsGroup(
             summary = stringResource(
                 if (enabled) R.string.data_memory_auto_update_summary else R.string.data_memory_auto_update_needs_memory,
             ),
-            checked = autoUpdate == true && enabled,
-            enabled = !isLoading && enabled && autoUpdate != null,
-            onCheckedChange = { checked ->
-                scope.launch {
-                    writes.withLock {
-                        val committed = withContext(Dispatchers.IO) { Prefs.setMemoryAutoUpdateEnabled(checked) }
-                        if (committed) autoUpdate = checked
-                    }
-                }
-            },
+            checked = autoUpdate && enabled,
+            enabled = !isLoading && enabled,
+            onCheckedChange = { onAction(AgentMemoryAction.ToggleAutoUpdate(it)) },
         )
         BasicComponent(
             title = stringResource(R.string.ui_core_memory_injection_budget_48b5d5),
@@ -272,39 +355,43 @@ private fun MemoryDocumentCard(
     state: AgentMemoryUiState,
     mode: MemoryViewMode,
     onModeChange: (MemoryViewMode) -> Unit,
-    onDraftChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    editor: @Composable () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     val overLimit = state.draftBytes > state.maxBytes
-    Card(modifier = modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+    SettingsGroupCard(modifier = modifier.mapleAnimateContentSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = 16.dp,
-                    end = 10.dp,
-                    top = 12.dp,
-                    bottom = 12.dp,
+                    start = MapleDimens.CardContentPadding,
+                    end = MapleDimens.IconEndPadding,
+                    top = MapleDimens.GroupSpacing,
+                    bottom = MapleDimens.GroupSpacing,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.Notes,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(MapleDimens.ButtonIconSize),
                 tint = colors.primary,
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(MapleDimens.IconEndPadding))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "MEMORY.md",
+                    text = stringResource(R.string.maple_memory_document),
                     style = MiuixTheme.textStyles.body2,
                     fontWeight = FontWeight.Medium,
                     color = colors.onSurface,
                 )
                 Text(
-                    text = "${formatBytes(state.draftBytes)} / ${formatBytes(state.maxBytes)}",
+                    text = stringResource(
+                        R.string.maple_memory_document_size,
+                        formatBytes(state.draftBytes),
+                        formatBytes(state.maxBytes),
+                    ),
                     style = MiuixTheme.textStyles.footnote2,
                     color = if (overLimit) colors.error else colors.onSurfaceVariantSummary,
                 )
@@ -317,24 +404,16 @@ private fun MemoryDocumentCard(
                 .height(0.5.dp)
                 .background(colors.dividerLine),
         )
-        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            when {
-                state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    MapleLoadingState(text = stringResource(R.string.maple_state_loading))
-                }
-                else -> MapleCrossfade(state = mode) { current ->
-                    when (current) {
-                        MemoryViewMode.Preview -> MemoryPreview(
-                            content = state.draft,
-                            onStartEditing = { onModeChange(MemoryViewMode.Edit) },
-                        )
-                        MemoryViewMode.Edit -> MemoryEditor(
-                            value = state.draft,
-                            enabled = !state.isSaving,
-                            onValueChange = onDraftChange,
-                        )
-                    }
-                }
+        MapleCrossfade(
+            state = mode,
+            modifier = Modifier.fillMaxWidth().heightIn(max = MapleDimens.MemoryContentMaxHeight),
+        ) { current ->
+            when (current) {
+                MemoryViewMode.Preview -> MemoryPreview(
+                    content = state.draft,
+                    onStartEditing = { onModeChange(MemoryViewMode.Edit) },
+                )
+                MemoryViewMode.Edit -> editor()
             }
         }
     }
@@ -344,57 +423,51 @@ private fun MemoryDocumentCard(
 private fun MemoryPreview(content: String, onStartEditing: () -> Unit) {
     val haptics = rememberMapleHaptics()
     if (content.isBlank()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable {
-                    haptics.click()
-                    onStartEditing()
-                }
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.memory_empty_title),
-                style = MiuixTheme.textStyles.body1,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.ui_core_memory_user_name_long_term_preferences_aa6ff9),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-        }
+        ListEmptyState(
+            title = stringResource(R.string.memory_empty_title),
+            modifier = Modifier.clickable {
+                haptics.click()
+                onStartEditing()
+            },
+        )
         return
     }
     LazyStaticMarkdown(
         content = content,
         tone = MarkdownTone.Answer,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(MapleDimens.CardContentPadding),
         overscrollEffect = null,
     )
 }
 
 @Composable
 private fun MemoryEditor(
-    value: String,
+    document: TextFieldState,
     enabled: Boolean,
-    onValueChange: (String) -> Unit,
+    pendingSelection: TextRange?,
+    onSelectionApplied: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(pendingSelection) {
+        if (pendingSelection != null) {
+            if (pendingSelection.end <= document.text.length) {
+                focusRequester.requestFocus()
+                document.edit { selection = pendingSelection }
+            }
+            onSelectionApplied()
+        }
+    }
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .heightIn(min = MapleDimens.TextAreaMinHeight)
             .clickable(interactionSource = null, indication = null) { focusRequester.requestFocus() }
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(MapleDimens.CardContentPadding),
     ) {
-        if (value.isEmpty()) {
+        if (document.text.isEmpty()) {
             Text(
                 text = stringResource(R.string.ui_core_memory_user_name_long_term_preferences_aa6ff9),
                 style = MemoryTextStyle(),
@@ -402,7 +475,7 @@ private fun MemoryEditor(
             )
         }
         BasicTextField(
-            state = rememberDraftTextFieldState(value, onValueChange),
+            state = document,
             enabled = enabled,
             textStyle = MemoryTextStyle().copy(color = colors.onSurface),
             cursorBrush = SolidColor(colors.primary),

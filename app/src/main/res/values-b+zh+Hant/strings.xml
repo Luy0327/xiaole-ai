@@ -300,7 +300,6 @@
   <string name="ui_eta_system_assistant_003e9b">數位助理應用</string>
   <string name="ui_lsposed_service_is_not_connected_44734d">LSPosed 服務未連線</string>
   <string name="ui_linux_tool_environment_314d22">Linux 工具環境</string>
-  <string name="ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac">將清空所有已儲存的記憶，此操作無法復原。</string>
   <string name="ui_provider_does_not_exist_83cee6">提供商不存在</string>
   <string name="ui_search_in_one_turn_179584">圈選搜尋</string>
   <string name="ui_contextual_usage_d12810">內容用量</string>
@@ -368,14 +367,13 @@
   <string name="ui_permissions_and_status_35f368">權限與狀態</string>
   <string name="ui_permission_health_3048bb">權限健康</string>
   <string name="ui_check_memory_pressure_2d9600">查看記憶體壓力</string>
-  <string name="ui_core_memory_injection_budget_48b5d5">自動讀取上限</string>
+  <string name="ui_core_memory_injection_budget_48b5d5">正文自動讀取上限</string>
   <string name="ui_model_provider_e8c7f5">模型供應商</string>
   <string name="ui_model_management_183414">模型管理</string>
   <string name="ui_test_connection_10b7d8">測試連線</string>
   <string name="ui_browse_the_web_da7afb">瀏覽網頁</string>
   <string name="ui_add_custom_model_a5ddc0">新增自訂模型</string>
   <string name="ui_add_attachment_dba9e8">新增附件</string>
-  <string name="ui_clear_all_memory_a43bd3">清空全部記憶？</string>
   <string name="ui_about_github_star_title">原始碼</string>
   <string name="ui_about_github_star_hint">xiaole-ai 依 GPL-3.0 開源</string>
   <string name="ui_about_version_title">版本</string>
@@ -844,8 +842,8 @@
   <string name="state_ui_used_to_understand_the_location_of_mobile_phones_af52e9">用於按需理解手機所在位置</string>
   <string name="state_ui_system_location_service_is_turned_off_3902e7">系統定位服務已關閉</string>
   <string name="state_ui_memory_save_failed_1f501e">記憶儲存失敗</string>
-  <string name="state_ui_memory_saved_a2c61c">記憶已儲存</string>
-  <string name="state_ui_memory_cleared_b415bb">記憶已清空</string>
+  <string name="state_ui_memory_saved_a2c61c">記憶正文已儲存</string>
+  <string name="state_ui_memory_cleared_b415bb">記憶正文已清空</string>
   <string name="state_ui_memory_switch_failed_to_save_83b5d6">記憶開關儲存失敗</string>
   <string name="state_ui_memory_clearing_failed_7f0aba">記憶清空失敗</string>
   <string name="state_ui_please_configure_the_model_provider_and_model_fi_a36e15">請先設定模型供應商與模型</string>
@@ -1290,7 +1288,7 @@
   <string name="tool_details_expand">展開工具詳情</string>
   <string name="tool_details_collapse">收合工具詳情</string>
   <string name="shared_folders_picker_no_subfolders">此處沒有子資料夾</string>
-  <string name="memory_empty_title">還沒有記憶</string>
+  <string name="memory_empty_title">正文為空，點此編輯</string>
   <string name="memory_mode_preview">預覽</string>
   <string name="memory_mode_edit">編輯</string>
   <string name="memory_discard">放棄</string>
@@ -1388,7 +1386,7 @@
   <string name="subagent_usage_output">輸出 %1$s</string>
   <string name="subagent_settings_group_general">一般與模型</string>
   <string name="subagent_settings_enable">啟用子代理</string>
-  <string name="subagent_settings_model">子代理模型</string>
+  <string name="subagent_settings_model">子代理預設模型</string>
   <string name="subagent_settings_follow_primary">跟隨主模型</string>
   <string name="subagent_settings_follow_primary_named">跟隨主模型 (%1$s)</string>
   <string name="subagent_settings_follow_primary_current">目前：%1$s</string>

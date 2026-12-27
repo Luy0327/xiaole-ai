@@ -1,6 +1,14 @@
 package io.github.luy.xiaoleai.ui.screens.community
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -34,6 +42,7 @@ import io.github.luy.xiaoleai.data.library.LibrarySubmission
 import io.github.luy.xiaoleai.data.library.isBusy
 import io.github.luy.xiaoleai.data.library.valueOrNull
 import io.github.luy.xiaoleai.data.model.McpServerSetting
+import io.github.luy.xiaoleai.ui.components.ChoiceChip
 import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
 import io.github.luy.xiaoleai.ui.components.MapleIcons
@@ -50,20 +59,24 @@ import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
 import io.github.luy.xiaoleai.ui.screens.library.LibraryLazyList
 import io.github.luy.xiaoleai.ui.screens.library.LibraryTabbedPage
 import io.github.luy.xiaoleai.ui.screens.library.labelRes
+import io.github.luy.xiaoleai.ui.screens.library.libraryAccountItem
 import io.github.luy.xiaoleai.ui.screens.library.libraryReviewItems
 import io.github.luy.xiaoleai.ui.screens.library.openUrl
 import io.github.luy.xiaoleai.ui.screens.library.tone
 import io.github.luy.xiaoleai.ui.screens.library.rememberCommunityLibraryStore
 import java.io.File
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 
 private const val TAB_PREVIEW = 0
 private const val TAB_MINE = 1
 
 /**
- * 五类社区库共用页面：路由决定类型，进入后只有“预览 / 我的”。
+ * 六类社区库共用页面：路由决定类型，进入后只有“预览 / 我的”。
  *
  * 预览是社区目录；我的聚合该类型全部本地内容，并按社区 id 关联投稿与审核状态。
  */
@@ -81,6 +94,7 @@ internal fun CommunityCenterScreen(
     /** 插件扩展包安装：与 Skill 共用安装器，由调用方交给 AgentSkillsStore 并以 plugin 来源登记。 */
     onInstallPluginArchive: (File) -> Unit = {},
     onOpenHub: () -> Unit,
+    onOpenAccounts: () -> Unit,
     onBack: () -> Unit,
 ) {
     val store = rememberCommunityLibraryStore()
@@ -104,6 +118,14 @@ internal fun CommunityCenterScreen(
     val submissions = submissionsFor(state, kind)
     var tab by rememberSaveable { mutableStateOf(TAB_PREVIEW) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var filter by rememberSaveable { mutableStateOf(CommunityListFilter.All) }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val queryState = rememberTextFieldState(query)
+    LaunchedEffect(queryState.text) {
+        val next = queryState.text.toString()
+        if (next != query) query = next
+    }
     var localItemNotice by remember { mutableStateOf<String?>(null) }
     val detail = community.firstOrNull { it.id == selectedId }
     val listStates = listOf(rememberLazyListState(), rememberLazyListState())
@@ -176,6 +198,12 @@ internal fun CommunityCenterScreen(
                 catalog = catalog,
                 items = community,
                 configured = state.catalogConfigured,
+                filter = filter,
+                category = category,
+                query = query,
+                queryState = queryState,
+                onFilterChange = { filter = it },
+                onCategoryChange = { category = it },
                 onRefresh = { store.refreshCommunityCatalog() },
                 onOpen = { selectedId = it.id },
                 contentPadding = contentPadding,
@@ -185,6 +213,8 @@ internal fun CommunityCenterScreen(
             )
             else -> MineList(
                 kind = kind,
+                account = state.account,
+                onOpenAccounts = onOpenAccounts,
                 libraryState = kind.libraryKind?.let { state.of(it) },
                 items = mine,
                 submissions = submissions,
@@ -212,12 +242,111 @@ internal fun CommunityCenterScreen(
     }
 }
 
+private enum class CommunityListFilter { All, Official, Free }
+
+@Composable
+private fun CommunityFilterRow(
+    kind: CommunityItemKind,
+    filter: CommunityListFilter,
+    categories: List<String>,
+    category: String?,
+    onFilterChange: (CommunityListFilter) -> Unit,
+    onCategoryChange: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = MapleDimens.PageHorizontal)
+            .padding(bottom = MapleDimens.GroupSpacing),
+    ) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(MapleDimens.IconEndPadding),
+        ) {
+            val filters = listOf(
+                CommunityListFilter.All to stringResource(R.string.community_center_filter_all),
+                CommunityListFilter.Official to stringResource(R.string.community_center_filter_official),
+                CommunityListFilter.Free to stringResource(R.string.community_center_filter_free),
+            )
+            filters.forEach { (value, label) ->
+                ChoiceChip(
+                    text = label,
+                    selected = filter == value,
+                    onClick = { onFilterChange(value) },
+                )
+            }
+        }
+        if (categories.isNotEmpty()) {
+            Spacer(Modifier.height(MapleDimens.IconEndPadding))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(MapleDimens.IconEndPadding),
+            ) {
+                ChoiceChip(
+                    text = stringResource(R.string.community_center_filter_all_categories),
+                    selected = category == null,
+                    onClick = { onCategoryChange(null) },
+                )
+                categories.forEach { value ->
+                    ChoiceChip(
+                        text = value,
+                        selected = category == value,
+                        onClick = { onCategoryChange(value) },
+                    )
+                }
+            }
+        }
+        if (kind == CommunityItemKind.Plugin || kind == CommunityItemKind.Module) {
+            Spacer(Modifier.height(MapleDimens.IconEndPadding))
+            Text(
+                text = stringResource(
+                    if (kind == CommunityItemKind.Module) {
+                        R.string.community_center_module_risk_hint
+                    } else {
+                        R.string.community_center_plugin_sort_hint
+                    },
+                ),
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun communityStatusLabel(status: String): String = stringResource(
+    when (status) {
+        "enabled" -> R.string.community_center_local_status_enabled
+        "disabled" -> R.string.community_center_local_status_disabled
+        "pending_update" -> R.string.community_center_local_status_pending_update
+        "pending_removal" -> R.string.community_center_local_status_pending_removal
+        else -> R.string.community_center_mine_local
+    },
+)
+
+@Composable
+private fun moduleRiskLabel(risk: String): String = stringResource(
+    when (risk) {
+        "high" -> R.string.community_center_risk_high
+        "medium" -> R.string.community_center_risk_medium
+        "low" -> R.string.community_center_risk_low
+        else -> R.string.community_center_risk_unknown
+    },
+)
+
 @Composable
 private fun PreviewList(
     kind: CommunityItemKind,
     catalog: LibraryLoad<io.github.luy.xiaoleai.data.library.CommunityCatalogIndex>,
     items: List<CommunityItemManifest>,
     configured: Boolean,
+    filter: CommunityListFilter,
+    category: String?,
+    query: String,
+    queryState: androidx.compose.foundation.text.input.TextFieldState,
+    onFilterChange: (CommunityListFilter) -> Unit,
+    onCategoryChange: (String?) -> Unit,
     onRefresh: () -> Unit,
     onOpen: (CommunityItemManifest) -> Unit,
     contentPadding: PaddingValues,
@@ -252,7 +381,47 @@ private fun PreviewList(
                         MapleErrorState(message = error, onAction = onRefresh, modifier = mapleAnimateItem())
                     }
                 }
-                if (items.isEmpty()) {
+                val categories = items.mapNotNull { it.category }.distinct().sorted()
+                val visible = items.filter { item ->
+                    val matchesFilter = when (filter) {
+                        CommunityListFilter.All -> true
+                        CommunityListFilter.Official -> item.isOfficial
+                        CommunityListFilter.Free -> item.isFree
+                    }
+                    val matchesCategory = category == null || item.category == category
+                    val matchesQuery = query.trim().isEmpty() ||
+                        item.title.contains(query.trim(), ignoreCase = true) ||
+                        item.summary.contains(query.trim(), ignoreCase = true) ||
+                        item.tags.any { it.contains(query.trim(), ignoreCase = true) }
+                    matchesFilter && matchesCategory && matchesQuery
+                }
+                if (kind == CommunityItemKind.Plugin || kind == CommunityItemKind.Module) {
+                    item(key = "library_search") {
+                        Column(modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal)) {
+                            GlassTextField(
+                                state = queryState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                label = stringResource(R.string.community_center_search_in_library),
+                                useLabelAsPlaceholder = true,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = MapleDimens.GroupSpacing),
+                            )
+                        }
+                    }
+                }
+                if (kind == CommunityItemKind.Plugin || kind == CommunityItemKind.Module) {
+                    item(key = "filters") {
+                        CommunityFilterRow(
+                            kind = kind,
+                            filter = filter,
+                            categories = categories,
+                            category = category,
+                            onFilterChange = onFilterChange,
+                            onCategoryChange = onCategoryChange,
+                            modifier = mapleAnimateItem(),
+                        )
+                    }
+                }
+                if (visible.isEmpty()) {
                     item(key = "empty") {
                         ListEmptyState(
                             title = stringResource(R.string.community_center_empty_title),
@@ -264,22 +433,38 @@ private fun PreviewList(
                 } else {
                     item(key = "count") {
                         SmallTitle(
-                            text = stringResource(R.string.community_center_hub_count, items.size),
+                            text = stringResource(R.string.community_center_hub_count, visible.size),
                             modifier = mapleAnimateItem(),
                         )
                     }
-                    items.forEachIndexed { position, item ->
+                    visible.forEachIndexed { position, item ->
                         item(key = "community_${item.kind}_${item.id}") {
                             PreferenceGroupItem(
                                 isFirst = position == 0,
-                                isLast = position == items.lastIndex,
+                                isLast = position == visible.lastIndex,
                                 modifier = mapleAnimateItem(),
                             ) {
                                 MapleArrowPreference(
                                     title = item.title,
                                     summary = item.summary,
                                     onClick = { onOpen(item) },
-                                    endActions = { StatusText(text = stringResource(R.string.community_center_item_version, item.version)) },
+                                    endActions = {
+                                        val riskLevel = item.riskLevel
+                                        StatusText(
+                                            text = when {
+                                                riskLevel != null -> moduleRiskLabel(riskLevel)
+                                                item.isOfficial -> stringResource(R.string.community_center_badge_official)
+                                                item.tags.contains("paid") -> stringResource(R.string.community_center_badge_paid)
+                                                else -> stringResource(R.string.community_center_item_version, item.version)
+                                            },
+                                            tone = when {
+                                                riskLevel == "high" -> MapleTone.Danger
+                                                riskLevel == "medium" -> MapleTone.Warning
+                                                item.isOfficial -> MapleTone.Positive
+                                                else -> MapleTone.Neutral
+                                            },
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -293,6 +478,8 @@ private fun PreviewList(
 @Composable
 private fun MineList(
     kind: CommunityItemKind,
+    account: GitHubAccountState,
+    onOpenAccounts: () -> Unit,
     libraryState: LibraryKindState?,
     items: List<CommunityLocalItem>,
     submissions: List<LibrarySubmission>,
@@ -306,6 +493,7 @@ private fun MineList(
 ) {
     val context = LocalContext.current
     LibraryLazyList(listState, contentPadding, scrollBehavior, sidePadding) {
+        libraryAccountItem(account, onOpenAccounts)
         if (items.isEmpty()) {
             item(key = "mine_empty") {
                 ListEmptyState(
@@ -331,13 +519,19 @@ private fun MineList(
                             summary = item.summary,
                             onClick = { onOpen(item) },
                             endActions = {
+                                val localStatus = item.status?.let { communityStatusLabel(it) }
                                 StatusText(
-                                    text = item.status ?: if (item.source == CommunityLocalSource.Local) {
+                                    text = localStatus ?: if (item.source == CommunityLocalSource.Local) {
                                         stringResource(R.string.community_center_mine_local)
                                     } else {
                                         stringResource(R.string.community_center_mine_published)
                                     },
-                                    tone = if (item.source == CommunityLocalSource.Local) MapleTone.Neutral else MapleTone.Positive,
+                                    tone = when {
+                                        item.status in setOf("enabled", "pending_update") -> MapleTone.Positive
+                                        item.status in setOf("disabled", "pending_removal") -> MapleTone.Warning
+                                        item.source == CommunityLocalSource.Local -> MapleTone.Neutral
+                                        else -> MapleTone.Positive
+                                    },
                                 )
                             },
                         )

@@ -39,4 +39,10 @@
     <string name="maple_growth_verify_confirm_body">已验证的经验会按适用条件注入后续任务的上下文，之后可以随时撤回。</string>
     <string name="maple_growth_verify_evidence_label">验证依据</string>
     <string name="maple_growth_verify_evidence_required">请填写验证这条经验的结果或观察记录。</string>
+    <string name="maple_growth_skill_tags">技能标签</string>
+    <string name="maple_growth_skill_tag_all">全部</string>
+    <string name="maple_growth_skill_tag_active">当前技能标签：%1$s</string>
+    <string name="maple_growth_skill_tags_detail">技能标签：%1$s</string>
+    <string name="maple_growth_open">打开成长页</string>
+    <string name="maple_growth_card_expanded_summary">打开成长页查看依据和状态。</string>
 </resources>

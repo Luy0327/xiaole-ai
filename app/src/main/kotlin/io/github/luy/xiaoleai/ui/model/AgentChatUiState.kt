@@ -54,6 +54,8 @@ internal data class AgentChatUiState(
     val ultraMode: Boolean = false,
     /** 目标模式已开启：下一条发出的消息成为本会话的目标。只在内存里保留，发出后自动关闭。 */
     val goalModeArmed: Boolean = false,
+    /** 下一条正常发送的消息使用 MapleDive；只保留在草稿与排队状态中。 */
+    val mapleDiveArmed: Boolean = false,
     /** 未绑定会话的轮数设置；首次发送时写入该会话的 ConversationTaskRepository。 */
     val draftGoalMaxContinuations: Int = ConversationTaskState.DEFAULT_MAX_CONTINUATIONS,
     /** 隐私对话：不进入长期记忆、经验学习与跨端同步。 */
@@ -248,6 +250,8 @@ data class ToolActivityMessageUi(
      * 始终是同一行，过渡连续而不是整行重建；不保存。
      */
     val slotId: String? = null,
+    /** 插件工具返回的独立展示快照；不参与模型上下文，历史回放不重新执行插件。 */
+    val presentationJson: String? = null,
 ) : AgentChatMessageUi
 
 /** 参数生成期间的轻量进度；不保存参数正文，也不代表工具已经执行。 */
@@ -286,6 +290,14 @@ internal data class UserQuestionDraftUi(
         return copy(answers = answers + (questionId to draft.copy(
             selectedOptionIds = question.toggle(draft.selectedOptionIds, optionId),
         )), error = null)
+    }
+
+    fun focusCustomAnswer(request: UserQuestionnaire, questionId: String): UserQuestionDraftUi {
+        if (submitting || (activeQuestionId ?: request.questions.first().id) != questionId) return this
+        if (request.questions.none { it.id == questionId && it.allowCustomAnswer }) return this
+        val answer = forQuestion(questionId)
+        if (answer.selectedOptionIds.isEmpty()) return this
+        return copy(answers = answers + (questionId to answer.copy(selectedOptionIds = emptyList())), error = null)
     }
 
     fun withCustomText(request: UserQuestionnaire, questionId: String, text: String): UserQuestionDraftUi {
@@ -337,7 +349,10 @@ internal data class QueuedMessageUi(
     val pendingImages: List<PendingImageUi> = emptyList(),
     val pendingFileReferences: List<PendingFileReferenceUi> = emptyList(),
     val immediateInterrupt: Boolean = false,
-)
+    val mapleDive: Boolean = false,
+) {
+    val canSteer: Boolean get() = !mapleDive
+}
 
 @Immutable
 data class MessageEditUiState(

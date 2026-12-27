@@ -45,4 +45,11 @@
     <string name="maple_module_install_busy">還有模組操作在執行，等它結束後再試。</string>
     <string name="maple_module_export_bad_id">模組 id 不合規，無法匯出。</string>
     <string name="maple_module_export_copy_failed">無法複製模組目錄。</string>
+    <string name="maple_module_safe_mode_enable">開啟安全模式</string>
+    <string name="maple_module_safe_mode_disable">關閉安全模式</string>
+    <string name="maple_module_safe_mode_on_summary">所有模組已停用。關閉時只恢復由安全模式停用的模組。</string>
+    <string name="maple_module_safe_mode_off_summary">停用所有已啟用模組，定位衝突後再重新開機。</string>
+    <string name="maple_module_safe_mode_on">已開啟</string>
+    <string name="maple_module_safe_mode_off">未開啟</string>
+    <string name="maple_module_safe_mode_busy">另一個模組操作正在進行，結束後再試。</string>
 </resources>

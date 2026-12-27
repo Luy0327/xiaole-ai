@@ -49,6 +49,7 @@ internal data class WorkSummaryRow(
     val title: String,
     @ColumnInfo(name = "current_version_id") val currentVersionId: String?,
     @ColumnInfo(name = "current_version") val currentVersion: Int?,
+    @ColumnInfo(name = "current_files_json") val currentFilesJson: String?,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
 

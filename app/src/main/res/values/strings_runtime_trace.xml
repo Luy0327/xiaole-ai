@@ -808,5 +808,5 @@
     <string name="runtime_err_image_ref_unreadable">Image reference is unreadable</string>
     <string name="runtime_err_image_inline_unsupported">Unsupported inline image format</string>
 
-    <string name="loop_err_resource_limit">This run reached the model-turn limit of the current resource mode (%1$d turns). Completed work is kept; raise the resource mode in Behavior &amp; resources to continue.</string>
+    <string name="loop_err_resource_limit">This run reached the model-turn limit of the current resource mode (%1$d turns). Completed work is kept; raise the resource mode under Goal and tasks → Run mode to continue.</string>
 </resources>

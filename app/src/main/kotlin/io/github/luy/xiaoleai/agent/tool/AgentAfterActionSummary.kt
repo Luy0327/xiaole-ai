@@ -4,6 +4,9 @@ import io.github.luy.xiaoleai.agent.device.RootShellDeviceController.ElementObse
 import io.github.luy.xiaoleai.agent.device.RootShellDeviceController.Observation
 import io.github.luy.xiaoleai.agent.device.RootShellDeviceController.UiNode
 import io.github.luy.xiaoleai.agent.device.ScreenObservationMetadata
+import io.github.luy.xiaoleai.agent.device.putNodeText
+import io.github.luy.xiaoleai.agent.model.AgentScreenObservationContract.PREVIEW_TEXT_LENGTH
+import io.github.luy.xiaoleai.agent.model.AgentScreenObservationContract.TextWindow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,7 +27,8 @@ internal object AgentAfterActionSummary {
             }
         }
         val changed = if (status == "available" && nodes.isNotEmpty()) {
-            before == null || signature(before.nodes) != signature(nodes)
+            before == null || after == null || before.packageName != after.packageName ||
+                before.windowId != after.windowId || before.nodes != nodes
         } else {
             null
         }
@@ -32,6 +36,8 @@ internal object AgentAfterActionSummary {
             metadata.optString("ui_tree_note").ifBlank {
                 ScreenObservationMetadata.uiTreeNote(status, observation.image != null)
             }
+        } else if (observation.image != null) {
+            "本次截图与新节点随动作返回；节点用最新 observation_id，图上定位用 normalized（0–999）"
         } else if (changed) {
             "以上为动作后的新界面，可直接用该 observation_id 继续操作；需要更多节点或截图时再调用 observe_screen"
         } else {
@@ -56,19 +62,20 @@ internal object AgentAfterActionSummary {
             .put("note", note)
             .apply {
                 metadata.optJSONObject("focus")?.let { put("focus", it) }
+                if (observation.image != null || metadata.optJSONObject("screenshot")?.optBoolean("requested") == true) {
+                    for (key in listOf("display_id", "screen", "coordinate_contract", "screenshot")) {
+                        metadata.opt(key)?.let { put(key, it) }
+                    }
+                }
                 metadata.optString("code").takeIf(String::isNotBlank)?.let { put("code", it) }
             }
     }
-
-    private fun signature(nodes: List<UiNode>): List<String> =
-        nodes.map { "${it.className}|${it.viewId}|${it.text}|${it.desc}|${it.bounds.toShortString()}" }
 
     /** 精简字段：省略默认值为 false 的布尔与包名，降低每步附带观察的 token 开销。 */
     private fun UiNode.compactJson(): JSONObject = JSONObject()
         .put("index", index)
         .apply {
-            if (text.isNotBlank()) put("text", text)
-            if (desc.isNotBlank()) put("desc", desc)
+            putNodeText(text, desc, TextWindow(limit = PREVIEW_TEXT_LENGTH), compact = true)
             put("class", className.substringAfterLast('.'))
             if (viewId.isNotBlank()) put("view_id", viewId.substringAfterLast('/'))
             put("center", JSONObject().put("x", centerX).put("y", centerY))

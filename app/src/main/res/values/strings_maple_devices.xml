@@ -17,15 +17,25 @@
     <string name="maple_device_revoke">Revoke access</string>
 
     <string name="maple_device_pair_title">Add a device</string>
-    <string name="maple_device_pair_invite_button">Create pairing invitation</string>
-    <string name="maple_device_pair_invite_hint">Have the other device scan this QR code and accept the invitation, then send the confirmation code it produces back to this device.</string>
-    <string name="maple_device_pair_qr_description">Pairing invitation QR code</string>
+    <string name="maple_device_pair_invite_button">Show pairing QR code</string>
+    <string name="maple_device_pair_invite_hint">Connect both devices to the same Wi-Fi, then tap “Scan to pair” on the other device.</string>
+    <string name="maple_device_pair_qr_description">Device pairing QR code</string>
     <string name="maple_device_pair_copy">Copy pairing code</string>
-    <string name="maple_device_pair_accept_label">Confirmation code from the other device</string>
-    <string name="maple_device_pair_accept_placeholder">Paste the pairing code that starts with xiaole-ai-pair:</string>
-    <string name="maple_device_pair_complete_button">Complete pairing</string>
-    <string name="maple_device_pair_success">Device paired</string>
-    <string name="maple_device_pair_failed">Pairing failed: the code is invalid or expired</string>
+    <string name="maple_device_pair_accept_label">Read pairing code from clipboard</string>
+    <string name="maple_device_pair_scan">Scan to pair</string>
+    <string name="maple_device_pair_wait">Pairing…</string>
+    <string name="maple_device_pair_success">Paired with %1$s</string>
+    <string name="maple_device_pair_failed">Invalid pairing code. Use the code on the other device.</string>
+    <string name="maple_device_pair_expired">This QR code expired. Generate a new one and scan it again.</string>
+    <string name="maple_device_pair_network">No local network address found. Connect to Wi-Fi and try again, or pair offline.</string>
+    <string name="maple_device_pair_connection_failed">Could not connect. Check that both devices are on the same Wi-Fi and scan a new QR code.</string>
+    <string name="maple_device_pair_save_failed">Could not save the device. Check available storage and try again.</string>
+    <string name="maple_device_pair_unconfirmed">Saved here, but the other device did not confirm. Check its paired devices and scan again if this device is missing.</string>
+    <string name="maple_device_pair_camera_permission">Camera access is off. Allow camera access in app settings, then tap “Scan to pair”.</string>
+    <string name="maple_device_pair_camera_failed">Could not open the rear camera. Check whether another app is using it and try again.</string>
+    <string name="maple_device_pair_offline">Pair offline</string>
+    <string name="maple_device_pair_offline_hint">Scan this code on the other device. Close this window, then tap “Scan to pair” to scan the confirmation code.</string>
+    <string name="maple_device_pair_reply_hint">On the inviting device, tap “Scan to pair” and scan this confirmation code.</string>
     <string name="maple_device_pair_copied">Pairing code copied</string>
     <string name="maple_device_pair_invite_failed">Could not create a pairing invitation. Try again.</string>
     <string name="maple_device_pair_invite_expiry">Invitation expires at %1$s</string>
@@ -34,4 +44,23 @@
 
     <string name="maple_device_settings_summary_none">%1$s · no paired devices</string>
     <string name="maple_device_settings_summary_paired">%1$s · %2$d paired devices</string>
+    <string name="maple_device_pair_close">Close</string>
+    <string name="maple_device_migration_title">Move xiaole-ai to a new device</string>
+    <string name="maple_device_migration_summary">Real backup and pairing actions · step %1$d of 5</string>
+    <string name="maple_device_migration_progress">Step %1$d of %2$d</string>
+    <string name="maple_device_migration_step_label">%1$d. %2$s</string>
+    <string name="maple_device_migration_step_export">Export your data</string>
+    <string name="maple_device_migration_step_install">Install xiaole-ai on the new device</string>
+    <string name="maple_device_migration_step_pair">Pair the new device</string>
+    <string name="maple_device_migration_step_import">Import your data</string>
+    <string name="maple_device_migration_step_verify">Verify the new primary brain</string>
+    <string name="maple_device_migration_export_body">Open Data backup and export the current data file. Return here after the file is saved.</string>
+    <string name="maple_device_migration_install_body">Install xiaole-ai on the new device, then return here to continue. This step is confirmed by you; the app does not claim an install it cannot observe.</string>
+    <string name="maple_device_migration_pair_body">Connect both devices to the same Wi-Fi. Show the QR code here, then tap “Scan to pair” in Settings → Devices on the new device.</string>
+    <string name="maple_device_migration_import_body">Open Data backup on the new device and import the file you exported. Return here after the import completes.</string>
+    <string name="maple_device_migration_verify_body">Finish only after the new device appears in Paired devices and its permissions match what you expect.</string>
+    <string name="maple_device_migration_open_backup">Open Data backup</string>
+    <string name="maple_device_migration_complete_step">Mark step complete</string>
+    <string name="maple_device_migration_done">Done</string>
+    <string name="maple_device_migration_verify_waiting">No paired device is available to verify yet.</string>
 </resources>

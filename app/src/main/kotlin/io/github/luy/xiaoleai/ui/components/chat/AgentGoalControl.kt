@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -60,12 +61,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.behavior.AgentResourceBudget
 import io.github.luy.xiaoleai.agent.goal.AgentGoal
 import io.github.luy.xiaoleai.agent.goal.AgentGoalStatus
 import io.github.luy.xiaoleai.agent.goal.AgentPlanStepStatus
 import io.github.luy.xiaoleai.agent.goal.AgentTaskPlan
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.agent.goal.parseGoalContinuationLimit
+import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
+import io.github.luy.xiaoleai.data.model.AgentBehaviorSettings
+import io.github.luy.xiaoleai.data.model.AgentResourceMode
+import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
 import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
 import io.github.luy.xiaoleai.ui.app.LocalAppearanceSettings
 import io.github.luy.xiaoleai.ui.components.DialogActions
@@ -81,6 +87,7 @@ import io.github.luy.xiaoleai.ui.components.maple.MapleTone
 import io.github.luy.xiaoleai.ui.components.maple.SettingsGroupCard
 import io.github.luy.xiaoleai.ui.components.maple.SettingsIcon
 import io.github.luy.xiaoleai.ui.components.maple.StatusText
+import io.github.luy.xiaoleai.ui.components.maple.SteppedSliderPreference
 import io.github.luy.xiaoleai.ui.components.maple.animateMapleProgress
 import io.github.luy.xiaoleai.ui.components.maple.color
 import io.github.luy.xiaoleai.ui.components.maple.maplePressScale
@@ -335,6 +342,7 @@ internal fun AgentGoalSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberMapleHaptics()
+    val behaviorSettings by AgentBehaviorSettingsRepository.state.collectAsStateWithLifecycle()
     val conversationId = goalMode.conversationId
     val maxContinuations = if (conversationId == null) goalMode.draftMaxContinuations else tasks.maxContinuations
     var actionError by remember { mutableStateOf<String?>(null) }
@@ -432,6 +440,17 @@ internal fun AgentGoalSheet(
             MapleInlineError(
                 message = actionError,
                 modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal),
+            )
+            RunModeSection(
+                settings = behaviorSettings,
+                onBehaviorModeChange = AgentBehaviorSettingsRepository::setBehaviorMode,
+                onResourceModeChange = AgentBehaviorSettingsRepository::setResourceMode,
+            )
+            Text(
+                text = stringResource(R.string.maple_behavior_note),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal + MapleDimens.CardContentPadding),
             )
             if (goalMode.available) {
                 SettingsGroupCard {
@@ -578,6 +597,66 @@ internal fun AgentGoalSheet(
             },
         )
     }
+}
+
+/** 行为模式与资源模式决定每次运行如何推进；与续跑轮数同属目标与任务的运行控制。 */
+@Composable
+private fun RunModeSection(
+    settings: AgentBehaviorSettings,
+    onBehaviorModeChange: (AgentBehaviorMode) -> Unit,
+    onResourceModeChange: (AgentResourceMode) -> Unit,
+) {
+    SmallTitle(text = stringResource(R.string.goal_section_run_mode))
+    SettingsGroupCard {
+        SteppedSliderPreference(
+            title = stringResource(R.string.maple_behavior_mode_title),
+            labels = listOf(
+                stringResource(R.string.maple_behavior_assistant),
+                stringResource(R.string.maple_behavior_partner),
+                stringResource(R.string.maple_behavior_autonomous),
+            ),
+            selectedIndex = settings.behaviorMode.ordinal,
+            onSelectedIndexChange = { index ->
+                AgentBehaviorMode.entries.getOrNull(index)?.let(onBehaviorModeChange)
+            },
+            summary = stringResource(
+                when (settings.behaviorMode) {
+                    AgentBehaviorMode.ASSISTANT -> R.string.maple_behavior_assistant_summary
+                    AgentBehaviorMode.PARTNER -> R.string.maple_behavior_partner_summary
+                    AgentBehaviorMode.AUTONOMOUS -> R.string.maple_behavior_autonomous_summary
+                },
+            ),
+            icon = Icons.Rounded.Tune,
+        )
+        SteppedSliderPreference(
+            title = stringResource(R.string.maple_resource_mode_title),
+            labels = listOf(
+                stringResource(R.string.maple_resource_economy),
+                stringResource(R.string.maple_resource_daily),
+                stringResource(R.string.maple_resource_autonomous),
+            ),
+            selectedIndex = settings.resourceMode.ordinal,
+            onSelectedIndexChange = { index ->
+                AgentResourceMode.entries.getOrNull(index)?.let(onResourceModeChange)
+            },
+            summary = resourceModeSummary(settings.resourceMode),
+            icon = Icons.Rounded.Tune,
+        )
+    }
+}
+
+@Composable
+private fun resourceModeSummary(mode: AgentResourceMode): String {
+    val base = stringResource(
+        when (mode) {
+            AgentResourceMode.ECONOMY -> R.string.maple_resource_economy_summary
+            AgentResourceMode.DAILY -> R.string.maple_resource_daily_summary
+            AgentResourceMode.AUTONOMOUS -> R.string.maple_resource_autonomous_summary
+        },
+    )
+    val cap = AgentResourceBudget.maxModelRounds(mode)?.let { stringResource(R.string.maple_resource_round_cap, it) }
+        ?: stringResource(R.string.maple_resource_round_uncapped)
+    return "$base $cap"
 }
 
 @Composable

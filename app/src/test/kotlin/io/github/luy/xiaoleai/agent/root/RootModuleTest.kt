@@ -68,6 +68,17 @@ class RootModuleTest {
     }
 
     @Test
+    fun safeModeScriptDisablesOnlyValidModules() {
+        val script = RootModule.disableAllScript(listOf("sample_module", "bad id", "other_module"))
+
+        assertTrue(script.contains("/data/adb/modules/sample_module"))
+        assertTrue(script.contains("/data/adb/modules/other_module"))
+        assertTrue(script.contains("touch"))
+        assertTrue(!script.contains("bad id"))
+        assertTrue(script.contains("echo \"sample_module\""))
+    }
+
+    @Test
     fun removeAndEnableScriptsTargetTheModuleDirectory() {
         val remove = RootModule.removeScript("sample_module")
         val disable = RootModule.setEnabledScript("sample_module", enabled = false)

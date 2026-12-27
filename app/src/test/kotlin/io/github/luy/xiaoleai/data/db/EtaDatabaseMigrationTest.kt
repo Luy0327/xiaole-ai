@@ -32,6 +32,31 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class EtaDatabaseMigrationTest {
+    private fun upgradeFrom(context: Context, databaseName: String, version: Int): EtaDatabase {
+        require(version in 32..37)
+        SQLiteDatabase.openDatabase(
+            context.getDatabasePath(databaseName).absolutePath, null, SQLiteDatabase.OPEN_READWRITE,
+        ).use { database ->
+            database.execSQL("ALTER TABLE conversations DROP COLUMN privacy_mode")
+            if (version < 37) {
+                database.execSQL("DROP TABLE work_data")
+                database.execSQL("DROP TABLE work_versions")
+                database.execSQL("DROP TABLE works")
+            }
+            if (version < 36) database.execSQL("ALTER TABLE conversation_messages DROP COLUMN sent_at_millis")
+            if (version < 34) {
+                database.execSQL("ALTER TABLE runtime_results DROP COLUMN error_code")
+                database.execSQL("ALTER TABLE runtime_archive_runs DROP COLUMN error_code")
+            }
+            if (version < 33) {
+                database.execSQL("DROP TABLE skill_group_memberships")
+                database.execSQL("DROP TABLE skill_groups")
+            }
+            database.version = version
+        }
+        return EtaDatabase.builder(context, databaseName).build()
+    }
+
     @Test
     fun migration35To36PreservesMessagesAndLeavesTheirUnrecordedSendTimeUnknown() {
         val context = RuntimeEnvironment.getApplication() as Context
@@ -47,16 +72,10 @@ class EtaDatabaseMigrationTest {
                     original.conversationDao().insertMessages(listOf(message))
                 }
             } finally { original.close() }
-            SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).absolutePath, null,
-                SQLiteDatabase.OPEN_READWRITE).use {
-                it.execSQL("ALTER TABLE conversation_messages DROP COLUMN sent_at_millis")
-                it.version = 35
-            }
-            val upgraded = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-                .addMigrations(EtaDatabase.MIGRATION_35_36).build()
+            val upgraded = upgradeFrom(context, databaseName, 35)
             try {
                 runBlocking(Dispatchers.IO) {
-                    assertEquals(36, upgraded.openHelper.readableDatabase.version)
+                    assertEquals(EtaDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
                     assertEquals(conversation, upgraded.conversationDao().conversationEntities().single())
                     assertEquals(message, upgraded.conversationDao().messagesPage(conversation.id, 10, 0).single())
                 }
@@ -78,26 +97,51 @@ class EtaDatabaseMigrationTest {
             } finally {
                 original.close()
             }
-            SQLiteDatabase.openDatabase(
-                context.getDatabasePath(databaseName).absolutePath,
-                null,
-                SQLiteDatabase.OPEN_READWRITE,
-            ).use {
-                it.execSQL("DROP TABLE work_data")
-                it.execSQL("DROP TABLE work_versions")
-                it.execSQL("DROP TABLE works")
-                it.version = 36
-            }
-            val upgraded = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-                .addMigrations(EtaDatabase.MIGRATION_36_37).build()
+            val upgraded = upgradeFrom(context, databaseName, 36)
             try {
                 runBlocking(Dispatchers.IO) {
-                    assertEquals(37, upgraded.openHelper.readableDatabase.version)
+                    assertEquals(EtaDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
                     assertEquals(conversation, upgraded.conversationDao().conversationEntities().single())
                     assertTrue(upgraded.workDao().observeWorks().first().isEmpty())
                 }
             } finally {
                 upgraded.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun migration37To38DefaultsExistingConversationsToNonPrivateAndKeepsWorks() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val databaseName = "privacy-migration-${UUID.randomUUID()}.db"
+        val chat = ConversationEntity("chat", "Existing chat", false, createdAt = 1L, updatedAt = 2L)
+        val work = WorkEntity("work", "Existing work", chat.id, null, 1L, 2L)
+        try {
+            runBlocking(Dispatchers.IO) {
+                val original = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName).build()
+                try {
+                    original.conversationDao().insertConversations(listOf(chat))
+                    original.workDao().insertWork(work)
+                } finally {
+                    original.close()
+                }
+                val upgraded = upgradeFrom(context, databaseName, 37)
+                try {
+                    assertEquals(EtaDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
+                    assertEquals(chat, upgraded.conversationDao().conversationEntities().single())
+                    assertEquals(work, upgraded.workDao().work(work.id))
+                    upgraded.conversationDao().updateConversationTitle(chat.id, chat.title, chat.updatedAt, privacyMode = true)
+                } finally {
+                    upgraded.close()
+                }
+                val reopened = EtaDatabase.builder(context, databaseName).build()
+                try {
+                    assertEquals(chat.copy(privacyMode = true), reopened.conversationDao().conversationEntities().single())
+                } finally {
+                    reopened.close()
+                }
             }
         } finally {
             context.deleteDatabase(databaseName)
@@ -176,22 +220,7 @@ class EtaDatabaseMigrationTest {
         } finally {
             original.close()
         }
-        // 还原 v32 的完整实际数据库，仅移除本次新增的两表。
-        SQLiteDatabase.openDatabase(
-            context.getDatabasePath(databaseName).absolutePath,
-            null,
-            SQLiteDatabase.OPEN_READWRITE,
-        ).use { database ->
-            database.execSQL("DROP TABLE skill_group_memberships")
-            database.execSQL("DROP TABLE skill_groups")
-            database.execSQL("ALTER TABLE conversation_messages DROP COLUMN sent_at_millis")
-            database.version = 32
-        }
-
-        val upgraded = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-            .addMigrations(EtaDatabase.MIGRATION_32_33, EtaDatabase.MIGRATION_33_34,
-                EtaDatabase.MIGRATION_34_35, EtaDatabase.MIGRATION_35_36)
-            .build()
+        val upgraded = upgradeFrom(context, databaseName, 32)
         try {
             runBlocking(Dispatchers.IO) {
                 val dao = upgraded.skillDao()
@@ -225,7 +254,7 @@ class EtaDatabaseMigrationTest {
     }
 
     @Test
-    fun migration6To23PreservesDataAndMovesCompleteConversationContext() {
+    fun migration6ToCurrentPreservesDataAndMovesCompleteConversationContext() {
         val context = RuntimeEnvironment.getApplication() as Context
         val databaseName = "migration-${UUID.randomUUID()}.db"
         createVersion6Database(context, databaseName)
@@ -241,39 +270,8 @@ class EtaDatabaseMigrationTest {
             )
         }
 
-        val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-            .addMigrations(
-                EtaDatabase.MIGRATION_6_7,
-                EtaDatabase.MIGRATION_7_8,
-                EtaDatabase.MIGRATION_8_9,
-                EtaDatabase.MIGRATION_9_10,
-                EtaDatabase.MIGRATION_10_11,
-                EtaDatabase.MIGRATION_11_12,
-                EtaDatabase.MIGRATION_12_13,
-                EtaDatabase.MIGRATION_13_14,
-                EtaDatabase.MIGRATION_14_15,
-                EtaDatabase.MIGRATION_15_16,
-                migration16To17WithMcpData,
-                EtaDatabase.MIGRATION_17_18,
-                EtaDatabase.MIGRATION_18_19,
-                EtaDatabase.MIGRATION_19_20,
-                EtaDatabase.MIGRATION_20_21,
-                EtaDatabase.MIGRATION_21_22,
-                EtaDatabase.MIGRATION_22_23,
-                EtaDatabase.MIGRATION_23_24,
-                EtaDatabase.MIGRATION_24_25,
-                EtaDatabase.MIGRATION_25_26,
-                EtaDatabase.MIGRATION_26_27,
-                EtaDatabase.MIGRATION_27_28,
-                EtaDatabase.MIGRATION_28_29,
-                EtaDatabase.MIGRATION_29_30,
-                EtaDatabase.MIGRATION_30_31,
-                EtaDatabase.MIGRATION_31_32,
-                EtaDatabase.MIGRATION_32_33,
-                EtaDatabase.MIGRATION_33_34,
-                EtaDatabase.MIGRATION_34_35,
-                EtaDatabase.MIGRATION_35_36,
-            )
+        val database = EtaDatabase.builder(context, databaseName)
+            .addMigrations(migration16To17WithMcpData)
             .build()
         try {
             val result = runBlocking(Dispatchers.IO) {
@@ -338,6 +336,7 @@ class EtaDatabaseMigrationTest {
             assertEquals("off", conversations.first { it.id == "conv-1" }.reasoningEffort)
             assertEquals(null, conversations.first { it.id == "conv-1" }.modelId)
             assertEquals(false, conversations.first { it.id == "conv-1" }.isPinned)
+            assertTrue(conversations.none { it.privacyMode })
             assertEquals("default", conversations.first { it.id == "conv-enabled" }.reasoningEffort)
             assertEquals(null, runBlocking(Dispatchers.IO) { database.conversationDao().state() })
             assertEquals(listOf("built-in", "manual"), provider.models.map { it.modelId })
@@ -428,20 +427,12 @@ class EtaDatabaseMigrationTest {
             } finally {
                 original.close()
             }
-            // Restore the v34 message layout, then exercise the complete upgrade path.
-            SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).absolutePath, null,
-                SQLiteDatabase.OPEN_READWRITE).use {
-                it.execSQL("ALTER TABLE conversation_messages DROP COLUMN sent_at_millis")
-                it.version = 34
-            }
-
-            val upgraded = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-                .addMigrations(EtaDatabase.MIGRATION_34_35, EtaDatabase.MIGRATION_35_36).build()
+            val upgraded = upgradeFrom(context, databaseName, 34)
             val after = try {
                 runBlocking(Dispatchers.IO) {
                     val result = upgraded.providerDao().providerById(provider.id)!!
                     assertEquals(conversation, upgraded.conversationDao().conversationEntities().single())
-                    assertEquals(36, upgraded.openHelper.readableDatabase.version)
+                    assertEquals(EtaDatabase.VERSION, upgraded.openHelper.readableDatabase.version)
                     result
                 }
             } finally {

@@ -2,6 +2,38 @@
 <resources>
     <!-- 设置主页 -->
     <string name="maple_settings_title">Settings</string>
+    <string name="maple_settings_search">Search settings</string>
+    <string name="maple_settings_search_skills">Skills</string>
+    <string name="maple_settings_search_empty">No matching settings</string>
+    <string name="maple_settings_group_models">Models &amp; reasoning</string>
+    <string name="maple_settings_group_agent">Assistant</string>
+    <string name="maple_settings_group_extensions">Extensions &amp; runtime</string>
+    <string name="maple_settings_group_personalization">Personalization</string>
+    <string name="maple_settings_group_accounts_data">Accounts &amp; data</string>
+    <string name="maple_settings_cat_conversation">Conversation &amp; memory</string>
+    <string name="maple_settings_cat_conversation_summary">Prompts, long-term memory and context</string>
+    <string name="maple_settings_cat_phone_system">Phone &amp; system</string>
+    <string name="maple_settings_cat_phone_system_summary">Phone control, permissions and background activity</string>
+    <string name="maple_settings_cat_tools">Tools &amp; capabilities</string>
+    <string name="maple_settings_cat_tools_summary">Web search, image generation and speech</string>
+    <string name="maple_settings_cat_automation">Tasks &amp; automation</string>
+    <string name="maple_settings_cat_automation_summary">Scheduled tasks and subagents</string>
+    <string name="maple_settings_cat_extensions">Manage extensions</string>
+    <string name="maple_settings_cat_extensions_summary">Skills, MCP, plugins and modules</string>
+    <string name="maple_settings_sub_runtime">Runtime environment</string>
+    <string name="maple_settings_cat_runtime_summary">Terminal, Linux and local services</string>
+    <string name="maple_settings_sub_roleplay">Roleplay</string>
+    <string name="maple_settings_cat_roleplay_summary">Characters, world books and regex rules</string>
+    <string name="maple_settings_cat_accounts">Accounts &amp; authorization</string>
+    <string name="maple_settings_github_user">GitHub · %1$s</string>
+    <string name="maple_settings_cat_data">Data &amp; sync</string>
+    <string name="maple_settings_cat_data_summary">Data backup and conversation sharing</string>
+    <string name="maple_settings_sub_context">Context</string>
+    <string name="maple_settings_sub_extensions">Extensions</string>
+    <string name="maple_settings_sub_tools">Tools</string>
+    <string name="maple_settings_sub_phone">Screen interaction</string>
+    <string name="maple_settings_sub_system">System</string>
+
     <string name="maple_settings_default_model">Default model</string>
     <string name="maple_settings_default_model_failed">Couldn\'t switch the default model: %1$s</string>
     <string name="maple_settings_system_prompt">System prompt</string>
@@ -47,6 +79,7 @@
     <string name="maple_settings_about_group_app">App</string>
     <string name="maple_settings_about_group_links">Links</string>
     <string name="maple_settings_about_group_acknowledgements">Acknowledgements</string>
+    <string name="maple_settings_about_credit_maple_code">Maple_Code</string>
     <string name="maple_settings_about_credit_eta">eta</string>
     <string name="maple_settings_about_credit_dsh_go">dsh-go</string>
     <string name="maple_settings_service_website">XiaoLe_Ai website</string>
@@ -55,6 +88,7 @@
     <string name="maple_settings_telegram_title">%1$s official channel</string>
     <string name="maple_settings_telegram_summary">Opens the channel in Telegram, or in the browser if Telegram isn\'t installed</string>
     <string name="maple_settings_telegram_join">Join channel</string>
+    <string name="maple_settings_update_repository">Update repository: %1$s</string>
     <string name="maple_settings_update_source_missing">No update source configured</string>
     <string name="maple_settings_update_err_http">Update manifest request failed (HTTP %1$d)</string>
     <string name="maple_settings_update_err_invalid_json">The update manifest is not valid JSON</string>

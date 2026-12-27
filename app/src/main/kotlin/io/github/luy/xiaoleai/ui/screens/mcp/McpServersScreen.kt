@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Hub
@@ -242,6 +243,11 @@ internal fun McpServersScreen(
                 contentDescription = stringResource(R.string.community_center_entry),
                 onClick = { onNavigate(AppRoute.CommunityHub) },
             )
+            TopBarActionButton(
+                icon = Icons.Rounded.Storefront,
+                contentDescription = stringResource(R.string.community_center_mcp_library_title),
+                onClick = { onNavigate(AppRoute.McpCommunity) },
+            )
             Spacer(Modifier.width(8.dp))
             TopBarActionButton(
                 icon = MapleIcons.Add,
@@ -333,13 +339,6 @@ internal fun McpServersScreen(
             }
         },
     ) {
-        settingsGroup(key = "mcp-library") {
-            ArrowPreference(
-                title = stringResource(R.string.community_center_mcp_library_title),
-                summary = stringResource(R.string.community_center_mcp_library_summary),
-                onClick = { onNavigate(AppRoute.McpCommunity) },
-            )
-        }
         if (loadedServers != null) {
             settingsGroup(key = "local-mcp-host") {
                 ArrowPreference(

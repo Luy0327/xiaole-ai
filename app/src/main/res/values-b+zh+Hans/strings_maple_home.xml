@@ -15,4 +15,6 @@
     <string name="provider_card_summary">已配置 %1$d 个</string>
     <string name="provider_card_long_press_hint">长按切换提供商</string>
     <string name="provider_switch_action">切换</string>
+    <string name="maple_home_offline_title">离线模式</string>
+    <string name="maple_home_offline_summary">仍可查看本地对话和作品。联网后可重试网络操作。</string>
 </resources>

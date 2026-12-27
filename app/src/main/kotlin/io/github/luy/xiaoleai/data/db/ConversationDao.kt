@@ -8,6 +8,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 
+internal data class StoredConversationIds(val total: Int, val ids: List<String>)
+
 @Dao
 internal interface ConversationDao : ChunkedTextDao {
     @Query(
@@ -25,6 +27,16 @@ internal interface ConversationDao : ChunkedTextDao {
 
     @Query("SELECT id, title, created_at, updated_at, is_pinned, privacy_mode FROM conversations")
     suspend fun conversationIdentities(): List<ConversationIdentity>
+
+    @Query("SELECT COUNT(*) FROM conversations WHERE privacy_mode = 0")
+    suspend fun storedConversationCount(): Int
+
+    @Query("SELECT id FROM conversations WHERE privacy_mode = 0 ORDER BY created_at DESC, id ASC LIMIT :limit")
+    suspend fun newestConversationIds(limit: Int): List<String>
+
+    @Transaction
+    suspend fun storedConversationIds(limit: Int): StoredConversationIds =
+        StoredConversationIds(storedConversationCount(), newestConversationIds(limit))
 
     @Query("UPDATE conversations SET title = :title, updated_at = :updatedAt, is_pinned = :isPinned, privacy_mode = :privacyMode WHERE id = :conversationId")
     suspend fun updateConversationTitle(conversationId: String, title: String, updatedAt: Long, isPinned: Boolean = false, privacyMode: Boolean = false)

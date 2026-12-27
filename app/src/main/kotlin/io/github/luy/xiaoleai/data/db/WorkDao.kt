@@ -7,6 +7,12 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+private const val WORK_SUMMARIES =
+    "SELECT w.id, w.title, w.current_version_id, v.version AS current_version, " +
+        "substr(v.files_json, 1, 4096) AS current_files_json, w.updated_at " +
+        "FROM works w LEFT JOIN work_versions v ON v.id = w.current_version_id " +
+        "ORDER BY w.updated_at DESC, w.id ASC"
+
 @Dao
 internal interface WorkDao {
     @Query("SELECT * FROM works ORDER BY updated_at DESC, id ASC")
@@ -33,19 +39,11 @@ internal interface WorkDao {
     @Query("SELECT * FROM work_versions WHERE work_id = :workId AND version = :version")
     suspend fun versionByNumber(workId: String, version: Int): WorkVersionEntity?
 
-    @Query(
-        "SELECT id, title, current_version_id, " +
-            "(SELECT version FROM work_versions v WHERE v.id = works.current_version_id) AS current_version, " +
-            "updated_at FROM works ORDER BY updated_at DESC, id ASC LIMIT :limit"
-    )
+    @Query("$WORK_SUMMARIES LIMIT :limit")
     suspend fun workSummaries(limit: Int): List<WorkSummaryRow>
 
-    @Query(
-        "SELECT id, title, current_version_id, " +
-            "(SELECT version FROM work_versions v WHERE v.id = works.current_version_id) AS current_version, " +
-            "updated_at FROM works ORDER BY updated_at DESC, id ASC"
-    )
-    fun observeWorkSummaries(): kotlinx.coroutines.flow.Flow<List<WorkSummaryRow>>
+    @Query(WORK_SUMMARIES)
+    fun observeWorkSummaries(): Flow<List<WorkSummaryRow>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWork(work: WorkEntity)

@@ -37,6 +37,7 @@ import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.ui.components.PreferenceGroupItem
 import io.github.luy.xiaoleai.ui.components.StatusSuccess
 import io.github.luy.xiaoleai.ui.components.StatusWarning
+import io.github.luy.xiaoleai.ui.theme.LocalPluginTheme
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -90,6 +91,27 @@ object MapleDimens {
     /** 设备配对二维码展示边长与配对码输入框最小高度。 */
     val QrCodeSize: Dp = 220.dp
     val TextAreaMinHeight: Dp = 120.dp
+    val MemoryContentMaxHeight: Dp = 360.dp
+    val MemoryEditDialogMaxHeight: Dp = 460.dp
+
+    /** 作品库封面与网格间距。 */
+    val WorkCoverHeight: Dp = 112.dp
+    val WorkGridGap: Dp = 8.dp
+    /** 插件内容按可用宽度排版，不依赖设备屏宽。 */
+    val PluginGalleryMinCell: Dp = 72.dp
+    val PluginGalleryThreeFrom: Dp = 320.dp
+    val PluginTableMaxColumn: Dp = 200.dp
+    val PluginCompareMinColumn: Dp = 140.dp
+
+    /** 聊天输入框上方的插件状态行、快捷胶囊与折叠卡片。 */
+    val HomeBannerWidth: Dp = 220.dp
+    val HomeActionTwoColumnMinWidth: Dp = 320.dp
+    val HomeActionMinHeight: Dp = 72.dp
+    val PluginStripHeight: Dp = 36.dp
+    val PluginCapsuleHeight: Dp = 34.dp
+    val PluginStripEndPadding: Dp = 14.dp
+    val PluginCapsuleIconSize: Dp = 16.dp
+    val PluginDockBodyMaxHeight: Dp = 180.dp
 
     /** Small message timestamps sit just below the bubble's trailing edge. */
     val MessageTimeGap: Dp = 4.dp
@@ -118,14 +140,15 @@ object MapleDimens {
 }
 
 /** 状态文字与状态点的语义色。页面只选语义，不直接写颜色。 */
-enum class MapleTone { Neutral, Accent, Positive, Warning, Danger }
+enum class MapleTone { Neutral, Accent, Positive, Warning, Danger, Info }
 
 @Composable
 fun MapleTone.color(): Color = when (this) {
     MapleTone.Neutral -> MiuixTheme.colorScheme.onSurfaceVariantActions
     MapleTone.Accent -> MiuixTheme.colorScheme.primary
-    MapleTone.Positive -> StatusSuccess
-    MapleTone.Warning -> StatusWarning
+    MapleTone.Info -> LocalPluginTheme.current?.color("info") ?: MiuixTheme.colorScheme.primary
+    MapleTone.Positive -> LocalPluginTheme.current?.color("success") ?: StatusSuccess
+    MapleTone.Warning -> LocalPluginTheme.current?.color("warning") ?: StatusWarning
     MapleTone.Danger -> MiuixTheme.colorScheme.error
 }
 

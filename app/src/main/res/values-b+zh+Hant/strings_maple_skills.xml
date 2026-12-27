@@ -32,4 +32,8 @@
     <string name="maple_skills_group_skill_not_found">Skill 未安裝，請重新整理後重試</string>
     <string name="maple_skills_group_error_retry">%1$s。請重試</string>
     <string name="maple_skills_group_import_failed">Skill 已安裝，分組儲存失敗：%1$s</string>
+    <string name="skill_i18n_export_not_found">這個條目已經不在本機，重新整理後再試。</string>
+    <string name="skill_i18n_export_unreadable">無法讀取這個條目的目錄。</string>
+    <string name="skill_i18n_export_unsafe_path">條目目錄不在 Skills 目錄內，已停止匯出。</string>
+    <string name="skill_i18n_export_output_unavailable">無法寫入所選位置。</string>
 </resources>

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.data.library.CommunityLibraryStore
 import io.github.luy.xiaoleai.data.library.GitHubAccountState
@@ -80,6 +81,7 @@ import io.github.luy.xiaoleai.ui.components.maple.StatusText
 import io.github.luy.xiaoleai.ui.components.maple.animateMapleProgress
 import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
+import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import io.github.luy.xiaoleai.ui.layout.horizontalCutoutPadding
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.InputField
@@ -372,22 +374,52 @@ internal fun ScenarioChipRow(
 
 // ---------------------------------------------------------------------- 账号
 
-internal fun LazyListScope.libraryAccountItems(store: CommunityLibraryStore, account: GitHubAccountState) {
-    item(key = "account_title") {
-        SmallTitle(text = stringResource(R.string.maple_library_account_title), modifier = mapleAnimateItem())
-    }
-    item(key = "account_card") {
-        SettingsGroupCard(modifier = mapleAnimateItem()) {
-            GitHubAccountContent(store = store, account = account)
-        }
+internal fun LazyListScope.libraryAccountItem(account: GitHubAccountState, onOpenAccounts: () -> Unit) {
+    settingsGroup(key = "account_card") {
+        GitHubAccountPreference(account, onOpenAccounts = onOpenAccounts)
     }
 }
 
 @Composable
-private fun GitHubAccountContent(store: CommunityLibraryStore, account: GitHubAccountState) {
+internal fun GitHubAccountPreference(
+    account: GitHubAccountState,
+    title: String? = null,
+    onOpenAccounts: () -> Unit,
+) {
+    MapleCrossfade(state = account) { current ->
+        MapleArrowPreference(
+            title = title ?: stringResource(
+                if (current is GitHubAccountState.SignedIn) R.string.maple_library_account_title else R.string.maple_library_account_login,
+            ),
+            summary = when (current) {
+                GitHubAccountState.NotConfigured -> stringResource(R.string.maple_library_account_not_configured)
+                is GitHubAccountState.SignedOut -> current.error ?: stringResource(
+                    if (title == null) R.string.maple_library_account_open_settings else R.string.maple_library_account_login,
+                )
+                GitHubAccountState.Starting -> stringResource(R.string.maple_library_account_starting)
+                is GitHubAccountState.AwaitingUser -> stringResource(R.string.maple_library_account_waiting)
+                is GitHubAccountState.SignedIn -> if (title == null) current.login else {
+                    stringResource(R.string.maple_settings_github_user, current.login)
+                }
+            },
+            icon = Icons.Rounded.AccountCircle,
+            onClick = onOpenAccounts,
+            endActions = {
+                if (current is GitHubAccountState.SignedIn) {
+                    StatusText(text = stringResource(R.string.maple_library_account_signed_in), tone = MapleTone.Positive)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+internal fun GitHubAccountSettings() {
+    val store = rememberCommunityLibraryStore()
+    val state by store.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptics = rememberMapleHaptics()
-    MapleCrossfade(state = account, contentAlignment = Alignment.TopStart) { current ->
+    MapleCrossfade(state = state.account, contentAlignment = Alignment.TopStart) { current ->
         Column {
             when (current) {
                 GitHubAccountState.NotConfigured -> BasicComponent(
@@ -405,13 +437,13 @@ private fun GitHubAccountContent(store: CommunityLibraryStore, account: GitHubAc
                     )
                     MapleInlineError(
                         message = current.error,
-                        modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding).padding(bottom = 12.dp),
+                        modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding).padding(bottom = MapleDimens.GroupSpacing),
                     )
                 }
                 GitHubAccountState.Starting -> MapleLoadingState(text = stringResource(R.string.maple_library_account_starting))
                 is GitHubAccountState.AwaitingUser -> {
                     val code = current.code
-                    Column(modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding, vertical = 14.dp)) {
+                    Column(modifier = Modifier.padding(MapleDimens.CardContentPadding)) {
                         Text(
                             text = stringResource(R.string.maple_library_account_code_hint),
                             style = MiuixTheme.textStyles.body2,
@@ -423,13 +455,13 @@ private fun GitHubAccountContent(store: CommunityLibraryStore, account: GitHubAc
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace,
                             color = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(top = 8.dp),
+                            modifier = Modifier.padding(top = MapleDimens.PageTopSpacing),
                         )
                         Text(
                             text = stringResource(R.string.maple_library_account_waiting),
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(top = 6.dp),
+                            modifier = Modifier.padding(top = MapleDimens.PageTopSpacing),
                         )
                     }
                     MapleActionRow(

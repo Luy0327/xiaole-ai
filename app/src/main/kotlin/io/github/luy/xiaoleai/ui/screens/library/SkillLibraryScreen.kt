@@ -85,6 +85,7 @@ internal fun SkillLibraryScreen(
     skillsState: AgentSkillsUiState,
     onInstallArchive: (File) -> Unit,
     onOpenCommunity: () -> Unit,
+    onOpenAccounts: () -> Unit,
     onSkillsAction: (AgentSkillsAction) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -257,6 +258,7 @@ internal fun SkillLibraryScreen(
             }
             else -> LibraryLazyList(listStates[TAB_MINE], contentPadding, scrollBehavior, sidePadding) {
                 libraryTaskItem(LibraryKind.Skills, skillsLibrary.task) { store.clearTask(LibraryKind.Skills) }
+                libraryAccountItem(state.account, onOpenAccounts)
                 item(key = "skill_upload_title") {
                     SmallTitle(text = stringResource(R.string.maple_library_skill_upload_title), modifier = mapleAnimateItem())
                 }
@@ -278,7 +280,6 @@ internal fun SkillLibraryScreen(
                         )
                     }
                 }
-                libraryAccountItems(store, state.account)
                 if (state.account is GitHubAccountState.SignedIn) {
                     librarySubmissionItems(
                         kind = LibraryKind.Skills,

@@ -749,5 +749,5 @@
     <string name="runtime_err_image_ref_unreadable">图片引用不可读</string>
     <string name="runtime_err_image_inline_unsupported">不支持的内联图片格式</string>
 
-    <string name="loop_err_resource_limit">本次运行已达到当前资源模式的模型回合上限（%1$d 轮）。已完成的内容已保留；可在「行为与资源」里提高资源模式后继续。</string>
+    <string name="loop_err_resource_limit">本次运行已达到当前资源模式的模型回合上限（%1$d 轮）。已完成的内容已保留；可在「目标与任务 → 运行方式」里提高资源模式后继续。</string>
 </resources>

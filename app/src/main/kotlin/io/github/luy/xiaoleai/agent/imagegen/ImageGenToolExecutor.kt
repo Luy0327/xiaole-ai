@@ -45,10 +45,10 @@ internal class ImageGenToolExecutor(
 
         val config = runtimeConfigOverride ?: runBlocking { ImageGenSettingsRepository.resolveRuntimeConfig(appContext) }
         if (!config.enabled) {
-            return failure("IMAGE_GEN_DISABLED", "AI 生图功能尚未启用，请前往「设置 → AI 生图」开启")
+            return failure("IMAGE_GEN_DISABLED", "AI 生图功能尚未启用，请前往「设置 → 工具与能力 → AI 生图」开启")
         }
         if (config.apiKey.isBlank()) {
-            return failure("IMAGE_GEN_MISSING_API_KEY", "AI 生图尚未配置 API Key，请前往「设置 → AI 生图」填写或关联已有服务商")
+            return failure("IMAGE_GEN_MISSING_API_KEY", "AI 生图尚未配置 API Key，请前往「设置 → 工具与能力 → AI 生图」填写或关联已有服务商")
         }
 
         val capability = config.capability

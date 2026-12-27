@@ -45,4 +45,11 @@
     <string name="maple_module_install_busy">还有模块操作在运行，等它结束后再试。</string>
     <string name="maple_module_export_bad_id">模块 id 不合规，无法导出。</string>
     <string name="maple_module_export_copy_failed">无法复制模块目录。</string>
+    <string name="maple_module_safe_mode_enable">开启安全模式</string>
+    <string name="maple_module_safe_mode_disable">关闭安全模式</string>
+    <string name="maple_module_safe_mode_on_summary">所有模块已停用。关闭时只恢复由安全模式停用的模块。</string>
+    <string name="maple_module_safe_mode_off_summary">停用所有已启用模块，定位冲突后再重启。</string>
+    <string name="maple_module_safe_mode_on">已开启</string>
+    <string name="maple_module_safe_mode_off">未开启</string>
+    <string name="maple_module_safe_mode_busy">另一个模块操作正在进行，结束后再试。</string>
 </resources>

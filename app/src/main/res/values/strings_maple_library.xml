@@ -112,6 +112,8 @@
     <string name="maple_library_field_skill_name">Skill name</string>
     <string name="maple_library_field_slug">File name (lowercase letters, digits, hyphens)</string>
     <string name="maple_library_account_title">GitHub account</string>
+    <string name="maple_library_account_login">Sign in to GitHub</string>
+    <string name="maple_library_account_open_settings">Connect in Accounts &amp; authorization</string>
     <string name="maple_library_account_not_configured">GitHub sign-in isn\'t set up in this build</string>
     <string name="maple_library_account_not_configured_summary">Browsing and downloading still work. Submitting needs a build with a GitHub Client ID.</string>
     <string name="maple_library_account_connect">Connect GitHub account</string>
@@ -123,7 +125,7 @@
     <string name="maple_library_account_cancel">Cancel</string>
     <string name="maple_library_account_signed_in">Connected</string>
     <string name="maple_library_account_sign_out">Disconnect</string>
-    <string name="maple_library_submit_needs_account">Connect a GitHub account under Mine first</string>
+    <string name="maple_library_submit_needs_account">Connect GitHub in Settings → Accounts &amp; authorization before submitting</string>
     <string name="maple_library_submissions_title">My submissions</string>
     <string name="maple_library_submissions_empty">No submissions yet</string>
     <string name="maple_library_submission_status">Status</string>

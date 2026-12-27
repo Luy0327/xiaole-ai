@@ -39,4 +39,10 @@
     <string name="maple_growth_verify_confirm_body">Verified experiences are added to later tasks\' context under their conditions. You can revoke one at any time.</string>
     <string name="maple_growth_verify_evidence_label">Verification evidence</string>
     <string name="maple_growth_verify_evidence_required">Add the result or observation that verified this experience.</string>
+    <string name="maple_growth_skill_tags">Skill tags</string>
+    <string name="maple_growth_skill_tag_all">All</string>
+    <string name="maple_growth_skill_tag_active">Showing skill tag: %1$s</string>
+    <string name="maple_growth_skill_tags_detail">Skill tags: %1$s</string>
+    <string name="maple_growth_open">Open growth</string>
+    <string name="maple_growth_card_expanded_summary">Review the evidence and status in Growth.</string>
 </resources>

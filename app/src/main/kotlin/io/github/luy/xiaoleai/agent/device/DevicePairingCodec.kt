@@ -3,14 +3,12 @@ package io.github.luy.xiaoleai.agent.device
 import android.util.Base64
 import io.github.luy.xiaoleai.data.model.DeviceCapability
 import io.github.luy.xiaoleai.data.model.DeviceRole
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * 设备配对码协议（离线交换）：本机生成邀请码，对方设备接受后返回确认码，本机核对后完成配对。
- * 编码为带前缀的 URL-safe Base64 JSON；配对令牌只在本机待确认邀请里保留，过期即失效。
- */
 internal object DevicePairingCodec {
     const val INVITE_TTL_MS = 10 * 60 * 1000L
     private const val PREFIX = "xiaole-ai-pair:"
@@ -26,6 +24,7 @@ internal object DevicePairingCodec {
         override val deviceName: String,
         override val token: String,
         val expiresAtMs: Long,
+        val endpoint: InetSocketAddress? = null,
     ) : Payload
 
     data class Accept(
@@ -39,16 +38,17 @@ internal object DevicePairingCodec {
 
     fun newToken(): String = UUID.randomUUID().toString().replace("-", "")
 
-    fun encodeInvite(deviceId: String, deviceName: String, token: String, expiresAtMs: Long): String =
-        encode(
-            JSONObject()
-                .put("k", "invite")
-                .put("v", 1)
-                .put("device_id", deviceId)
-                .put("device_name", deviceName)
-                .put("token", token)
-                .put("expires_at_ms", expiresAtMs),
-        )
+    fun encodeInvite(invite: Invite): String {
+        val json = JSONObject()
+            .put("k", "invite")
+            .put("v", if (invite.endpoint == null) 1 else 2)
+            .put("device_id", invite.deviceId)
+            .put("device_name", invite.deviceName)
+            .put("token", invite.token)
+            .put("expires_at_ms", invite.expiresAtMs)
+        invite.endpoint?.let { json.put("host", it.address.hostAddress).put("port", it.port) }
+        return encode(json)
+    }
 
     fun encodeAccept(
         deviceId: String,
@@ -74,19 +74,35 @@ internal object DevicePairingCodec {
     }
 
     fun decode(raw: String): Payload? {
+        if (raw.length > 4096) return null
         val code = raw.trim()
         if (!code.startsWith(PREFIX)) return null
         val bytes = runCatching {
             Base64.decode(code.removePrefix(PREFIX), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         }.getOrNull() ?: return null
         val json = runCatching { JSONObject(bytes.toString(Charsets.UTF_8)) }.getOrNull() ?: return null
-        if (json.optInt("v") != 1) return null
-        val deviceId = json.optString("device_id").takeIf { it.isNotBlank() } ?: return null
-        val deviceName = json.optString("device_name").takeIf { it.isNotBlank() } ?: return null
-        val token = json.optString("token").takeIf { it.isNotBlank() } ?: return null
+        val version = json.optInt("v")
+        if (version !in 1..2) return null
+        val deviceId = json.field("device_id", 128) ?: return null
+        val deviceName = json.field("device_name", 128) ?: return null
+        val token = json.field("token", 64) ?: return null
         return when (json.optString("k")) {
-            "invite" -> Invite(deviceId, deviceName, token, json.optLong("expires_at_ms"))
+            "invite" -> {
+                val endpoint = if (version == 2) {
+                    if (!token.matches(Regex("[0-9a-f]{32}"))) return null
+                    val octets = json.optString("host").split('.')
+                    if (octets.size != 4) return null
+                    val address = InetAddress.getByAddress(octets.map { part ->
+                        part.toIntOrNull()?.takeIf { it in 0..255 }?.toByte() ?: return null
+                    }.toByteArray())
+                    val port = json.optInt("port")
+                    if (!address.isSiteLocalAddress || port !in 1024..65535) return null
+                    InetSocketAddress(address, port)
+                } else null
+                Invite(deviceId, deviceName, token, json.optLong("expires_at_ms"), endpoint)
+            }
             "accept" -> {
+                if (version != 1) return null
                 val role = DeviceRole.fromWire(json.optString("role")) ?: return null
                 val peerId = json.optString("peer_id").takeIf { it.isNotBlank() } ?: return null
                 val capabilities = buildSet {
@@ -100,6 +116,9 @@ internal object DevicePairingCodec {
             else -> null
         }
     }
+
+    private fun JSONObject.field(key: String, limit: Int): String? =
+        (opt(key) as? String)?.takeIf { it.isNotBlank() && it.length <= limit && it.none(Char::isISOControl) }
 
     private fun encode(json: JSONObject): String =
         PREFIX + Base64.encodeToString(

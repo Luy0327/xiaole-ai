@@ -7,6 +7,9 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Point
@@ -77,7 +80,8 @@ class AgentAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         serviceToken = SERVICE_TOKENS.incrementAndGet()
-        instance = this
+        uiSettleGate.clear()
+        service.value = this
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -93,10 +97,11 @@ class AgentAccessibilityService : AccessibilityService() {
     }
 
     private fun clearCurrentInstance() {
-        if (instance === this) instance = null
+        service.compareAndSet(this, null)
         serviceToken = SERVICE_TOKENS.incrementAndGet()
         scrollEventObservationGate.clear()
         windowContentGenerations.clear()
+        uiSettleGate.clear()
         signalWindowChanged()
     }
 
@@ -112,19 +117,19 @@ class AgentAccessibilityService : AccessibilityService() {
                 } else {
                     bumpWindowContentGeneration(event.windowId)
                 }
-                uiSettleGate.recordActivity()
+                uiSettleGate.recordActivity(event.displayId)
                 signalWindowChanged()
             }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 bumpWindowContentGeneration(event.windowId)
-                uiSettleGate.recordActivity()
+                uiSettleGate.recordActivity(event.displayId)
                 observeScrollEvent(event)
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> {
                 bumpWindowContentGeneration(event.windowId)
-                uiSettleGate.recordActivity()
+                uiSettleGate.recordActivity(event.displayId)
             }
         }
     }
@@ -363,11 +368,31 @@ class AgentAccessibilityService : AccessibilityService() {
         return false
     }
 
-    internal fun currentUiActivitySequence(): Long = uiSettleGate.currentSequence()
+    internal fun currentUiActivitySequence(displayId: Int = android.view.Display.DEFAULT_DISPLAY): Long =
+        uiSettleGate.currentSequence(displayId)
 
-    internal fun awaitUiSettle(sinceSequence: Long, tool: String): Long {
-        if (Looper.myLooper() == Looper.getMainLooper()) return 0L
-        return uiSettleGate.awaitSettled(sinceSequence, UiSettleProfile.forTool(tool))
+    internal fun awaitUiSettle(
+        sinceSequence: Long,
+        tool: String,
+        displayId: Int = android.view.Display.DEFAULT_DISPLAY,
+    ): Long {
+        val connectionToken = serviceToken
+        if (instance !== this || Looper.myLooper() == Looper.getMainLooper()) return 0L
+        return uiSettleGate.awaitSettled(sinceSequence, UiSettleProfile.forTool(tool), displayId) {
+            instance === this && connectionToken == serviceToken
+        }
+    }
+
+    internal fun awaitUiActivity(
+        sinceSequence: Long,
+        timeoutMillis: Long,
+        displayId: Int = android.view.Display.DEFAULT_DISPLAY,
+    ): Boolean {
+        val connectionToken = serviceToken
+        if (instance !== this || Looper.myLooper() == Looper.getMainLooper()) return false
+        return uiSettleGate.awaitActivity(sinceSequence, timeoutMillis, displayId) {
+            instance === this && connectionToken == serviceToken
+        }
     }
 
     private fun signalWindowChanged() {
@@ -534,6 +559,17 @@ class AgentAccessibilityService : AccessibilityService() {
         } finally {
             scrollEventLock.unlock()
         }
+    }
+
+    /** 同一窗口内列表滚动、广告插入也会改变落点。只核对原位置，不吸附到相邻按钮。 */
+    fun matchesTapTarget(snapshot: NodeSnapshot, x: Int, y: Int): Boolean {
+        val target = snapshot.indexedNodes.asSequence()
+            .filter { it.enabled && (it.clickTarget != null || it.editable) && it.bounds.contains(x, y) }
+            .minByOrNull { it.bounds.width().toLong() * it.bounds.height() } ?: return true
+        return runAccessibilityQuery {
+            validateNode(snapshot, target.index) is NodeValidation.Valid &&
+                target.node.boundsInScreenRect().contains(x, y)
+        } == true
     }
 
     fun clickNode(
@@ -999,7 +1035,9 @@ class AgentAccessibilityService : AccessibilityService() {
         displayId: Int = android.view.Display.DEFAULT_DISPLAY,
     ): NodeActionResult = when (val preparation = prepareTextInsertion(text, displayId)) {
         is TextInsertionPreparation.Rejected -> preparation.result
-        is TextInsertionPreparation.Ready -> setNodeText(preparation.node, preparation.text, preparation.cursor, preparation.connectionToken)
+        is TextInsertionPreparation.Ready -> setNodeText(
+            preparation.node, preparation.text, preparation.cursor, preparation.connectionToken, displayId,
+        )
     }
 
     fun setTextNode(
@@ -1012,17 +1050,17 @@ class AgentAccessibilityService : AccessibilityService() {
             val requiredSnapshot = snapshot
                 ?: return NodeActionResult.failure("NO_OBSERVATION", "指定 index 需要有效观察快照")
             return withValidatedNode(requiredSnapshot, index) { node ->
-                if (!node.isEditable) {
+                if (!node.supportsTextInput()) {
                     NodeActionResult.failure("NOT_EDITABLE", "指定节点不可编辑")
                 } else {
-                    setNodeText(node, text, text.length, requiredSnapshot.serviceToken)
+                    setNodeText(node, text, text.length, requiredSnapshot.serviceToken, requiredSnapshot.displayId)
                 }
             }
         }
         val connectionToken = serviceToken
         val node = runAccessibilityQuery { findFocusedEditableNode(snapshot?.displayId ?: displayId) }
             ?: return NodeActionResult.failure("NO_FOCUSED_EDITABLE", "没有获得输入焦点的可编辑节点")
-        return setNodeText(node, text, text.length, connectionToken)
+        return setNodeText(node, text, text.length, connectionToken, snapshot?.displayId ?: displayId)
     }
 
     /** 优先直接按选区写入，只有目标拒绝 SET_TEXT 时才回退系统粘贴。 */
@@ -1251,6 +1289,7 @@ class AgentAccessibilityService : AccessibilityService() {
         text: String,
         cursor: Int,
         connectionToken: Long,
+        indexedDisplay: Int? = null,
     ): NodeActionResult {
         val setTextArgs = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
@@ -1266,11 +1305,17 @@ class AgentAccessibilityService : AccessibilityService() {
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, safeCursor)
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, safeCursor)
         }
+        val sequence = indexedDisplay?.let(::currentUiActivitySequence)
         val refreshed = runAccessibilityQuery { node.refresh() } == true
         if (!node.isPassword && (!refreshed || node.realText() != text)) {
-            return NodeActionResult.outcomeUnknown()
+            // 部分应用下一帧才应用文本。只复核原节点一次，不重放写入，也不通过点击抢焦点。
+            if (!refreshed || indexedDisplay == null || sequence == null) return NodeActionResult.outcomeUnknown()
+            awaitUiActivity(sequence, 100L, indexedDisplay)
+            if (connectionToken != serviceToken || runAccessibilityQuery {
+                    node.refresh() && node.isUsableInputTarget() && !node.isPassword && node.realText() == text
+                } != true) return NodeActionResult.outcomeUnknown()
         }
-        val selectionRestored = refreshed && performNodeAction(
+        val selectionRestored = refreshed && (indexedDisplay == null || node.isFocused) && performNodeAction(
             node,
             AccessibilityNodeInfo.ACTION_SET_SELECTION,
             selectionArgs,
@@ -1846,8 +1891,8 @@ class AgentAccessibilityService : AccessibilityService() {
                 packageName = packageName?.toString().orEmpty(),
                 className = className?.toString().orEmpty(),
                 viewId = viewIdResourceName.orEmpty(),
-                text = (if (isShowingHintText) "" else text?.toString().orEmpty()).take(120),
-                description = contentDescription?.toString().orEmpty().take(120),
+                text = if (isPassword) "" else realText(),
+                description = contentDescription?.toString().orEmpty(),
                 password = isPassword,
             )
 
@@ -1860,8 +1905,9 @@ class AgentAccessibilityService : AccessibilityService() {
                 packageName = packageName,
                 viewId = viewId,
                 bounds = bounds,
-                clickable = clickable,
-                longClickable = longClickable,
+                // 文字经常在列表行的子节点上，执行时会复核并点击该行的祖先节点。
+                clickable = clickable || enabled && clickTarget != null,
+                longClickable = longClickable || enabled && longClickTarget != null,
                 scrollable = scrollable,
                 focused = focused,
                 editable = editable,
@@ -1886,8 +1932,8 @@ class AgentAccessibilityService : AccessibilityService() {
                 packageName = node.packageName?.toString().orEmpty(),
                 className = node.className?.toString().orEmpty(),
                 viewId = node.viewIdResourceName.orEmpty(),
-                text = node.text?.toString().orEmpty().take(120),
-                description = node.contentDescription?.toString().orEmpty().take(120),
+                text = if (node.isPassword) "" else node.realText(),
+                description = node.contentDescription?.toString().orEmpty(),
                 password = node.isPassword,
             )
             if (!identity.matches(refreshedIdentity)) return null
@@ -1910,8 +1956,8 @@ class AgentAccessibilityService : AccessibilityService() {
                     packageName = node.packageName?.toString().orEmpty(),
                     className = node.className?.toString().orEmpty(),
                     viewId = node.viewIdResourceName.orEmpty(),
-                    text = node.text?.toString().orEmpty().take(120),
-                    description = node.contentDescription?.toString().orEmpty().take(120),
+                    text = if (node.isPassword) "" else node.realText(),
+                    description = node.contentDescription?.toString().orEmpty(),
                     password = node.isPassword,
                 ),
             )
@@ -1958,8 +2004,9 @@ class AgentAccessibilityService : AccessibilityService() {
         private val SNAPSHOT_IDS = AtomicLong(0)
         private val CLIP_IDS = AtomicLong(0)
 
-        @Volatile
-        private var instance: AgentAccessibilityService? = null
+        private val service = MutableStateFlow<AgentAccessibilityService?>(null)
+        private val instance get() = service.value
+        val connected = service.map { it != null }.distinctUntilChanged()
 
         fun current(): AgentAccessibilityService? = instance
 

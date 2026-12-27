@@ -119,7 +119,7 @@ internal object ImageGenClient {
                 "IMAGE_GEN_MISSING_API_KEY",
                 AppStrings.get(
                     R.string.imagegen_error_missing_api_key,
-                    "未配置 AI 生图 API Key，请前往「设置 → AI 生图」填写或关联已有服务商",
+                    "未配置 AI 生图 API Key，请前往「设置 → 工具与能力 → AI 生图」填写或关联已有服务商",
                 ),
             )
         }
@@ -128,7 +128,7 @@ internal object ImageGenClient {
                 "IMAGE_GEN_MISSING_MODEL",
                 AppStrings.get(
                     R.string.imagegen_error_missing_model,
-                    "未配置生图模型 ID，请前往「设置 → AI 生图」检查模型设置",
+                    "未配置生图模型 ID，请前往「设置 → 工具与能力 → AI 生图」检查模型设置",
                 ),
             )
         }

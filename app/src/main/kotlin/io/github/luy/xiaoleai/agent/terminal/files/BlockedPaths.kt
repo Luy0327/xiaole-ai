@@ -124,5 +124,5 @@ internal object BlockedPaths {
     /** 给模型的拒绝说明：点名命中的规则，告诉它这是用户设置、不要绕行。 */
     fun blockedMessage(path: String, rule: String): String =
         "路径 $path 命中用户设置的禁止访问规则 $rule，本次未执行。不要尝试其他路径或方式访问它；" +
-            "如确实需要，请用户在 设置 › 工具与运行环境 › AI 禁止访问的路径 中调整。"
+            "如确实需要，请用户在 设置 › 工具与能力 › AI 禁止访问的路径 中调整。"
 }

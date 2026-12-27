@@ -5,6 +5,7 @@ import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.context.PersonalSearchTools
 import io.github.luy.xiaoleai.agent.mcp.isMcpToolName
 import io.github.luy.xiaoleai.agent.model.catalog.AgentAndroidToolCatalog
+import io.github.luy.xiaoleai.agent.plugin.isPluginToolName
 import io.github.luy.xiaoleai.agent.model.catalog.AgentFileToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentTerminalToolCatalog
@@ -49,7 +50,7 @@ internal data class SubagentProfile(
     }
 
     fun isToolAllowed(toolName: String): Boolean {
-        if (toolName.isBlank() || toolName in FORBIDDEN_TOOLS || toolName in disallowedTools) {
+        if (toolName.isBlank() || isPluginToolName(toolName) || toolName in FORBIDDEN_TOOLS || toolName in disallowedTools) {
             return false
         }
         val customAllowlist = explicitTools

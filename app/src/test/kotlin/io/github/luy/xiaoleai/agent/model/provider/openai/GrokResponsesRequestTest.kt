@@ -2,6 +2,7 @@ package io.github.luy.xiaoleai.agent.model.provider.openai
 
 import io.github.luy.xiaoleai.agent.runtime.AgentRunController
 import io.github.luy.xiaoleai.agent.tool.AgentToolCapabilities
+import io.github.luy.xiaoleai.core.MapleBrand
 import io.github.luy.xiaoleai.data.model.CustomBody
 import io.github.luy.xiaoleai.data.model.OpenAiEndpointMode
 import io.github.luy.xiaoleai.data.model.ProviderAuthModes
@@ -44,7 +45,7 @@ class GrokResponsesRequestTest {
         assertEquals("https://cli-chat-proxy.grok.com/v1/responses", http.url.toString())
         assertEquals("POST", http.method)
         assertEquals("text/event-stream", http.header("Accept"))
-        assertEquals("Maple_Code", http.header("User-Agent"))
+        assertEquals(MapleBrand.USER_AGENT, http.header("User-Agent"))
         assertEquals("xai-grok-cli", http.header("X-XAI-Token-Auth"))
         assertTrue(http.header("x-grok-client-version").orEmpty().matches(Regex("\\d+\\.\\d+\\.\\d+")))
         assertEquals(original.model, body.getString("model"))
@@ -118,8 +119,12 @@ class GrokResponsesRequestTest {
             customBody = listOf(CustomBody("instructions", JsonPrimitive("overridden-instructions"))),
         )
         for (purpose in ProviderRequestPurpose.entries.filter { it != ProviderRequestPurpose.CHAT }) {
+            val pluginText = purpose == ProviderRequestPurpose.PLUGIN_TEXT
             val body = OpenAiResponsesProvider.buildHttpRequest(
-                ProviderRequest(configured, userMessages(), fullToolCatalog(), purpose = purpose),
+                ProviderRequest(
+                    configured, userMessages(), fullToolCatalog(), purpose = purpose,
+                    maxOutputTokens = if (pluginText) 256 else null,
+                ),
             ).jsonBody()
 
             if (purpose == ProviderRequestPurpose.COMPACTION) {
@@ -129,7 +134,8 @@ class GrokResponsesRequestTest {
                 assertFalse(purpose.name, body.has("tools"))
                 assertFalse(purpose.name, body.has("tool_choice"))
             }
-            assertEquals("系统约束", body.getString("instructions"))
+            assertEquals(if (pluginText) "" else "系统约束", body.getString("instructions"))
+            if (pluginText) assertEquals(256, body.getInt("max_output_tokens"))
             assertEquals("测试请求", body.getJSONArray("input").getJSONObject(0).getString("content"))
             assertTrue(body.getJSONArray("include").strings().contains("reasoning.encrypted_content"))
         }

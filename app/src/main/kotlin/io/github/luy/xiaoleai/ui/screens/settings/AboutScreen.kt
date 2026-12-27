@@ -162,7 +162,7 @@ internal fun AboutScreen(
                 summary = when {
                     !updateConfigured -> stringResource(R.string.maple_settings_update_source_missing)
                     updateState is AppUpdateState.Downloading -> progressText(context, updateState as AppUpdateState.Downloading)
-                    else -> null
+                    else -> stringResource(R.string.maple_settings_update_repository, MapleBrand.SOURCE_REPOSITORY)
                 },
                 icon = Icons.Rounded.SystemUpdate,
                 enabled = updateConfigured && updateState != AppUpdateState.Checking,
@@ -219,7 +219,7 @@ internal fun AboutScreen(
             }
             MapleArrowPreference(
                 title = stringResource(R.string.maple_settings_view_source),
-                summary = MapleBrand.SOURCE_URL.removePrefix("https://github.com/"),
+                summary = MapleBrand.SOURCE_REPOSITORY,
                 icon = Icons.Rounded.Code,
                 onClick = { openUrl(context, MapleBrand.SOURCE_URL) },
             )
@@ -234,6 +234,12 @@ internal fun AboutScreen(
             key = "about_acknowledgements",
             titleRes = R.string.maple_settings_about_group_acknowledgements,
         ) {
+            MapleArrowPreference(
+                title = stringResource(R.string.maple_settings_about_credit_maple_code),
+                summary = stringResource(R.string.maple_settings_view_source),
+                icon = Icons.Rounded.Code,
+                onClick = { openUrl(context, MapleBrand.MAPLE_CODE_SOURCE_URL) },
+            )
             MapleArrowPreference(
                 title = stringResource(R.string.maple_settings_about_credit_eta),
                 summary = stringResource(R.string.maple_settings_view_source),

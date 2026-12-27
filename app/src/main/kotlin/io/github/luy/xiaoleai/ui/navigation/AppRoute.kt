@@ -13,7 +13,7 @@ sealed interface AppRoute : NavKey {
     data class Browser(val sessionKey: String = BrowserSessionRegistry.MANUAL_SESSION_KEY) : AppRoute
 
     @Serializable
-    data object Terminal : AppRoute
+    data class Terminal(val cwd: String? = null, val initialInput: String? = null) : AppRoute
 
     @Serializable
     data object Tools : AppRoute
@@ -31,7 +31,7 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object Modules : AppRoute
 
-    /** 插件：以独立 APK 安装的社区插件，入口在 Skills 之上；插件库是它的社区目录。 */
+    /** 插件：以应用内扩展包安装的社区插件，入口在 Skills 之上；插件库是它的社区目录。 */
     @Serializable
     data object Plugins : AppRoute
 
@@ -49,41 +49,26 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class WorkDetail(val workId: String, val initialVersionId: String? = null) : AppRoute
 
-    /** 任务：各会话持续目标的集中入口。 */
-    @Serializable
-    data object Tasks : AppRoute
-
     /** 成长：经验与验证记录。 */
     @Serializable
     data object Growth : AppRoute
-
-    /** 行为模式与资源模式。 */
-    @Serializable
-    data object BehaviorModes : AppRoute
-
-    /** 身份与人格：小乐的自我认识。 */
-    @Serializable
-    data object Identity : AppRoute
 
     /** 隐私对话允许的服务商范围。 */
     @Serializable
     data object PrivacyModels : AppRoute
 
-    /** 结构化记忆条目（七类、来源、纠错与遗忘）。 */
-    @Serializable
-    data object MemoryRecords : AppRoute
-
-    /** 进化实验室：隔离对照实验与当前排序。 */
-    @Serializable
-    data object EvolutionLab : AppRoute
-
-    /** 任务详情：目标、计划步骤与暂停/恢复/清除。 */
-    @Serializable
-    data class GoalTaskDetail(val conversationId: String) : AppRoute
-
     /** 设备：本机身份与已配对设备的授权。 */
     @Serializable
     data object Devices : AppRoute
+
+    @Serializable
+    data class PluginDetail(val name: String) : AppRoute
+
+    @Serializable
+    data class PluginConfig(val name: String) : AppRoute
+
+    @Serializable
+    data class PluginLogs(val name: String) : AppRoute
 
     @Serializable
     data object ScheduledTasks : AppRoute
@@ -178,7 +163,7 @@ sealed interface AppRoute : NavKey {
     data object SharedFolders : AppRoute
 
     @Serializable
-    data object Workspace : AppRoute
+    data class Workspace(val openPath: String? = null) : AppRoute
 
     /** AI 禁止访问的路径：文件工具的路径黑名单编辑页。 */
     @Serializable
@@ -197,11 +182,11 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class CommunityCatalogProvider(val catalogId: String) : AppRoute
 
-    /** 社区中心：跨五类内容的入口页，五类库仍各自独立。 */
+    /** 社区中心：跨六类内容的聚合页，六类库仍各自独立。 */
     @Serializable
     data object CommunityHub : AppRoute
 
-    /** 社区内容库：五类各自独立入口，进入后只有预览与我的。 */
+    /** 社区内容库：六类各自独立入口，进入后只有预览与我的。 */
     @Serializable
     data object PromptCommunity : AppRoute
 
@@ -253,6 +238,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class PhoneControl(val page: String = "") : AppRoute
 
+    /** 屏上会话：输入位置、提交回显与运行时观察。 */
+    @Serializable
+    data object MapleDive : AppRoute
+
     @Serializable
     data object About : AppRoute
 
@@ -301,4 +290,4 @@ enum class NewProviderType { OpenAiCompatible, Anthropic, Gemini }
 
 /** 设置主页的分类入口；每类在分类页里再按小组排列，原有设置项都还在。 */
 @Serializable
-enum class SettingsCategory { Conversation, Roleplay, Extensions, Tools, PhoneSystem, Data }
+enum class SettingsCategory { Conversation, Roleplay, Extensions, Tools, PhoneSystem, Data, Accounts, Automation, Runtime }

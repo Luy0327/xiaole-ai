@@ -1,6 +1,7 @@
 package io.github.luy.xiaoleai.ui.app
 
 import io.github.luy.xiaoleai.ui.components.MapleIcons
+import io.github.luy.xiaoleai.ui.components.CommunityHubTopBarEntry
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,8 +40,15 @@ import io.github.luy.xiaoleai.data.repository.SpeechSettingsRepository
 import io.github.luy.xiaoleai.ui.components.AdaptiveTopAppBar
 import io.github.luy.xiaoleai.ui.components.AgentTopBarChatHeader
 import io.github.luy.xiaoleai.ui.components.ChatImagePreviewHost
-import io.github.luy.xiaoleai.ui.components.FloatingGlassIconButton
 import io.github.luy.xiaoleai.ui.components.pane.ConversationSidePaneScaffold
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginComposerAvailable
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginChatCommands
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginCommand
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginChatAllowed
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginSession
+import io.github.luy.xiaoleai.ui.components.plugin.PluginActionHost
+import io.github.luy.xiaoleai.ui.components.plugin.PluginChatCommandDispatcher
+import io.github.luy.xiaoleai.ui.components.plugin.PluginChatHeaderActions
 import io.github.luy.xiaoleai.ui.components.LocalChatImagePreviewer
 import io.github.luy.xiaoleai.ui.components.RoleplayChatUi
 import io.github.luy.xiaoleai.ui.components.TopBarBackButton
@@ -61,6 +69,7 @@ import io.github.luy.xiaoleai.ui.model.ConversationPaneUiState
 import io.github.luy.xiaoleai.ui.model.ConversationSummaryUi
 import io.github.luy.xiaoleai.ui.navigation.AppRoute
 import io.github.luy.xiaoleai.ui.screens.settings.titleRes
+import io.github.luy.xiaoleai.ui.theme.ChatHeaderButton
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -94,6 +103,7 @@ internal fun AgentAppShell(
     conversationPaneState: ConversationPaneUiState?,
     isConversationPaneOpen: Boolean,
     onBack: () -> Unit,
+    onOpenCommunityHub: () -> Unit = {},
     onOpenConversationPane: () -> Unit,
     onDismissConversationPane: () -> Unit,
     onSearchConversations: (String) -> Unit,
@@ -112,7 +122,6 @@ internal fun AgentAppShell(
     onOpenPlugins: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
-    onOpenTasks: () -> Unit = {},
     onOpenGrowth: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
@@ -151,6 +160,7 @@ internal fun AgentAppShell(
                         scrollBehavior = scrollBehavior,
                         backdrop = pageGlass,
                         onBack = onBack,
+                        onOpenCommunityHub = onOpenCommunityHub,
                         onOpenConversationPane = onOpenConversationPane,
                         onNewConversation = onNewConversation,
                         onOpenTerminal = onOpenTerminal,
@@ -214,7 +224,6 @@ internal fun AgentAppShell(
                 onOpenSkills = onOpenSkills,
                 onOpenScheduledTasks = onOpenScheduledTasks,
                 onOpenWorks = onOpenWorks,
-                onOpenTasks = onOpenTasks,
                 onOpenGrowth = onOpenGrowth,
                 onOpenCharacters = onOpenCharacters,
                 onOpenPermissions = onOpenPermissions,
@@ -222,7 +231,19 @@ internal fun AgentAppShell(
                 hasPermissionAttention = hasPermissionAttention,
                 onOpenConversationGroups = onOpenConversationGroups,
             ) {
-                CompositionLocalProvider(LocalChatGlassWallpaper provides wallpaper, content = pageContent)
+                val pluginCommands = remember { PluginChatCommandDispatcher() }
+                val selectedId = conversationPaneState.selectedConversationId
+                val pluginsAllowed = selectedId == null || conversationPaneState.conversations.any {
+                    it.id == selectedId && !it.isPrivate
+                }
+                CompositionLocalProvider(
+                    LocalChatGlassWallpaper provides wallpaper,
+                    LocalPluginChatAllowed provides pluginsAllowed,
+                    LocalPluginSession provides selectedId.takeIf { pluginsAllowed }.orEmpty(),
+                    LocalPluginChatCommands provides pluginCommands,
+                    LocalPluginCommand provides pluginCommands::dispatch,
+                    content = pageContent,
+                )
             }
         } else {
             pageContent()
@@ -247,6 +268,7 @@ private fun AgentTopBar(
     scrollBehavior: ScrollBehavior?,
     backdrop: Backdrop?,
     onBack: () -> Unit,
+    onOpenCommunityHub: () -> Unit,
     onOpenConversationPane: () -> Unit,
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
@@ -264,6 +286,7 @@ private fun AgentTopBar(
         HomeTopBar(
             backdrop = backdrop,
             isCurrentRoute = isCurrentRoute,
+            onOpenCommunityHub = onOpenCommunityHub,
             onOpenConversationPane = onOpenConversationPane,
             onNewConversation = onNewConversation,
             onOpenTerminal = onOpenTerminal,
@@ -296,6 +319,7 @@ private fun AgentTopBar(
 private fun HomeTopBar(
     backdrop: Backdrop?,
     isCurrentRoute: Boolean,
+    onOpenCommunityHub: () -> Unit,
     onOpenConversationPane: () -> Unit,
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
@@ -344,7 +368,7 @@ private fun HomeTopBar(
                 .padding(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FloatingGlassIconButton(
+            ChatHeaderButton(
                 onClick = rememberHapticClick(onOpenConversationPane),
                 backdrop = buttonBackdrop,
             ) {
@@ -363,6 +387,12 @@ private fun HomeTopBar(
             ) {
                 centerContent()
             }
+            CompositionLocalProvider(
+                LocalGlassPageBackdrop provides backdrop,
+                LocalPluginComposerAvailable provides true,
+            ) {
+                PluginActionHost { PluginChatHeaderActions(backdrop = buttonBackdrop) }
+            }
             TopBarOverflowMenu(
                 backdrop = buttonBackdrop,
                 isCurrentRoute = isCurrentRoute,
@@ -370,6 +400,7 @@ private fun HomeTopBar(
                 onOpenTerminal = onOpenTerminal,
                 onOpenBrowser = onOpenBrowser,
             )
+            CommunityHubTopBarEntry(onClick = onOpenCommunityHub)
         }
     }
 }
@@ -400,7 +431,7 @@ private fun TopBarOverflowMenu(
     val overlayBackdrop = currentGlassOverlayBackdrop() ?: backdrop
     val openMenu = rememberHapticClick { showMenu = true }
 
-    FloatingGlassIconButton(
+    ChatHeaderButton(
         onClick = openMenu,
         backdrop = backdrop,
         modifier = Modifier.glassPopupAnchor(
@@ -492,15 +523,12 @@ internal fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.SkillLibrary -> stringResource(R.string.maple_library_skill_title)
     is AppRoute.Works -> stringResource(R.string.maple_work_route_title)
     is AppRoute.WorkDetail -> stringResource(R.string.maple_work_route_title)
-    is AppRoute.Tasks -> stringResource(R.string.maple_task_route_title)
     is AppRoute.Growth -> stringResource(R.string.maple_growth_route_title)
-    is AppRoute.BehaviorModes -> stringResource(R.string.maple_behavior_title)
-    is AppRoute.Identity -> stringResource(R.string.maple_identity_title)
     is AppRoute.PrivacyModels -> stringResource(R.string.maple_privacy_models_title)
-    is AppRoute.MemoryRecords -> stringResource(R.string.maple_memory_records_route_title)
-    is AppRoute.EvolutionLab -> stringResource(R.string.maple_evolution_title)
-    is AppRoute.GoalTaskDetail -> stringResource(R.string.maple_task_detail_title)
     is AppRoute.Devices -> stringResource(R.string.maple_device_route_title)
+    is AppRoute.PluginDetail -> stringResource(R.string.maple_plugin_settings_details)
+    is AppRoute.PluginConfig -> stringResource(R.string.maple_plugin_settings_config)
+    is AppRoute.PluginLogs -> stringResource(R.string.maple_plugin_settings_logs)
     is AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
     is AppRoute.ScheduledTaskDetail -> stringResource(R.string.route_scheduled_task_detail)
     is AppRoute.ScheduledTaskEditor -> stringResource(
@@ -553,6 +581,7 @@ internal fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.SystemEntrySettings -> stringResource(R.string.maple_route_system_entry)
     is AppRoute.BackgroundRunSettings -> stringResource(R.string.maple_route_background_run)
     is AppRoute.PhoneControl -> stringResource(R.string.maple_phone_ui_title)
+    is AppRoute.MapleDive -> stringResource(R.string.maple_dive_title)
     is AppRoute.About -> stringResource(R.string.maple_route_about)
     is AppRoute.OpenSourceLicenses -> stringResource(R.string.maple_route_licenses)
     is AppRoute.InstallLog -> stringResource(R.string.maple_route_install_log)

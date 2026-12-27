@@ -11,7 +11,9 @@ import io.github.luy.xiaoleai.agent.skill.BuiltinSkillGroup
 import io.github.luy.xiaoleai.agent.skill.PLUGIN_SKILL_SOURCE
 import io.github.luy.xiaoleai.agent.skill.SkillGroupError
 import io.github.luy.xiaoleai.agent.skill.SkillGroupException
+import io.github.luy.xiaoleai.agent.skill.SkillPackageExporter
 import io.github.luy.xiaoleai.agent.skill.SkillRuntime
+import io.github.luy.xiaoleai.data.library.ManagedGroupStore
 import io.github.luy.xiaoleai.ui.model.AgentSkillsUiState
 import io.github.luy.xiaoleai.ui.model.SkillGroupUi
 import io.github.luy.xiaoleai.ui.model.SkillItemUi
@@ -56,6 +58,24 @@ internal class AgentSkillsStore(
     var pluginsState by mutableStateOf(AgentSkillsUiState(isLoading = true))
         private set
 
+    /** 插件分组：与 Module 共用同一套分组文件格式和弹窗交互，但不进 Skill 分组。 */
+    val pluginGroups = ManagedGroupsController(ManagedGroupStore.plugins(appContext), scope)
+
+    /** 插件 ZIP 导入与远端库安装共用同一流程；直接通过 Store 的导入入口登记为 plugin。 */
+    fun importPluginZip(uriValue: String) {
+        val uri = runCatching { Uri.parse(uriValue) }.getOrNull()
+            ?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT } ?: return
+        if (mutationPending) return
+        startSkillZipInstall(installSource = PLUGIN_SKILL_SOURCE) {
+            appContext.contentResolver.openInputStream(uri)
+                ?: error(appContext.getString(R.string.state_ui_unable_to_open_selection_9f0004))
+        }
+    }
+
+    /** 分组操作失败原因，显示在插件页分组卡片下方；与安装通知分开，避免被安装弹窗覆盖。 */
+    val pluginGroupNotice: String?
+        get() = pluginGroups.notice?.message
+
     fun refreshSkills() {
         val startRevision = toggleRevision.get()
         scope.launch(Dispatchers.IO) {
@@ -91,18 +111,14 @@ internal class AgentSkillsStore(
                     capabilities = capabilities,
                 )
             }
-            val groups = snapshot.groups.map { group ->
+            val (pluginItems, skillItems) = allItems.partition { it.source == PLUGIN_SKILL_SOURCE }
+            val skillIds = skillItems.mapTo(hashSetOf()) { it.id }
+            val skillGroups = snapshot.groups.map { group ->
                 SkillGroupUi(
                     id = group.id,
                     name = group.displayName(appContext),
-                    skillIds = group.skillIds,
+                    skillIds = group.skillIds.filter { it in skillIds },
                 )
-            }
-            val skillItems = allItems.filter { it.source != PLUGIN_SKILL_SOURCE }
-            val pluginItems = allItems.filter { it.source == PLUGIN_SKILL_SOURCE }
-            val skillGroups = groups.mapNotNull { group ->
-                val ids = group.skillIds.filter { id -> skillItems.any { it.id == id } }
-                group.copy(skillIds = ids).takeIf { ids.isNotEmpty() || group.id in BuiltinSkillGroup.entries.map { it.id } }
             }
             withContext(Dispatchers.Main) {
                 if (pendingToggleCount > 0 || skillsState.isUpdatingGroups) return@withContext
@@ -111,6 +127,7 @@ internal class AgentSkillsStore(
                 } else {
                     skillsState = skillsState.copy(skills = skillItems, groups = skillGroups, isLoading = false)
                     pluginsState = pluginsState.copy(skills = pluginItems, isLoading = false)
+                    pluginGroups.load(pluginItems.filter { it.installed }.mapTo(mutableSetOf()) { it.id })
                 }
             }
         }
@@ -590,6 +607,45 @@ internal class AgentSkillsStore(
             if (succeeded) refreshSkills()
         }
     }
+
+    fun createPluginGroup(name: String) {
+        pluginGroups.createGroup(name)
+    }
+
+    fun movePluginToGroup(skillId: String, groupId: String) {
+        pluginGroups.assign(skillId, groupId)
+    }
+
+    fun movePluginGroup(groupId: String, offset: Int) {
+        pluginGroups.moveGroup(groupId, offset)
+    }
+
+    /** 导出已安装插件为 ZIP，交给系统文件选择器；结果显示在同一个通知里。 */
+    fun exportPlugin(skillId: String, uri: String) {
+        val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return
+        if (pluginGroups.busy) return
+        scope.launch {
+            val failure = runCatching {
+                SkillPackageExporter.exportTo(appContext, skillId, parsed)
+            }.getOrElse { it.message ?: it.javaClass.simpleName }
+            val notice = if (failure == null) {
+                newSkillNotice(
+                    title = appContext.getString(R.string.maple_plugin_export_done_title),
+                    message = appContext.getString(R.string.maple_plugin_export_done),
+                    isError = false,
+                )
+            } else {
+                newSkillNotice(
+                    title = appContext.getString(R.string.maple_plugin_export_failed_title),
+                    message = failure,
+                    isError = true,
+                )
+            }
+            pluginsState = pluginsState.copy(notice = notice)
+        }
+    }
+
+    fun dismissPluginGroupNotice() { pluginGroups.dismissNotice() }
 
     fun dismissSkillNotice() {
         skillsState = skillsState.copy(notice = null)

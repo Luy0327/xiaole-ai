@@ -18,10 +18,12 @@
     <string name="maple_memory_kind_reflection">反思</string>
     <string name="maple_memory_kind_self">自我</string>
 
-    <string name="maple_memory_records_route_title">记忆条目</string>
+    <string name="maple_memory_document">记忆正文</string>
+    <string name="maple_memory_document_size">%1$s / %2$s</string>
+    <string name="maple_memory_clear_document">清空记忆正文</string>
+    <string name="maple_memory_clear_document_summary">清空这份 MEMORY.md 及其未保存的更改，不影响分类记忆。</string>
+    <string name="maple_memory_search_clear">清空搜索</string>
     <string name="maple_memory_records_summary">%1$d 条活跃</string>
-    <string name="maple_memory_records_empty_title">还没有结构化记忆</string>
-    <string name="maple_memory_records_empty_summary">对话中记录的事实、程序、反思等条目会出现在这里。</string>
     <string name="maple_memory_records_section_forgotten">已遗忘</string>
     <string name="maple_memory_records_detail_title">记忆详情</string>
     <string name="maple_memory_records_origin">来源：%1$s</string>
@@ -46,7 +48,7 @@
     <string name="maple_memory_records_save">保存纠正</string>
     <string name="maple_memory_records_save_failed">记忆没有变化，请重试。</string>
 
-    <string name="maple_memory_records_search_label">搜索记忆</string>
+    <string name="maple_memory_records_search_label">搜索正文、条目或适用条件</string>
     <string name="maple_memory_records_search_empty_title">没有匹配的记忆</string>
     <string name="maple_memory_records_search_empty_summary">换个关键词试试，或清空搜索。</string>
 </resources>

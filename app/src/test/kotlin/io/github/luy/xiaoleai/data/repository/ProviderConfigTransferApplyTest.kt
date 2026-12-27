@@ -76,6 +76,7 @@ class ProviderConfigTransferApplyTest {
     fun applyMergesIntoTheExistingBuiltInProvider() = runBlocking {
         val managed = ProviderRepository.addProvider(OpenAiCompatibleProviderSetting(
             id = BuiltinProviders.MAPLE_AI_ID, name = "XiaoLe_Ai", baseUrl = "https://example.com/v1",
+            isBuiltIn = true,
             models = listOf(Model(id = "managed-model", modelId = "managed", displayName = "Managed")),
         ))
         val incoming = OpenAiCompatibleProviderSetting(
@@ -83,12 +84,17 @@ class ProviderConfigTransferApplyTest {
             models = listOf(Model(id = "extra", modelId = "extra", displayName = "Extra")),
         )
 
-        val result = ProviderConfigTransfer.apply(listOf(ProviderImportItem(
-            ProviderTransferEntry(incoming),
-            ProviderImportAction.Merge(managed.id, newModels = 1, fillsApiKey = true, newBackupKeys = 0),
-        )))
+        val items = ProviderConfigTransfer.plan(
+            listOf(managed),
+            ProviderTransferFile(includesKeys = true, providers = listOf(ProviderTransferEntry(incoming))),
+        )
+        assertEquals(ProviderImportAction.Merge(managed.id, 1, true, 0), items.single().action)
+        val result = ProviderConfigTransfer.apply(items)
 
         assertEquals(ProviderConfigTransfer.ApplyResult(0, 1, 0), result)
-        assertEquals(2, ProviderRepository.providerById(managed.id)?.models?.size)
+        val stored = requireNotNull(ProviderRepository.providerById(managed.id))
+        assertEquals(2, stored.models.size)
+        assertEquals(incoming.apiKey, stored.apiKey)
+        assertTrue(stored.isBuiltIn)
     }
 }

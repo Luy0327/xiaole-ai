@@ -90,7 +90,7 @@ import io.github.luy.xiaoleai.ui.screens.library.LibraryLazyList
 import io.github.luy.xiaoleai.ui.screens.library.LibraryReviewSheet
 import io.github.luy.xiaoleai.ui.screens.library.LibrarySubmissionSheet
 import io.github.luy.xiaoleai.ui.screens.library.LibraryTabbedPage
-import io.github.luy.xiaoleai.ui.screens.library.libraryAccountItems
+import io.github.luy.xiaoleai.ui.screens.library.libraryAccountItem
 import io.github.luy.xiaoleai.ui.screens.library.libraryBrowseItems
 import io.github.luy.xiaoleai.ui.screens.library.libraryRepositoryItem
 import io.github.luy.xiaoleai.ui.screens.library.libraryReviewItems
@@ -168,6 +168,7 @@ internal class SystemPromptModel(private val store: CommunityLibraryStore, priva
 @Composable
 internal fun PromptsScreen(
     onOpenCommunity: () -> Unit,
+    onOpenAccounts: () -> Unit,
     onBack: () -> Unit,
 ) {
     val store = rememberCommunityLibraryStore()
@@ -430,6 +431,7 @@ internal fun PromptsScreen(
             }
             else -> LibraryLazyList(listStates[TAB_MINE], contentPadding, scrollBehavior, sidePadding) {
                 libraryTaskItem(LibraryKind.Prompts, promptsState.task) { store.clearTask(LibraryKind.Prompts) }
+                libraryAccountItem(state.account, onOpenAccounts)
                 item(key = "saved_title") {
                     SmallTitle(text = stringResource(R.string.maple_prompts_saved_title), modifier = mapleAnimateItem())
                 }
@@ -500,7 +502,6 @@ internal fun PromptsScreen(
                         }
                     }
                 }
-                libraryAccountItems(store, state.account)
                 if (state.account is GitHubAccountState.SignedIn) {
                     librarySubmissionItems(
                         kind = LibraryKind.Prompts,

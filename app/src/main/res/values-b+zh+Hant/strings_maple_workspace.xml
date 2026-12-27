@@ -15,5 +15,5 @@
     <string name="maple_workspace_error_not_local">這個位置不是本機裡的一般資料夾，取不到檔案路徑。請從內部儲存空間或 SD 卡裡選擇資料夾。</string>
     <string name="maple_workspace_error_needs_access">這個資料夾在共用儲存空間裡。授予 xiaole-ai 所有檔案存取權限後再選一次。</string>
     <string name="maple_workspace_error_not_accessible">%1$s 不存在，或者無法讀寫。</string>
-    <string name="maple_workspace_error_blocked">%1$s 在「AI 禁止存取的路徑」裡。到「工具與執行環境」移除這條規則後才能使用。</string>
+    <string name="maple_workspace_error_blocked">%1$s 在「AI 禁止存取的路徑」裡。到「設定 → 工具與能力」移除這條規則後才能使用。</string>
 </resources>

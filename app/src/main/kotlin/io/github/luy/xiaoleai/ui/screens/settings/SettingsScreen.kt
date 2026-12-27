@@ -5,12 +5,12 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.JoinLeft
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
@@ -55,7 +56,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
@@ -74,27 +80,35 @@ import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
 import io.github.luy.xiaoleai.ui.app.AgentAppViewModel
 import io.github.luy.xiaoleai.ui.components.LanguagePreference
+import io.github.luy.xiaoleai.ui.components.ListEmptyState
 import io.github.luy.xiaoleai.ui.components.ModelPickerSheetContent
 import io.github.luy.xiaoleai.ui.components.PageDataKey
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
+import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleExpand
 import io.github.luy.xiaoleai.ui.components.maple.MapleTone
 import io.github.luy.xiaoleai.ui.components.maple.SettingsIcon
 import io.github.luy.xiaoleai.ui.components.maple.StatusText
 import io.github.luy.xiaoleai.ui.components.maple.SteppedSliderPreference
+import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroupItems
+import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
 import io.github.luy.xiaoleai.ui.navigation.AppRoute
-import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
-import io.github.luy.xiaoleai.data.model.AgentResourceMode
-import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
 import io.github.luy.xiaoleai.data.repository.AgentPrivacySettingsRepository
 import io.github.luy.xiaoleai.data.repository.DeviceRegistryRepository
 import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 import io.github.luy.xiaoleai.ui.navigation.SettingsCategory
+import io.github.luy.xiaoleai.ui.screens.library.GitHubAccountPreference
+import io.github.luy.xiaoleai.ui.screens.library.GitHubAccountSettings
+import io.github.luy.xiaoleai.ui.screens.library.rememberCommunityLibraryStore
 import io.github.luy.xiaoleai.ui.screens.permissions.attentionCountOrNull
+import io.github.luy.xiaoleai.ui.screens.plugins.PluginSettingsContributions
+import io.github.luy.xiaoleai.ui.components.plugin.PluginActionHost
+import io.github.luy.xiaoleai.ui.components.plugin.pluginLabel
+import io.github.luy.xiaoleai.ui.screens.plugins.rememberPluginSettingsTargets
 import io.github.luy.xiaoleai.ui.screens.terminal.linuxEnvironmentSummary
 import io.github.luy.xiaoleai.ui.state.EnhancementSettingsHistory
 import kotlinx.coroutines.CancellationException
@@ -104,14 +118,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 /** 设置里的“启用网页浏览工具”对应工具列表里的浏览器工具，两处读写同一份禁用集合。 */
 private const val BROWSER_TOOL_ID = "browser_use"
-
-private val AgentCategoryRowKeys = SettingsAgentCategories.map { it.name }
-private val AppCategoryRowKeys = SettingsAppRows + SettingsAppCategories.map { it.name } + SETTINGS_ABOUT_ROW
 
 /**
  * 设置页共用的本地配置读写。设置主页与每个分类页各持一份：页面级写入作用域与锁保证行移出视口时
@@ -167,9 +179,6 @@ private fun rememberSettingsPageHost(context: Context): SettingsPageHost {
 }
 
 /**
- * 设置主页：账户与模型留在主页直接操作；其余设置按“Agent 能力”“应用设置”两组收成分类入口，
- * 每个分类进入 [SettingsCategoryScreen] 后再按小组展开，原有设置项都在分类页里。
- *
  * 开关默认值由 [Prefs.Keys.BOOLEAN_DEFAULTS] 统一定义。Runtime 自己消费的开关写入 App 本地配置；
  * 仅 Hook 消费的开关在“系统入口”“权限”页通过 RemotePreferences 提交到框架。
  */
@@ -179,7 +188,32 @@ internal fun SettingsScreen(
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
 ) {
+    PluginActionHost { SettingsHomeContent(context, onNavigate, onBack) }
+}
+
+@Composable
+private fun SettingsHomeContent(
+    context: Context,
+    onNavigate: (AppRoute) -> Unit,
+    onBack: () -> Unit,
+) {
     val host = rememberSettingsPageHost(context)
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val keyword = searchQuery.trim()
+    val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
+    val focusManager = LocalFocusManager.current
+    val groups = remember(keyword, resources, configuration) {
+        settingsGroupsForQuery(keyword, resources::getString)
+    }
+    val showAbout = stringResource(settingsRowTitleRes(SETTINGS_ABOUT_ROW)).contains(keyword, ignoreCase = true)
+    val targets = rememberPluginSettingsTargets(if (keyword.isEmpty()) HomePluginGroups else AllSettingsPluginGroups)
+    val pluginSettings = remember(targets, keyword, configuration) {
+        if (keyword.isEmpty()) targets else targets.filter { target ->
+            pluginLabel(target.item).contains(keyword, ignoreCase = true) ||
+                target.entry.title.contains(keyword, ignoreCase = true)
+        }
+    }
     val coroutineScope = host.scope
     val haptics = rememberMapleHaptics()
 
@@ -202,8 +236,7 @@ internal fun SettingsScreen(
         selectedProvider?.models?.find { it.id == selectedModelId }
     }
     val providerSummary = selectedProvider?.let { provider ->
-        val providerDisplayName = BuiltinProviders.defaultNameRes(provider.id, provider.name)?.let { stringResource(it) } ?: provider.name
-        "$providerDisplayName / ${selectedModel?.displayName ?: stringResource(R.string.settings_model_not_selected)}"
+        BuiltinProviders.defaultNameRes(provider.id, provider.name)?.let { stringResource(it) } ?: provider.name
     } ?: stringResource(R.string.settings_not_configured)
 
     val agentPrefs = host.agentPrefs
@@ -348,100 +381,108 @@ internal fun SettingsScreen(
             }
         },
     ) {
-        settingsGroupItems(
-            key = "group_account_models",
-            titleRes = R.string.maple_settings_group_account_models,
-            rowKeys = SettingsHomeRows,
-        ) { rowKey ->
-            when (rowKey) {
-                "providers" -> {
-                    MapleArrowPreference(
-                        title = stringResource(R.string.ui_model_provider_e8c7f5),
-                        summary = providerSummary,
-                        icon = Icons.Rounded.Cloud,
-                        onClick = { onNavigate(AppRoute.ModelProviders) },
-                    )
-                }
-                "default_model" -> {
-                    MapleArrowPreference(
-                        title = stringResource(R.string.maple_settings_default_model),
-                        summary = defaultModelSummary,
-                        icon = Icons.Rounded.Hub,
-                        enabled = pickerState.isLoaded,
-                        onClick = {
-                            // 还没有可用模型时，先去添加模型提供商。
-                            if (hasSelectableModels) {
-                                modelSheetSession += 1
-                                showModelSheet = true
-                            } else {
-                                onNavigate(AppRoute.ModelProviders)
-                            }
-                        },
-                    )
-                }
-                "thinking" -> {
-                    Column {
-                        SwitchPreference(
-                            title = stringResource(R.string.ui_deep_thinking_enabled_by_default_c032d6),
-                            checked = defaultThinkingEnabled,
-                            onCheckedChange = onDefaultThinkingToggle,
-                            startAction = {
-                                SettingsIcon(Icons.Rounded.Psychology, enabled = host.editable)
-                            },
-                            enabled = host.editable,
+        item(key = "search") {
+            InputField(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                onSearch = { focusManager.clearFocus() },
+                expanded = false,
+                onExpandedChange = {},
+                label = stringResource(R.string.maple_settings_search),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = MapleDimens.PageHorizontal),
+            )
+        }
+        groups.forEach { group ->
+            settingsGroupItems(
+                key = "group_${group.key}",
+                titleRes = group.titleRes,
+                rowKeys = group.rows,
+            ) { rowKey ->
+                when (rowKey) {
+                    "providers" -> {
+                        MapleArrowPreference(
+                            title = stringResource(settingsRowTitleRes(rowKey)),
+                            summary = providerSummary,
+                            icon = Icons.Rounded.Cloud,
+                            onClick = { onNavigate(AppRoute.ModelProviders) },
                         )
-                        MapleExpand(visible = showEffortSlider) {
-                            SteppedSliderPreference(
-                                title = stringResource(R.string.settings_default_reasoning_effort),
-                                labels = effortLabels,
-                                selectedIndex = selectedEffortIndex,
-                                onSelectedIndexChange = onDefaultEffortSelect,
-                                icon = Icons.Rounded.Tune,
-                                enabled = agentPrefs != null,
+                    }
+                    "default_model" -> {
+                        MapleArrowPreference(
+                            title = stringResource(settingsRowTitleRes(rowKey)),
+                            summary = defaultModelSummary,
+                            icon = Icons.Rounded.Hub,
+                            enabled = pickerState.isLoaded,
+                            onClick = {
+                                // 还没有可用模型时，先去添加模型提供商。
+                                if (hasSelectableModels) {
+                                    modelSheetSession += 1
+                                    showModelSheet = true
+                                } else {
+                                    onNavigate(AppRoute.ModelProviders)
+                                }
+                            },
+                        )
+                    }
+                    "thinking" -> {
+                        Column {
+                            SwitchPreference(
+                                title = stringResource(settingsRowTitleRes(rowKey)),
+                                checked = defaultThinkingEnabled,
+                                onCheckedChange = onDefaultThinkingToggle,
+                                startAction = {
+                                    SettingsIcon(Icons.Rounded.Psychology, enabled = host.editable)
+                                },
+                                enabled = host.editable,
                             )
+                            MapleExpand(visible = showEffortSlider) {
+                                SteppedSliderPreference(
+                                    title = stringResource(R.string.settings_default_reasoning_effort),
+                                    labels = effortLabels,
+                                    selectedIndex = selectedEffortIndex,
+                                    onSelectedIndexChange = onDefaultEffortSelect,
+                                    icon = Icons.Rounded.Tune,
+                                    enabled = agentPrefs != null,
+                                )
+                            }
+                        }
+                    }
+                    SettingsCategory.Accounts.name -> {
+                        val state by rememberCommunityLibraryStore().state.collectAsStateWithLifecycle()
+                        GitHubAccountPreference(state.account, title = stringResource(SettingsCategory.Accounts.titleRes)) {
+                            onNavigate(AppRoute.SettingsCategoryPage(SettingsCategory.Accounts))
+                        }
+                    }
+                    else -> {
+                        val category = SettingsCategoriesByKey[rowKey]
+                        if (category != null) {
+                            SettingsCategoryEntry(category, permissionAttention, onNavigate)
+                        } else {
+                            SettingsCategoryRow(rowKey, host, permissionAttention, onNavigate)
                         }
                     }
                 }
             }
         }
-
-        settingsGroupItems(
-            key = "group_agent",
-            titleRes = R.string.maple_settings_group_agent,
-            rowKeys = AgentCategoryRowKeys,
-        ) { rowKey ->
-            SettingsCategoryEntry(
-                category = SettingsCategory.valueOf(rowKey),
-                permissionAttention = permissionAttention,
-                onNavigate = onNavigate,
-            )
+        if (pluginSettings.isNotEmpty()) {
+            settingsGroup(key = "plugin_settings", titleRes = R.string.maple_plugin_settings_contributions) {
+                PluginSettingsContributions(pluginSettings)
+            }
         }
-
-        settingsGroupItems(
-            key = "group_app",
-            titleRes = R.string.maple_settings_group_app,
-            rowKeys = AppCategoryRowKeys,
-        ) { rowKey ->
-            if (rowKey == SETTINGS_ABOUT_ROW) {
+        if (showAbout) {
+            settingsGroup(key = SETTINGS_ABOUT_ROW) {
                 MapleArrowPreference(
-                    title = stringResource(R.string.maple_route_about),
+                    title = stringResource(settingsRowTitleRes(SETTINGS_ABOUT_ROW)),
                     summary = BuildConfig.VERSION_NAME,
                     icon = Icons.Rounded.Info,
                     onClick = { onNavigate(AppRoute.About) },
                 )
-            } else if (rowKey in SettingsAppRows) {
-                // 外观与语言直接放在主页，行的写入与跳转与分类页里的同一行一致。
-                SettingsCategoryRow(
-                    rowKey = rowKey,
-                    host = host,
-                    permissionSummary = null,
-                    onNavigate = onNavigate,
-                )
-            } else {
-                SettingsCategoryEntry(
-                    category = SettingsCategory.valueOf(rowKey),
-                    permissionAttention = permissionAttention,
-                    onNavigate = onNavigate,
+            }
+        } else if (groups.isEmpty() && pluginSettings.isEmpty()) {
+            item(key = "search_empty") {
+                ListEmptyState(
+                    title = stringResource(R.string.maple_settings_search_empty),
+                    modifier = mapleAnimateItem(),
                 )
             }
         }
@@ -483,19 +524,19 @@ internal fun SettingsCategoryScreen(
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
 ) {
+    PluginActionHost { SettingsCategoryContent(category, context, onNavigate, onBack) }
+}
+
+@Composable
+private fun SettingsCategoryContent(
+    category: SettingsCategory,
+    context: Context,
+    onNavigate: (AppRoute) -> Unit,
+    onBack: () -> Unit,
+) {
     val host = rememberSettingsPageHost(context)
-    // 权限待处理数只有“手机与系统”分类用得到。
-    val permissionSummary = if (category == SettingsCategory.PhoneSystem) {
-        permissionAttentionCount(context)?.let { count ->
-            if (count > 0) {
-                pluralStringResource(R.plurals.maple_settings_permissions_attention, count, count)
-            } else {
-                stringResource(R.string.status_ready)
-            }
-        }
-    } else {
-        null
-    }
+    val pluginSettings = rememberPluginSettingsTargets(category.pluginGroups)
+    val permissionAttention = if (category == SettingsCategory.PhoneSystem) permissionAttentionCount(context) else null
     ScaffoldPage(
         title = stringResource(category.titleRes),
         onBack = onBack,
@@ -509,9 +550,14 @@ internal fun SettingsCategoryScreen(
                 SettingsCategoryRow(
                     rowKey = rowKey,
                     host = host,
-                    permissionSummary = permissionSummary,
+                    permissionAttention = permissionAttention,
                     onNavigate = onNavigate,
                 )
+            }
+        }
+        if (pluginSettings.isNotEmpty()) {
+            settingsGroup(key = "plugin_settings", titleRes = R.string.maple_plugin_settings_contributions) {
+                PluginSettingsContributions(pluginSettings)
             }
         }
     }
@@ -522,15 +568,17 @@ internal fun SettingsCategoryScreen(
 private fun SettingsCategoryRow(
     rowKey: String,
     host: SettingsPageHost,
-    permissionSummary: String?,
+    permissionAttention: Int?,
     onNavigate: (AppRoute) -> Unit,
 ) {
     val snapshot = host.snapshot
+    val title = stringResource(settingsRowTitleRes(rowKey))
     when (rowKey) {
+        "github_account" -> GitHubAccountSettings()
         "devices" -> {
             val deviceState by DeviceRegistryRepository.state.collectAsStateWithLifecycle()
             MapleArrowPreference(
-                title = stringResource(R.string.maple_device_route_title),
+                title = title,
                 icon = Icons.Rounded.Devices,
                 summary = deviceState?.let { state ->
                     val paired = state.pairedDevices.count { !it.revoked }
@@ -543,40 +591,10 @@ private fun SettingsCategoryRow(
                 onClick = { onNavigate(AppRoute.Devices) },
             )
         }
-        // 结构化记忆的活跃条数摘要；详细管理在独立页面。
-        "memory_records" -> {
-            val records by MemoryRecordRepository.state.collectAsStateWithLifecycle()
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_memory_records_route_title),
-                icon = Icons.Rounded.Psychology,
-                summary = stringResource(
-                    R.string.maple_memory_records_summary,
-                    records.count { it.status == io.github.luy.xiaoleai.data.model.MemoryRecordStatus.ACTIVE },
-                ),
-                onClick = { onNavigate(AppRoute.MemoryRecords) },
-            )
-        }
-        // 身份与人格：小乐的自我认识，独立页面编辑。
-        "identity" -> {
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_identity_title),
-                icon = Icons.Rounded.Fingerprint,
-                summary = stringResource(R.string.maple_identity_summary),
-                onClick = { onNavigate(AppRoute.Identity) },
-            )
-        }
-        "evolution_lab" -> {
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_evolution_title),
-                icon = Icons.Rounded.Science,
-                summary = stringResource(R.string.maple_evolution_settings_summary),
-                onClick = { onNavigate(AppRoute.EvolutionLab) },
-            )
-        }
         "privacy_models" -> {
             val allowed by AgentPrivacySettingsRepository.state.collectAsStateWithLifecycle()
             MapleArrowPreference(
-                title = stringResource(R.string.maple_privacy_models_title),
+                title = title,
                 icon = Icons.Rounded.Shield,
                 summary = if (allowed.isEmpty()) {
                     stringResource(R.string.maple_privacy_models_summary_unrestricted)
@@ -586,31 +604,6 @@ private fun SettingsCategoryRow(
                 onClick = { onNavigate(AppRoute.PrivacyModels) },
             )
         }
-        // 行为模式与资源模式的当前摘要；详细设置在独立页面。
-        "behavior_modes" -> {
-            val settings by AgentBehaviorSettingsRepository.state.collectAsStateWithLifecycle()
-            val behavior = stringResource(
-                when (settings.behaviorMode) {
-                    AgentBehaviorMode.ASSISTANT -> R.string.maple_behavior_assistant
-                    AgentBehaviorMode.PARTNER -> R.string.maple_behavior_partner
-                    AgentBehaviorMode.AUTONOMOUS -> R.string.maple_behavior_autonomous
-                },
-            )
-            val resource = stringResource(
-                when (settings.resourceMode) {
-                    AgentResourceMode.ECONOMY -> R.string.maple_resource_economy
-                    AgentResourceMode.DAILY -> R.string.maple_resource_daily
-                    AgentResourceMode.AUTONOMOUS -> R.string.maple_resource_autonomous
-                },
-            )
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_behavior_title),
-                icon = Icons.Rounded.Tune,
-                summary = "$behavior · $resource",
-                onClick = { onNavigate(AppRoute.BehaviorModes) },
-            )
-        }
-        // 对话与上下文
         "system_prompt" -> {
             // 系统提示词的编辑、提示词库与投稿都在提示词页；这里显示当前的系统提示词。
             val promptSummary = if (!snapshot.isLoaded) {
@@ -621,22 +614,28 @@ private fun SettingsCategoryRow(
                     ?: stringResource(R.string.maple_prompts_row_summary_unset)
             }
             MapleArrowPreference(
-                title = stringResource(R.string.maple_prompts_title),
+                title = title,
                 summary = promptSummary,
                 icon = Icons.Rounded.Description,
                 onClick = { onNavigate(AppRoute.Prompts) },
             )
         }
+        // 记忆：MEMORY.md 与结构化记忆都在记忆页，条数摘要显示在行尾。
         "memory" -> {
+            val records by MemoryRecordRepository.state.collectAsStateWithLifecycle()
             MapleArrowPreference(
-                title = stringResource(R.string.ui_memory_b55ff5),
+                title = title,
                 icon = Icons.AutoMirrored.Rounded.MenuBook,
+                summary = stringResource(
+                    R.string.maple_memory_records_summary,
+                    records.count { it.status == io.github.luy.xiaoleai.data.model.MemoryRecordStatus.ACTIVE },
+                ),
                 onClick = { onNavigate(AppRoute.Memory) },
             )
         }
         "conversation_groups" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.maple_group_title),
+                title = title,
                 summary = stringResource(R.string.maple_group_settings_summary),
                 icon = Icons.Rounded.Folder,
                 onClick = { onNavigate(AppRoute.ConversationGroups) },
@@ -646,7 +645,7 @@ private fun SettingsCategoryRow(
             SwitchPref(
                 context = host.context,
                 prefs = host.agentPrefs,
-                title = stringResource(R.string.settings_auto_compaction),
+                title = title,
                 key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
                 icon = Icons.Rounded.Compress,
                 history = host.history,
@@ -656,44 +655,43 @@ private fun SettingsCategoryRow(
         }
         "conversation_title" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.conversation_title_settings_title),
+                title = title,
                 icon = Icons.Rounded.AutoAwesome,
                 onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
             )
         }
         "quick_messages" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.maple_quick_title),
+                title = title,
                 icon = Icons.Rounded.Quickreply,
                 onClick = { onNavigate(AppRoute.QuickMessages) },
             )
         }
         "characters" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.conversation_dock_characters),
+                title = title,
                 icon = Icons.Rounded.SportsBar,
                 onClick = { onNavigate(AppRoute.Characters) },
             )
         }
         "lore_books" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.maple_lore_title),
+                title = title,
                 icon = Icons.Rounded.AutoStories,
                 onClick = { onNavigate(AppRoute.LoreBooks) },
             )
         }
         "regex_rules" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.maple_regex_title),
+                title = title,
                 icon = Icons.Rounded.FindReplace,
                 onClick = { onNavigate(AppRoute.RegexRules) },
             )
         }
 
-        // 扩展与自动化
         "modules" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.route_modules),
+                title = title,
                 summary = stringResource(R.string.maple_module_settings_summary),
                 icon = Icons.Rounded.Extension,
                 onClick = { onNavigate(AppRoute.Modules) },
@@ -701,7 +699,7 @@ private fun SettingsCategoryRow(
         }
         "plugins" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.route_plugins),
+                title = title,
                 summary = stringResource(R.string.maple_plugin_settings_summary),
                 icon = Icons.Rounded.Widgets,
                 onClick = { onNavigate(AppRoute.Plugins) },
@@ -709,37 +707,36 @@ private fun SettingsCategoryRow(
         }
         "skills" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.route_skills),
+                title = title,
                 icon = Icons.Rounded.Extension,
                 onClick = { onNavigate(AppRoute.Skills) },
             )
         }
         "mcp" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.route_mcp_servers),
+                title = title,
                 icon = Icons.Rounded.AccountTree,
                 onClick = { onNavigate(AppRoute.McpServers) },
             )
         }
         "subagents" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.ui_misc_route_subagents),
+                title = title,
                 icon = Icons.Rounded.JoinLeft,
                 onClick = { onNavigate(AppRoute.Subagents) },
             )
         }
         "scheduled_tasks" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.route_scheduled_tasks),
+                title = title,
                 icon = Icons.Rounded.Schedule,
                 onClick = { onNavigate(AppRoute.ScheduledTasks) },
             )
         }
 
-        // 工具与运行环境
         "tools" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.settings_tools_list),
+                title = title,
                 icon = Icons.Rounded.Dashboard,
                 onClick = { onNavigate(AppRoute.Tools) },
             )
@@ -747,7 +744,7 @@ private fun SettingsCategoryRow(
         "browser_tools" -> {
             // MIUIX Switch 自带切换触感，这里不再额外触发。
             SwitchPreference(
-                title = stringResource(R.string.maple_settings_browser_tools),
+                title = title,
                 checked = snapshot.browserGroupEnabled &&
                     Prefs.isToolEnabledInSet(BROWSER_TOOL_ID, snapshot.disabledTools),
                 onCheckedChange = host::setBrowserToolEnabled,
@@ -759,21 +756,21 @@ private fun SettingsCategoryRow(
         }
         "web_tools" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.web_tools_settings_title),
+                title = title,
                 icon = Icons.Rounded.TravelExplore,
                 onClick = { onNavigate(AppRoute.WebToolsSettings) },
             )
         }
         "image_generation" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.image_gen_settings_title),
+                title = title,
                 icon = Icons.Rounded.Image,
                 onClick = { onNavigate(AppRoute.ImageGenSettings) },
             )
         }
         "blocked_paths" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.maple_system_blocked_title),
+                title = title,
                 summary = stringResource(R.string.maple_system_blocked_entry_summary),
                 icon = Icons.Rounded.Block,
                 onClick = { onNavigate(AppRoute.BlockedPaths) },
@@ -781,17 +778,22 @@ private fun SettingsCategoryRow(
         }
         "terminal" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.route_terminal),
+                title = title,
                 icon = Icons.Rounded.Terminal,
-                onClick = { onNavigate(AppRoute.Terminal) },
+                onClick = { onNavigate(AppRoute.Terminal()) },
             )
         }
         "linux_environment" -> {
-            LinuxEnvironmentSettingsPreference(onNavigate = onNavigate)
+            MapleArrowPreference(
+                title = title,
+                summary = linuxEnvironmentSummary(),
+                icon = Icons.Rounded.Inventory2,
+                onClick = { onNavigate(AppRoute.LinuxEnvironment) },
+            )
         }
         "local_server" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.data_local_server_title),
+                title = title,
                 summary = stringResource(R.string.data_local_server_summary),
                 icon = Icons.Rounded.Dns,
                 onClick = { onNavigate(AppRoute.LocalChatServer) },
@@ -801,15 +803,23 @@ private fun SettingsCategoryRow(
         // 手机与系统
         "phone" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.maple_phone_ui_title),
+                title = title,
                 summary = stringResource(R.string.maple_phone_ui_settings_summary),
                 icon = Icons.Rounded.PhoneAndroid,
                 onClick = { onNavigate(AppRoute.PhoneControl()) },
             )
         }
+        "maple_dive" -> {
+            MapleArrowPreference(
+                title = title,
+                summary = stringResource(R.string.maple_dive_settings_summary),
+                icon = Icons.Rounded.Layers,
+                onClick = { onNavigate(AppRoute.MapleDive) },
+            )
+        }
         "virtual_display" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.settings_virtual_display_title),
+                title = title,
                 summary = stringResource(R.string.maple_virtual_summary),
                 icon = Icons.Rounded.PictureInPictureAlt,
                 onClick = { onNavigate(AppRoute.PhoneControl(io.github.luy.xiaoleai.ui.screens.phone.PhonePages.VIRTUAL_DISPLAY)) },
@@ -817,22 +827,25 @@ private fun SettingsCategoryRow(
         }
         "system_entry" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.maple_route_system_entry),
+                title = title,
                 icon = Icons.Rounded.SupportAgent,
                 onClick = { onNavigate(AppRoute.SystemEntrySettings) },
             )
         }
         "permissions" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.ui_permission_health_3048bb),
-                summary = permissionSummary,
+                title = title,
+                summary = permissionAttention?.let { count ->
+                    if (count > 0) pluralStringResource(R.plurals.maple_settings_permissions_attention, count, count)
+                    else stringResource(R.string.status_ready)
+                },
                 icon = Icons.Rounded.Security,
                 onClick = { onNavigate(AppRoute.Permissions) },
             )
         }
         "background_run" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.maple_route_background_run),
+                title = title,
                 icon = Icons.Rounded.Bolt,
                 onClick = { onNavigate(AppRoute.BackgroundRunSettings) },
             )
@@ -841,7 +854,7 @@ private fun SettingsCategoryRow(
         // 外观与语言（设置主页直接展示）
         "appearance" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.appearance_title),
+                title = title,
                 icon = Icons.Rounded.Palette,
                 onClick = { onNavigate(AppRoute.AppearanceSettings) },
             )
@@ -851,10 +864,9 @@ private fun SettingsCategoryRow(
                 startAction = { SettingsIcon(Icons.Rounded.Language) },
             )
         }
-        // 语音（工具与运行环境）
         "speech" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.speech_settings_title),
+                title = title,
                 icon = Icons.Rounded.Mic,
                 onClick = { onNavigate(AppRoute.SpeechSettings) },
             )
@@ -863,14 +875,14 @@ private fun SettingsCategoryRow(
         // 数据与同步
         "data_backup" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.maple_settings_data_management),
+                title = title,
                 icon = Icons.Rounded.FolderZip,
                 onClick = { onNavigate(AppRoute.DataBackup) },
             )
         }
         "conversation_share" -> {
             MapleArrowPreference(
-                title = stringResource(R.string.data_share_route_title),
+                title = title,
                 summary = stringResource(R.string.data_share_route_summary),
                 icon = Icons.Rounded.Share,
                 onClick = { onNavigate(AppRoute.ConversationShare) },
@@ -888,16 +900,6 @@ private fun permissionAttentionCount(context: Context): Int? =
             .permissionHealthState
             .attentionCountOrNull()
     }
-
-@Composable
-private fun LinuxEnvironmentSettingsPreference(onNavigate: (AppRoute) -> Unit) {
-    MapleArrowPreference(
-        title = stringResource(R.string.maple_settings_linux_environment),
-        summary = linuxEnvironmentSummary(),
-        icon = Icons.Rounded.Inventory2,
-        onClick = { onNavigate(AppRoute.LinuxEnvironment) },
-    )
-}
 
 /** 设置页拿到的是 Activity（可能被包装），向上找到持有应用级 ViewModel 的那一层。 */
 private tailrec fun Context.findViewModelStoreOwner(): ViewModelStoreOwner? = when (this) {

@@ -77,15 +77,16 @@ class ProviderConfigTransferTest {
     }
 
     @Test
-    fun matchingNameAndAddressMergeIntoTheExistingBuiltInProvider() {
-        val managed = local.copy(id = BuiltinProviders.MAPLE_AI_ID, apiKey = "")
+    fun matchingNameAndAddressFillOnlyAMissingBuiltInApiKey() {
+        val managed = local.copy(id = BuiltinProviders.MAPLE_AI_ID, isBuiltIn = true, apiKey = "")
         val imported = local.copy(id = "imported")
-        val plan = ProviderConfigTransfer.plan(
-            listOf(managed),
-            ProviderTransferFile(providers = listOf(ProviderTransferEntry(imported))),
-        )
+        val file = ProviderTransferFile(includesKeys = true, providers = listOf(ProviderTransferEntry(imported)))
+        val plan = ProviderConfigTransfer.plan(listOf(managed), file)
 
-        assertEquals(ProviderImportAction.Merge(managed.id, 0, false, 0), plan.single().action)
+        assertEquals(ProviderImportAction.Merge(managed.id, 0, true, 0), plan.single().action)
+        val existing = managed.copy(apiKey = "already-configured")
+        val duplicate = ProviderConfigTransfer.plan(listOf(existing), file)
+        assertEquals(ProviderImportAction.SkipDuplicate(managed.id), duplicate.single().action)
     }
 
     @Test

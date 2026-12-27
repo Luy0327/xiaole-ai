@@ -97,6 +97,11 @@ fun AgentSkillsScreen(
                 contentDescription = stringResource(R.string.community_center_entry),
                 onClick = { onAction(AgentSkillsAction.OpenCommunityHub) },
             )
+            TopBarActionButton(
+                icon = Icons.Rounded.Storefront,
+                contentDescription = stringResource(R.string.maple_library_skill_title),
+                onClick = { onAction(AgentSkillsAction.OpenLibrary) },
+            )
         },
         overlay = {
             val overlayBackdrop = currentGlassOverlayBackdrop()
@@ -163,13 +168,6 @@ fun AgentSkillsScreen(
                     },
                 )
             }
-            // Skill 库：下载安装社区 Skill（装入上面选的分组），或上传自己的 Skill 等待审核。
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_library_skill_title),
-                summary = stringResource(R.string.maple_library_skill_entry_summary),
-                icon = Icons.Rounded.Storefront,
-                onClick = { onAction(AgentSkillsAction.OpenLibrary) },
-            )
             ArrowPreference(
                 title = if (state.isImporting) stringResource(R.string.skills_checking_package) else stringResource(R.string.skills_import_zip),
                 summary = if (state.isImporting) {

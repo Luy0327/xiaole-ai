@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="maple_behavior_title">Behavior and resources</string>
     <string name="maple_behavior_mode_title">Behavior mode</string>
     <string name="maple_behavior_assistant">Assistant</string>
     <string name="maple_behavior_partner">Partner</string>
@@ -16,8 +15,6 @@
     <string name="maple_resource_daily_summary">Use subagents and tools when clearly needed, without unrelated extra work.</string>
     <string name="maple_resource_autonomous_summary">Allow multi-step progress and parallel subagents within the granted goals and budget.</string>
     <string name="maple_behavior_note">Confirm before deleting user data, paying, publishing, expanding permissions or high-risk installs. Sending messages, changing existing projects and using other devices follow their own grants. Private chats stay out of long-term memory, learning and cross-device sync.</string>
-    <string name="maple_settings_sub_behavior">Behavior and grants</string>
-
     <string name="maple_resource_round_cap">Up to %1$d model turns per run.</string>
     <string name="maple_resource_round_uncapped">No model-turn limit.</string>
 </resources>

@@ -1,6 +1,5 @@
 package io.github.luy.xiaoleai.ui.components.chat
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +9,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import io.github.luy.xiaoleai.agent.work.WorkCardSnapshot
 import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
 import io.github.luy.xiaoleai.data.repository.WorkRepository
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.maple.MapleExpand
 import io.github.luy.xiaoleai.ui.components.maple.MapleInlineButton
 import io.github.luy.xiaoleai.ui.components.maple.rememberHapticClick
 import io.github.luy.xiaoleai.ui.model.ToolActivityMessageUi
@@ -32,6 +34,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /** 聊天里点开作品卡片的动作；由首页的导航层提供。 */
 internal fun interface WorkCardNavigator {
@@ -66,14 +69,17 @@ internal fun WorkCard(
         .collectAsStateWithLifecycle(initialValue = null)
     val navigator = LocalWorkCardNavigator.current
     val title = work?.title ?: stringResource(R.string.maple_work_route_title)
+    var expanded by remember(snapshot.workId, snapshot.versionId) { mutableStateOf(false) }
 
     val canOpen = work != null && navigator != null
     val openWork = rememberHapticClick { if (canOpen) navigator?.open(snapshot.workId, snapshot.versionId) }
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = MapleDimens.PageHorizontal, vertical = MapleDimens.IconEndPadding)
-            .clickable(enabled = canOpen, onClick = openWork),
+            .padding(horizontal = MapleDimens.PageHorizontal, vertical = MapleDimens.IconEndPadding),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = { expanded = !expanded },
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surface),
     ) {
         Row(
@@ -107,6 +113,23 @@ internal fun WorkCard(
                 enabled = canOpen,
                 primary = true,
             )
+        }
+        MapleExpand(visible = expanded) {
+            Column(modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding, vertical = MapleDimens.IconEndPadding)) {
+                Text(
+                    text = stringResource(R.string.maple_work_card_expanded_summary),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                if (canOpen) {
+                    MapleInlineButton(
+                        text = stringResource(R.string.maple_work_open_run),
+                        onClick = openWork,
+                        primary = true,
+                        modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+                    )
+                }
+            }
         }
     }
 }

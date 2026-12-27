@@ -7,16 +7,21 @@ import io.github.luy.xiaoleai.agent.terminal.TerminalRuntime
 import io.github.luy.xiaoleai.config.Prefs
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
 import io.github.luy.xiaoleai.data.db.EtaDatabase
+import io.github.luy.xiaoleai.data.model.MemoryKind
+import io.github.luy.xiaoleai.data.model.MemoryOrigin
 import io.github.luy.xiaoleai.data.repository.AgentMemoryRepository
 import io.github.luy.xiaoleai.data.repository.McpServerRepository
+import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -40,6 +45,7 @@ class AgentRuntimeRunExecutorCompactionTest {
         Prefs.initLocal(context)
         SettingsDataStore.init(context)
         AgentMemoryRepository.init(context)
+        MemoryRecordRepository.init(context)
         McpServerRepository.init(context)
         ProviderRepository.init(context)
         TerminalRuntime.initialize(context)
@@ -49,11 +55,20 @@ class AgentRuntimeRunExecutorCompactionTest {
     fun tearDown() {
         AgentRunCheckpointStore.remove(context, "run-chat")
         AgentRunCheckpointStore.remove(context, "run-compact")
+        AgentRunCheckpointStore.remove(context, "run-memory-off")
         EtaDatabase.closeForTests()
     }
 
     @Test
     fun executorSendsIdenticalToolCatalogForChatAndManualCompact() {
+        AgentMemoryRepository.replaceAll("# 核心记忆\nnotes-only-marker")
+        val record = MemoryRecordRepository.create(
+            kind = MemoryKind.FACT, text = "record-only-marker", conditions = "",
+            origin = MemoryOrigin.USER_STATED, sourceConversationId = null, sourceTaskId = null,
+        )!!
+        val inactive = record.copy(id = "inactive", text = "forgotten-marker")
+        MemoryRecordRepository.replaceAll(listOf(record, inactive))
+        MemoryRecordRepository.forget(inactive.id)
         val capturedBodies = CopyOnWriteArrayList<JSONObject>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val serverExecutor = Executors.newSingleThreadExecutor()
@@ -150,6 +165,12 @@ class AgentRuntimeRunExecutorCompactionTest {
             assertEquals(2, capturedBodies.size)
             val chatBody = capturedBodies[0]
             val compactBody = capturedBodies[1]
+            val chatMessages = chatBody.getJSONArray("messages")
+            val memory = (0 until chatMessages.length()).map { chatMessages.getJSONObject(it).toString() }
+                .single { "notes-only-marker" in it }
+            assertTrue("record-only-marker" in memory)
+            assertFalse("forgotten-marker" in chatMessages.toString())
+            assertFalse("record-only-marker" in compactBody.toString())
             val chatTools = chatBody.getJSONArray("tools")
             val compactTools = compactBody.getJSONArray("tools")
             val compactToolNames = (0 until compactTools.length()).map { index ->
@@ -160,9 +181,29 @@ class AgentRuntimeRunExecutorCompactionTest {
             assertEquals(chatTools.length(), compactTools.length())
             assertEquals(chatTools.toString(), compactTools.toString())
             assertEquals("none", compactBody.getString("tool_choice"))
+
+            runBlocking { AgentMemoryRepository.setEnabled(false) }
+            val disabledRequest = chatRequest.copy(
+                runId = "run-memory-off",
+                prompt = "[tool:memory_record_list] [tool:memory_record_write]",
+            )
+            val disabled = runtimeExecutor.execute(
+                session = AgentRuntimeSession(disabledRequest.runId, operation = disabledRequest.operation),
+                request = disabledRequest,
+            )
+            assertTrue(disabled.result.error.orEmpty(), disabled.result.ok)
+            assertEquals(3, capturedBodies.size)
+            val disabledBody = capturedBodies.last()
+            assertFalse("record-only-marker" in disabledBody.toString())
+            assertFalse("notes-only-marker" in disabledBody.toString())
+            assertFalse("memory_record_" in disabledBody.getJSONArray("tools").toString())
+            assertEquals(record, MemoryRecordRepository.get(record.id))
         } finally {
             server.stop(0)
             serverExecutor.shutdownNow()
+            runBlocking { AgentMemoryRepository.setEnabled(true) }
+            MemoryRecordRepository.replaceAll(emptyList())
+            AgentMemoryRepository.replaceAll("")
         }
     }
 

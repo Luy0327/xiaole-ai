@@ -6,6 +6,12 @@ import io.github.luy.xiaoleai.agent.device.BoundedRootCommandExecutor
 import io.github.luy.xiaoleai.agent.device.RootAccess
 import io.github.luy.xiaoleai.agent.device.RootAccessStatus
 import io.github.luy.xiaoleai.core.AndroidAgentLogger
+import io.github.luy.xiaoleai.data.library.ManagedGroup
+import io.github.luy.xiaoleai.data.library.ManagedGroupStore
+import io.github.luy.xiaoleai.ui.state.ManagedGroupsController
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import io.github.luy.xiaoleai.data.library.LibraryJson
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +70,10 @@ internal data class RootModuleState(
     val busyModuleId: String? = null,
     val reason: String = "",
     val log: String = "",
+    /** 安全模式已开启；[safeDisabledIds] 是本次被安全模式停用的模块，关闭时只恢复这些。 */
+    val safeMode: Boolean = false,
+    val safeDisabledIds: Set<String> = emptySet(),
+    /** 安全模式开启后，关闭时只恢复本次被它停用的模块。 */
 ) {
     val busy: Boolean get() = phase == RootModulePhase.CHECKING ||
         phase == RootModulePhase.INSTALLING ||
@@ -90,6 +100,56 @@ internal object RootModuleStore {
     private const val APPLY_TIMEOUT_MS = 30_000L
     private const val LOG_TAIL = 8_000
 
+    /** 模块分组：独立于已装列表保存在文件里；[context] 只在首次调用时用于定位应用目录。 */
+    private val groupScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var groupsController: ManagedGroupsController? = null
+    val groups: List<ManagedGroup> get() = groupsController?.groups.orEmpty()
+    val groupsBusy: Boolean get() = groupsController?.busy == true
+    val groupsNotice: String? get() = groupsController?.notice?.message
+
+    private fun groups(context: Context): ManagedGroupsController =
+        groupsController ?: ManagedGroupsController(ManagedGroupStore.modules(context.applicationContext), groupScope)
+            .also { groupsController = it }
+
+    fun loadGroups(context: Context) {
+        groups(context).load(mutableState.value.modules.mapTo(mutableSetOf()) { it.id })
+    }
+
+    fun createGroup(context: Context, name: String): Int? = groups(context).createGroup(name)
+
+    fun moveModuleToGroup(context: Context, moduleId: String, groupId: String) {
+        groups(context).assign(moduleId, groupId)
+    }
+
+    fun moveModuleGroup(context: Context, groupId: String, offset: Int) {
+        groups(context).moveGroup(groupId, offset)
+    }
+
+    fun dismissGroupNotice(context: Context) { groups(context).dismissNotice() }
+
+    @Serializable
+    private data class SafeModeRecord(
+        val enabled: Boolean = false,
+        val disabledIds: List<String> = emptyList(),
+    )
+
+    private val safeModeSerializer = SafeModeRecord.serializer()
+
+    private fun safeModeFile(context: Context): File = File(context.applicationContext.filesDir, "root-safe-mode.json")
+
+    private fun readSafeMode(context: Context): SafeModeRecord = runCatching {
+        val file = safeModeFile(context)
+        if (!file.isFile) SafeModeRecord() else LibraryJson.decodeFromString(safeModeSerializer, file.readText())
+    }.getOrElse { SafeModeRecord() }
+
+    private fun writeSafeMode(context: Context, record: SafeModeRecord): String? = runCatching {
+        val file = safeModeFile(context)
+        file.parentFile?.mkdirs()
+        val temp = File(file.parentFile, "${file.name}.tmp")
+        temp.writeText(LibraryJson.encodeToString(safeModeSerializer, record))
+        check(temp.renameTo(file) || (file.delete() && temp.renameTo(file))) { "rename failed" }
+    }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+
     /** 读取真实状态；[showProgress] 为 true 时先显示检查中（用户主动重试）。 */
     fun refresh(context: Context, showProgress: Boolean = false) {
         val appContext = context.applicationContext
@@ -100,7 +160,15 @@ internal object RootModuleStore {
                 if (showProgress) {
                     mutableState.update { it.copy(phase = RootModulePhase.CHECKING, reason = "") }
                 }
-                mutableState.update { inspect(appContext) }
+                val next = inspect(appContext)
+                val safe = readSafeMode(appContext)
+                mutableState.update {
+                    next.copy(
+                        safeMode = safe.enabled,
+                        safeDisabledIds = safe.disabledIds.toSet(),
+                    )
+                }
+                groups(appContext).load(next.modules.mapTo(mutableSetOf()) { it.id })
             }
         }
     }
@@ -117,8 +185,10 @@ internal object RootModuleStore {
             try {
                 val current = mutableState.value
                 val manager = current.manager ?: run {
-                    mutableState.update { inspect(appContext) }
-                    mutableState.value.manager
+                    val refreshed = inspect(appContext)
+                    mutableState.update { refreshed }
+                    groups(appContext).load(refreshed.modules.mapTo(mutableSetOf()) { it.id })
+                    refreshed.manager
                 }
                 if (manager == null) {
                     mutableState.update {
@@ -148,7 +218,9 @@ internal object RootModuleStore {
                     }
                     return@launchOperation
                 }
-                mutableState.update { inspect(appContext).copy(log = log) }
+                val next = inspect(appContext).copy(log = log)
+                mutableState.update { next }
+                groups(appContext).load(next.modules.mapTo(mutableSetOf()) { it.id })
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -185,7 +257,9 @@ internal object RootModuleStore {
                 }
                 return@launchOperation
             }
-            mutableState.update { inspect(appContext).copy(log = log) }
+            val next = inspect(appContext).copy(log = log)
+            mutableState.update { next }
+            groups(appContext).load(next.modules.mapTo(mutableSetOf()) { it.id })
         }
     }
 
@@ -202,7 +276,75 @@ internal object RootModuleStore {
                 }
                 return@launchOperation
             }
-            mutableState.update { inspect(appContext).copy(log = log) }
+            val next = inspect(appContext).copy(log = log)
+            mutableState.update { next }
+            groups(appContext).load(next.modules.mapTo(mutableSetOf()) { it.id })
+        }
+    }
+
+    /**
+     * 安全模式：开启时停用所有当前启用的模块，并记下本次停用的 id；关闭时只恢复这些 id。
+     * 用户原本就停用的模块不会被误恢复。
+     */
+    fun setSafeMode(context: Context, enabled: Boolean) {
+        val appContext = context.applicationContext
+        val launched = launchOperation {
+            mutableState.update { it.copy(phase = RootModulePhase.APPLYING, busyModuleId = null, reason = "", log = "") }
+            val before = readSafeMode(appContext)
+            val current = mutableState.value
+            var log = ""
+            if (enabled) {
+                val ids = current.modules.filter { it.enabled }.map { it.id }
+                val result = runInterruptible {
+                    rootExecute(RootModule.disableAllScript(ids), APPLY_TIMEOUT_MS)
+                }
+                log = (result.stdout + "\n" + result.stderr).trim().takeLast(LOG_TAIL)
+                if (!result.ok) {
+                    mutableState.update {
+                        it.copy(phase = RootModulePhase.FAILED, reason = describeRootFailure(appContext, result), log = log)
+                    }
+                    return@launchOperation
+                }
+                val disabled = result.stdout.lineSequence().map(String::trim).filter { it.isNotBlank() }.toSet()
+                val writeFailure = writeSafeMode(appContext, SafeModeRecord(enabled = true, disabledIds = disabled.toList()))
+                if (writeFailure != null) {
+                    mutableState.update {
+                        it.copy(phase = RootModulePhase.FAILED, reason = writeFailure, log = log)
+                    }
+                    return@launchOperation
+                }
+            } else {
+                val ids = before.disabledIds.filter { id -> current.modules.any { it.id == id } }
+                for (id in ids) {
+                    val result = runInterruptible { rootExecute(RootModule.setEnabledScript(id, true), APPLY_TIMEOUT_MS) }
+                    log = (result.stdout + "\n" + result.stderr).trim().takeLast(LOG_TAIL)
+                    if (!result.ok) {
+                        mutableState.update {
+                            it.copy(phase = RootModulePhase.FAILED, reason = describeRootFailure(appContext, result), log = log)
+                        }
+                        return@launchOperation
+                    }
+                }
+                val writeFailure = writeSafeMode(appContext, SafeModeRecord())
+                if (writeFailure != null) {
+                    mutableState.update { it.copy(phase = RootModulePhase.FAILED, reason = writeFailure, log = log) }
+                    return@launchOperation
+                }
+            }
+            val next = inspect(appContext).copy(log = log)
+            val safe = readSafeMode(appContext)
+            mutableState.update {
+                next.copy(
+                    safeMode = safe.enabled,
+                    safeDisabledIds = safe.disabledIds.toSet(),
+                )
+            }
+            groups(appContext).load(next.modules.mapTo(mutableSetOf()) { it.id })
+        }
+        if (!launched) {
+            mutableState.update {
+                it.copy(reason = appContext.getString(R.string.maple_module_safe_mode_busy))
+            }
         }
     }
 

@@ -1,5 +1,7 @@
 package io.github.luy.xiaoleai.agent.model
 
+import io.github.luy.xiaoleai.agent.artseek.ArtseekStatus
+
 import io.github.luy.xiaoleai.agent.memory.AgentMemoryContext
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
 import io.github.luy.xiaoleai.agent.model.provider.MemoryAutoUpdatePrompt
@@ -37,6 +39,8 @@ internal object AgentPromptBuilder {
         autoUpdateMemory: Boolean = false,
         dynamicTools: Boolean = false,
         phoneControlEnabled: Boolean = true,
+        mapleDive: Boolean = false,
+        artseek: ArtseekStatus? = null,
     ): JSONArray {
         val messages = JSONArray()
         if (roleplayContext == null && config.systemPrompt.isNotBlank()) {
@@ -44,7 +48,7 @@ internal object AgentPromptBuilder {
         }
         val guidance = AgentWorkGuidance.build(
             config, toolNames, rootAvailable, roleplayContext != null, rewriteReply, executionContext, dynamicTools,
-            phoneControlEnabled,
+            phoneControlEnabled, mapleDive, artseek,
         )
         val skills = if (!rewriteReply && "skills_read" in toolNames) buildSkillIndex(skillContext, toolNames, dynamicTools) else null
         messages.put(systemMessage(if (skills == null) guidance else "$guidance\n\n$skills"))
@@ -53,6 +57,7 @@ internal object AgentPromptBuilder {
             memoryContext,
             readable = !rewriteReply && "memory_get" in toolNames,
             writable = !rewriteReply && roleplayContext == null && "memory_write" in toolNames,
+            includeRecords = !rewriteReply && roleplayContext == null,
             autoUpdate = autoUpdateMemory,
         )?.let(messages::put)
         if (!rewriteReply && extraSystemContext.isNotBlank()) messages.put(systemMessage(extraSystemContext))
@@ -63,6 +68,7 @@ internal object AgentPromptBuilder {
         context: AgentMemoryContext,
         readable: Boolean,
         writable: Boolean,
+        includeRecords: Boolean,
         autoUpdate: Boolean,
     ): JSONObject? {
         if (!context.enabled) return null
@@ -94,6 +100,12 @@ internal object AgentPromptBuilder {
                 appendLine("<memory_headings>")
                 appendLine(context.headingIndex)
                 appendLine("</memory_headings>")
+            }
+            if (includeRecords && context.recordContent.isNotBlank()) {
+                appendLine()
+                appendLine("<memory_records>")
+                appendLine(context.recordContent)
+                appendLine("</memory_records>")
             }
             context.group?.let { group ->
                 appendLine()

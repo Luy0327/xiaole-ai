@@ -6,6 +6,10 @@ import androidx.core.content.FileProvider
 import io.github.luy.xiaoleai.R
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -21,43 +25,63 @@ internal object RootModuleExporter {
     /** 导出并分享；返回失败原因，成功返回 null。 */
     suspend fun exportAndShare(context: Context, id: String): String? {
         val appContext = context.applicationContext
-        if (!RootModule.ModuleIdRegex.matches(id)) {
-            return appContext.getString(R.string.maple_module_export_bad_id)
-        }
         val directory = File(appContext.cacheDir, "module-share").apply { mkdirs() }
         directory.listFiles().orEmpty().forEach { it.delete() }
+        val zip = File(directory, "$id.zip")
+        return exportInto(appContext, id) { zip.outputStream().buffered() }
+            .fold(
+                onSuccess = { runCatching { share(appContext, zip) }.exceptionOrNull()?.message },
+                onFailure = { it.message ?: it.javaClass.simpleName },
+            )
+    }
+
+    /** 导出到系统文件选择器给出的位置；返回失败原因，成功返回 null。 */
+    suspend fun exportTo(context: Context, id: String, output: OutputStream): String? {
+        val appContext = context.applicationContext
+        return exportInto(appContext, id) { output }.exceptionOrNull()?.message
+    }
+
+    private suspend fun exportInto(context: Context, id: String, openOutput: () -> OutputStream): Result<File> {
+        if (!RootModule.ModuleIdRegex.matches(id)) {
+            return Result.failure(IOException(context.getString(R.string.maple_module_export_bad_id)))
+        }
+        val directory = File(context.cacheDir, "module-share").apply { mkdirs() }
         val staging = File(directory, "staging-$id")
         staging.deleteRecursively()
-        val copy = runCatching {
-            // -L 明确不跟随符号链接；运行期标记文件不进入导出包，否则导入到别的设备会直接是停用/卸载状态。
-            rootExecute(
-                "rm -rf ${SystemizerModule.quote(staging.absolutePath)} && " +
-                    "mkdir -p ${SystemizerModule.quote(staging.absolutePath)} && " +
-                    "cd ${SystemizerModule.quote("${RootModule.MODULES_DIR}/$id")} && " +
-                    "find . -mindepth 1 -maxdepth 1 ! -name disable ! -name remove ! -name update " +
-                    "-exec cp -R -L {} ${SystemizerModule.quote(staging.absolutePath)}/ \\; && echo copied",
-            )
-        }.getOrNull()
-        if (copy == null || !copy.ok) {
-            staging.deleteRecursively()
-            return copy?.let { describeFailure(appContext, it) }
-                ?: appContext.getString(R.string.maple_module_export_copy_failed)
+        val copy = withContext(Dispatchers.IO) {
+            runCatching {
+                // -L 明确不跟随符号链接；运行期标记文件不进入导出包，否则导入到别的设备会直接是停用/卸载状态。
+                runInterruptible {
+                    rootExecute(
+                        "rm -rf ${SystemizerModule.quote(staging.absolutePath)} && " +
+                            "mkdir -p ${SystemizerModule.quote(staging.absolutePath)} && " +
+                            "cd ${SystemizerModule.quote("${RootModule.MODULES_DIR}/$id")} && " +
+                            "find . -mindepth 1 -maxdepth 1 ! -name disable ! -name remove ! -name update " +
+                            "-exec cp -R -L {} ${SystemizerModule.quote(staging.absolutePath)}/ \\; && echo copied",
+                    )
+                }
+            }.getOrNull()
         }
-        val zip = File(directory, "$id.zip")
-        return try {
-            zipModule(staging, zip)
-            share(appContext, zip)
-            null
-        } catch (error: IOException) {
-            error.message ?: error.javaClass.simpleName
+        try {
+            if (copy == null) return Result.failure(IOException(context.getString(R.string.maple_module_export_copy_failed)))
+            if (!copy.ok) return Result.failure(IOException(describeFailure(context, copy)))
+            runCatching {
+                withContext(Dispatchers.IO) { openOutput().use { zipModule(staging, it) } }
+            }.fold(
+                onSuccess = { return Result.success(File("")) },
+                onFailure = { return Result.failure(it) },
+            )
         } finally {
             staging.deleteRecursively()
-            rootExecute("rm -rf ${SystemizerModule.quote(staging.absolutePath)}")
+            withContext(Dispatchers.IO) {
+                runCatching { runInterruptible { rootExecute("rm -rf ${SystemizerModule.quote(staging.absolutePath)}") } }
+            }
         }
     }
 
-    private fun zipModule(root: File, target: File) {
-        ZipOutputStream(target.outputStream().buffered()).use { zip ->
+    private fun zipModule(root: File, output: OutputStream) {
+        var entries = 0
+        ZipOutputStream(output.buffered()).use { zip ->
             root.walkTopDown()
                 .onEnter { it.name != ".git" }
                 .filter { it.isFile }
@@ -67,9 +91,10 @@ internal object RootModuleExporter {
                     zip.putNextEntry(ZipEntry(path))
                     file.inputStream().use { it.copyTo(zip) }
                     zip.closeEntry()
+                    entries++
                 }
         }
-        check(target.length() > 0L) { target.name }
+        check(entries > 0) { "模块目录为空" }
     }
 
     private fun share(context: Context, zip: File) {

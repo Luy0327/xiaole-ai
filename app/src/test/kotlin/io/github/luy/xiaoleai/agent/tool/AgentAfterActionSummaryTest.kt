@@ -16,6 +16,17 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class AgentAfterActionSummaryTest {
     @Test
+    fun actionPreviewStaysSmallAndCanBeContinuedAtTheNextCodePoint() {
+        val text = "文".repeat(119) + "🍁余下"
+        val summary = summarize(null, observation("snapshot", "app", listOf(node(0, text))))
+        val short = summary.getJSONArray("ui_nodes").getJSONObject(0)
+        assertEquals("文".repeat(119) + "🍁", short.getString("text"))
+        assertEquals(122, short.getInt("text_length"))
+        assertEquals(120, short.getInt("next_offset"))
+        assertTrue(short.getBoolean("text_truncated"))
+    }
+
+    @Test
     fun unchangedScreenIsReportedSoTheModelDoesNotRepeatTheSameAction() {
         val before = observation("o1", "app.a", listOf(node(0, "搜索")))
         val summary = summarize(before, observation("o2", "app.a", listOf(node(0, "搜索"))))
@@ -38,6 +49,15 @@ class AgentAfterActionSummaryTest {
         // 默认值为 false 的字段不输出，节省 token。
         assertFalse(compact.has("editable"))
         assertFalse(compact.has("password"))
+    }
+
+    @Test
+    fun unchangedLabelsDoNotHideNewFocusOrToggleState() {
+        val old = node(0, "蓝牙").copy(checked = false)
+        val before = observation("o1", "app", listOf(old))
+        for (updated in listOf(old.copy(checked = true), old.copy(focused = true), old.copy(enabled = false))) {
+            assertTrue(summarize(before, observation("o2", "app", listOf(updated))).getBoolean("screen_changed"))
+        }
     }
 
     @Test

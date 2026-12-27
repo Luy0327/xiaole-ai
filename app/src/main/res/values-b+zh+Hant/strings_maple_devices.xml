@@ -17,15 +17,25 @@
     <string name="maple_device_revoke">撤銷授權</string>
 
     <string name="maple_device_pair_title">新增裝置</string>
-    <string name="maple_device_pair_invite_button">產生配對邀請</string>
-    <string name="maple_device_pair_invite_hint">讓另一台裝置掃描這個二維碼接受邀請，再把產生的確認碼傳回本機。</string>
-    <string name="maple_device_pair_qr_description">配對邀請二維碼</string>
+    <string name="maple_device_pair_invite_button">顯示配對二維碼</string>
+    <string name="maple_device_pair_invite_hint">兩台裝置連上相同的 Wi-Fi，在另一台裝置上點選「掃碼綁定」。</string>
+    <string name="maple_device_pair_qr_description">裝置配對二維碼</string>
     <string name="maple_device_pair_copy">複製配對碼</string>
-    <string name="maple_device_pair_accept_label">對方傳回的確認碼</string>
-    <string name="maple_device_pair_accept_placeholder">貼上以 xiaole-ai-pair: 開頭的配對碼</string>
-    <string name="maple_device_pair_complete_button">完成配對</string>
-    <string name="maple_device_pair_success">已配對裝置</string>
-    <string name="maple_device_pair_failed">配對失敗：配對碼無效或已過期</string>
+    <string name="maple_device_pair_accept_label">從剪貼簿讀取配對碼</string>
+    <string name="maple_device_pair_scan">掃碼綁定</string>
+    <string name="maple_device_pair_wait">正在配對…</string>
+    <string name="maple_device_pair_success">已綁定 %1$s</string>
+    <string name="maple_device_pair_failed">配對碼無效，請使用另一台裝置上的配對碼。</string>
+    <string name="maple_device_pair_expired">二維碼已過期，請重新產生後再掃碼。</string>
+    <string name="maple_device_pair_network">找不到可用的區域網路位址。請連上 Wi-Fi 後重試，或選擇離線配對。</string>
+    <string name="maple_device_pair_connection_failed">無法完成連線。請確認兩台裝置連上相同的 Wi-Fi，重新顯示二維碼後再掃碼。</string>
+    <string name="maple_device_pair_save_failed">無法儲存裝置資訊，請檢查本機儲存空間後重試。</string>
+    <string name="maple_device_pair_unconfirmed">本機已儲存裝置資訊，但未收到對方的儲存確認。請在另一台裝置上檢查配對清單，若未顯示本機，請重新掃碼。</string>
+    <string name="maple_device_pair_camera_permission">尚未取得相機權限。請在應用程式權限中允許使用相機，再點選「掃碼綁定」。</string>
+    <string name="maple_device_pair_camera_failed">無法開啟後置相機。請檢查相機是否被占用後重試。</string>
+    <string name="maple_device_pair_offline">離線配對</string>
+    <string name="maple_device_pair_offline_hint">讓另一台裝置掃碼，再關閉此視窗，點選「掃碼綁定」掃描對方的確認碼。</string>
+    <string name="maple_device_pair_reply_hint">請在發出邀請的裝置上點選「掃碼綁定」，掃描這個確認碼。</string>
     <string name="maple_device_pair_copied">配對碼已複製</string>
     <string name="maple_device_pair_invite_failed">無法產生配對邀請，請重試。</string>
     <string name="maple_device_pair_invite_expiry">邀請將於 %1$s 過期</string>
@@ -34,4 +44,23 @@
 
     <string name="maple_device_settings_summary_none">%1$s · 還沒有已配對裝置</string>
     <string name="maple_device_settings_summary_paired">%1$s · 已配對 %2$d 台</string>
+    <string name="maple_device_pair_close">關閉</string>
+    <string name="maple_device_migration_title">將 xiaole-ai 換到新裝置</string>
+    <string name="maple_device_migration_summary">真實備份與配對步驟 · 第 %1$d/5 步</string>
+    <string name="maple_device_migration_progress">第 %1$d/%2$d 步</string>
+    <string name="maple_device_migration_step_label">%1$d. %2$s</string>
+    <string name="maple_device_migration_step_export">匯出資料</string>
+    <string name="maple_device_migration_step_install">在新裝置安裝 xiaole-ai</string>
+    <string name="maple_device_migration_step_pair">配對新裝置</string>
+    <string name="maple_device_migration_step_import">匯入資料</string>
+    <string name="maple_device_migration_step_verify">驗證新的主腦</string>
+    <string name="maple_device_migration_export_body">開啟資料備份並匯出目前資料檔案。檔案儲存後返回這裡。</string>
+    <string name="maple_device_migration_install_body">在新裝置安裝 xiaole-ai，然後返回這裡繼續。此步驟由你確認，應用不會把無法觀察的安裝當成已完成。</string>
+    <string name="maple_device_migration_pair_body">兩台裝置連上相同的 Wi-Fi。本機顯示配對二維碼後，在新裝置的「設定 → 裝置」中點選「掃碼綁定」。</string>
+    <string name="maple_device_migration_import_body">在新裝置開啟資料備份並匯入剛才匯出的檔案。匯入完成後返回這裡。</string>
+    <string name="maple_device_migration_verify_body">確認新裝置出現在已配對裝置中，並核對它的權限後再完成這一步。</string>
+    <string name="maple_device_migration_open_backup">開啟資料備份</string>
+    <string name="maple_device_migration_complete_step">完成這一步</string>
+    <string name="maple_device_migration_done">完成</string>
+    <string name="maple_device_migration_verify_waiting">還沒有可驗證的已配對裝置。</string>
 </resources>

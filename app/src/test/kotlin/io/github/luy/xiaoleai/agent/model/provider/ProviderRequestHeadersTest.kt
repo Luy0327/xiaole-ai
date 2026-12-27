@@ -1,5 +1,6 @@
 package io.github.luy.xiaoleai.agent.model.provider
 
+import io.github.luy.xiaoleai.core.MapleBrand
 import io.github.luy.xiaoleai.data.model.CustomHeader
 import io.github.luy.xiaoleai.data.model.ProviderAuthModes
 import okhttp3.Headers
@@ -31,7 +32,7 @@ class ProviderRequestHeadersTest {
         val headers = builder.build()
         assertEquals("xai-grok-cli", headers["X-XAI-Token-Auth"])
         assertEquals("grok-fixture", headers["x-grok-model-override"])
-        assertEquals("Maple_Code", headers["User-Agent"])
+        assertEquals(MapleBrand.USER_AGENT, headers["User-Agent"])
         assertEquals("1.0.77", headers["x-grok-client-version"])
     }
 
@@ -81,7 +82,7 @@ class ProviderRequestHeadersTest {
         val next = headers("https://opencode.ai/zen/go/v1", "conversation-2")
         assertEquals(first["x-opencode-session"], retry["x-opencode-session"])
         assertNotEquals(first["x-opencode-session"], next["x-opencode-session"])
-        assertEquals("Maple_Code", first["User-Agent"])
+        assertEquals(MapleBrand.USER_AGENT, first["User-Agent"])
     }
 
     @Test

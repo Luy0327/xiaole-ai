@@ -26,7 +26,33 @@ internal data class WorkSummary(
     val title: String,
     val currentVersion: Int?,
     val updatedAt: Long,
+    val category: WorkCategory,
 )
+
+/** 作品库用于筛选与封面展示的轻量类型；由标题和当前版本文件推导，不另建平行元数据。 */
+internal enum class WorkCategory(val wire: String) {
+    APP("app"),
+    GAME("game"),
+    TOOL("tool"),
+    OTHER("other"),
+    ;
+
+    companion object {
+        private val game = Regex("""\b(game|pong|snake|2048)\b|游戏|遊戲|跳跃|跳躍|跑酷""", RegexOption.IGNORE_CASE)
+        private val tool = Regex("""\b(tool|todo|calculator)\b|工具|记账|記帳|待办|待辦|计算器|計算器""", RegexOption.IGNORE_CASE)
+        private val app = Regex("""\b(app|dashboard|website)\b|应用|應用|仪表盘|儀表板|网页|網頁""", RegexOption.IGNORE_CASE)
+
+        fun detect(title: String, filesJson: String?): WorkCategory =
+            match(title) ?: filesJson?.let(::match) ?: OTHER
+
+        private fun match(text: String): WorkCategory? = when {
+            game.containsMatchIn(text) -> GAME
+            tool.containsMatchIn(text) -> TOOL
+            app.containsMatchIn(text) -> APP
+            else -> null
+        }
+    }
+}
 
 internal sealed interface WorkAppendResult {
     data class Appended(val version: WorkVersion) : WorkAppendResult

@@ -3,16 +3,18 @@ package io.github.luy.xiaoleai.ui.screens.modules
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,7 +40,6 @@ import io.github.luy.xiaoleai.agent.root.RootModule
 import io.github.luy.xiaoleai.agent.root.RootModuleEntry
 import io.github.luy.xiaoleai.agent.root.RootModuleExporter
 import io.github.luy.xiaoleai.agent.root.RootModulePhase
-import io.github.luy.xiaoleai.agent.root.RootModuleState
 import io.github.luy.xiaoleai.agent.root.RootModuleStore
 import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
@@ -53,19 +55,23 @@ import io.github.luy.xiaoleai.ui.components.maple.MapleErrorState
 import io.github.luy.xiaoleai.ui.components.maple.MapleInlineError
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
 import io.github.luy.xiaoleai.ui.components.maple.MapleTone
+import io.github.luy.xiaoleai.ui.components.maple.SettingsGroupCard
 import io.github.luy.xiaoleai.ui.components.maple.SettingsIcon
 import io.github.luy.xiaoleai.ui.components.maple.StatusText
 import io.github.luy.xiaoleai.ui.components.maple.mapleAnimateItem
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
-import io.github.luy.xiaoleai.ui.components.maple.SettingsGroupCard
+import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
+import io.github.luy.xiaoleai.ui.screens.library.CreateManagedGroupDialog
+import io.github.luy.xiaoleai.ui.screens.library.ManagedGroupHeader
+import io.github.luy.xiaoleai.ui.screens.library.MoveManagedItemDialog
 import io.github.luy.xiaoleai.ui.screens.root.rootManagerDescription
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -75,7 +81,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 模块：手机 Root 后可刷入的 Magisk / KernelSU / APatch 模块。
  *
  * 已安装模块来自 `/data/adb/modules` 的真实读取；安装、启停与卸载都由 [RootModuleStore] 持有，
- * 离开页面不中断。社区模块在“模块库”里浏览、下载与投稿。
+ * 离开页面不中断。模块库只在右上角；已安装模块按用户分组展示，未归组项放在“未分组”。
  */
 @Composable
 internal fun RootModulesScreen(
@@ -86,6 +92,9 @@ internal fun RootModulesScreen(
 ) {
     val context = LocalContext.current.applicationContext
     val state by RootModuleStore.state.collectAsStateWithLifecycle()
+    val groups = RootModuleStore.groups
+    val groupBusy = RootModuleStore.groupsBusy
+    val groupNotice = RootModuleStore.groupsNotice
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptics = rememberMapleHaptics()
     val scope = rememberCoroutineScope()
@@ -99,10 +108,38 @@ internal fun RootModulesScreen(
     var removeTarget by remember { mutableStateOf<RootModuleEntry?>(null) }
     var retainedRemove by remember { mutableStateOf<RootModuleEntry?>(null) }
     if (removeTarget != null) retainedRemove = removeTarget
+    var moveTarget by remember { mutableStateOf<RootModuleEntry?>(null) }
+    var showCreateGroup by rememberSaveable { mutableStateOf(false) }
+    var collapsedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var showReboot by remember { mutableStateOf(false) }
     var rebootError by remember { mutableStateOf<String?>(null) }
     var rebootRunning by remember { mutableStateOf(false) }
 
+    var exportingId by remember { mutableStateOf<String?>(null) }
+    val zipExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        val id = exportingId
+        exportingId = null
+        if (uri != null && id != null) {
+            shareBusyId = id
+            scope.launch {
+                val failure = runCatching {
+                    val stream = context.contentResolver.openOutputStream(uri, "wt")
+                    if (stream == null) {
+                        context.getString(R.string.maple_module_export_copy_failed)
+                    } else {
+                        stream.use { RootModuleExporter.exportTo(context, id, it) }
+                    }
+                }.getOrElse { it.message ?: it.javaClass.simpleName }
+                shareError = failure
+                if (failure == null) {
+                    haptics.confirm()
+                } else {
+                    haptics.reject()
+                }
+                shareBusyId = null
+            }
+        }
+    }
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -133,6 +170,14 @@ internal fun RootModulesScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+
+    val groupedIds = remember(groups) { groups.flatMap { it.memberIds }.toSet() }
+    val ungrouped = state.modules.filter { it.id !in groupedIds }
+    val groupsWithMembers = remember(groups, state.modules) {
+        val byId = state.modules.associateBy { it.id }
+        groups.map { group -> group to group.memberIds.mapNotNull(byId::get) }
+    }
+    val operationPending = state.busy || groupBusy
 
     ScaffoldPage(
         title = stringResource(R.string.route_modules),
@@ -166,7 +211,6 @@ internal fun RootModulesScreen(
                     stringResource(R.string.maple_module_install_summary, it.name, it.version.ifBlank { "-" })
                 },
                 onDismissRequest = {
-                    // ZIP 尚未交给 Store，仍由页面负责回收。
                     pendingInstall?.delete()
                     pendingInstall = null
                 },
@@ -189,7 +233,6 @@ internal fun RootModulesScreen(
                         },
                         onConfirm = {
                             val file = pendingInstall ?: return@DialogActions
-                            // 交给 Store 后由它接管文件并在安装结束后删除。
                             RootModuleStore.install(context, file)
                             haptics.click()
                             pendingInstall = null
@@ -199,6 +242,27 @@ internal fun RootModulesScreen(
                     )
                 }
             }
+            CreateManagedGroupDialog(
+                show = showCreateGroup,
+                groups = groups,
+                enabled = !operationPending,
+                onDismiss = { showCreateGroup = false },
+                onCreate = { name ->
+                    showCreateGroup = false
+                    RootModuleStore.createGroup(context, name)
+                },
+            )
+            MoveManagedItemDialog(
+                itemName = moveTarget?.name,
+                currentGroupId = moveTarget?.id?.let { id -> groups.firstOrNull { id in it.memberIds }?.id },
+                groups = groups,
+                enabled = !operationPending,
+                onDismiss = { moveTarget = null },
+                onMove = { groupId ->
+                    moveTarget?.let { entry -> RootModuleStore.moveModuleToGroup(context, entry.id, groupId) }
+                    moveTarget = null
+                },
+            )
             GlassDialog(
                 show = showReboot,
                 backdrop = backdrop,
@@ -243,175 +307,252 @@ internal fun RootModulesScreen(
             }
         },
     ) {
-        moduleItems(
-            root = root,
-            state = state,
-            inspectError = inspectError,
-            rebootError = rebootError,
-            onReboot = { showReboot = true },
-            onRetry = { RootModuleStore.refresh(context, showProgress = true) },
-            onRequestRoot = { RootAccess.request(context) },
-            onToggle = { entry, enabled -> RootModuleStore.setEnabled(context, entry.id, enabled) },
-            onRemove = { removeTarget = it },
-            onShare = { entry ->
-                shareBusyId = entry.id
-                scope.launch {
-                    shareError = RootModuleExporter.exportAndShare(context, entry.id)
-                    shareBusyId = null
-                }
-            },
-            shareBusyId = shareBusyId,
-            shareError = shareError,
-            onPickZip = {
-                haptics.click()
-                zipPicker.launch(
-                    arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"),
-                )
-            },
-        )
-    }
-}
-
-private fun LazyListScope.moduleItems(
-    root: RootAccessState,
-    state: RootModuleState,
-    inspectError: String?,
-    rebootError: String?,
-    onReboot: () -> Unit,
-    onRetry: () -> Unit,
-    onRequestRoot: () -> Unit,
-    onToggle: (RootModuleEntry, Boolean) -> Unit,
-    onRemove: (RootModuleEntry) -> Unit,
-    onShare: (RootModuleEntry) -> Unit,
-    shareBusyId: String?,
-    shareError: String?,
-    onPickZip: () -> Unit,
-) {
-    item(key = "module_status_title") {
-        SmallTitle(text = stringResource(R.string.maple_module_installed), modifier = mapleAnimateItem())
-    }
-    item(key = "module_status") {
-        SettingsGroupCard(modifier = mapleAnimateItem()) {
-            val manager = state.manager
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_module_root_manager),
-                summary = manager?.let { rootManagerDescription(it) }
-                    ?: when {
-                        state.phase == RootModulePhase.CHECKING -> stringResource(R.string.maple_system_root_manager_checking)
-                        root.isGranted -> stringResource(R.string.maple_module_no_manager)
-                        else -> stringResource(R.string.maple_system_reason_root_denied)
-                    },
-                icon = Icons.Rounded.Extension,
-                enabled = !state.busy,
-                onClick = onRetry,
-            )
-            if (!root.isGranted && !root.isChecking) {
+        item(key = "module_status_title") {
+            SmallTitle(text = stringResource(R.string.maple_module_installed), modifier = mapleAnimateItem())
+        }
+        item(key = "module_status") {
+            SettingsGroupCard(modifier = mapleAnimateItem()) {
+                val manager = state.manager
                 MapleArrowPreference(
-                    title = stringResource(R.string.maple_module_request_root),
-                    summary = stringResource(R.string.maple_module_request_root_summary),
+                    title = stringResource(R.string.maple_module_root_manager),
+                    summary = manager?.let { rootManagerDescription(it) }
+                        ?: when {
+                            state.phase == RootModulePhase.CHECKING -> stringResource(R.string.maple_system_root_manager_checking)
+                            root.isGranted -> stringResource(R.string.maple_module_no_manager)
+                            else -> stringResource(R.string.maple_system_reason_root_denied)
+                        },
                     icon = Icons.Rounded.Extension,
-                    onClick = onRequestRoot,
+                    enabled = !state.busy,
+                    onClick = { RootModuleStore.refresh(context, showProgress = true) },
                 )
-            }
-            MapleArrowPreference(
-                title = stringResource(R.string.maple_module_install_zip),
-                summary = stringResource(R.string.maple_module_install_zip_summary),
-                icon = Icons.Rounded.FolderZip,
-                enabled = state.canInstall,
-                onClick = onPickZip,
-            )
-            if (state.modules.any { it.state == RootModule.ModuleState.PENDING_UPDATE || it.state == RootModule.ModuleState.PENDING_REMOVAL }) {
-                MapleArrowPreference(
-                    title = stringResource(R.string.maple_module_reboot),
-                    summary = stringResource(R.string.maple_module_reboot_summary),
-                    icon = Icons.Rounded.RestartAlt,
-                    enabled = !state.busy && !root.isChecking,
-                    onClick = onReboot,
-                )
-            }
-        }
-    }
-    if (inspectError != null) {
-        item(key = "module_inspect_error") {
-            MapleInlineError(message = inspectError)
-        }
-    }
-    if (shareError != null) {
-        item(key = "module_share_error") {
-            MapleInlineError(message = shareError)
-        }
-    }
-    if (rebootError != null) {
-        item(key = "module_reboot_error") {
-            MapleInlineError(message = rebootError)
-        }
-    }
-    when {
-        state.phase == RootModulePhase.CHECKING -> item(key = "module_loading") {
-            MapleLoadingState(text = stringResource(R.string.maple_module_checking), modifier = mapleAnimateItem())
-        }
-        state.phase == RootModulePhase.FAILED && state.modules.isEmpty() -> item(key = "module_failed") {
-            MapleErrorState(
-                title = stringResource(R.string.maple_module_error_title),
-                message = state.reason.ifBlank { stringResource(R.string.maple_module_error_summary) },
-                onAction = onRetry,
-                modifier = mapleAnimateItem(),
-            )
-        }
-        else -> {
-            if (state.reason.isNotBlank() && state.phase == RootModulePhase.FAILED) {
-                item(key = "module_error") {
-                    MapleInlineError(message = state.reason)
-                }
-            }
-            if (state.modules.isEmpty()) {
-                item(key = "module_empty") {
-                    ListEmptyState(
-                        title = stringResource(R.string.maple_module_empty_title),
-                        summary = stringResource(R.string.maple_module_empty_summary),
+                if (!root.isGranted && !root.isChecking) {
+                    MapleArrowPreference(
+                        title = stringResource(R.string.maple_module_request_root),
+                        summary = stringResource(R.string.maple_module_request_root_summary),
                         icon = Icons.Rounded.Extension,
-                        modifier = mapleAnimateItem(),
+                        onClick = { RootAccess.request(context) },
                     )
                 }
-            } else {
-                item(key = "module_list_title") {
-                    SmallTitle(
-                        text = stringResource(R.string.maple_module_list_title, state.modules.size),
-                        modifier = mapleAnimateItem(),
+                MapleArrowPreference(
+                    title = stringResource(R.string.maple_module_install_zip),
+                    summary = stringResource(R.string.maple_module_install_zip_summary),
+                    icon = Icons.Rounded.FolderZip,
+                    enabled = state.canInstall,
+                    onClick = {
+                        haptics.click()
+                        zipPicker.launch(
+                            arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"),
+                        )
+                    },
+                )
+                MapleArrowPreference(
+                    title = stringResource(
+                        if (state.safeMode) R.string.maple_module_safe_mode_disable else R.string.maple_module_safe_mode_enable,
+                    ),
+                    summary = stringResource(
+                        if (state.safeMode) R.string.maple_module_safe_mode_on_summary else R.string.maple_module_safe_mode_off_summary,
+                    ),
+                    icon = Icons.Rounded.Security,
+                    enabled = state.modules.isNotEmpty() && !state.busy,
+                    onClick = { RootModuleStore.setSafeMode(context, !state.safeMode) },
+                    endActions = {
+                        StatusText(
+                            text = stringResource(
+                                if (state.safeMode) R.string.maple_module_safe_mode_on else R.string.maple_module_safe_mode_off,
+                            ),
+                            tone = if (state.safeMode) MapleTone.Warning else MapleTone.Neutral,
+                        )
+                    },
+                )
+                if (state.modules.any {
+                        it.state == RootModule.ModuleState.PENDING_UPDATE || it.state == RootModule.ModuleState.PENDING_REMOVAL
+                    }
+                ) {
+                    MapleArrowPreference(
+                        title = stringResource(R.string.maple_module_reboot),
+                        summary = stringResource(R.string.maple_module_reboot_summary),
+                        icon = Icons.Rounded.RestartAlt,
+                        enabled = !state.busy && !root.isChecking,
+                        onClick = { showReboot = true },
                     )
                 }
-                state.modules.forEachIndexed { position, entry ->
-                    item(key = "module_${entry.id}") {
-                        PreferenceGroupItem(
-                            isFirst = position == 0,
-                            isLast = position == state.modules.lastIndex,
+            }
+        }
+        if (inspectError != null) item(key = "module_inspect_error") { MapleInlineError(message = inspectError) }
+        if (shareError != null) item(key = "module_share_error") { MapleInlineError(message = shareError) }
+        if (rebootError != null) item(key = "module_reboot_error") { MapleInlineError(message = rebootError) }
+        if (groupNotice != null) item(key = "module_group_error") { MapleInlineError(message = groupNotice) }
+        when {
+            state.phase == RootModulePhase.CHECKING -> item(key = "module_loading") {
+                MapleLoadingState(text = stringResource(R.string.maple_module_checking), modifier = mapleAnimateItem())
+            }
+            state.phase == RootModulePhase.FAILED && state.modules.isEmpty() -> item(key = "module_failed") {
+                MapleErrorState(
+                    title = stringResource(R.string.maple_module_error_title),
+                    message = state.reason.ifBlank { stringResource(R.string.maple_module_error_summary) },
+                    onAction = { RootModuleStore.refresh(context, showProgress = true) },
+                    modifier = mapleAnimateItem(),
+                )
+            }
+            else -> {
+                if (state.reason.isNotBlank() && state.phase == RootModulePhase.FAILED) {
+                    item(key = "module_error") { MapleInlineError(message = state.reason) }
+                }
+                if (state.modules.isEmpty()) {
+                    item(key = "module_empty") {
+                        ListEmptyState(
+                            title = stringResource(R.string.maple_module_empty_title),
+                            summary = stringResource(R.string.maple_module_empty_summary),
+                            icon = Icons.Rounded.Extension,
                             modifier = mapleAnimateItem(),
-                        ) {
-                            ModuleRow(
-                                entry = entry,
-                                busy = state.busy,
-                                acting = state.busyModuleId == entry.id,
-                                shareBusy = shareBusyId == entry.id,
-                                onToggle = { enabled -> onToggle(entry, enabled) },
-                                onRemove = { onRemove(entry) },
-                                onShare = { onShare(entry) },
-                            )
+                        )
+                    }
+                } else {
+                    groupsWithMembers.forEachIndexed { groupIndex, (group, members) ->
+                        val expanded = group.id !in collapsedGroups
+                        item(key = "module_group:${group.id}", contentType = "module_group_header") {
+                            PreferenceGroupItem(
+                                isFirst = true,
+                                isLast = !expanded || members.isEmpty(),
+                                modifier = mapleAnimateItem(),
+                            ) {
+                                ManagedGroupHeader(
+                                    group = group,
+                                    memberCount = members.size,
+                                    expanded = expanded,
+                                    enabled = !operationPending,
+                                    canMoveUp = groupIndex > 0,
+                                    canMoveDown = groupIndex < groupsWithMembers.lastIndex,
+                                    onExpand = {
+                                        collapsedGroups = if (expanded) collapsedGroups + group.id else collapsedGroups - group.id
+                                    },
+                                    onMove = { offset -> RootModuleStore.moveModuleGroup(context, group.id, offset) },
+                                )
+                            }
+                        }
+                        if (expanded && members.isEmpty()) {
+                            item(key = "module_group_empty:${group.id}") {
+                                PreferenceGroupItem(
+                                    isFirst = false,
+                                    isLast = true,
+                                    modifier = mapleAnimateItem(),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.maple_managed_group_empty),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier.fillMaxWidth().padding(MapleDimens.CardContentPadding),
+                                    )
+                                }
+                            }
+                        }
+                        if (expanded) {
+                            itemsIndexed(
+                                members,
+                                key = { _, entry -> "module:${entry.id}" },
+                                contentType = { _, _ -> "module" },
+                            ) { index, entry ->
+                                PreferenceGroupItem(
+                                    isFirst = false,
+                                    isLast = index == members.lastIndex,
+                                    modifier = mapleAnimateItem(),
+                                ) {
+                                    ModuleRow(
+                                        entry = entry,
+                                        busy = state.busy,
+                                        acting = state.busyModuleId == entry.id,
+                                        shareBusy = shareBusyId == entry.id,
+                                        onToggle = { enabled ->
+                                            haptics.toggle(enabled)
+                                            RootModuleStore.setEnabled(context, entry.id, enabled)
+                                        },
+                                        onRemove = { removeTarget = entry },
+                                        onMove = { moveTarget = entry },
+                                        onExport = {
+                                            haptics.click()
+                                            exportingId = entry.id
+                                            zipExporter.launch("${entry.id}.zip")
+                                        },
+                                        onShare = {
+                                            shareBusyId = entry.id
+                                            scope.launch {
+                                                shareError = RootModuleExporter.exportAndShare(context, entry.id)
+                                                shareBusyId = null
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (ungrouped.isNotEmpty()) {
+                        item(key = "module_ungrouped_title") {
+                            SmallTitle(text = stringResource(R.string.maple_managed_group_ungrouped), modifier = mapleAnimateItem())
+                        }
+                        itemsIndexed(
+                            ungrouped,
+                            key = { _, entry -> "module:${entry.id}" },
+                            contentType = { _, _ -> "module" },
+                        ) { index, entry ->
+                            PreferenceGroupItem(
+                                isFirst = index == 0,
+                                isLast = index == ungrouped.lastIndex,
+                                modifier = mapleAnimateItem(),
+                            ) {
+                                ModuleRow(
+                                    entry = entry,
+                                    busy = state.busy,
+                                    acting = state.busyModuleId == entry.id,
+                                    shareBusy = shareBusyId == entry.id,
+                                    onToggle = { enabled ->
+                                        haptics.toggle(enabled)
+                                        RootModuleStore.setEnabled(context, entry.id, enabled)
+                                    },
+                                    onRemove = { removeTarget = entry },
+                                    onMove = { moveTarget = entry },
+                                    onExport = {
+                                        haptics.click()
+                                        exportingId = entry.id
+                                        zipExporter.launch("${entry.id}.zip")
+                                    },
+                                    onShare = {
+                                        shareBusyId = entry.id
+                                        scope.launch {
+                                            shareError = RootModuleExporter.exportAndShare(context, entry.id)
+                                            shareBusyId = null
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
-            }
-            state.log.takeIf { it.isNotBlank() }?.let { log ->
-                item(key = "module_log_title") {
-                    SmallTitle(text = stringResource(R.string.maple_module_log), modifier = mapleAnimateItem())
+                settingsGroup(key = "module-group-settings", titleRes = R.string.maple_managed_group_settings) {
+                    MapleArrowPreference(
+                        title = stringResource(R.string.maple_managed_group_create),
+                        summary = stringResource(R.string.maple_module_group_create_summary),
+                        icon = Icons.Rounded.Folder,
+                        onClick = {
+                            if (!operationPending) {
+                                haptics.click()
+                                showCreateGroup = true
+                            }
+                        },
+                    )
                 }
-                item(key = "module_log") {
-                    SettingsGroupCard(modifier = mapleAnimateItem()) {
-                        Text(
-                            text = log,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.fillMaxWidth().padding(MapleDimens.CardContentPadding),
-                        )
+                state.log.takeIf { it.isNotBlank() }?.let { log ->
+                    item(key = "module_log_title") {
+                        SmallTitle(text = stringResource(R.string.maple_module_log), modifier = mapleAnimateItem())
+                    }
+                    item(key = "module_log") {
+                        SettingsGroupCard(modifier = mapleAnimateItem()) {
+                            Text(
+                                text = log,
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.fillMaxWidth().padding(MapleDimens.CardContentPadding),
+                            )
+                        }
                     }
                 }
             }
@@ -427,6 +568,8 @@ private fun ModuleRow(
     shareBusy: Boolean,
     onToggle: (Boolean) -> Unit,
     onRemove: () -> Unit,
+    onMove: () -> Unit,
+    onExport: () -> Unit,
     onShare: () -> Unit,
 ) {
     val haptics = rememberMapleHaptics()
@@ -468,6 +611,20 @@ private fun ModuleRow(
             },
         )
         if (entry.installed) {
+            MapleActionRow(
+                text = stringResource(R.string.maple_skills_group_move_skill),
+                summary = null,
+                icon = Icons.Rounded.Folder,
+                enabled = !busy,
+                onClick = onMove,
+            )
+            MapleActionRow(
+                text = stringResource(R.string.maple_module_export),
+                summary = stringResource(R.string.maple_module_export_summary),
+                icon = Icons.Rounded.FolderZip,
+                enabled = !busy,
+                onClick = onExport,
+            )
             MapleActionRow(
                 text = stringResource(R.string.maple_module_share),
                 summary = stringResource(R.string.maple_module_share_summary),

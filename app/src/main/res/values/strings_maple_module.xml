@@ -45,4 +45,11 @@
     <string name="maple_module_install_busy">Another module operation is still running. Try again when it finishes.</string>
     <string name="maple_module_export_bad_id">This module id is not valid, so it cannot be exported.</string>
     <string name="maple_module_export_copy_failed">Could not copy the module directory.</string>
+    <string name="maple_module_safe_mode_enable">Turn on safe mode</string>
+    <string name="maple_module_safe_mode_disable">Turn off safe mode</string>
+    <string name="maple_module_safe_mode_on_summary">All modules are disabled. Turn it off to restore only the modules this mode disabled.</string>
+    <string name="maple_module_safe_mode_off_summary">Disable every enabled module to isolate a problem, then reboot when needed.</string>
+    <string name="maple_module_safe_mode_on">On</string>
+    <string name="maple_module_safe_mode_off">Off</string>
+    <string name="maple_module_safe_mode_busy">Another module operation is running. Try again when it finishes.</string>
 </resources>

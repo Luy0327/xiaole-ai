@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="maple_behavior_title">行為與資源</string>
     <string name="maple_behavior_mode_title">行為模式</string>
     <string name="maple_behavior_assistant">助手</string>
     <string name="maple_behavior_partner">夥伴</string>
@@ -16,8 +15,6 @@
     <string name="maple_resource_daily_summary">在明確需要時使用子代理與工具，保持適度，不做無關的擴展操作。</string>
     <string name="maple_resource_autonomous_summary">允許在授權範圍內多步自主推進和平行子任務，仍受使用者設定的目標與預算約束。</string>
     <string name="maple_behavior_note">刪除使用者資料、支付、發布、擴大權限和高風險安裝都要先確認；傳送訊息、修改已有專案和呼叫其他裝置遵循單獨授權；隱私對話不進入長期記憶、學習和跨裝置同步。</string>
-    <string name="maple_settings_sub_behavior">行為與授權</string>
-
     <string name="maple_resource_round_cap">每次執行最多 %1$d 輪模型請求。</string>
     <string name="maple_resource_round_uncapped">不限制模型回合數。</string>
 </resources>

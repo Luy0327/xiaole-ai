@@ -58,4 +58,15 @@
     <string name="maple_work_search_label">搜索作品</string>
     <string name="maple_work_search_empty_title">没有匹配的作品</string>
     <string name="maple_work_search_empty_summary">换个标题试试，或清空搜索。</string>
+    <string name="maple_work_filter_type">类型</string>
+    <string name="maple_work_filter_all">全部类型</string>
+    <string name="maple_work_type_app">应用</string>
+    <string name="maple_work_type_game">游戏</string>
+    <string name="maple_work_type_tool">工具</string>
+    <string name="maple_work_type_other">其他</string>
+    <string name="maple_work_sort">排序</string>
+    <string name="maple_work_sort_updated">最近更新</string>
+    <string name="maple_work_sort_title">标题</string>
+    <string name="maple_work_open_run">打开并运行选中的作品</string>
+    <string name="maple_work_card_expanded_summary">点按“打开”查看这条消息交付的版本，也可以继续对话修改。</string>
 </resources>

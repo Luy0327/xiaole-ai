@@ -112,6 +112,8 @@
     <string name="maple_library_field_skill_name">Skill 名称</string>
     <string name="maple_library_field_slug">文件名（小写字母、数字、连字符）</string>
     <string name="maple_library_account_title">GitHub 账号</string>
+    <string name="maple_library_account_login">GitHub 登录</string>
+    <string name="maple_library_account_open_settings">前往“账号与授权”连接</string>
     <string name="maple_library_account_not_configured">这个版本没有配置 GitHub 登录</string>
     <string name="maple_library_account_not_configured_summary">仍可浏览和下载；投稿需要配置了 GitHub Client ID 的版本</string>
     <string name="maple_library_account_connect">连接 GitHub 账号</string>
@@ -123,7 +125,7 @@
     <string name="maple_library_account_cancel">取消连接</string>
     <string name="maple_library_account_signed_in">已连接</string>
     <string name="maple_library_account_sign_out">断开连接</string>
-    <string name="maple_library_submit_needs_account">先在“我的”里连接 GitHub 账号</string>
+    <string name="maple_library_submit_needs_account">投稿前请到“设置 → 账号与授权”连接 GitHub 账号</string>
     <string name="maple_library_submissions_title">我的投稿</string>
     <string name="maple_library_submissions_empty">还没有投稿</string>
     <string name="maple_library_submission_status">状态</string>

@@ -33,10 +33,28 @@ class RootlessLinuxInstallerTest {
         assertEquals("hello", File(root, "bin/hard").readText())
         assertEquals("hello", File(root, "bin/chain").readText())
         assertTrue(File(root, "bin/tool").canExecute())
+        listOf("bin/hard", "bin/chain").forEach { path ->
+            val linked = File(root, path)
+            assertTrue(linked.canExecute())
+            assertFalse(Files.isSymbolicLink(linked.toPath()))
+        }
         assertFalse(Files.readSymbolicLink(File(root, "bin/alias").toPath()).isAbsolute)
         val moved = File(temporary.root, "moved")
         assertTrue(root.renameTo(moved))
         assertEquals("hello", File(moved, "bin/alias").readText())
+        assertEquals("hello", File(moved, "bin/chain").readText())
+    }
+
+    @Test fun rejectsUnresolvedHardlinkCycles() {
+        val archive = archive(false) {
+            link("first", "second", TarConstants.LF_LINK)
+            link("second", "first", TarConstants.LF_LINK)
+        }
+        val root = temporary.newFolder("rootfs")
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { RootlessLinuxInstaller.extract(archive, root, false) }
+        }
+        assertTrue(root.listFiles()!!.isEmpty())
     }
 
     @Test fun xzExtractionStripsTheDebianRootfsPrefix() = runBlocking {

@@ -3,6 +3,8 @@ package io.github.luy.xiaoleai
 import android.content.Context
 import io.github.luy.xiaoleai.agent.device.RootAccess
 import io.github.luy.xiaoleai.agent.mcp.McpStdioProcessPool
+import io.github.luy.xiaoleai.agent.plugin.PluginHooks
+import io.github.luy.xiaoleai.agent.plugin.PluginStore
 import io.github.luy.xiaoleai.agent.skill.SkillRuntime
 import io.github.luy.xiaoleai.agent.terminal.TerminalRuntime
 import io.github.luy.xiaoleai.agent.voice.asr.SpeechOssUpload
@@ -15,11 +17,10 @@ import io.github.luy.xiaoleai.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.luy.xiaoleai.data.repository.McpServerRepository
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
-import io.github.luy.xiaoleai.data.repository.AgentIdentityRepository
 import io.github.luy.xiaoleai.data.repository.AgentPrivacySettingsRepository
 import io.github.luy.xiaoleai.data.repository.DeviceRegistryRepository
-import io.github.luy.xiaoleai.data.repository.EvolutionLabRepository
 import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
+import io.github.luy.xiaoleai.data.repository.NetworkStatusRepository
 import io.github.luy.xiaoleai.data.repository.ExperienceRepository
 import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
 import io.github.luy.xiaoleai.data.repository.ScheduledTaskRepository
@@ -87,11 +88,12 @@ internal class AppContainer(
         RequestTaskRepository.init(appContext)
         ExperienceRepository.init(appContext)
         AgentBehaviorSettingsRepository.init(appContext)
-        AgentIdentityRepository.init(appContext)
         AgentPrivacySettingsRepository.init(appContext)
         MemoryRecordRepository.init(appContext)
-        EvolutionLabRepository.init(appContext)
         DeviceRegistryRepository.init(appContext)
+        NetworkStatusRepository.init(appContext)
+        PluginStore.initialize(appContext)
+        PluginHooks.initialize(appContext)
 
         scheduleBackgroundWarmup()
     }

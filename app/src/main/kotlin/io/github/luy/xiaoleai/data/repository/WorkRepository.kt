@@ -5,6 +5,7 @@ import io.github.luy.xiaoleai.data.db.EtaDatabase
 import io.github.luy.xiaoleai.data.db.WorkDao
 import io.github.luy.xiaoleai.data.db.WorkDataEntity
 import io.github.luy.xiaoleai.data.db.WorkEntity
+import io.github.luy.xiaoleai.data.db.WorkSummaryRow
 import io.github.luy.xiaoleai.data.db.WorkVersionEntity
 import io.github.luy.xiaoleai.data.model.WorkAppendResult
 import io.github.luy.xiaoleai.data.model.WorkFile
@@ -12,8 +13,11 @@ import io.github.luy.xiaoleai.data.model.WorkFiles
 import io.github.luy.xiaoleai.data.model.WorkItem
 import io.github.luy.xiaoleai.data.model.WorkSummary
 import io.github.luy.xiaoleai.data.model.WorkVersion
+import io.github.luy.xiaoleai.data.model.WorkCategory
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.map
@@ -48,17 +52,16 @@ internal object WorkRepository {
     fun observeWork(workId: String, context: Context? = null): Flow<WorkItem?> =
         dao(context).observeWork(workId).map { it?.let(::toItem) }
 
+    private fun toSummary(row: WorkSummaryRow) = WorkSummary(
+        id = row.id,
+        title = row.title,
+        currentVersion = row.currentVersion,
+        updatedAt = row.updatedAt,
+        category = WorkCategory.detect(row.title, row.currentFilesJson),
+    )
+
     fun observeSummaries(context: Context? = null): Flow<List<WorkSummary>> =
-        dao(context).observeWorkSummaries().map { rows ->
-            rows.map { row ->
-                WorkSummary(
-                    id = row.id,
-                    title = row.title,
-                    currentVersion = row.currentVersion,
-                    updatedAt = row.updatedAt,
-                )
-            }
-        }
+        dao(context).observeWorkSummaries().map { rows -> rows.map(::toSummary) }.flowOn(Dispatchers.Default)
 
     fun observeVersions(workId: String, context: Context? = null): Flow<List<WorkVersion>> =
         dao(context).observeVersions(workId).map { list -> list.map(::toVersion) }
@@ -79,14 +82,7 @@ internal object WorkRepository {
         dao(context).versionByNumber(workId, version)?.let(::toVersion)
 
     suspend fun summaries(limit: Int = 50, context: Context? = null): List<WorkSummary> =
-        dao(context).workSummaries(limit.coerceIn(1, 100)).map { row ->
-            WorkSummary(
-                id = row.id,
-                title = row.title,
-                currentVersion = row.currentVersion,
-                updatedAt = row.updatedAt,
-            )
-        }
+        dao(context).workSummaries(limit.coerceIn(1, 100)).map(::toSummary)
 
     /** 新建作品并写入第一个版本。 */
     suspend fun createWork(

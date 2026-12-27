@@ -83,6 +83,7 @@ import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.ui.model.AgentModelProviderGroupUi
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import io.github.luy.xiaoleai.ui.app.LocalGlassPageBackdrop
+import io.github.luy.xiaoleai.ui.theme.pluginHeaderSurface
 import io.github.luy.xiaoleai.ui.model.AgentModelOptionUi
 import io.github.luy.xiaoleai.ui.model.AgentModelPickerUiState
 import io.github.luy.xiaoleai.ui.model.filterGroups
@@ -280,25 +281,26 @@ internal fun AgentTopBarChatHeader(
 
             else -> {
                 val pillShape = GlassShape(20.dp)
+                val capsuleSurface = pluginHeaderSurface(pillShape) ?: Modifier.glassPanel(
+                    backdrop = pageBackdrop,
+                    shape = pillShape,
+                    style = GlassDefaults.style(isDark),
+                    material = GlassMaterials.puredThinGlass(isDark),
+                    stroke = GlassEdgeStrokes.forTheme(
+                        isDark = isDark,
+                        light = GlassEdgeStrokes.SmallLight,
+                        dark = GlassEdgeStrokes.SmallDark,
+                    ),
+                    shadow = GlassShadows.Float,
+                    shading = false,
+                    fallback = Modifier
+                        .clip(CircleShape)
+                        .background(GlassTopAppBarDefaults.buttonFill()),
+                )
                 val capsuleModifier = Modifier
                     .heightIn(min = 40.dp)
                     .glassPress(interactionSource, enabled = enabled)
-                    .glassPanel(
-                        backdrop = pageBackdrop,
-                        shape = pillShape,
-                        style = GlassDefaults.style(isDark),
-                        material = GlassMaterials.puredThinGlass(isDark),
-                        stroke = GlassEdgeStrokes.forTheme(
-                            isDark = isDark,
-                            light = GlassEdgeStrokes.SmallLight,
-                            dark = GlassEdgeStrokes.SmallDark,
-                        ),
-                        shadow = GlassShadows.Float,
-                        shading = false,
-                        fallback = Modifier
-                            .clip(CircleShape)
-                            .background(GlassTopAppBarDefaults.buttonFill()),
-                    )
+                    .then(capsuleSurface)
                     .padding(start = 13.dp, end = if (enabled) 10.dp else 14.dp, top = 8.dp, bottom = 8.dp)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -586,10 +588,14 @@ private fun ModelSheetContent(
 }
 
 /** 只预览服务商；已停用或被移除时优先回到当前模型所在的服务商。 */
-internal fun AgentModelPickerUiState.providerTab(previewId: String?): AgentModelProviderGroupUi? {
+internal fun AgentModelPickerUiState.providerTab(
+    previewId: String?,
+    secondaryModelId: String? = null,
+): AgentModelProviderGroupUi? {
     val groups = availableProviderGroups
     if (groups.size < 2) return null
     return groups.firstOrNull { it.providerId == previewId }
+        ?: secondaryModelId?.let { id -> groups.firstOrNull { group -> group.models.any { it.id == id } } }
         ?: groups.firstOrNull { it.providerId == selectedModel?.providerId }
         ?: groups.first()
 }
@@ -619,10 +625,11 @@ internal fun ModelPickerSheetContent(
 ) {
     var query by remember { mutableStateOf("") }
     val hasTabs = providerTabs && pickerState.availableProviderGroups.size > 1
-    var providerFilter by remember(hasTabs, pickerState.selectedModel?.providerId) { mutableStateOf<String?>(null) }
+    val secondaryId = selectedModelId.takeIf { providerTabs && followOption != null }
+    var providerFilter by remember(hasTabs, pickerState.selectedModel?.providerId, secondaryId) { mutableStateOf<String?>(null) }
     var showProviderSheet by remember(hasTabs) { mutableStateOf(false) }
     var providerSheetSession by remember { mutableIntStateOf(0) }
-    val tab = if (hasTabs) pickerState.providerTab(providerFilter) else null
+    val tab = if (hasTabs) pickerState.providerTab(providerFilter, secondaryId) else null
     val activeFilter = tab?.providerId ?: providerFilter?.takeIf { id ->
         !providerTabs && pickerState.providerGroups.any { it.providerId == id }
     }

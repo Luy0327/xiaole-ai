@@ -2,6 +2,8 @@ package io.github.luy.xiaoleai.data.repository
 
 import android.content.SharedPreferences
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.plugin.PluginModelCatalog
+import io.github.luy.xiaoleai.agent.plugin.PluginStore
 import io.github.luy.xiaoleai.config.Prefs
 import io.github.luy.xiaoleai.data.datastore.SettingsDataStore
 import io.github.luy.xiaoleai.data.model.GeminiEndpointMode
@@ -16,9 +18,12 @@ import io.github.luy.xiaoleai.data.model.OpenAiCompatibleProviderSetting
 import io.github.luy.xiaoleai.data.model.OpenAiEndpointMode
 import io.github.luy.xiaoleai.data.model.ProviderSetting
 import io.github.luy.xiaoleai.data.model.ProviderAuthModes
+import io.github.luy.xiaoleai.data.model.ProviderModel
 import io.github.luy.xiaoleai.data.model.ReasoningEffort
+import io.github.luy.xiaoleai.data.model.SubagentModelChoice
 import io.github.luy.xiaoleai.data.model.SubagentSettings
 import io.github.luy.xiaoleai.data.model.enabledModel
+import io.github.luy.xiaoleai.data.model.isUserSelectable
 import io.github.luy.xiaoleai.data.model.runtimeProviderType
 import io.github.luy.xiaoleai.data.model.selectedOrFirstModel
 import io.github.luy.xiaoleai.data.provider.GeminiModelCapabilities
@@ -170,26 +175,47 @@ internal object RuntimeConfigRepository {
         )
     }
 
+    /** 目录和实际派发都读最新配置，不让过期的选择跨服务商回退。 */
+    suspend fun subagentModels(allowedProviderIds: Set<String> = emptySet()): List<ProviderModel> = withContext(Dispatchers.IO) {
+        val providers = ProviderRepository.allProviders().filter { allowedProviderIds.isEmpty() || it.id in allowedProviderIds }
+        availableSubagentModels(providers) { provider ->
+            ProviderCredentialRepository.account(provider.id, provider.authMode) != null
+        }
+    }
+
+    internal fun availableSubagentModels(
+        providers: List<ProviderSetting>,
+        signedIn: (ProviderSetting) -> Boolean,
+    ): List<ProviderModel> = providers.filter { provider ->
+        provider.isEnabled && when {
+            provider.authMode == ProviderAuthModes.API_KEY -> provider.apiKey.isNotBlank() && provider.baseUrl.isNotBlank()
+            ProviderAuthModes.isOAuth(provider.authMode) -> signedIn(provider)
+            else -> false
+        }
+    }.flatMap { provider ->
+        provider.models.filter {
+            it.isEnabled && it.isUserSelectable && it.modelId.isNotBlank() && !ImageGenModelCatalog.isImageCapable(it)
+        }.sortedBy { it.sortOrder }.map { ProviderModel(provider, it) }
+    }
+
     /**
-     * 解析 Subagent 实际运行所用的模型配置。
+     * 本次显式指定的组合必须仍然可用，否则告知主模型重新选择。
      *
      * 指定了独立子模型且该模型仍处于启用状态时优先使用子模型，否则平滑回退到主模型；
      * 工具开关继承父请求，并强制关闭 `subagentTools` 防止递归派发。
      */
     suspend fun subagentRuntimeConfig(
         primaryConfig: AgentModelClient.ModelConfig,
+        choice: SubagentModelChoice? = null,
+        allowedProviderIds: Set<String> = emptySet(),
     ): AgentModelClient.ModelConfig {
         val settings = SettingsDataStore.subagentSettings()
-        val secondaryModelId = settings.modelId?.takeIf { it.isNotBlank() }
-        val resolvedSecondary = if (secondaryModelId != null) {
-            ProviderRepository.ensureBuiltInsMerged().enabledModel(secondaryModelId)
-                ?.takeUnless { ImageGenModelCatalog.isImageCapable(it.model) }
-        } else {
-            null
-        }
+        val candidates = if (choice != null || !settings.modelId.isNullOrBlank()) subagentModels(allowedProviderIds) else emptyList()
+        val resolvedSecondary = resolveSubagentModel(candidates, settings.modelId, choice)
         val base = resolvedSecondary?.let { (provider, model) ->
             buildRuntimeConfig(provider, model)
         } ?: primaryConfig
+        require(allowedProviderIds.isEmpty() || base.providerId in allowedProviderIds)
         val explicitEffort = settings.resolvedReasoningEffort
         val effort = when {
             explicitEffort != null -> {
@@ -226,6 +252,17 @@ internal object RuntimeConfigRepository {
         return provider.authMode != ProviderAuthModes.API_KEY || provider.apiKey.isNotBlank()
     }
 
+    internal fun resolveSubagentModel(
+        candidates: List<ProviderModel>,
+        defaultModelId: String?,
+        choice: SubagentModelChoice?,
+    ): ProviderModel? {
+        if (choice == null) return candidates.firstOrNull { it.model.id == defaultModelId }
+        return requireNotNull(candidates.singleOrNull {
+            it.provider.id == choice.providerId && it.model.id == choice.modelId
+        }) { "Selected provider/model is unavailable. Use subagent_profile(action=list_models) and choose a listed pair." }
+    }
+
     suspend fun selectedProvider(): ProviderSetting? {
         val settings = ProviderRepository.repairSelection()
         return settings.selectedProviderId?.let { ProviderRepository.providerById(it) }
@@ -251,6 +288,7 @@ internal object RuntimeConfigRepository {
     }
 
     suspend fun setSelectedModelId(id: String?) {
+        if (PluginModelCatalog.isModelId(id)) return
         val provider = id?.let { ProviderRepository.providerByModelId(it) }
             ?.takeIf { it.isEnabled }
         val model = provider?.models?.firstOrNull { it.id == id && it.isEnabled }
@@ -271,14 +309,24 @@ internal object RuntimeConfigRepository {
         return buildRuntimeConfig(provider, model)
     }
 
-    /** 会话绑定的模型仍可用时使用它，否则回落到默认模型。 */
-    suspend fun runtimeConfigFor(modelId: String?): AgentModelClient.ModelConfig? =
-        runtimeConfigFor(modelId, ProviderRepository.ensureBuiltInsMerged())
+    /** 插件路由仅在聊天中显式启用，失效时保留绑定，不将会话内容发到其他服务商。 */
+    suspend fun runtimeConfigFor(
+        modelId: String?,
+        allowPluginModels: Boolean = false,
+    ): AgentModelClient.ModelConfig? {
+        if (allowPluginModels && PluginModelCatalog.isModelId(modelId)) {
+            val (provider, model) = PluginModelCatalog.providers(PluginStore.installed.value)
+                .enabledModel(modelId) ?: return null
+            return buildRuntimeConfig(provider, model)
+        }
+        return runtimeConfigFor(modelId, ProviderRepository.ensureBuiltInsMerged())
+    }
 
     private suspend fun runtimeConfigFor(
         modelId: String?,
         providers: List<ProviderSetting>,
     ): AgentModelClient.ModelConfig? {
+        if (PluginModelCatalog.isModelId(modelId)) return null
         providers.enabledModel(modelId)?.let { (provider, model) ->
             return buildRuntimeConfig(provider, model)
         }
@@ -321,8 +369,9 @@ internal object RuntimeConfigRepository {
         globalSystemPrompt: String = Prefs.globalSystemPrompt(),
     ): AgentModelClient.ModelConfig {
         val systemPrompt = combineSystemPrompts(globalSystemPrompt, provider.systemPrompt)
-        val sourceType = ProviderSourceRegistry.resolve(provider)
-        val profile = ProviderConnectionProfile.forAuthMode(provider.authMode)
+        val pluginModel = provider.authMode == PluginModelCatalog.AUTH_MODE
+        val sourceType = if (pluginModel) provider.sourceType else ProviderSourceRegistry.resolve(provider)
+        val profile = if (pluginModel) null else ProviderConnectionProfile.forAuthMode(provider.authMode)
         val endpointMode = profile?.endpointMode ?: provider.endpointMode()
         val imageGeneration = ImageGenModelCatalog.isImageCapable(model)
         val reasoningCapabilities = if (imageGeneration) null else reasoningCapabilities(provider, model)
@@ -372,6 +421,7 @@ internal object RuntimeConfigRepository {
             .joinToString(separator = "\n\n")
 
     fun reasoningCapabilities(provider: ProviderSetting, model: Model): ModelReasoningCapabilities? {
+        if (provider.authMode == PluginModelCatalog.AUTH_MODE) return model.effectiveReasoningCapabilities
         if (ImageGenModelCatalog.isImageCapable(model)) return null
         if (provider is GeminiProviderSetting) {
             if (provider.isVertexAi) return GeminiModelCapabilities.resolveVertexReasoning(model)

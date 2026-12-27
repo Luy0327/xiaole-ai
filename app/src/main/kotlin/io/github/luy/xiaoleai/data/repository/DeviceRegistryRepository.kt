@@ -21,7 +21,6 @@ import org.json.JSONObject
 /**
  * 本机设备身份与已配对设备登记（主脑 / 小乐 Link / 电脑扩展）。
  * 配对设备的每项能力单独授权，默认拒绝；撤销后立即失效。
- * 网络配对与加密传输尚未实现，本仓库只保存登记与授权状态。
  */
 internal object DeviceRegistryRepository {
     private const val FILE_NAME = "devices.json"
@@ -58,47 +57,49 @@ internal object DeviceRegistryRepository {
         update { it.copy(selfName = clean) }
     }
 
-    /** 本机生成配对邀请码（含一次性令牌，10 分钟内有效）；返回可显示的配对码。 */
-    fun createInvite(now: Long = System.currentTimeMillis()): String? = synchronized(lock) {
+    fun createInvite(now: Long = System.currentTimeMillis()): DevicePairingCodec.Invite? = synchronized(lock) {
         val state = mutableState.value ?: return null
         val token = DevicePairingCodec.newToken()
         val invite = PairingInvite(token = token, createdAtMs = now, expiresAtMs = now + DevicePairingCodec.INVITE_TTL_MS)
         val next = state.copy(
             pendingInvites = (state.pendingInvites.filter { it.expiresAtMs > now } + invite).takeLast(5),
         )
-        mutableState.value = next
-        persistLocked(next)
-        DevicePairingCodec.encodeInvite(state.selfId, state.selfName, token, invite.expiresAtMs)
+        if (!commitLocked(next)) return null
+        DevicePairingCodec.Invite(state.selfId, state.selfName, token, invite.expiresAtMs)
     }
 
     /** 对方返回的确认码：核对令牌、被邀请方身份与角色后，登记为已配对设备。 */
-    fun completePairing(acceptCode: String, now: Long = System.currentTimeMillis()): Boolean = synchronized(lock) {
-        val state = mutableState.value ?: return false
-        val accept = DevicePairingCodec.decode(acceptCode) as? DevicePairingCodec.Accept ?: return false
-        if (accept.peerId != state.selfId) return false
-        if (accept.role == DeviceRole.PRIMARY) return false
-        val invite = state.pendingInvites.firstOrNull { it.token == accept.token && it.expiresAtMs > now } ?: return false
+    fun completePairing(accept: DevicePairingCodec.Accept, now: Long = System.currentTimeMillis()): PairedDevice? = synchronized(lock) {
+        val state = mutableState.value ?: return null
+        if (accept.peerId != state.selfId || accept.deviceId == state.selfId) return null
+        if (accept.role == DeviceRole.PRIMARY) return null
+        val invite = state.pendingInvites.firstOrNull { it.token == accept.token && it.expiresAtMs > now } ?: return null
         val device = PairedDevice(
             id = accept.deviceId,
             name = accept.deviceName,
             role = accept.role,
-            capabilities = accept.capabilities,
+            capabilities = emptySet(),
             pairedAtMs = now,
         )
         val next = state.copy(
             pairedDevices = state.pairedDevices.filterNot { it.id == device.id } + device,
             pendingInvites = state.pendingInvites.filterNot { it.token == invite.token },
         )
-        mutableState.value = next
-        persistLocked(next)
-        true
+        if (commitLocked(next)) device else null
     }
 
     /** 登记一台已配对设备；同一 id 再次登记会替换。 */
-    fun addPairedDevice(device: PairedDevice) {
-        update { state ->
-            state.copy(pairedDevices = (state.pairedDevices.filterNot { it.id == device.id } + device))
-        }
+    fun addPairedDevice(device: PairedDevice): Boolean = synchronized(lock) {
+        val state = mutableState.value ?: return false
+        if (device.id == state.selfId) return false
+        val next = state.copy(pairedDevices = state.pairedDevices.filterNot { it.id == device.id } + device)
+        commitLocked(next)
+    }
+
+    private fun commitLocked(next: DeviceRegistryState): Boolean {
+        if (!persistLocked(next)) return false
+        mutableState.value = next
+        return true
     }
 
     fun setCapability(deviceId: String, capability: DeviceCapability, allowed: Boolean) {
@@ -124,8 +125,7 @@ internal object DeviceRegistryRepository {
             val current = mutableState.value ?: return
             val next = transform(current)
             if (next == current) return
-            mutableState.value = next
-            persistLocked(next)
+            commitLocked(next)
         }
     }
 
@@ -186,9 +186,9 @@ internal object DeviceRegistryRepository {
         }
     }
 
-    private fun persistLocked(state: DeviceRegistryState) {
-        val context = appContext ?: return
-        runCatching {
+    private fun persistLocked(state: DeviceRegistryState): Boolean {
+        val context = appContext ?: return false
+        return runCatching {
             val array = JSONArray()
             state.pairedDevices.forEach { device ->
                 array.put(
@@ -230,7 +230,7 @@ internal object DeviceRegistryRepository {
             AndroidAgentLogger.warnThrottled("device_registry_write_failed") {
                 "Device registry could not be saved: type=${failure.safeLogType()}"
             }
-        }
+        }.isSuccess
     }
 }
 

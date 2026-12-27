@@ -317,7 +317,6 @@
   <string name="ui_eta_system_assistant_003e9b">Digital assistant app</string>
   <string name="ui_lsposed_service_is_not_connected_44734d">LSPosed service is not connected</string>
   <string name="ui_linux_tool_environment_314d22">Linux tool environment</string>
-  <string name="ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac">All saved memories will be deleted. This cannot be undone.</string>
   <string name="ui_provider_does_not_exist_83cee6">Provider not found</string>
   <string name="ui_search_in_one_turn_179584">Circle to Search</string>
   <string name="ui_contextual_usage_d12810">Context usage</string>
@@ -385,14 +384,13 @@
   <string name="ui_permissions_and_status_35f368">Permissions and status</string>
   <string name="ui_permission_health_3048bb">Permissions</string>
   <string name="ui_check_memory_pressure_2d9600">Check memory pressure</string>
-  <string name="ui_core_memory_injection_budget_48b5d5">Auto-loaded memory limit</string>
+  <string name="ui_core_memory_injection_budget_48b5d5">Auto-load limit for notes</string>
   <string name="ui_model_provider_e8c7f5">Model providers</string>
   <string name="ui_model_management_183414">Model management</string>
   <string name="ui_test_connection_10b7d8">test connection</string>
   <string name="ui_browse_the_web_da7afb">Browse the web</string>
   <string name="ui_add_custom_model_a5ddc0">Add custom model</string>
   <string name="ui_add_attachment_dba9e8">Add attachment</string>
-  <string name="ui_clear_all_memory_a43bd3">Clear all memory?</string>
   <string name="ui_about_github_star_title">Source Code</string>
   <string name="ui_about_github_star_hint">xiaole-ai is open source under GPL-3.0</string>
   <string name="ui_about_version_title">Version</string>
@@ -864,8 +862,8 @@
   <string name="state_ui_used_to_understand_the_location_of_mobile_phones_af52e9">Used to understand the location of mobile phones on demand</string>
   <string name="state_ui_system_location_service_is_turned_off_3902e7">System location service is turned off</string>
   <string name="state_ui_memory_save_failed_1f501e">Memory save failed</string>
-  <string name="state_ui_memory_saved_a2c61c">memory saved</string>
-  <string name="state_ui_memory_cleared_b415bb">memory cleared</string>
+  <string name="state_ui_memory_saved_a2c61c">Memory notes saved</string>
+  <string name="state_ui_memory_cleared_b415bb">Memory notes cleared</string>
   <string name="state_ui_memory_switch_failed_to_save_83b5d6">Memory switch failed to save</string>
   <string name="state_ui_memory_clearing_failed_7f0aba">Memory clearing failed</string>
   <string name="state_ui_please_configure_the_model_provider_and_model_fi_a36e15">Please configure the model provider and model first</string>
@@ -1334,7 +1332,7 @@
   <string name="tool_details_expand">Expand tool details</string>
   <string name="tool_details_collapse">Collapse tool details</string>
   <string name="shared_folders_picker_no_subfolders">No subfolders here</string>
-  <string name="memory_empty_title">No memories yet</string>
+  <string name="memory_empty_title">No notes yet. Tap to edit.</string>
   <string name="memory_mode_preview">Preview</string>
   <string name="memory_mode_edit">Edit</string>
   <string name="memory_discard">Discard</string>
@@ -1510,7 +1508,7 @@
   <string name="subagent_usage_output">Out %1$s</string>
   <string name="subagent_settings_group_general">General &amp; Model</string>
   <string name="subagent_settings_enable">Enable Subagent</string>
-  <string name="subagent_settings_model">Subagent model</string>
+  <string name="subagent_settings_model">Default subagent model</string>
   <string name="subagent_settings_follow_primary">Follow main model</string>
   <string name="subagent_settings_follow_primary_named">Follow main model (%1$s)</string>
   <string name="subagent_settings_follow_primary_current">Current: %1$s</string>

@@ -2,9 +2,12 @@ package io.github.luy.xiaoleai.agent.model
 
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentEvent
 import io.github.luy.xiaoleai.agent.runtime.AgentRunController
+import io.github.luy.xiaoleai.agent.runtime.AgentTokenUsage
 import io.github.luy.xiaoleai.agent.tool.AgentToolCapabilities
+import io.github.luy.xiaoleai.data.model.AgentResourceMode
 import io.github.luy.xiaoleai.data.model.OpenAiEndpointMode
 import io.github.luy.xiaoleai.data.model.ProviderTypes
+import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
 import java.util.concurrent.atomic.AtomicInteger
 import io.github.luy.xiaoleai.agent.device.RootAccessState
 import io.github.luy.xiaoleai.agent.device.RootAccessStatus
@@ -40,6 +43,44 @@ import io.github.luy.xiaoleai.ui.model.UserMessageUi
 import io.github.luy.xiaoleai.ui.state.AgentRunMessageProjector
 
 class AgentModelClientLoopTest {
+    @Test
+    fun requestUsageRemainsPerCallWhileTheUiUsageAccumulatesAcrossToolRounds() {
+        for (protocol in listOf(ProviderTypes.OPENAI_COMPATIBLE, ProviderTypes.ANTHROPIC, ProviderTypes.GEMINI)) {
+            val usage = listOf(
+                AgentTokenUsage(inputTokens = 100, outputTokens = 10, cachedTokens = 60),
+                AgentTokenUsage(inputTokens = 50, outputTokens = 5),
+            )
+            var requests = 0
+            val events = mutableListOf<AgentEvent>()
+            val provider = object : AgentProviderClient by ScriptedProvider(emptyList()) {
+                override fun complete(
+                    request: ProviderRequest,
+                    runController: AgentRunController,
+                    onEvent: (ProviderEvent) -> Unit,
+                ): ProviderResponse {
+                    onEvent(ProviderEvent.Usage(usage[requests]))
+                    requests++
+                    return ProviderResponse(if (requests == 1) {
+                        assistant(finishReason = "tool_calls", toolCalls = listOf(toolCall("context", "get_current_context", "{}")))
+                    } else assistant(content = "Done", finishReason = "stop"))
+                }
+            }
+            AgentModelClient.complete(
+                config = modelConfig().copy(providerId = "actual-provider", providerType = protocol),
+                prompt = "Read the current context", provider = provider,
+                toolExecutor = AgentModelClient.ToolExecutor { AgentModelClient.ToolResult("{}") },
+                onEvent = { events += it },
+            )
+
+            val received = events.filterIsInstance<AgentEvent.UsageReceived>()
+            assertEquals(2, requests)
+            assertEquals(listOf(100, 150), received.map { it.usage.inputTokens })
+            assertEquals(usage, received.map { it.requestUsage })
+            assertTrue(received.all { it.requestModel == "test-model" && it.requestProvider == "actual-provider" })
+            assertTrue(received.all { it.requestInputIncludesCache == (protocol != ProviderTypes.ANTHROPIC) })
+        }
+    }
+
     @Test
     fun replayedQuestionCallDoesNotDuplicateTheConfirmedUserMessage() {
         val question = io.github.luy.xiaoleai.agent.question.questionnaireFixture()
@@ -1079,7 +1120,7 @@ class AgentModelClientLoopTest {
     }
 
     @Test
-    fun loopContinuesPastFormerLocalLimitsUntilProviderFinishes() {
+    fun autonomousLoopContinuesPastFormerLocalLimitsUntilProviderFinishes() {
         val toolRounds = 257
         val responses = List<(ProviderRequest, AgentRunController) -> JSONObject>(toolRounds) { index ->
             { _, _ ->
@@ -1095,7 +1136,7 @@ class AgentModelClientLoopTest {
         var executions = 0
         val messages = JSONArray().put(AgentConversationCodec.userTextMessage("开始"))
 
-        val result = AgentLoop(
+        val loop = AgentLoop(
             config = modelConfig(),
             messages = messages,
             tools = AgentToolCatalog.build(terminalTools = false, browserTools = false),
@@ -1107,7 +1148,14 @@ class AgentModelClientLoopTest {
             runController = AgentRunController(),
             traceFormatter = AgentTraceFormatter(),
             onEvent = {},
-        ).run()
+        )
+        val previousMode = AgentBehaviorSettingsRepository.state.value.resourceMode
+        val result = try {
+            AgentBehaviorSettingsRepository.setResourceMode(AgentResourceMode.AUTONOMOUS)
+            loop.run()
+        } finally {
+            AgentBehaviorSettingsRepository.setResourceMode(previousMode)
+        }
 
         assertEquals("完成", result.content)
         assertEquals(toolRounds, executions)

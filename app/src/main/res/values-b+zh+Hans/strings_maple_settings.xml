@@ -2,6 +2,38 @@
 <resources>
     <!-- 设置主页 -->
     <string name="maple_settings_title">设置</string>
+    <string name="maple_settings_search">搜索设置</string>
+    <string name="maple_settings_search_skills">技能</string>
+    <string name="maple_settings_search_empty">没有找到匹配的设置</string>
+    <string name="maple_settings_group_models">模型与推理</string>
+    <string name="maple_settings_group_agent">智能助手</string>
+    <string name="maple_settings_group_extensions">扩展与环境</string>
+    <string name="maple_settings_group_personalization">个性化</string>
+    <string name="maple_settings_group_accounts_data">账号与数据</string>
+    <string name="maple_settings_cat_conversation">对话与记忆</string>
+    <string name="maple_settings_cat_conversation_summary">提示词、长期记忆与上下文</string>
+    <string name="maple_settings_cat_phone_system">手机与系统</string>
+    <string name="maple_settings_cat_phone_system_summary">手机操控、权限与后台运行</string>
+    <string name="maple_settings_cat_tools">工具与能力</string>
+    <string name="maple_settings_cat_tools_summary">联网搜索、生图与语音</string>
+    <string name="maple_settings_cat_automation">任务与自动化</string>
+    <string name="maple_settings_cat_automation_summary">定时任务与子代理</string>
+    <string name="maple_settings_cat_extensions">扩展管理</string>
+    <string name="maple_settings_cat_extensions_summary">技能、MCP、插件与模块</string>
+    <string name="maple_settings_sub_runtime">运行环境</string>
+    <string name="maple_settings_cat_runtime_summary">终端、Linux 与本机服务</string>
+    <string name="maple_settings_sub_roleplay">角色扮演</string>
+    <string name="maple_settings_cat_roleplay_summary">角色、世界书与正则规则</string>
+    <string name="maple_settings_cat_accounts">账号与授权</string>
+    <string name="maple_settings_github_user">GitHub · %1$s</string>
+    <string name="maple_settings_cat_data">数据与同步</string>
+    <string name="maple_settings_cat_data_summary">数据备份与会话分享</string>
+    <string name="maple_settings_sub_context">上下文</string>
+    <string name="maple_settings_sub_extensions">扩展</string>
+    <string name="maple_settings_sub_tools">工具</string>
+    <string name="maple_settings_sub_phone">屏幕交互</string>
+    <string name="maple_settings_sub_system">系统</string>
+
     <string name="maple_settings_default_model">默认模型</string>
     <string name="maple_settings_default_model_failed">无法切换默认模型：%1$s</string>
     <string name="maple_settings_system_prompt">系统提示词</string>
@@ -46,6 +78,7 @@
     <string name="maple_settings_about_group_app">应用</string>
     <string name="maple_settings_about_group_links">链接</string>
     <string name="maple_settings_about_group_acknowledgements">致谢</string>
+    <string name="maple_settings_about_credit_maple_code">Maple_Code</string>
     <string name="maple_settings_about_credit_eta">eta</string>
     <string name="maple_settings_about_credit_dsh_go">dsh-go</string>
     <string name="maple_settings_service_website">XiaoLe_Ai 官网</string>
@@ -54,6 +87,7 @@
     <string name="maple_settings_telegram_title">%1$s 官方频道</string>
     <string name="maple_settings_telegram_summary">在 Telegram 中打开频道；未安装 Telegram 时用浏览器打开</string>
     <string name="maple_settings_telegram_join">加入频道</string>
+    <string name="maple_settings_update_repository">更新仓库：%1$s</string>
     <string name="maple_settings_update_source_missing">未配置更新源</string>
     <string name="maple_settings_update_err_http">更新清单请求失败（HTTP %1$d）</string>
     <string name="maple_settings_update_err_invalid_json">更新清单不是有效的 JSON</string>

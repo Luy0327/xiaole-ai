@@ -66,8 +66,8 @@ android {
         minSdk = 33
         targetSdk = 37
         // versionCode 规则：yyyyMMdd + 两位当日序号（01 起），发版时随 versionName 一起手动递增。
-        versionCode = 2026121901
-        versionName = "3.1.1"
+        versionCode = 2026122703
+        versionName = "1.0"
         buildConfigField("String", "GITHUB_CLIENT_ID", "\"$githubClientId\"")
         buildConfigField("String", "COMMUNITY_REPOSITORY", "\"$communityRepositoryValue\"")
 
@@ -240,6 +240,7 @@ dependencies {
     implementation(libs.okhttp.sse)
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.zxing.core)
+    implementation(libs.android.svg)
 
     // Kotlinx Serialization：Provider 设置与运行时配置 JSON
     implementation(libs.kotlinx.serialization.json)

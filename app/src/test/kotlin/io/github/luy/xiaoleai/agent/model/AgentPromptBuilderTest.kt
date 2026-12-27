@@ -312,6 +312,7 @@ class AgentPromptBuilderTest {
                 coreTruncated = false,
                 headingIndex = "# 核心记忆\n# 项目",
                 coreBudgetChars = 8_000,
+                recordContent = "实验室默认使用暗色界面",
             ),
         )
 
@@ -320,7 +321,25 @@ class AgentPromptBuilderTest {
         assertTrue(memory.contains("当前用户消息和更高优先级指令始终优先"))
         assertTrue(memory.contains("revision=${"b".repeat(64)}"))
         assertTrue(memory.contains("用户以前偏好中文"))
+        assertTrue(memory.contains("<memory_records>\n实验室默认使用暗色界面\n</memory_records>"))
+        assertEquals(1, messages.systemContents().count { "实验室默认使用暗色界面" in it })
         assertEquals("现在改用英文回答", messages.getJSONObject(messages.length() - 1).getString("content"))
+    }
+
+    @Test
+    fun disabledMemoryAndRewritesNeverProjectRecords() {
+        val context = AgentMemoryContext.DISABLED.copy(recordContent = "record-only-marker")
+        for (rewrite in listOf(false, true)) {
+            val messages = AgentPromptBuilder.buildSystemMessages(
+                config = modelConfig("", false, false),
+                skillContext = SkillContext.EMPTY,
+                memoryContext = context.copy(enabled = rewrite),
+                rootAvailable = false,
+                toolNames = emptySet(),
+                rewriteReply = rewrite,
+            )
+            assertFalse("record-only-marker" in messages.toString())
+        }
     }
 
     @Test

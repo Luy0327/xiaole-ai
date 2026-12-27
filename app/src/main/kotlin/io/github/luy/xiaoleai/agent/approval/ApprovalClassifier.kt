@@ -1,6 +1,7 @@
 package io.github.luy.xiaoleai.agent.approval
 
 import io.github.luy.xiaoleai.agent.mcp.isMcpToolName
+import io.github.luy.xiaoleai.agent.plugin.isPluginToolName
 import org.json.JSONObject
 
 /** 工具调用到确认类别的映射；不依赖 Android，便于单元测试。 */
@@ -35,7 +36,7 @@ internal object ApprovalClassifier {
                 if (args.optString("action").lowercase() in setOf("prepare", "build", "sdk", "install")) {
                     Classified(ApprovalCategory.TERMINAL)
                 } else null
-            isMcpToolName(name) -> Classified(ApprovalCategory.MCP)
+            isMcpToolName(name) || isPluginToolName(name) -> Classified(ApprovalCategory.MCP)
             isCustomLinuxTool(name) -> Classified(ApprovalCategory.TERMINAL)
             else -> null
         }

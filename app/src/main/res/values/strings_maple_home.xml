@@ -15,4 +15,6 @@
     <string name="provider_card_summary">%1$d configured</string>
     <string name="provider_card_long_press_hint">Long press to switch providers</string>
     <string name="provider_switch_action">Switch</string>
+    <string name="maple_home_offline_title">Offline mode</string>
+    <string name="maple_home_offline_summary">You can view saved chats and works. Retry online actions after reconnecting.</string>
 </resources>

@@ -72,6 +72,24 @@ internal data class CommunityItemManifest(
     val itemKind: CommunityItemKind?
         get() = CommunityItemKind.fromWire(kind)
 
+    /** 目录可选的插件/模块分类；字段缺失时返回 null，界面显示未声明而不是猜测。 */
+    val category: String?
+        get() = (content["category"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
+
+    /** Root 模块可选风险等级：low / medium / high；缺失时未声明。 */
+    val riskLevel: String?
+        get() = (content["risk_level"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.lowercase()?.takeIf {
+            it in setOf("low", "medium", "high")
+        }
+
+    /** 官方条目：作者名或 tags 明确声明 official。 */
+    val isOfficial: Boolean
+        get() = tags.any { it.equals("official", ignoreCase = true) } || author.name.equals("xiaole-ai", ignoreCase = true)
+
+    /** 免费条目：目录 tags 明确声明 free，未声明时不算付费。 */
+    val isFree: Boolean
+        get() = tags.any { it.equals("free", ignoreCase = true) } || !tags.any { it.equals("paid", ignoreCase = true) }
+
     companion object {
         const val SCHEMA = "xiaole.community.item.v1"
     }

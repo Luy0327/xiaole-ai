@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SportsBar
 import androidx.compose.runtime.Composable
@@ -92,6 +93,11 @@ internal fun CharacterLibraryScreen(
                 icon = MapleIcons.GridView,
                 contentDescription = stringResource(R.string.community_center_entry),
                 onClick = { onNavigate(AppRoute.CommunityHub) },
+            )
+            TopBarActionButton(
+                icon = Icons.Rounded.Storefront,
+                contentDescription = stringResource(R.string.community_center_character_library_title),
+                onClick = { onNavigate(AppRoute.CharacterCommunity) },
             )
             TopBarActionButton(
                 icon = MapleIcons.Import,
@@ -202,13 +208,6 @@ internal fun CharacterLibraryScreen(
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
-        }
-        settingsGroup(key = "character-library") {
-            ArrowPreference(
-                title = stringResource(R.string.community_center_character_library_title),
-                summary = stringResource(R.string.community_center_character_library_summary),
-                onClick = { onNavigate(AppRoute.CharacterCommunity) },
-            )
         }
         settingsGroup(key = "persona", titleRes = R.string.character_library_section_mine) {
             ArrowPreference(

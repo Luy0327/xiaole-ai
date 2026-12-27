@@ -30,13 +30,13 @@ class AssistantBindingTest {
         assertEquals(ModuleConfig.ETA_PACKAGE, eta.packageName)
         assertEquals(ModuleConfig.ETA_VOICE_INTERACTION_COMPONENT, eta.componentName)
         assertEquals(
-            ModuleConfig.ETA_VOICE_INTERACTION_COMPONENT,
+            "${ModuleConfig.ETA_PACKAGE}/.agent.voice.EtaVoiceInteractionService",
             eta.shortComponentName,
         )
         assertEquals(ModuleConfig.GOOGLE_ASSISTANT_COMPONENT, gemini.shortComponentName)
         assertTrue(
             isSameComponentName(
-                eta.componentName,
+                eta.shortComponentName,
                 ModuleConfig.ETA_VOICE_INTERACTION_COMPONENT,
             ),
         )
@@ -132,7 +132,7 @@ class AssistantBindingTest {
     @Test
     fun `assistant setting guard rewrites only xiaoai overwrites while auto config is enabled`() {
         assertEquals(
-            ModuleConfig.ETA_VOICE_INTERACTION_COMPONENT,
+            "${ModuleConfig.ETA_PACKAGE}/.agent.voice.EtaVoiceInteractionService",
             rewriteManagedAssistantSettingIfOverwritten(
                 autoConfigEnabled = true,
                 target = PowerAssistantTarget.ETA,

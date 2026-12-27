@@ -46,11 +46,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.RocketLaunch
@@ -115,13 +116,19 @@ import io.github.luy.xiaoleai.ui.model.ThinkingMessageUi
 import io.github.luy.xiaoleai.ui.model.ToolActivityMessageUi
 import io.github.luy.xiaoleai.ui.model.ToolSummaryMessageUi
 import io.github.luy.xiaoleai.ui.model.UserMessageUi
+import io.github.luy.xiaoleai.ui.theme.pluginTurnDivider
 import io.github.luy.xiaoleai.ui.model.SystemNoticeCode
 import io.github.luy.xiaoleai.ui.model.SystemNoticeMessageUi
 import io.github.luy.xiaoleai.ui.components.maple.MapleMotion
+import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.plugin.PluginChatTurnNotes
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginOverlaySlot
+import io.github.luy.xiaoleai.ui.components.plugin.PluginMicroOverlay
 import io.github.luy.xiaoleai.ui.components.maple.rememberHapticClick
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.ui.screens.phone.PhoneSkillDraftCard
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import io.github.luy.xiaoleai.ui.components.SpeechAutoReadAloud
 import io.github.luy.xiaoleai.ui.components.FloatingGlassIconButton
@@ -216,11 +223,14 @@ internal fun AgentChatBody(
     onUltraModeChange: (Boolean) -> Unit = {},
     goalMode: AgentGoalModeUi = AgentGoalModeUi(),
     onGoalModeArmedChange: (Boolean) -> Unit = {},
+    mapleDiveArmed: Boolean = false,
+    onMapleDiveArmedChange: (Boolean) -> Unit = {},
     onDraftGoalMaxContinuationsChange: (Int) -> Unit = {},
     showModelSetup: Boolean = false,
     onOpenModelProviders: () -> Unit = {},
     conversationId: String? = null,
     onOpenPhoneSkills: () -> Unit = {},
+    isOffline: Boolean = false,
 ) {
     val visibleMessages = remember(messages, messageEdit?.targetMessageId, messageEdit?.preserveFollowingMessages) {
         AgentConversationRevisionReducer.visibleMessagesForEdit(
@@ -355,6 +365,7 @@ internal fun AgentChatBody(
                 isCompacting = isCompacting,
                 isBranching = isBranching,
                 isDrawerOpen = isDrawerOpen,
+                isOffline = isOffline,
                 contextUsage = contextUsage,
                 isStreaming = isStreaming,
                 reasoningEffort = reasoningEffort,
@@ -427,6 +438,8 @@ internal fun AgentChatBody(
                 onUltraModeChange = onUltraModeChange,
                 goalMode = goalMode,
                 onGoalModeArmedChange = onGoalModeArmedChange,
+                mapleDiveArmed = mapleDiveArmed,
+                onMapleDiveArmedChange = onMapleDiveArmedChange,
                 onDraftGoalMaxContinuationsChange = onDraftGoalMaxContinuationsChange,
                 showModelSetup = showModelSetup,
                 onOpenModelProviders = onOpenModelProviders,
@@ -469,6 +482,43 @@ internal fun AgentChatBody(
 }
 
 @Composable
+private fun OfflineStatusBanner() {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = MapleDimens.PageHorizontal, vertical = MapleDimens.IconEndPadding),
+        colors = CardDefaults.defaultColors(
+            color = MiuixTheme.colorScheme.primary.copy(alpha = 0.10f),
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(MapleDimens.CardContentPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CloudOff,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = MapleDimens.IconEndPadding),
+            )
+            Column {
+                Text(
+                    text = stringResource(R.string.maple_home_offline_title),
+                    style = MiuixTheme.textStyles.body1,
+                )
+                Text(
+                    text = stringResource(R.string.maple_home_offline_summary),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 @OptIn(ExperimentalLayoutApi::class)
 private fun AgentChatScaffold(
     visibleMessages: List<AgentChatMessageUi>,
@@ -479,6 +529,7 @@ private fun AgentChatScaffold(
     isCompacting: Boolean,
     isBranching: Boolean,
     isDrawerOpen: Boolean,
+    isOffline: Boolean,
     contextUsage: AgentContextUsageUi,
     isStreaming: Boolean,
     reasoningEffort: ReasoningEffort,
@@ -532,6 +583,8 @@ private fun AgentChatScaffold(
     onUltraModeChange: (Boolean) -> Unit,
     goalMode: AgentGoalModeUi,
     onGoalModeArmedChange: (Boolean) -> Unit,
+    mapleDiveArmed: Boolean,
+    onMapleDiveArmedChange: (Boolean) -> Unit,
     onDraftGoalMaxContinuationsChange: (Int) -> Unit,
     showModelSetup: Boolean,
     onOpenModelProviders: () -> Unit,
@@ -602,6 +655,8 @@ private fun AgentChatScaffold(
                 onUltraModeChange = onUltraModeChange,
                 goalMode = goalMode,
                 onGoalModeArmedChange = onGoalModeArmedChange,
+                mapleDiveArmed = mapleDiveArmed,
+                onMapleDiveArmedChange = onMapleDiveArmedChange,
                 onDraftGoalMaxContinuationsChange = onDraftGoalMaxContinuationsChange,
                 browserSession = browserSession,
                 browserSnapshot = browserSnapshot,
@@ -638,52 +693,70 @@ private fun AgentChatScaffold(
         },
     ) { innerPadding ->
         val bottomPadding = innerPadding.calculateBottomPadding()
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .captureGlassBackdrop(if (hasMessages) null else chatBackdrop),
-        ) {
-            if (!hasMessages) {
-                EmptyChatState(
-                    showSuggestions = showEmptySuggestions,
-                    onSuggestionClick = onSuggestionClick,
-                    showModelSetup = showModelSetup,
-                    onOpenModelProviders = onOpenModelProviders,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = topInset, bottom = bottomPadding),
-                )
-            } else {
-                AgentConversationMessages(
-                    visibleMessages = visibleMessages,
-                    messagesBackdrop = chatBackdrop,
-                    scrollState = scrollState,
-                    isStreaming = isStreaming,
-                    topInset = topInset,
-                    bottomInset = bottomPadding,
-                    keepBottomAnchored = keepBottomAnchored,
-                    onBottomAnchorChanged = onBottomAnchorChanged,
-                    onSuggestionClick = onSuggestionClick,
-                    onRunTraceClick = onRunTraceClick,
-                    onOpenBrowser = onOpenBrowser,
-                    onEditMessage = onEditMessage,
-                    onDeleteMessage = onDeleteMessage,
-                    onRegenerateMessage = onRegenerateMessage,
-                    onBranchMessage = onBranchMessage,
-                    onSelectReplyCandidate = onSelectReplyCandidate,
-                    onEditGeneratedImage = onAttachImage,
-                    messageActionsEnabled = !isStreaming && !isCompacting && messageEdit == null,
-                    editTargetMessageId = messageEdit?.targetMessageId,
-                    currentBrowserMessageId = currentBrowserMessageId,
-                    hasEarlierMessages = hasEarlierMessages,
-                    messageStartIndex = messageStartIndex,
-                    historyLoadState = historyLoadState,
-                    onLoadEarlierMessages = onLoadEarlierMessages,
-                    onHistoryViewportChanged = onHistoryViewportChanged,
-                    conversationId = conversationId,
-                    onOpenPhoneSkills = onOpenPhoneSkills,
-                    modifier = Modifier.fillMaxSize(),
-                )
+        val messageTopInset = if (isOffline) 0.dp else topInset
+        Column(modifier = Modifier.fillMaxSize().padding(top = if (isOffline) topInset else 0.dp)) {
+            MapleExpand(visible = isOffline) {
+                OfflineStatusBanner()
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .captureGlassBackdrop(if (hasMessages) null else chatBackdrop),
+            ) {
+                if (!hasMessages) {
+                    EmptyChatState(
+                        showSuggestions = showEmptySuggestions,
+                        onSuggestionClick = onSuggestionClick,
+                        showModelSetup = showModelSetup,
+                        onOpenModelProviders = onOpenModelProviders,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = messageTopInset, bottom = bottomPadding),
+                    )
+                } else {
+                    AgentConversationMessages(
+                        visibleMessages = visibleMessages,
+                        messagesBackdrop = chatBackdrop,
+                        scrollState = scrollState,
+                        isStreaming = isStreaming,
+                        topInset = messageTopInset,
+                        bottomInset = bottomPadding,
+                        keepBottomAnchored = keepBottomAnchored,
+                        onBottomAnchorChanged = onBottomAnchorChanged,
+                        onSuggestionClick = onSuggestionClick,
+                        onRunTraceClick = onRunTraceClick,
+                        onOpenBrowser = onOpenBrowser,
+                        onEditMessage = onEditMessage,
+                        onDeleteMessage = onDeleteMessage,
+                        onRegenerateMessage = onRegenerateMessage,
+                        onBranchMessage = onBranchMessage,
+                        onSelectReplyCandidate = onSelectReplyCandidate,
+                        onEditGeneratedImage = onAttachImage,
+                        messageActionsEnabled = !isStreaming && !isCompacting && messageEdit == null,
+                        editTargetMessageId = messageEdit?.targetMessageId,
+                        currentBrowserMessageId = currentBrowserMessageId,
+                        hasEarlierMessages = hasEarlierMessages,
+                        messageStartIndex = messageStartIndex,
+                        historyLoadState = historyLoadState,
+                        onLoadEarlierMessages = onLoadEarlierMessages,
+                        onHistoryViewportChanged = onHistoryViewportChanged,
+                        conversationId = conversationId,
+                        onOpenPhoneSkills = onOpenPhoneSkills,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (LocalPluginOverlaySlot.current?.value != null) {
+                    val waitingForAnswer = isStreaming && visibleMessages.any {
+                        it is ToolActivityMessageUi && it.toolName == io.github.luy.xiaoleai.agent.question.UserQuestion.TOOL_NAME &&
+                            it.status == io.github.luy.xiaoleai.ui.model.ToolActivityStatusUi.Running
+                    }
+                    PluginMicroOverlay(
+                        Modifier.align(Alignment.TopCenter).padding(top = messageTopInset, bottom = bottomPadding)
+                            .clipToBounds().padding(MapleDimens.PageHorizontal),
+                        allowed = !isDrawerOpen && !waitingForAnswer,
+                    )
+                }
             }
         }
     }
@@ -1029,11 +1102,11 @@ internal fun AgentConversationMessages(
                         )
                     }
                 }
-                items(
+                itemsIndexed(
                     items = timelineEntries,
-                    key = { it.key },
-                    contentType = { it.contentType() },
-                ) { entry ->
+                    key = { _, entry -> entry.key },
+                    contentType = { _, entry -> entry.contentType() },
+                ) { index, entry ->
                     val itemModifier = Modifier.animateItem(
                         fadeInSpec = MapleMotion.standard(),
                         placementSpec = null,
@@ -1045,7 +1118,10 @@ internal fun AgentConversationMessages(
                         is AgentTimelineEntry.Message -> {
                             val message = entry.message
                             val turnFiles = turnFileReferences[message.id]
-                            Column(modifier = itemModifier.fillMaxWidth()) {
+                            val divide = !assistantOverlay && index > 0 && message is UserMessageUi &&
+                                (timelineEntries[index - 1] as? AgentTimelineEntry.Message)?.message !is UserMessageUi
+                            val row = if (divide) itemModifier.pluginTurnDivider() else itemModifier
+                            Column(modifier = row.fillMaxWidth()) {
                             ChatSelectableRow(message = message, modifier = Modifier) {
                             ChatMessageItem(
                                 message = message,
@@ -1076,9 +1152,17 @@ internal fun AgentConversationMessages(
                                 messageActionsEnabled = messageActionsEnabled && LocalChatSelection.current?.active != true,
                             )
                             }
+                            if (!assistantOverlay && message.id in finalResultMessageIds) {
+                                PluginChatTurnNotes(
+                                    messageId = message.id,
+                                    modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal,
+                                        vertical = MapleDimens.PageTopSpacing),
+                                )
+                            }
                             if (turnFiles != null && !assistantOverlay) {
                                 AgentTurnFilesCard(
                                     files = turnFiles,
+                                    artifactOwnerId = message.id,
                                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
                                 )
                             }
@@ -1428,6 +1512,8 @@ private fun AgentChatBottomBar(
     onUltraModeChange: (Boolean) -> Unit,
     goalMode: AgentGoalModeUi,
     onGoalModeArmedChange: (Boolean) -> Unit,
+    mapleDiveArmed: Boolean,
+    onMapleDiveArmedChange: (Boolean) -> Unit,
     onDraftGoalMaxContinuationsChange: (Int) -> Unit,
     browserSession: AgentBrowserSession? = null,
     browserSnapshot: BrowserSessionSnapshot = BrowserSessionSnapshot(),
@@ -1536,6 +1622,8 @@ private fun AgentChatBottomBar(
                         onUltraModeChange = onUltraModeChange,
                         goalMode = goalMode,
                         onGoalModeArmedChange = onGoalModeArmedChange,
+                        mapleDiveArmed = mapleDiveArmed,
+                        onMapleDiveArmedChange = onMapleDiveArmedChange,
                         onDraftGoalMaxContinuationsChange = onDraftGoalMaxContinuationsChange,
                         modifier = Modifier.fillMaxWidth(),
                     )

@@ -18,6 +18,7 @@ import io.github.luy.xiaoleai.agent.model.catalog.AgentConversationToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentPhoneToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentTerminalToolCatalog
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.plugin.isPluginToolName
 import io.github.luy.xiaoleai.agent.question.UserQuestion
 import io.github.luy.xiaoleai.agent.question.UserQuestionSnapshot
 import io.github.luy.xiaoleai.agent.widget.InlineWidget
@@ -471,13 +472,17 @@ internal class AgentTraceFormatter {
 
     /** 结果成败供事件与 UI 状态使用，不再依赖摘要文本里的标记。 */
     fun isSuccessResult(result: AgentModelClient.ToolResult): Boolean =
-        parseResultJson(result)?.optBoolean("ok", true) ?: true
+        !result.isError && (parseResultJson(result)?.optBoolean("ok", true) ?: true)
 
     fun summarizeResult(
         toolName: String,
         result: AgentModelClient.ToolResult,
     ): String {
         val json = parseResultJson(result)
+        if (isPluginToolName(toolName)) {
+            val message = json?.optString("message")?.takeIf(String::isNotBlank) ?: result.content
+            if (message.isNotBlank()) return message.trim().replace(Regex("\\s+"), " ").take(240)
+        }
         if (toolName == "web_search" || toolName == "fetch_url") return summarizeWebResult(toolName, json)
         // 终端 exit_code != 0 时 ok=false 但没有 code 字段，必须走专用分支保留退出码与输出
         if (toolName in AgentTerminalToolCatalog.names || toolName == "run_command") {
@@ -663,6 +668,7 @@ internal class AgentTraceFormatter {
             "save" -> AppStrings.get(R.string.trace_arg_subagent_save, "保存子代理")
             "delete" -> AppStrings.get(R.string.trace_arg_subagent_delete, "删除子代理")
             "get" -> AppStrings.get(R.string.trace_arg_subagent_get, "读取子代理")
+            "list_models" -> AppStrings.get(R.string.maple_subagent_list_models, "查看可用子代理模型")
             else -> AppStrings.get(R.string.trace_arg_subagent_list, "查看子代理列表")
         }
         if (name.isNotBlank() && action != "list") "$label · $name" else label
@@ -670,6 +676,10 @@ internal class AgentTraceFormatter {
 
     private fun summarizeSubagentProfileResult(json: JSONObject): String =
         when (json.optString("action")) {
+            "list_models" -> {
+                val count = json.optInt("total")
+                AppStrings.quantity(R.plurals.provider_models_count, count, "%1\$d 个模型", "%1\$d 个模型", count)
+            }
             "save" -> listOfNotNull(
                 AppStrings.get(R.string.trace_res_saved, "已保存"),
                 json.optString("name").takeIf(String::isNotBlank),

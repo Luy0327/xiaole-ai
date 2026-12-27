@@ -32,8 +32,8 @@
     <string name="maple_system_feature_personal_data_granted">Lets the Agent search messages, contacts, call history, files and other app data. Root is granted.</string>
     <string name="maple_system_feature_personal_data_needs_root">Lets the Agent search messages, contacts, call history, files and other app data. Needs Root.</string>
     <string name="maple_system_feature_virtual_display">Background virtual display</string>
-    <string name="maple_system_feature_virtual_display_root">Device control runs on a hidden display so your screen stays free. Backend: Root. Switch: Settings › Tools &amp; runtime.</string>
-    <string name="maple_system_feature_virtual_display_framework">Device control runs on a hidden display so your screen stays free. Backend: framework. Switch: Settings › Tools &amp; runtime.</string>
+    <string name="maple_system_feature_virtual_display_root">Device control runs on a hidden display so your screen stays free. Backend: Root. Switch: Settings › Phone &amp; system › Background virtual display.</string>
+    <string name="maple_system_feature_virtual_display_framework">Device control runs on a hidden display so your screen stays free. Backend: framework. Switch: Settings › Phone &amp; system › Background virtual display.</string>
     <string name="maple_system_feature_virtual_display_missing">Device control runs on a hidden display so your screen stays free. Needs Root or the framework connection; until then it uses the main screen.</string>
     <string name="maple_system_feature_chroot">chroot Linux backend</string>
     <string name="maple_system_feature_chroot_needs_root">Needs Root; the Linux environment uses PRoot. Opens Linux environment.</string>

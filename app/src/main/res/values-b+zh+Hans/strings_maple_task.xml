@@ -1,51 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="maple_task_route_title">任务</string>
-    <string name="maple_task_empty_title">还没有任务</string>
-    <string name="maple_task_empty_summary">在对话里让小乐完成一个目标后，任务会出现在这里。</string>
-    <string name="maple_task_section_active">进行中</string>
-    <string name="maple_task_section_attention">待决定</string>
-    <string name="maple_task_section_history">历史</string>
-    <string name="maple_task_progress_summary">步骤 %1$d/%2$d · 来自对话《%3$s》</string>
-    <string name="maple_task_conversation_summary">来自对话《%1$s》</string>
     <string name="maple_task_loading">正在读取任务…</string>
-    <string name="maple_task_device_local">执行设备：本机</string>
-    <string name="maple_task_device_named">执行设备：%1$s</string>
-    <string name="maple_task_device_unknown">未记录执行设备</string>
-    <string name="maple_task_section_planned">计划</string>
-    <string name="maple_task_request_failed">失败：%1$s</string>
-    <string name="maple_task_request_failed_no_reason">失败</string>
-    <string name="maple_task_request_stopped">已停止</string>
-
-    <string name="maple_task_detail_title">任务详情</string>
-    <string name="maple_task_plan_title">计划</string>
-    <string name="maple_task_no_task_title">这个对话没有任务记录</string>
-    <string name="maple_task_no_task_summary">任务可能已被清除，或对话被删除。</string>
-    <string name="maple_task_status_complete">已完成</string>
-    <string name="maple_task_step_pending">待办</string>
-    <string name="maple_task_step_in_progress">进行中</string>
-    <string name="maple_task_step_completed">已完成</string>
-    <string name="maple_task_pause">暂停目标</string>
-    <string name="maple_task_resume">恢复目标</string>
-    <string name="maple_task_clear">清除目标</string>
-    <string name="maple_task_clear_confirm_title">清除这个目标？</string>
-    <string name="maple_task_clear_confirm_body">目标和任务列表会从该对话移除，对话内容保留。</string>
-    <string name="maple_task_continue_conversation">回到原对话继续处理</string>
-    <string name="maple_task_retry_hint">点按可把原请求填回输入框</string>
 
     <string name="maple_task_goal_acceptance">验收条件</string>
     <string name="maple_task_goal_completed">已完成事项</string>
     <string name="maple_task_goal_open_issues">未解决问题</string>
     <string name="maple_task_goal_next_step">下一步</string>
-    <string name="maple_task_execution_device">执行设备：%1$s</string>
-
-    <string name="maple_task_clear_plan">清除计划</string>
-    <string name="maple_task_clear_plan_confirm_title">清除这个计划？</string>
-    <string name="maple_task_clear_plan_confirm_body">计划步骤会从该对话移除，对话内容保留。</string>
-    <string name="maple_task_plan_explanation">计划说明</string>
-
-    <string name="maple_task_paused_toast">目标已暂停</string>
-    <string name="maple_task_resumed_toast">目标已恢复</string>
-    <string name="maple_task_cleared_toast">目标已清除</string>
-    <string name="maple_task_plan_cleared_toast">计划已清除</string>
 </resources>

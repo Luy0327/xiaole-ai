@@ -4,8 +4,8 @@ Maple Code 的提示词库和 Skill 库各是一个公开 GitHub 仓库，应用
 
 | 库 | 仓库 | 应用入口 | 内容协议 |
 | --- | --- | --- | --- |
-| 提示词库 | [FengQiuFQ/Maple_Prompts](https://github.com/FengQiuFQ/Maple_Prompts) | 设置 → 对话与上下文 → 提示词 | CC0 1.0 |
-| Skill 库 | [FengQiuFQ/Maple_Skills](https://github.com/FengQiuFQ/Maple_Skills) | 设置 → 扩展与自动化 → Skills → Skill 库 | 原创 CC0 1.0；第三方按包内 MIT / Apache-2.0 等原许可 |
+| 提示词库 | [FengQiuFQ/Maple_Prompts](https://github.com/FengQiuFQ/Maple_Prompts) | 设置 → 对话与记忆 → 提示词 | CC0 1.0 |
+| Skill 库 | [FengQiuFQ/Maple_Skills](https://github.com/FengQiuFQ/Maple_Skills) | 设置 → 扩展管理 → Skills → Skill 库 | 原创 CC0 1.0；第三方按包内 MIT / Apache-2.0 等原许可 |
 
 ## Skill 目录与工程工作流
 
@@ -29,7 +29,7 @@ Maple Code 的提示词库和 Skill 库各是一个公开 GitHub 仓库，应用
 - `ui/screens/prompts/`：提示词页，分三个分段。
   - 「系统提示词」：编辑方式和记忆页相同（预览 / 编辑）。
   - 「提示词库」：浏览库里的提示词。
-  - 「我的」：本地保存的提示词、GitHub 账号、我的投稿、我发布的条目、待审核队列。
+  - 「我的」：本地保存的提示词、GitHub 账号快捷入口、我的投稿、我发布的条目、待审核队列。
 - `ui/screens/library/`：Skill 库页面，以及两个库共用的列表、面板和任务卡片。
   - 安装 Skill 时先把下载的文件打成 ZIP，再交给 `AgentSkillsStore.installSkillArchive`。
   - 之后的流程和 Skills 页导入本地 ZIP 完全相同：装入同一个分组，同名 Skill 弹出同一个替换确认，结果用同一个通知。
@@ -52,6 +52,10 @@ Maple Code 的提示词库和 Skill 库各是一个公开 GitHub 仓库，应用
 - **维护者审核**：仓库有 push 权限的账号在「我的」分段会看到「待审核」，可以在应用里通过并合并、退回修改或关闭。退回和关闭必须写说明，说明会作为评论发在 GitHub 上，投稿人在应用里也能看到。
 
 ## 配置 GitHub 登录
+
+在设置首页的「账号与数据」分组中打开「账号与授权」，也可搜索「GitHub」找到该入口。点「连接 GitHub 账号」，再点「复制验证码并打开 GitHub」。在 GitHub 页面输入验证码并授权，返回应用后会显示用户名和「已连接」。已登录时「账号与授权」下方显示 GitHub 用户名，点进去可断开连接。
+
+提示词、Skill 库、社区中心和各分类的「我的」都显示同一账号的状态，点「GitHub 登录」或「GitHub 账号」可直接进入上述设置页。切换页面不会取消正在进行的授权。
 
 浏览和下载不需要登录。投稿、维护和审核需要 GitHub OAuth App 的 Client ID：
 

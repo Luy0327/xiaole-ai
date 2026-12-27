@@ -20,6 +20,7 @@
     <string name="goal_sheet_title">目標與任務</string>
     <string name="goal_section_goal">對話目標</string>
     <string name="goal_section_plan">任務清單</string>
+    <string name="goal_section_run_mode">執行方式</string>
     <string name="goal_status_active">進行中</string>
     <string name="goal_status_paused">已暫停</string>
     <string name="goal_status_blocked">受阻</string>

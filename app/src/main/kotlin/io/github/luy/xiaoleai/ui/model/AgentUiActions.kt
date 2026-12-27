@@ -12,10 +12,12 @@ sealed interface AgentHomeAction {
     data class ReasoningEffortChanged(val effort: ReasoningEffort) : AgentHomeAction
     data class UltraModeChanged(val enabled: Boolean) : AgentHomeAction
     data class GoalModeArmedChanged(val armed: Boolean) : AgentHomeAction
+    data class MapleDiveArmedChanged(val armed: Boolean) : AgentHomeAction
     data class DraftGoalMaxContinuationsChanged(val limit: Int) : AgentHomeAction
     /** 把子代理工具行 [messageId] 对应的前台子代理转到后台。 */
     data class MoveSubagentToBackground(val messageId: String) : AgentHomeAction
     data class QuestionOptionToggled(val messageId: String, val questionId: String, val optionId: String) : AgentHomeAction
+    data class QuestionCustomAnswerFocused(val messageId: String, val questionId: String) : AgentHomeAction
     data class QuestionCustomTextChanged(val messageId: String, val questionId: String, val text: String) : AgentHomeAction
     data class QuestionPageChanged(val messageId: String, val questionId: String) : AgentHomeAction
     data class SubmitQuestionAnswer(val messageId: String, val questionId: String, val customText: String) : AgentHomeAction
@@ -91,7 +93,9 @@ sealed interface AgentSystemEnhanceAction {
 
 sealed interface AgentMemoryAction {
     data object NavigateBack : AgentMemoryAction
+    data object Retry : AgentMemoryAction
     data class ToggleEnabled(val enabled: Boolean) : AgentMemoryAction
+    data class ToggleAutoUpdate(val enabled: Boolean) : AgentMemoryAction
     data class DraftChanged(val content: String) : AgentMemoryAction
     data object Save : AgentMemoryAction
     data object Clear : AgentMemoryAction

@@ -73,8 +73,8 @@ class BuiltinReaEntryTest {
         assertEquals(1, Regex("LinuxEnvironmentSettingsRepository\\.selectedFlow").findAll(source).count())
     }
 
-    private fun sourceFile(name: String): File = listOf(
-        File("src/main/kotlin/io/github/mangi/eta/ui/screens/mcp/$name"),
-        File("app/src/main/kotlin/io/github/mangi/eta/ui/screens/mcp/$name"),
-    ).first(File::isFile)
+    private fun sourceFile(name: String): File {
+        val path = "src/main/kotlin/${javaClass.packageName.replace('.', '/')}/$name"
+        return sequenceOf(File(path), File("app", path)).first(File::isFile)
+    }
 }

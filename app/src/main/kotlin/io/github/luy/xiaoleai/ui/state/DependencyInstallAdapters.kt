@@ -31,6 +31,7 @@ import io.github.luy.xiaoleai.agent.terminal.linux.LinuxPackageProfiles
 import io.github.luy.xiaoleai.agent.terminal.linux.PackageProfileInstallProgress
 import io.github.luy.xiaoleai.agent.terminal.linux.PackageProfileInstallResult
 import io.github.luy.xiaoleai.agent.terminal.linux.PackageProfileInstallStage
+import io.github.luy.xiaoleai.agent.terminal.linux.PinnedLinuxToolInstaller
 import io.github.luy.xiaoleai.agent.terminal.linux.linuxApkAnalysisReady
 import io.github.luy.xiaoleai.agent.terminal.linux.linuxReaReady
 import io.github.luy.xiaoleai.agent.terminal.linux.linuxPackageProfileReady
@@ -54,6 +55,14 @@ internal class LinuxDependencyInstaller(
 
     /** PRoot 的 guest 进程是 App 的子进程，没有前台执行资格时随 App 被回收；chroot 沿用原行为。 */
     override val requiresForeground: Boolean get() = backend == LinuxExecutionBackend.PROOT
+
+    override suspend fun prefetch(log: InstallLogSink) {
+        if (id.target == DependencyTarget.NODE && distribution == LinuxDistribution.DEBIAN &&
+            backend == LinuxExecutionBackend.PROOT && probe() == DependencyProbe.Missing
+        ) {
+            PinnedLinuxToolInstaller(context).prefetchNode(log)
+        }
+    }
 
     override fun probe(): DependencyProbe {
         val root = rootfs

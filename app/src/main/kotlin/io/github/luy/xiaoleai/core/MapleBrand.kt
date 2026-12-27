@@ -7,7 +7,9 @@ package io.github.luy.xiaoleai.core
 object MapleBrand {
     const val APP_NAME = "xiaole-ai"
     const val SERVICE_NAME = "XiaoLe_Ai"
-    const val SOURCE_URL = "https://github.com/Luy0327/xiaole-ai"
+    const val SOURCE_REPOSITORY = "Luy0327/xiaole-ai"
+    const val SOURCE_URL = "https://github.com/$SOURCE_REPOSITORY"
+    const val MAPLE_CODE_SOURCE_URL = "https://github.com/FengQiuFQ/Maple_Code"
     const val ETA_SOURCE_URL = "https://github.com/Mangi-11/Eta"
     const val DSH_GO_SOURCE_URL = "https://github.com/ccch1mneyyy/dsh-Go"
     const val WIRELESS_DEBUGGING_SOURCE_URL = "https://github.com/wangzan101/Mika"

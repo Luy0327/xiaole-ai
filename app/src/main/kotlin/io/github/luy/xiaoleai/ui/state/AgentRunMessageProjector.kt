@@ -18,6 +18,7 @@ import io.github.luy.xiaoleai.ui.model.TokenUsageUi
 import io.github.luy.xiaoleai.ui.model.ToolActivityStatusUi
 import io.github.luy.xiaoleai.ui.model.ToolPreparationUi
 import io.github.luy.xiaoleai.ui.model.UserMessageUi
+import io.github.luy.xiaoleai.ui.model.pluginToolPresentation
 import io.github.luy.xiaoleai.agent.question.UserQuestion
 import io.github.luy.xiaoleai.agent.question.UserQuestionSnapshot
 
@@ -385,6 +386,14 @@ internal class AgentRunMessageProjector(
         return if (messages.any(::pending)) messages.filterNot(::pending) else messages
     }
 
+    /** 多段正文属于同一轮回答；工具、推理及其他轮次均不投影到屏幕。 */
+    fun captionText(runId: String, round: Int, messages: List<AgentChatMessageUi>): String {
+        val prefix = "${assistantMessagePrefix(runId)}$round"
+        return messages.asSequence().filterIsInstance<AgentMessageUi>()
+            .filter { it.id == prefix || it.id.startsWith("$prefix-") }
+            .filter { it.content.isNotEmpty() }.joinToString("\n") { it.content }
+    }
+
     fun appendTextDelta(
         runId: String,
         round: Int,
@@ -712,6 +721,10 @@ internal class AgentRunMessageProjector(
             command = nextCommand,
             resultSummary = event.resultSummary,
             imageCount = event.imageCount,
+            presentationJson = event.presentationJson?.takeIf { raw ->
+                event.name == message.toolName &&
+                    pluginToolPresentation(raw, message.toolName, event.toolCallId) != null
+            },
         ))
         if (event.name == UserQuestion.TOOL_NAME && status == ToolActivityStatusUi.Success) {
             val snapshot = UserQuestionSnapshot.decode(nextCommand) ?: return updated

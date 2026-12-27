@@ -71,6 +71,10 @@ internal class AgentModelFailure(
         response: JSONObject? = null,
         body: String = "",
     ): AgentModelFailure {
+        if (providerId == MapleBrand.PROVIDER_ID) {
+            val display = BuiltinInferenceError.describe(this, status, error, response, body)
+            return copy(display.summary, redactDetails(display.details), showErrorCode = false)
+        }
         return copy(message.orEmpty(), responseDetails(status, error, response, body))
     }
 

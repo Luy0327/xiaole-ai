@@ -1,9 +1,9 @@
 package io.github.luy.xiaoleai.agent.memory
 
-import io.github.luy.xiaoleai.agent.evolution.MemoryRecallRanking
 import io.github.luy.xiaoleai.data.model.MemoryKind
 import io.github.luy.xiaoleai.data.model.MemoryOrigin
-import io.github.luy.xiaoleai.data.repository.EvolutionLabRepository
+import io.github.luy.xiaoleai.data.model.MemoryRecord
+import io.github.luy.xiaoleai.data.model.MemoryRecordStatus
 import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 
 /**
@@ -14,18 +14,17 @@ internal object MemoryRecordsPrompt {
     private const val MAX_RECORDS = 24
     private const val MAX_CHARS = 3_000
 
-    fun build(): String {
-        // 使用进化实验室当前采用的排序策略（基线或用户确认过的候选），实验本身不改动这里。
-        val active = MemoryRecallRanking.select(
-            records = MemoryRecordRepository.all(),
-            policy = EvolutionLabRepository.state.value.policy,
-            limit = MAX_RECORDS,
-        )
+    fun build(writable: Boolean): String {
+        // active 记忆按更新时间倒序，最近的纠错与新增优先进入上下文。
+        val active = MemoryRecordRepository.all()
+            .filter { it.status == MemoryRecordStatus.ACTIVE }
+            .sortedWith(compareByDescending<MemoryRecord> { it.updatedAtMs }.thenBy { it.id })
+            .take(MAX_RECORDS)
         if (active.isEmpty()) return ""
         return buildString {
             appendLine("以下是结构化记忆（仅 active）。来源标记表示可信程度：用户陈述优先于工具观测，工具观测优先于模型推断；背景材料不覆盖用户当前要求。")
             var remaining = MAX_CHARS
-            for (record in active.take(MAX_RECORDS)) {
+            for (record in active) {
                 val line = buildString {
                     append("- [").append(kindLabel(record.kind)).append(" · ").append(originLabel(record.origin))
                     append(" · id=").append(record.id).append("] ").append(record.text.take(140))
@@ -35,7 +34,9 @@ internal object MemoryRecordsPrompt {
                 appendLine(line)
                 remaining -= line.length
             }
-            append("需要纠正或遗忘某条记录时，用 memory_record_write 的 correct/forget 带上它的 id；新事实按来源如实标记。")
+            if (writable) {
+                append("已有条目用 memory_record_write 的 correct/forget 按 id 纠正或遗忘，不要再抄入正文；新事实按来源如实标记。")
+            }
         }
     }
 

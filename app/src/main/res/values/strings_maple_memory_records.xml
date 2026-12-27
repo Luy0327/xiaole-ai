@@ -18,10 +18,12 @@
     <string name="maple_memory_kind_reflection">reflection</string>
     <string name="maple_memory_kind_self">self</string>
 
-    <string name="maple_memory_records_route_title">Memory records</string>
+    <string name="maple_memory_document">Memory notes</string>
+    <string name="maple_memory_document_size">%1$s / %2$s</string>
+    <string name="maple_memory_clear_document">Clear memory notes</string>
+    <string name="maple_memory_clear_document_summary">Clear this MEMORY.md file and discard unsaved changes. Categorized memories will stay intact.</string>
+    <string name="maple_memory_search_clear">Clear search</string>
     <string name="maple_memory_records_summary">%1$d active</string>
-    <string name="maple_memory_records_empty_title">No structured memories yet</string>
-    <string name="maple_memory_records_empty_summary">Facts, procedures, reflections and other entries recorded in a conversation appear here.</string>
     <string name="maple_memory_records_section_forgotten">Forgotten</string>
     <string name="maple_memory_records_detail_title">Memory details</string>
     <string name="maple_memory_records_origin">Source: %1$s</string>
@@ -46,7 +48,7 @@
     <string name="maple_memory_records_save">Save correction</string>
     <string name="maple_memory_records_save_failed">The memory was not changed. Try again.</string>
 
-    <string name="maple_memory_records_search_label">Search memories</string>
+    <string name="maple_memory_records_search_label">Search notes, entries or conditions</string>
     <string name="maple_memory_records_search_empty_title">No matching memories</string>
     <string name="maple_memory_records_search_empty_summary">Try another keyword or clear the search.</string>
 </resources>

@@ -1,76 +1,109 @@
 package io.github.luy.xiaoleai.ui.screens.settings
 
 import android.widget.Toast
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QrCode
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
-import io.github.luy.xiaoleai.agent.device.DevicePairingCodec
 import io.github.luy.xiaoleai.data.model.DeviceCapability
 import io.github.luy.xiaoleai.data.model.DeviceRole
 import io.github.luy.xiaoleai.data.repository.DeviceRegistryRepository
 import io.github.luy.xiaoleai.ui.components.ListEmptyState
 import io.github.luy.xiaoleai.ui.components.ScaffoldPage
+import io.github.luy.xiaoleai.ui.components.CommunityHubTopBarEntry
+import io.github.luy.xiaoleai.ui.components.DialogActions
+import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleInlineButton
 import io.github.luy.xiaoleai.ui.components.maple.MapleInlineError
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
-import io.github.luy.xiaoleai.ui.components.maple.MaplePrimaryButton
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
-import io.github.luy.xiaoleai.ui.components.qrCodeImage
-import io.github.luy.xiaoleai.ui.components.rememberDraftTextFieldState
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.DateFormat
 import java.util.Date
 
-/** 设备：本机身份（主脑）、离线配对码邀请与确认、已配对设备的逐项授权。 */
 @Composable
-internal fun DeviceScreen(onBack: () -> Unit) {
+internal fun DeviceScreen(
+    onBack: () -> Unit,
+    onOpenCommunityHub: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+) {
     val state by DeviceRegistryRepository.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    var inviteCode by remember { mutableStateOf<String?>(null) }
-    var acceptCode by remember { mutableStateOf("") }
-    var pairingError by remember { mutableStateOf<String?>(null) }
-    val inviteImage = remember(inviteCode) { inviteCode?.let { qrCodeImage(it) } }
-    val inviteExpiryLabel = remember(inviteCode) {
-        (inviteCode?.let { DevicePairingCodec.decode(it) } as? DevicePairingCodec.Invite)
-            ?.expiresAtMs
-            ?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
-    }
-    val inviteFailedText = stringResource(R.string.maple_device_pair_invite_failed)
-    val pairCopiedText = stringResource(R.string.maple_device_pair_copied)
-    val pairFailedText = stringResource(R.string.maple_device_pair_failed)
+    val resources = LocalResources.current
+    var pairing by remember { mutableStateOf<DevicePairAction?>(null) }
+    var pairingForMigration by remember { mutableStateOf(false) }
+    var showMigration by rememberSaveable { mutableStateOf(false) }
+    var migrationStep by rememberSaveable { mutableIntStateOf(0) }
+    var migrationDeviceId by rememberSaveable { mutableStateOf<String?>(null) }
+    val safeMigrationStep = migrationStepIndex(
+        requested = migrationStep,
+        deviceId = migrationDeviceId,
+        devices = state?.pairedDevices.orEmpty(),
+    )
 
     ScaffoldPage(
         title = stringResource(R.string.maple_device_route_title),
         onBack = onBack,
+        actions = {
+            CommunityHubTopBarEntry(onClick = onOpenCommunityHub)
+        },
+        overlay = {
+            DevicePairingDialog(
+                action = pairing,
+                onDismiss = {
+                    pairing = null
+                    pairingForMigration = false
+                },
+                onPaired = { device ->
+                    pairing = null
+                    if (device.role == DeviceRole.LINK) {
+                        migrationDeviceId = device.id
+                        if (pairingForMigration) {
+                            migrationStep = MigrationStep.IMPORT.ordinal
+                            showMigration = true
+                        }
+                    }
+                    pairingForMigration = false
+                    Toast.makeText(context, resources.getString(R.string.maple_device_pair_success, device.name), Toast.LENGTH_SHORT).show()
+                },
+            )
+            DeviceMigrationDialog(
+                show = showMigration,
+                step = safeMigrationStep,
+                hasPairedDevice = state?.pairedDevices.orEmpty().any {
+                    it.id == migrationDeviceId && it.role == DeviceRole.LINK && !it.revoked
+                },
+                onDismiss = { showMigration = false },
+                onOpenBackup = onOpenBackup,
+                onGenerateInvite = {
+                    showMigration = false
+                    pairingForMigration = true
+                    pairing = DevicePairAction.INVITE
+                },
+                onCompleteStep = { migrationStep = (safeMigrationStep + 1).coerceAtMost(MigrationStep.VERIFY.ordinal) },
+            )
+        },
     ) {
         val current = state
         if (current == null) {
@@ -83,120 +116,28 @@ internal fun DeviceScreen(onBack: () -> Unit) {
                     title = current.selfName,
                     summary = stringResource(R.string.maple_device_role_summary, stringResource(R.string.maple_device_role_primary)),
                 )
+                MapleArrowPreference(
+                    title = stringResource(R.string.maple_device_migration_title),
+                    summary = stringResource(R.string.maple_device_migration_summary, safeMigrationStep + 1, 5),
+                    onClick = { showMigration = true },
+                )
             }
             settingsGroup(key = "device_pair", titleRes = R.string.maple_device_pair_title) {
-                MaplePrimaryButton(
-                    text = stringResource(R.string.maple_device_pair_invite_button),
-                    onClick = {
-                        inviteCode = DeviceRegistryRepository.createInvite()
-                        pairingError = if (inviteCode == null) {
-                            inviteFailedText
-                        } else {
-                            null
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+                MapleArrowPreference(
+                    title = stringResource(R.string.maple_device_pair_scan),
+                    icon = Icons.Rounded.QrCodeScanner,
+                    onClick = { pairing = DevicePairAction.SCAN },
                 )
-                if (inviteCode != null) {
-                    Text(
-                        text = stringResource(R.string.maple_device_pair_invite_hint),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(
-                            horizontal = MapleDimens.CardContentPadding,
-                            vertical = MapleDimens.PageTopSpacing,
-                        ),
-                    )
-                    inviteImage?.let { image ->
-                        Image(
-                            bitmap = image,
-                            contentDescription = stringResource(R.string.maple_device_pair_qr_description),
-                            modifier = Modifier
-                                .size(MapleDimens.QrCodeSize)
-                                .padding(horizontal = MapleDimens.CardContentPadding),
-                        )
-                    }
-                    Text(
-                        text = inviteCode.orEmpty(),
-                        style = MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace),
-                        modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding),
-                    )
-                    inviteExpiryLabel?.let { expiry ->
-                        Text(
-                            text = stringResource(R.string.maple_device_pair_invite_expiry, expiry),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding),
-                        )
-                    }
-                    MapleInlineButton(
-                        text = stringResource(R.string.maple_device_pair_copy),
-                        onClick = {
-                            clipboard.setText(AnnotatedString(inviteCode.orEmpty()))
-                            Toast.makeText(
-                                context,
-                                pairCopiedText,
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        },
-                        modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding),
-                    )
-                }
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = MapleDimens.CardContentPadding, vertical = MapleDimens.PageTopSpacing),
-                    colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surface),
-                ) {
-                    Text(
-                        text = stringResource(R.string.maple_device_pair_accept_label),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(MapleDimens.CardContentPadding),
-                    )
-                    if (acceptCode.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.maple_device_pair_accept_placeholder),
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.padding(
-                                horizontal = MapleDimens.CardContentPadding,
-                                vertical = MapleDimens.PageTopSpacing,
-                            ),
-                        )
-                    }
-                    BasicTextField(
-                        state = rememberDraftTextFieldState(acceptCode) { acceptCode = it },
-                        textStyle = MiuixTheme.textStyles.footnote2.copy(
-                            color = MiuixTheme.colorScheme.onSurface,
-                        ),
-                        cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            // Lazy 列表条目高度无上限；上限截断后内部滚动在有限高度内测量。
-                            .heightIn(min = MapleDimens.TextAreaMinHeight, max = 160.dp)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = MapleDimens.CardContentPadding, vertical = MapleDimens.PageTopSpacing),
-                    )
-                }
-                MaplePrimaryButton(
-                    text = stringResource(R.string.maple_device_pair_complete_button),
-                    enabled = acceptCode.isNotBlank(),
-                    onClick = {
-                        val ok = DeviceRegistryRepository.completePairing(acceptCode)
-                        if (ok) {
-                            acceptCode = ""
-                            pairingError = null
-                            Toast.makeText(context, R.string.maple_device_pair_success, Toast.LENGTH_SHORT).show()
-                        } else {
-                            pairingError = pairFailedText
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+                MapleArrowPreference(
+                    title = stringResource(R.string.maple_device_pair_invite_button),
+                    summary = stringResource(R.string.maple_device_pair_invite_hint),
+                    icon = Icons.Rounded.QrCode,
+                    onClick = { pairing = DevicePairAction.INVITE },
                 )
-                MapleInlineError(
-                    message = pairingError,
-                    modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+                MapleInlineButton(
+                    text = stringResource(R.string.maple_device_pair_offline),
+                    onClick = { pairing = DevicePairAction.OFFLINE },
+                    modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding),
                 )
             }
             if (current.pairedDevices.isEmpty()) {
@@ -265,4 +206,100 @@ private fun capabilityLabel(capability: DeviceCapability): String = when (capabi
     DeviceCapability.SHARE -> stringResource(R.string.maple_device_cap_share)
     DeviceCapability.NOTIFICATIONS -> stringResource(R.string.maple_device_cap_notifications)
     DeviceCapability.APP_CONTROL -> stringResource(R.string.maple_device_cap_app_control)
+}
+
+@Composable
+private fun DeviceMigrationDialog(
+    show: Boolean,
+    step: Int,
+    hasPairedDevice: Boolean,
+    onDismiss: () -> Unit,
+    onOpenBackup: () -> Unit,
+    onGenerateInvite: () -> Unit,
+    onCompleteStep: () -> Unit,
+) {
+    val stepTitles = listOf(
+        R.string.maple_device_migration_step_export,
+        R.string.maple_device_migration_step_install,
+        R.string.maple_device_migration_step_pair,
+        R.string.maple_device_migration_step_import,
+        R.string.maple_device_migration_step_verify,
+    )
+    val activeStep = step.coerceIn(0, stepTitles.lastIndex)
+    GlassDialog(
+        show = show,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.maple_device_migration_title),
+        summary = stringResource(R.string.maple_device_migration_progress, activeStep + 1, stepTitles.size),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            stepTitles.forEachIndexed { index, titleRes ->
+                Text(
+                    text = stringResource(
+                        R.string.maple_device_migration_step_label,
+                        index + 1,
+                        stringResource(titleRes),
+                    ),
+                    style = if (index == activeStep) MiuixTheme.textStyles.body1 else MiuixTheme.textStyles.footnote2,
+                    color = if (index <= step) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    },
+                    modifier = Modifier.padding(bottom = MapleDimens.IconEndPadding),
+                )
+            }
+            Text(
+                text = stringResource(
+                    when (activeStep) {
+                        0 -> R.string.maple_device_migration_export_body
+                        1 -> R.string.maple_device_migration_install_body
+                        2 -> R.string.maple_device_migration_pair_body
+                        3 -> R.string.maple_device_migration_import_body
+                        else -> R.string.maple_device_migration_verify_body
+                    },
+                ),
+                style = MiuixTheme.textStyles.body1,
+            )
+            when (activeStep) {
+                0, 3 -> MapleInlineButton(
+                    text = stringResource(R.string.maple_device_migration_open_backup),
+                    onClick = onOpenBackup,
+                    primary = true,
+                    modifier = Modifier.padding(top = MapleDimens.PageTopSpacing),
+                )
+                2 -> MapleInlineButton(
+                    text = stringResource(R.string.maple_device_pair_invite_button),
+                    onClick = onGenerateInvite,
+                    primary = true,
+                    modifier = Modifier.padding(top = MapleDimens.PageTopSpacing),
+                )
+                4 -> MapleInlineError(
+                    message = if (hasPairedDevice) null else {
+                        stringResource(R.string.maple_device_migration_verify_waiting)
+                    },
+                    modifier = Modifier.padding(top = MapleDimens.PageTopSpacing),
+                )
+                else -> Unit
+            }
+            DialogActions(
+                confirmText = if (activeStep == stepTitles.lastIndex) {
+                    stringResource(R.string.maple_device_migration_done)
+                } else {
+                    stringResource(R.string.maple_device_migration_complete_step)
+                },
+                cancelText = stringResource(R.string.maple_device_pair_close),
+                confirmEnabled = when (activeStep) {
+                    2 -> hasPairedDevice
+                    4 -> hasPairedDevice
+                    else -> true
+                },
+                onConfirm = {
+                    if (activeStep == stepTitles.lastIndex) onDismiss() else onCompleteStep()
+                },
+                onCancel = onDismiss,
+            )
+        }
+    }
 }

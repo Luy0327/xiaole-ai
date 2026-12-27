@@ -89,6 +89,7 @@ class AgentSkillsStoreTest {
         awaitIdle()
         val group = store.skillsState.groups.single { it.name == "Project notes" }
         assertEquals(group.id, store.skillsState.importGroupId)
+        assertTrue(group.skillIds.isEmpty())
         store.moveSkill("docx", group.id)
         awaitIdle()
         assertEquals(listOf("docx"), store.skillsState.groups.single { it.id == group.id }.skillIds)

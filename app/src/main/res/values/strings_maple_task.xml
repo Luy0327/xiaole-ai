@@ -1,51 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="maple_task_route_title">Tasks</string>
-    <string name="maple_task_empty_title">No tasks yet</string>
-    <string name="maple_task_empty_summary">Tasks appear here after you ask xiaole-ai to work on a goal in a conversation.</string>
-    <string name="maple_task_section_active">In progress</string>
-    <string name="maple_task_section_attention">Needs a decision</string>
-    <string name="maple_task_section_history">History</string>
-    <string name="maple_task_progress_summary">Steps %1$d/%2$d · from “%3$s”</string>
-    <string name="maple_task_conversation_summary">From “%1$s”</string>
     <string name="maple_task_loading">Loading tasks…</string>
-    <string name="maple_task_device_local">Runs on this phone</string>
-    <string name="maple_task_device_named">Runs on %1$s</string>
-    <string name="maple_task_device_unknown">Execution device not recorded</string>
-    <string name="maple_task_section_planned">Planned</string>
-    <string name="maple_task_request_failed">Failed: %1$s</string>
-    <string name="maple_task_request_failed_no_reason">Failed</string>
-    <string name="maple_task_request_stopped">Stopped</string>
-
-    <string name="maple_task_detail_title">Task details</string>
-    <string name="maple_task_plan_title">Plan</string>
-    <string name="maple_task_no_task_title">No task in this conversation</string>
-    <string name="maple_task_no_task_summary">The task may have been cleared or the conversation removed.</string>
-    <string name="maple_task_status_complete">Completed</string>
-    <string name="maple_task_step_pending">Pending</string>
-    <string name="maple_task_step_in_progress">In progress</string>
-    <string name="maple_task_step_completed">Done</string>
-    <string name="maple_task_pause">Pause goal</string>
-    <string name="maple_task_resume">Resume goal</string>
-    <string name="maple_task_clear">Clear goal</string>
-    <string name="maple_task_clear_confirm_title">Clear this goal?</string>
-    <string name="maple_task_clear_confirm_body">The goal and task list are removed from this conversation; messages stay.</string>
-    <string name="maple_task_continue_conversation">Open the conversation</string>
-    <string name="maple_task_retry_hint">Tap to put the original request back in the input</string>
 
     <string name="maple_task_goal_acceptance">Acceptance criteria</string>
     <string name="maple_task_goal_completed">Completed</string>
     <string name="maple_task_goal_open_issues">Open issues</string>
     <string name="maple_task_goal_next_step">Next step</string>
-    <string name="maple_task_execution_device">Execution device: %1$s</string>
-
-    <string name="maple_task_clear_plan">Clear plan</string>
-    <string name="maple_task_clear_plan_confirm_title">Clear this plan?</string>
-    <string name="maple_task_clear_plan_confirm_body">The plan steps are removed from this conversation; messages stay.</string>
-    <string name="maple_task_plan_explanation">Plan note</string>
-
-    <string name="maple_task_paused_toast">Goal paused</string>
-    <string name="maple_task_resumed_toast">Goal resumed</string>
-    <string name="maple_task_cleared_toast">Goal cleared</string>
-    <string name="maple_task_plan_cleared_toast">Plan cleared</string>
 </resources>

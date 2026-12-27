@@ -32,8 +32,8 @@
     <string name="maple_system_feature_personal_data_granted">让 Agent 检索短信、联系人、通话记录、文件及其他应用数据。Root 已授权。</string>
     <string name="maple_system_feature_personal_data_needs_root">让 Agent 检索短信、联系人、通话记录、文件及其他应用数据。需要 Root。</string>
     <string name="maple_system_feature_virtual_display">后台虚拟屏</string>
-    <string name="maple_system_feature_virtual_display_root">设备操控在隐藏屏幕上进行，不占用你的屏幕。后端：Root。开关在 设置 › 工具与运行环境。</string>
-    <string name="maple_system_feature_virtual_display_framework">设备操控在隐藏屏幕上进行，不占用你的屏幕。后端：框架。开关在 设置 › 工具与运行环境。</string>
+    <string name="maple_system_feature_virtual_display_root">设备操控在隐藏屏幕上进行，不占用你的屏幕。后端：Root。开关在“设置 › 手机与系统 › 后台虚拟屏执行”。</string>
+    <string name="maple_system_feature_virtual_display_framework">设备操控在隐藏屏幕上进行，不占用你的屏幕。后端：框架。开关在“设置 › 手机与系统 › 后台虚拟屏执行”。</string>
     <string name="maple_system_feature_virtual_display_missing">设备操控在隐藏屏幕上进行，不占用你的屏幕。需要 Root 或框架连接，在此之前使用主屏幕。</string>
     <string name="maple_system_feature_chroot">chroot Linux 后端</string>
     <string name="maple_system_feature_chroot_needs_root">需要 Root；Linux 环境当前使用 PRoot。点按打开 Linux 环境。</string>

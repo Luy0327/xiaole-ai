@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
@@ -51,13 +52,8 @@ import io.github.luy.xiaoleai.agent.root.RootModuleStore
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.luy.xiaoleai.ui.screens.scheduled.ScheduledTasksScreen
-import io.github.luy.xiaoleai.ui.screens.tasks.GoalTaskDetailScreen
-import io.github.luy.xiaoleai.ui.screens.tasks.TaskSpaceScreen
 import io.github.luy.xiaoleai.ui.screens.growth.GrowthScreen
-import io.github.luy.xiaoleai.ui.screens.settings.BehaviorModesScreen
-import io.github.luy.xiaoleai.ui.screens.settings.IdentityScreen
-import io.github.luy.xiaoleai.ui.screens.settings.EvolutionLabScreen
-import io.github.luy.xiaoleai.ui.screens.memory.MemoryRecordsScreen
+import io.github.luy.xiaoleai.data.repository.MemoryRecordRepository
 import io.github.luy.xiaoleai.ui.screens.settings.PrivacyModelsScreen
 import io.github.luy.xiaoleai.ui.screens.settings.DeviceScreen
 import io.github.luy.xiaoleai.ui.screens.works.WorkDetailScreen
@@ -68,6 +64,20 @@ import io.github.luy.xiaoleai.ui.screens.settings.theme.ThemeStoreScreen
 import io.github.luy.xiaoleai.ui.IncomingShareRequest
 import io.github.luy.xiaoleai.ui.screens.settings.SettingsScreen
 import io.github.luy.xiaoleai.ui.screens.settings.SettingsCategoryScreen
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginNavigate
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginAttach
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginActiveComposerSession
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginOverlaySlot
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginPageSlot
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginFeedbackSlot
+import io.github.luy.xiaoleai.ui.components.plugin.PluginPanelPageHost
+import io.github.luy.xiaoleai.ui.components.plugin.PluginEffectHostState
+import io.github.luy.xiaoleai.ui.components.plugin.PluginMicroOverlay
+import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.plugin.pluginPageRoute
+import io.github.luy.xiaoleai.ui.screens.plugins.PluginDetailScreen
+import io.github.luy.xiaoleai.ui.screens.plugins.PluginConfigScreen
+import io.github.luy.xiaoleai.ui.screens.plugins.PluginLogsScreen
 import io.github.luy.xiaoleai.ui.screens.onboarding.MapleOnboarding
 import io.github.luy.xiaoleai.ui.screens.onboarding.OnboardingScreen
 import io.github.luy.xiaoleai.ui.screens.settings.AppUpdateDialog
@@ -79,6 +89,7 @@ import io.github.luy.xiaoleai.ui.screens.settings.AboutScreen
 import io.github.luy.xiaoleai.ui.screens.settings.BackgroundRunSettingsScreen
 import io.github.luy.xiaoleai.ui.screens.phone.PhoneApprovalDialogHost
 import io.github.luy.xiaoleai.ui.screens.phone.PhoneControlScreen
+import io.github.luy.xiaoleai.ui.screens.phone.MapleDiveScreen
 import io.github.luy.xiaoleai.ui.screens.phone.PhonePages
 import io.github.luy.xiaoleai.ui.screens.settings.OpenSourceLicensesScreen
 import io.github.luy.xiaoleai.ui.screens.settings.SystemEntrySettingsScreen
@@ -111,6 +122,7 @@ import io.github.luy.xiaoleai.ui.model.PermissionHealthAction
 import io.github.luy.xiaoleai.ui.model.roleplayChatUi
 import io.github.luy.xiaoleai.ui.navigation.AgentNavigator
 import io.github.luy.xiaoleai.ui.navigation.AppRoute
+import io.github.luy.xiaoleai.ui.navigation.SettingsCategory
 import io.github.luy.xiaoleai.ui.screens.library.rememberCommunityLibraryStore
 import io.github.luy.xiaoleai.ui.screens.providers.CommunityCatalogProviderScreen
 import io.github.luy.xiaoleai.ui.screens.providers.CommunityCatalogScreen
@@ -128,6 +140,7 @@ import io.github.luy.xiaoleai.ui.screens.community.CommunityCenterScreen
 import io.github.luy.xiaoleai.ui.screens.modules.RootModulesScreen
 import io.github.luy.xiaoleai.ui.screens.plugins.PluginsScreen
 import io.github.luy.xiaoleai.ui.screens.community.CommunityHubScreen
+import io.github.luy.xiaoleai.ui.screens.community.localItemsFor
 import io.github.luy.xiaoleai.ui.screens.enhance.SystemEnhanceScreen
 import io.github.luy.xiaoleai.ui.screens.home.AgentHomeScreen
 import io.github.luy.xiaoleai.ui.screens.mcp.McpServerDetailScreen
@@ -221,7 +234,7 @@ fun AgentAppRoot(
     }
     LaunchedEffect(openTerminal) {
         if (openTerminal) {
-            if (backStack.lastOrNull() != AppRoute.Terminal) backStack.add(AppRoute.Terminal)
+            if (backStack.lastOrNull() !is AppRoute.Terminal) backStack.add(AppRoute.Terminal())
             onTerminalOpened()
         }
     }
@@ -240,6 +253,9 @@ fun AgentAppRoot(
     val memory = appViewModel.memory
     val permissionHealth = appViewModel.permissionHealth
     val configuration = LocalConfiguration.current
+    LaunchedEffect(configuration.locales) {
+        io.github.luy.xiaoleai.agent.plugin.PluginStore.updateLocale(configuration.locales[0].toLanguageTag())
+    }
     val toolsState = remember(configuration) { buildToolsState(context) }
     LaunchedEffect(agentState, configuration.locales.toLanguageTags()) {
         agentState.refreshConversationSummaries()
@@ -381,6 +397,10 @@ fun AgentAppRoot(
     ) {
         conversationPaneOpen = restoreConversationPaneOnBack
         navigator.push(route)
+    }
+
+    fun openAccounts() {
+        pushRoute(AppRoute.SettingsCategoryPage(SettingsCategory.Accounts))
     }
 
     fun popRoute() {
@@ -529,11 +549,12 @@ fun AgentAppRoot(
             conversationPaneState = home?.pane,
             isConversationPaneOpen = conversationPaneOpen,
             onBack = { popRoute() },
+            onOpenCommunityHub = { pushRoute(AppRoute.CommunityHub) },
             onOpenConversationPane = { conversationPaneOpen = true },
             onDismissConversationPane = { conversationPaneOpen = false },
             onSearchConversations = { query -> agentState.updateSearchQuery(query) },
             onNewConversation = { createConversation() },
-            onOpenTerminal = { pushRoute(AppRoute.Terminal) },
+            onOpenTerminal = { pushRoute(AppRoute.Terminal()) },
             onOpenBrowser = { openConversationBrowser() },
             onSelectConversation = { conversationId -> selectConversation(conversationId) },
             onConversationTogglePin = { conversation ->
@@ -564,7 +585,6 @@ fun AgentAppRoot(
             onOpenSkills = { pushRoute(AppRoute.Skills) },
             onOpenScheduledTasks = { pushRoute(AppRoute.ScheduledTasks) },
             onOpenWorks = { pushRoute(AppRoute.Works) },
-            onOpenTasks = { pushRoute(AppRoute.Tasks) },
             onOpenGrowth = { pushRoute(AppRoute.Growth) },
             onOpenCharacters = { pushRoute(AppRoute.Characters) },
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
@@ -631,10 +651,39 @@ fun AgentAppRoot(
             }
         }
         key(navigationResetKey) {
+            val overlaySlot = remember { mutableStateOf<PluginEffectHostState?>(null) }
+            val pageSlot = remember { mutableStateOf<PluginEffectHostState?>(null) }
+            val feedbackSlot = remember { mutableStateOf<PluginEffectHostState?>(null) }
+            DisposableEffect(backStack.lastOrNull()) {
+                onDispose { pageSlot.value?.dismissPanel() }
+            }
             val activeSwipeDismiss = LocalAppearanceSettings.current.swipeDismissEnabled
                 .let { enabled -> swipeBackDirection.takeIf { enabled } }
             CompositionLocalProvider(
                 LocalNavAccessibleRoute provides backStack.lastOrNull(),
+                LocalPluginOverlaySlot provides overlaySlot,
+                LocalPluginPageSlot provides pageSlot,
+                LocalPluginFeedbackSlot provides feedbackSlot,
+                LocalPluginAttach provides agentState::attachPluginAttachment,
+                LocalPluginActiveComposerSession provides {
+                    agentState.conversationPaneState.selectedConversationId?.takeIf {
+                        backStack.lastOrNull() == AppRoute.Home && agentState.homeState.isConversationLoaded &&
+                            agentState.homeState.messageEdit == null && !agentState.homeState.privacyMode
+                    }
+                },
+                LocalPluginNavigate provides navigate@{ page, params ->
+                    val pane = agentState.conversationPaneState
+                    val id = params.optString("sessionId")
+                    if (page == "session") {
+                        if (params.has("messageId") || pane.conversations.none { it.id == id && !it.isPrivate }) return@navigate false
+                        selectConversation(id)
+                    } else {
+                        if (id.isNotEmpty() && id != pane.selectedConversationId) return@navigate false
+                        val destination = pluginPageRoute(page, params) ?: return@navigate false
+                        if (destination != backStack.lastOrNull()) pushRoute(destination)
+                    }
+                    true
+                },
                 io.github.luy.xiaoleai.ui.components.chat.LocalConversationReferenceTitles provides agentState.conversationReferenceTitles,
                 io.github.luy.xiaoleai.ui.components.chat.LocalConversationReferenceOpener provides openReferencePreview,
             ) {
@@ -679,7 +728,12 @@ fun AgentAppRoot(
                                 openVirtualDisplaySettings = { pushRoute(AppRoute.PhoneControl(PhonePages.VIRTUAL_DISPLAY)) },
                             )
                         }
-                        CompositionLocalProvider(LocalSlashHost provides slashHost) {
+                        CompositionLocalProvider(
+                            LocalSlashHost provides slashHost,
+                            io.github.luy.xiaoleai.ui.components.chat.LocalMapleDiveSettingsOpen provides {
+                                pushRoute(AppRoute.MapleDive)
+                            },
+                        ) {
                         RoutedShell(route = AppRoute.Home, applyShellPadding = false, home = home) { shellPadding ->
                             AgentHomeScreen(
                                 state = home.chat,
@@ -701,6 +755,8 @@ fun AgentAppRoot(
                                             agentState.moveSubagentToBackground(action.messageId)
                                         is AgentHomeAction.QuestionOptionToggled ->
                                             agentState.toggleQuestionOption(action.messageId, action.questionId, action.optionId)
+                                        is AgentHomeAction.QuestionCustomAnswerFocused ->
+                                            agentState.focusQuestionCustomAnswer(action.messageId, action.questionId)
                                         is AgentHomeAction.QuestionCustomTextChanged ->
                                             agentState.updateQuestionCustomText(action.messageId, action.questionId, action.text)
                                         is AgentHomeAction.QuestionPageChanged ->
@@ -713,6 +769,7 @@ fun AgentAppRoot(
                                         AgentHomeAction.RetryConversationLoad -> agentState.retryConversationLoad()
                                         is AgentHomeAction.ModelSelected -> agentState.selectModel(action.modelId)
                                         is AgentHomeAction.SubmitMessage -> { requestExecutionNotifications(); agentState.sendCurrentMessage(action.text) }
+                                        is AgentHomeAction.MapleDiveArmedChanged -> agentState.updateMapleDiveArmed(action.armed)
                                         is AgentHomeAction.InterruptAndSubmitMessage -> { requestExecutionNotifications(); agentState.interruptAndSendCurrentMessage(action.text) }
                                         is AgentHomeAction.SteerQueuedMessage -> { requestExecutionNotifications(); agentState.steerQueuedMessage(action.id) }
                                         is AgentHomeAction.RecallQueuedMessage -> agentState.recallQueuedMessage(action.id, action.currentDraftText)
@@ -779,13 +836,15 @@ fun AgentAppRoot(
                             if (backStack.isEmpty()) backStack.add(AppRoute.Home)
                         }
                     }
-                    glassEntry<AppRoute.Terminal>(swipeDismiss = activeSwipeDismiss) {
+                    glassEntry<AppRoute.Terminal>(swipeDismiss = activeSwipeDismiss) { route ->
                         LaunchedEffect(Unit) { requestExecutionNotifications() }
-                        RoutedShell(route = AppRoute.Terminal) {
+                        RoutedShell(route = route) {
                             TerminalEntryScreen(
                                 terminalStore = appViewModel.terminalStore,
                                 consoleStore = appViewModel.consoleStore,
                                 onOpenEnvironment = { pushRoute(AppRoute.LinuxEnvironment) },
+                                initialCwd = route.cwd,
+                                initialInput = route.initialInput,
                             )
                         }
                     }
@@ -838,7 +897,16 @@ fun AgentAppRoot(
                     glassEntry<AppRoute.Plugins>(swipeDismiss = activeSwipeDismiss) {
                         LaunchedEffect(Unit) { skills.refreshSkills() }
                         PluginsScreen(
+                            onNavigate = { route -> pushRoute(route) },
                             state = skills.pluginsState,
+                            groups = skills.pluginGroups.groups,
+                            groupBusy = skills.pluginGroups.busy,
+                            groupNotice = skills.pluginGroupNotice,
+                            onCreateGroup = skills::createPluginGroup,
+                            onMoveGroup = skills::movePluginGroup,
+                            onMovePluginToGroup = skills::movePluginToGroup,
+                            onImportPlugin = skills::importPluginZip,
+                            onExportPlugin = skills::exportPlugin,
                             onAction = { action ->
                                 when (action) {
                                     AgentSkillsAction.NavigateBack -> popRoute()
@@ -889,6 +957,7 @@ fun AgentAppRoot(
                         }
                         // 安装走 Skills 页同一个 Store：同名替换确认、结果通知与安装分组都一致。
                         SkillLibraryScreen(
+                            onOpenAccounts = ::openAccounts,
                             skillsState = skills.skillsState,
                             onInstallArchive = skills::installSkillArchive,
                             onOpenCommunity = {
@@ -914,6 +983,7 @@ fun AgentAppRoot(
                     glassEntry<AppRoute.PromptCommunity>(swipeDismiss = activeSwipeDismiss) {
                         CommunityCenterScreen(
                             kindValue = CommunityItemKind.SystemPrompt.wireValue,
+                            onOpenAccounts = ::openAccounts,
                             onInstallSkillArchive = { archive ->
                                 skills.installSkillArchive(archive)
                                 navigator.replace(AppRoute.Skills)
@@ -935,6 +1005,7 @@ fun AgentAppRoot(
                         LaunchedEffect(Unit) { skills.refreshSkills() }
                         CommunityCenterScreen(
                             kindValue = CommunityItemKind.Skill.wireValue,
+                            onOpenAccounts = ::openAccounts,
                             skills = skills.skillsState.skills,
                             onInstallSkillArchive = { archive ->
                                 skills.installSkillArchive(archive)
@@ -957,6 +1028,7 @@ fun AgentAppRoot(
                         val servers by remember { McpServerRepository.serversFlow() }.collectAsStateWithLifecycle(initialValue = emptyList())
                         CommunityCenterScreen(
                             kindValue = CommunityItemKind.Mcp.wireValue,
+                            onOpenAccounts = ::openAccounts,
                             mcpServers = servers,
                             onInstallSkillArchive = { archive ->
                                 skills.installSkillArchive(archive)
@@ -979,6 +1051,7 @@ fun AgentAppRoot(
                         LaunchedEffect(Unit) { characterStore.loadLibrary() }
                         CommunityCenterScreen(
                             kindValue = CommunityItemKind.Character.wireValue,
+                            onOpenAccounts = ::openAccounts,
                             characters = characterStore.characters,
                             onInstallSkillArchive = { archive ->
                                 skills.installSkillArchive(archive)
@@ -1001,6 +1074,7 @@ fun AgentAppRoot(
                         LaunchedEffect(Unit) { skills.refreshSkills() }
                         CommunityCenterScreen(
                             kindValue = CommunityItemKind.Plugin.wireValue,
+                            onOpenAccounts = ::openAccounts,
                             skills = skills.pluginsState.skills,
                             onInstallPluginArchive = { archive ->
                                 skills.installPluginArchive(archive)
@@ -1028,6 +1102,7 @@ fun AgentAppRoot(
                         LaunchedEffect(Unit) { RootModuleStore.refresh(context) }
                         CommunityCenterScreen(
                             kindValue = CommunityItemKind.Module.wireValue,
+                            onOpenAccounts = ::openAccounts,
                             rootModules = moduleState.modules,
                             onInstallSkillArchive = { archive ->
                                 skills.installSkillArchive(archive)
@@ -1063,7 +1138,16 @@ fun AgentAppRoot(
                             characterStore.loadLibrary()
                             RootModuleStore.refresh(context)
                         }
+                        val hubLocalItems = hubLocalItems(
+                            savedPrompts = hubLibraryState.savedPrompts.valueOrNull.orEmpty(),
+                            skills = skills.skillsState.skills,
+                            plugins = skills.pluginsState.skills,
+                            characters = characterStore.characters,
+                            mcpServers = hubMcpServers,
+                            rootModules = hubModuleState.modules,
+                        )
                         CommunityHubScreen(
+                            onOpenAccounts = ::openAccounts,
                             localCounts = mapOf(
                                 CommunityItemKind.SystemPrompt to hubLibraryState.savedPrompts.valueOrNull.orEmpty().size,
                                 CommunityItemKind.Skill to skills.skillsState.skills.count { it.installed },
@@ -1072,6 +1156,29 @@ fun AgentAppRoot(
                                 CommunityItemKind.Mcp to hubMcpServers.size,
                                 CommunityItemKind.Module to hubModuleState.modules.size,
                             ),
+                            localItems = hubLocalItems,
+                            onInstallSkillArchive = { archive ->
+                                skills.installSkillArchive(archive)
+                                navigator.replace(AppRoute.Skills)
+                            },
+                            onImportCharacter = { file ->
+                                characterStore.importCard(file) { characterId ->
+                                    navigator.replace(AppRoute.CharacterDetail(characterId))
+                                }
+                            },
+                            onAddMcpConfiguration = { server ->
+                                withContext(Dispatchers.IO) { McpServerRepository.add(server, "") }
+                                navigator.replace(AppRoute.McpServers)
+                            },
+                            onInstallModule = { zip ->
+                                if (RootModule.readPackage(zip) != null) {
+                                    RootModuleStore.install(context, zip)
+                                }
+                            },
+                            onInstallPluginArchive = { archive ->
+                                skills.installPluginArchive(archive)
+                                navigator.replace(AppRoute.Plugins)
+                            },
                             onOpenKind = { kind ->
                                 pushRoute(
                                     when (kind) {
@@ -1149,8 +1256,8 @@ fun AgentAppRoot(
                             onNavigate = { route -> pushRoute(route) },
                         )
                     }
-                    glassEntry<AppRoute.Workspace>(swipeDismiss = activeSwipeDismiss) {
-                        WorkspaceScreen(onBack = ::popRoute, onNavigate = { route -> pushRoute(route) })
+                    glassEntry<AppRoute.Workspace>(swipeDismiss = activeSwipeDismiss) { route ->
+                        WorkspaceScreen(onBack = ::popRoute, onNavigate = { destination -> pushRoute(destination) }, openPath = route.openPath)
                     }
                     glassEntry<AppRoute.BlockedPaths>(swipeDismiss = activeSwipeDismiss) {
                         io.github.luy.xiaoleai.ui.screens.root.BlockedPathsScreen(onBack = ::popRoute)
@@ -1169,6 +1276,15 @@ fun AgentAppRoot(
                             onNavigate = { target -> pushRoute(target) },
                             onBack = ::popRoute,
                         )
+                    }
+                    glassEntry<AppRoute.PluginDetail>(swipeDismiss = activeSwipeDismiss) { route ->
+                        PluginDetailScreen(name = route.name, onBack = ::popRoute, onNavigate = { target -> pushRoute(target) })
+                    }
+                    glassEntry<AppRoute.PluginConfig>(swipeDismiss = activeSwipeDismiss) { route ->
+                        PluginConfigScreen(name = route.name, onBack = ::popRoute)
+                    }
+                    glassEntry<AppRoute.PluginLogs>(swipeDismiss = activeSwipeDismiss) { route ->
+                        PluginLogsScreen(name = route.name, onBack = ::popRoute)
                     }
                     glassEntry<AppRoute.Onboarding>(swipeDismiss = activeSwipeDismiss) {
                         LaunchedEffect(Unit) {
@@ -1197,6 +1313,13 @@ fun AgentAppRoot(
                             onOpenPermission = ::openPermissionItem,
                             onOpenPage = { page -> pushRoute(AppRoute.PhoneControl(page)) },
                             onBack = ::popRoute,
+                        )
+                    }
+                    glassEntry<AppRoute.MapleDive>(swipeDismiss = activeSwipeDismiss) {
+                        MapleDiveScreen(
+                            context = context,
+                            onBack = ::popRoute,
+                            onOpenConnection = { pushRoute(AppRoute.PhoneControl(PhonePages.CONNECTION)) },
                         )
                     }
                     glassEntry<AppRoute.BackgroundRunSettings>(swipeDismiss = activeSwipeDismiss) {
@@ -1260,15 +1383,19 @@ fun AgentAppRoot(
                         )
                     }
                     glassEntry<AppRoute.Memory>(swipeDismiss = activeSwipeDismiss) {
+                        val records by MemoryRecordRepository.state.collectAsStateWithLifecycle()
                         LaunchedEffect(Unit) {
                             memory.refreshMemory()
                         }
                         AgentMemoryScreen(
                             state = memory.memoryState,
+                            records = records,
                             onAction = { action ->
                                 when (action) {
                                     AgentMemoryAction.NavigateBack -> popRoute()
+                                    AgentMemoryAction.Retry -> memory.refreshMemory()
                                     is AgentMemoryAction.ToggleEnabled -> memory.setMemoryEnabled(action.enabled)
+                                    is AgentMemoryAction.ToggleAutoUpdate -> memory.setAutoUpdate(action.enabled)
                                     is AgentMemoryAction.DraftChanged -> memory.updateMemoryDraft(action.content)
                                     AgentMemoryAction.Save -> memory.saveMemory()
                                     AgentMemoryAction.Clear -> memory.clearMemory()
@@ -1291,6 +1418,7 @@ fun AgentAppRoot(
                     }
                     glassEntry<AppRoute.Prompts>(swipeDismiss = activeSwipeDismiss) {
                         PromptsScreen(
+                            onOpenAccounts = ::openAccounts,
                             onOpenCommunity = {
                                 pushRoute(AppRoute.CommunityHub)
                             },
@@ -1401,56 +1529,27 @@ fun AgentAppRoot(
                             onBack = ::popRoute,
                         )
                     }
-                    glassEntry<AppRoute.MemoryRecords>(swipeDismiss = activeSwipeDismiss) {
-                        MemoryRecordsScreen(onBack = ::popRoute)
-                    }
                     glassEntry<AppRoute.Devices>(swipeDismiss = activeSwipeDismiss) {
-                        DeviceScreen(onBack = ::popRoute)
-                    }
-                    glassEntry<AppRoute.EvolutionLab>(swipeDismiss = activeSwipeDismiss) {
-                        EvolutionLabScreen(onBack = ::popRoute)
+                        DeviceScreen(
+                            onBack = ::popRoute,
+                            onOpenCommunityHub = { pushRoute(AppRoute.CommunityHub) },
+                            onOpenBackup = { pushRoute(AppRoute.DataBackup) },
+                        )
                     }
                     glassEntry<AppRoute.PrivacyModels>(swipeDismiss = activeSwipeDismiss) {
                         PrivacyModelsScreen(onBack = ::popRoute)
                     }
-                    glassEntry<AppRoute.Identity>(swipeDismiss = activeSwipeDismiss) {
-                        IdentityScreen(onBack = ::popRoute)
-                    }
-                    glassEntry<AppRoute.BehaviorModes>(swipeDismiss = activeSwipeDismiss) {
-                        BehaviorModesScreen(onBack = ::popRoute)
-                    }
                     glassEntry<AppRoute.Growth>(swipeDismiss = activeSwipeDismiss) {
-                        GrowthScreen(onBack = ::popRoute)
-                    }
-                    glassEntry<AppRoute.Tasks>(swipeDismiss = activeSwipeDismiss) {
-                        TaskSpaceScreen(
-                            conversations = agentState.conversationPaneState.conversations,
+                        GrowthScreen(
                             onBack = ::popRoute,
-                            onOpenConversation = { conversationId -> selectConversation(conversationId) },
-                            onOpenRun = { runId ->
-                                agentState.conversationIdOfRun(runId)?.let { conversationId ->
-                                    selectConversation(conversationId)
-                                }
-                            },
-                            onOpenTaskDetail = { conversationId -> pushRoute(AppRoute.GoalTaskDetail(conversationId)) },
-                            onRetryRequest = { conversationId, prompt ->
-                                agentState.openConversationWithDraft(conversationId, prompt)
-                                navigator.popToHome()
-                                conversationPaneOpen = false
-                            },
-                        )
-                    }
-                    glassEntry<AppRoute.GoalTaskDetail>(swipeDismiss = activeSwipeDismiss) { route ->
-                        GoalTaskDetailScreen(
-                            conversationId = route.conversationId,
-                            onBack = ::popRoute,
-                            onOpenConversation = { conversationId -> selectConversation(conversationId) },
+                            onOpenCommunityHub = { pushRoute(AppRoute.CommunityHub) },
                         )
                     }
                     glassEntry<AppRoute.Works>(swipeDismiss = activeSwipeDismiss) {
                         WorkLibraryScreen(
                             onBack = ::popRoute,
                             onOpenWork = { workId -> pushRoute(AppRoute.WorkDetail(workId)) },
+                            onOpenCommunityHub = { pushRoute(AppRoute.CommunityHub) },
                         )
                     }
                     glassEntry<AppRoute.WorkDetail>(swipeDismiss = activeSwipeDismiss) { route ->
@@ -1530,6 +1629,13 @@ fun AgentAppRoot(
                             onBack = ::popRoute
                         )
                     }
+                }
+                PluginPanelPageHost()
+                if (backStack.lastOrNull() != AppRoute.Home) {
+                    PluginMicroOverlay(
+                        Modifier.statusBarsPadding().padding(top = MapleDimens.ButtonHeight).padding(MapleDimens.PageHorizontal),
+                        allowed = referencePreviewId == null,
+                    )
                 }
                 io.github.luy.xiaoleai.ui.components.chat.ConversationReferencePreviewSheet(
                     conversationId = referencePreviewId,
@@ -1721,6 +1827,28 @@ fun AgentAppRoot(
                 messageRegenerateTarget = null
             },
         )
+    }
+}
+
+private fun hubLocalItems(
+    savedPrompts: List<io.github.luy.xiaoleai.data.library.SavedPrompt>,
+    skills: List<io.github.luy.xiaoleai.ui.model.SkillItemUi>,
+    plugins: List<io.github.luy.xiaoleai.ui.model.SkillItemUi>,
+    characters: List<io.github.luy.xiaoleai.agent.roleplay.CharacterProfile>,
+    mcpServers: List<io.github.luy.xiaoleai.data.model.McpServerSetting>,
+    rootModules: List<io.github.luy.xiaoleai.agent.root.RootModuleEntry>,
+): Map<io.github.luy.xiaoleai.data.library.CommunityItemKind, List<io.github.luy.xiaoleai.data.library.CommunityLocalItem>> {
+    fun items(kind: io.github.luy.xiaoleai.data.library.CommunityItemKind, sourceSkills: List<io.github.luy.xiaoleai.ui.model.SkillItemUi>) =
+        io.github.luy.xiaoleai.ui.screens.community.localItemsFor(
+            kind = kind,
+            savedPrompts = savedPrompts,
+            skills = sourceSkills,
+            characters = characters,
+            mcpServers = mcpServers,
+            rootModules = rootModules,
+        )
+    return io.github.luy.xiaoleai.data.library.CommunityItemKind.entries.associateWith { kind ->
+        items(kind, if (kind == io.github.luy.xiaoleai.data.library.CommunityItemKind.Plugin) plugins else skills)
     }
 }
 

@@ -7,7 +7,7 @@ import org.json.JSONObject
 /**
  * AI 生图与图像编辑统一工具 Schema。
  *
- * 仅在用户在「设置 → AI 生图」启用后注入模型工具列表，避免未配置时占用上下文 Token。
+ * 仅在用户在「设置 → 工具与能力 → AI 生图」启用后注入模型工具列表，避免未配置时占用上下文 Token。
  */
 internal object ImageGenToolCatalog {
     const val TOOL_NAME = "generate_image"

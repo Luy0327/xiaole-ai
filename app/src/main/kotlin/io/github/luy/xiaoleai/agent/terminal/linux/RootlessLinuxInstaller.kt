@@ -2,6 +2,7 @@ package io.github.luy.xiaoleai.agent.terminal.linux
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.util.zip.GZIPInputStream
@@ -41,6 +42,20 @@ internal object RootlessLinuxInstaller {
         val links = mutableListOf<Triple<File, String, Boolean>>()
         var bytes = 0L
         var entries = 0
+        fun reserveBytes(size: Long, writesFile: Boolean) {
+            require(size in 0..(MAX_EXPANDED_BYTES - bytes)) { "归档展开大小超限" }
+            bytes += size
+            if (!writesFile) return
+            val available = root.usableSpace
+            if (available > 0 && size + ENTRY_HEADROOM_BYTES > available) {
+                throw RootlessInstallFailure(
+                    "INSUFFICIENT_STORAGE",
+                    "存储空间不足，请清理内部存储后重试",
+                    InstallFailure.NoSpace(size + ENTRY_HEADROOM_BYTES, available),
+                )
+            }
+        }
+
         archive.inputStream().buffered().use { raw ->
             val compressed = if (xz) XZInputStream(raw, 128 * 1024) else GZIPInputStream(raw)
             TarArchiveInputStream(compressed).use { tar ->
@@ -51,22 +66,13 @@ internal object RootlessLinuxInstaller {
                     if (onEntries != null && entries % ENTRY_PROGRESS_STEP == 0) onEntries(entries)
                     val path = normalizedArchivePath(entry.name, stripComponents) ?: continue
                     val target = safePath(root, path)
-                    require(entry.size >= 0 && entry.size <= MAX_EXPANDED_BYTES - bytes) { "归档展开大小超限" }
-                    bytes += entry.size
+                    reserveBytes(entry.size, entry.isFile && !entry.isLink && !entry.isSymbolicLink)
                     when {
                         entry.isDirectory -> require(target.mkdirs() || target.isDirectory)
                         entry.isSymbolicLink || entry.isLink -> links += Triple(target, entry.linkName, entry.isLink)
                         entry.isFile -> {
                             require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
                             require(!Files.isSymbolicLink(target.toPath()))
-                            val available = root.usableSpace
-                            if (available > 0 && entry.size + ENTRY_HEADROOM_BYTES > available) {
-                                throw RootlessInstallFailure(
-                                    "INSUFFICIENT_STORAGE",
-                                    "存储空间不足，请清理内部存储后重试",
-                                    InstallFailure.NoSpace(entry.size + ENTRY_HEADROOM_BYTES, available),
-                                )
-                            }
                             target.outputStream().use { output ->
                                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                                 var remaining = entry.size
@@ -100,7 +106,11 @@ internal object RootlessLinuxInstaller {
                 if (!source.isFile || Files.isSymbolicLink(source.toPath())) continue
                 require(target.parentFile!!.mkdirs() || target.parentFile!!.isDirectory)
                 require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) { "重复归档路径" }
-                Files.createLink(target.toPath(), source.toPath())
+                if (!tryHardLink(target, source)) {
+                    reserveBytes(source.length(), writesFile = true)
+                    Files.copy(source.toPath(), target.toPath(), LinkOption.NOFOLLOW_LINKS)
+                    if (source.canExecute()) require(target.setExecutable(true, false))
+                }
                 iterator.remove()
                 resolved = true
             }
@@ -116,6 +126,15 @@ internal object RootlessLinuxInstaller {
             require(!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) { "重复归档路径" }
             Files.createSymbolicLink(target.toPath(), target.parentFile!!.toPath().relativize(normalized))
         }
+    }
+
+    private fun tryHardLink(target: File, source: File): Boolean = try {
+        Files.createLink(target.toPath(), source.toPath())
+        true
+    } catch (_: AccessDeniedException) {
+        false
+    } catch (_: UnsupportedOperationException) {
+        false
     }
 
     private fun normalizedArchivePath(raw: String, strip: Int): String? {

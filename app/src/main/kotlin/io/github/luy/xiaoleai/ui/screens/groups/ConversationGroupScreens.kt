@@ -178,7 +178,8 @@ private fun GroupMemoryContent(
         onAction = { action ->
             when (action) {
                 AgentMemoryAction.NavigateBack -> onBack()
-                is AgentMemoryAction.ToggleEnabled -> Unit
+                AgentMemoryAction.Retry -> if (!deleted) memory.refreshMemory()
+                is AgentMemoryAction.ToggleEnabled, is AgentMemoryAction.ToggleAutoUpdate -> Unit
                 is AgentMemoryAction.DraftChanged -> memory.updateMemoryDraft(action.content)
                 AgentMemoryAction.Save -> if (!deleted) memory.saveMemory()
                 AgentMemoryAction.Clear -> if (!deleted) memory.clearMemory()

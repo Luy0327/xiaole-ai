@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material.icons.rounded.TaskAlt
 import io.github.luy.xiaoleai.ui.components.MapleIcons
 import android.content.ClipData
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -38,6 +37,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material.icons.rounded.Extension
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.data.repository.ConversationGroup
 import io.github.luy.xiaoleai.data.repository.ConversationGroupRepository
@@ -92,6 +92,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
+import io.github.luy.xiaoleai.ui.components.plugin.PluginDrawerFeedStatus
+import io.github.luy.xiaoleai.ui.components.plugin.PluginDrawerFeeds
+import io.github.luy.xiaoleai.ui.components.plugin.PluginDrawerSessionBadge
+import io.github.luy.xiaoleai.ui.components.plugin.PluginDrawerShortcuts
+import io.github.luy.xiaoleai.ui.components.plugin.PluginSessionActionHost
+import io.github.luy.xiaoleai.ui.components.plugin.pluginLabel
+import io.github.luy.xiaoleai.ui.components.plugin.pluginTargetIcon
+import io.github.luy.xiaoleai.ui.components.plugin.rememberPluginDrawerFeeds
 import kotlinx.coroutines.launch
 import io.github.luy.xiaoleai.ui.model.ConversationPaneUiState
 import io.github.luy.xiaoleai.ui.model.ConversationSummaryUi
@@ -171,7 +179,6 @@ internal fun ConversationPanePanel(
     onOpenPlugins: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
-    onOpenTasks: () -> Unit = {},
     onOpenGrowth: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
@@ -184,6 +191,7 @@ internal fun ConversationPanePanel(
     val query = state.searchQuery.trim()
     val isSearching = query.isNotBlank()
     val groupsState by ConversationGroupRepository.state.collectAsStateWithLifecycle()
+    val pluginFeeds = rememberPluginDrawerFeeds(isRevealed)
     val groupFilter = groupsState.filter
     val visibleConversations = remember(state.conversations, groupFilter, groupsState.assignments) {
         if (groupFilter == null) state.conversations
@@ -290,18 +298,21 @@ internal fun ConversationPanePanel(
                         ) {
                             if (!isSearching) {
                                 item(key = "pane_workbench", contentType = ConversationPaneContentType.Workbench) {
-                                    PaneWorkbenchSection(
-                                        activeModelLabel = activeModelLabel,
-                                        onOpenModelProviders = onOpenModelProviders,
-                                        onOpenCharacters = onOpenCharacters,
-                                        onOpenTools = onOpenTools,
-                                        onOpenPlugins = onOpenPlugins,
-                                        onOpenSkills = onOpenSkills,
-                                        onOpenScheduledTasks = onOpenScheduledTasks,
-                                        onOpenWorks = onOpenWorks,
-                                        onOpenTasks = onOpenTasks,
-                                        onOpenGrowth = onOpenGrowth,
-                                    )
+                                    Column {
+                                        PaneWorkbenchSection(
+                                            activeModelLabel = activeModelLabel,
+                                            onOpenModelProviders = onOpenModelProviders,
+                                            onOpenCharacters = onOpenCharacters,
+                                            onOpenTools = onOpenTools,
+                                            onOpenPlugins = onOpenPlugins,
+                                            onOpenSkills = onOpenSkills,
+                                            onOpenScheduledTasks = onOpenScheduledTasks,
+                                            onOpenWorks = onOpenWorks,
+                                            onOpenGrowth = onOpenGrowth,
+                                        )
+                                        PluginDrawerShortcuts()
+                                        PluginDrawerFeedStatus(pluginFeeds)
+                                    }
                                 }
                             }
 
@@ -341,6 +352,7 @@ internal fun ConversationPanePanel(
                                             conversation = conversation,
                                             selected = conversation.id == state.selectedConversationId,
                                             backdrop = paneGlass,
+                                            pluginFeeds = pluginFeeds,
                                             onClick = { onConversationSelected(conversation.id) },
                                             onTogglePin = { onConversationTogglePin(conversation) },
                                             onTogglePrivacy = { onConversationTogglePrivacy(conversation) },
@@ -425,7 +437,6 @@ private fun PaneWorkbenchSection(
     onOpenPlugins: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
     onOpenWorks: () -> Unit = {},
-    onOpenTasks: () -> Unit = {},
     onOpenGrowth: () -> Unit = {},
 ) {
     val modelSummary = activeModelLabel?.takeIf { it.isNotBlank() }
@@ -435,11 +446,6 @@ private fun PaneWorkbenchSection(
             icon = MapleIcons.FolderOutline,
             title = stringResource(R.string.maple_work_route_title),
             onClick = onOpenWorks,
-        ),
-        WorkbenchEntry(
-            icon = Icons.Rounded.TaskAlt,
-            title = stringResource(R.string.maple_task_route_title),
-            onClick = onOpenTasks,
         ),
         WorkbenchEntry(
             icon = Icons.Rounded.Psychology,
@@ -685,6 +691,7 @@ private fun ConversationHistoryRow(
     conversation: ConversationSummaryUi,
     selected: Boolean,
     backdrop: Backdrop?,
+    pluginFeeds: PluginDrawerFeeds,
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
     onTogglePrivacy: () -> Unit = {},
@@ -847,6 +854,7 @@ private fun ConversationHistoryRow(
                 }
             }
 
+            if (!conversation.isPrivate) PluginDrawerSessionBadge(sessionId = conversation.id, feeds = pluginFeeds)
             if (conversation.isActiveRun) {
                 Box(
                     modifier = Modifier
@@ -928,122 +936,136 @@ private fun ConversationHistoryRow(
         val moveToGroupText = stringResource(R.string.maple_group_move)
         val deleteText = stringResource(R.string.action_delete)
         val overlayBackdrop = currentGlassOverlayBackdrop() ?: backdrop
-        val menuContent: @Composable ColumnScope.() -> Unit = {
-            GlassPopupItem(
-                text = pinText,
-                icon = MapleIcons.Pin,
-                onClick = {
-                    showActionMenu = false
-                    onTogglePin()
-                },
-            )
-            GlassPopupItem(
-                text = privacyText,
-                icon = Icons.Rounded.Lock,
-                onClick = {
-                    showActionMenu = false
-                    onTogglePrivacy()
-                },
-            )
-            GlassPopupItem(
-                text = renameText,
-                icon = MapleIcons.Edit,
-                onClick = {
-                    showActionMenu = false
-                    onRename()
-                },
-            )
-            GlassPopupItem(
-                text = exportText,
-                icon = MapleIcons.Download,
-                onClick = {
-                    showActionMenu = false
-                    onExport()
-                },
-            )
-            GlassPopupItem(
-                text = copyIdText,
-                icon = MapleIcons.Copy,
-                onClick = {
-                    showActionMenu = false
-                    scope.launch {
-                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyIdText, conversation.id)))
-                        haptics.confirm()
-                    }
-                },
-            )
-            GlassPopupItem(
-                text = moveToGroupText,
-                icon = MapleIcons.FolderOutline,
-                onClick = {
-                    showActionMenu = false
-                    onMoveToGroup()
-                },
-            )
-            if (dragState != null) {
+        PluginSessionActionHost(if (conversation.isPrivate) "" else conversation.id, composerAvailable = selected && !conversation.isPrivate) { pluginActions, pluginBusy, openPlugin ->
+            val menuContent: @Composable ColumnScope.() -> Unit = {
                 GlassPopupItem(
-                    text = referenceText,
-                    icon = MapleIcons.Link,
+                    text = pinText,
+                    icon = MapleIcons.Pin,
                     onClick = {
                         showActionMenu = false
-                        onReference()
+                        onTogglePin()
+                    },
+                )
+                GlassPopupItem(
+                    text = privacyText,
+                    icon = Icons.Rounded.Lock,
+                    onClick = {
+                        showActionMenu = false
+                        onTogglePrivacy()
+                    },
+                )
+                GlassPopupItem(
+                    text = renameText,
+                    icon = MapleIcons.Edit,
+                    onClick = {
+                        showActionMenu = false
+                        onRename()
+                    },
+                )
+                GlassPopupItem(
+                    text = exportText,
+                    icon = MapleIcons.Download,
+                    onClick = {
+                        showActionMenu = false
+                        onExport()
+                    },
+                )
+                GlassPopupItem(
+                    text = copyIdText,
+                    icon = MapleIcons.Copy,
+                    onClick = {
+                        showActionMenu = false
+                        scope.launch {
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyIdText, conversation.id)))
+                            haptics.confirm()
+                        }
+                    },
+                )
+                GlassPopupItem(
+                    text = moveToGroupText,
+                    icon = MapleIcons.FolderOutline,
+                    onClick = {
+                        showActionMenu = false
+                        onMoveToGroup()
+                    },
+                )
+                if (dragState != null) {
+                    GlassPopupItem(
+                        text = referenceText,
+                        icon = MapleIcons.Link,
+                        onClick = {
+                            showActionMenu = false
+                            onReference()
+                        },
+                    )
+                }
+                GlassPopupItem(
+                    text = branchText,
+                    icon = io.github.luy.xiaoleai.ui.components.chat.ChatActionIcons.Branch,
+                    enabled = !conversation.isActiveRun,
+                    onClick = {
+                        showActionMenu = false
+                        onBranch()
+                    },
+                )
+                pluginActions.forEach { target ->
+                    GlassPopupItem(
+                        text = stringResource(R.string.maple_plugin_chat_action_label, pluginLabel(target.item), target.entry.title),
+                        icon = pluginTargetIcon(target) ?: Icons.Rounded.Extension,
+                        enabled = !pluginBusy,
+                        onClick = {
+                            showActionMenu = false
+                            openPlugin(target)
+                        },
+                    )
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(
+                        horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
+                        vertical = GlassPopupDefaults.DividerPaddingVertical,
+                    ),
+                    thickness = GlassPopupDefaults.DividerThickness,
+                )
+                GlassPopupItem(
+                    text = deleteText,
+                    icon = MapleIcons.Delete,
+                    contentColor = MiuixTheme.colorScheme.error,
+                    onClick = {
+                        showActionMenu = false
+                        onDelete()
                     },
                 )
             }
-            GlassPopupItem(
-                text = branchText,
-                icon = io.github.luy.xiaoleai.ui.components.chat.ChatActionIcons.Branch,
-                enabled = !conversation.isActiveRun,
-                onClick = {
-                    showActionMenu = false
-                    onBranch()
-                },
-            )
-            HorizontalDivider(
-                modifier = Modifier.padding(
-                    horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
-                    vertical = GlassPopupDefaults.DividerPaddingVertical,
-                ),
-                thickness = GlassPopupDefaults.DividerThickness,
-            )
-            GlassPopupItem(
-                text = deleteText,
-                icon = MapleIcons.Delete,
-                contentColor = MiuixTheme.colorScheme.error,
-                onClick = {
-                    showActionMenu = false
-                    onDelete()
-                },
-            )
-        }
-        TopLayer {
-            if (selected) {
-                GlassTransformPopup(
-                    show = showActionMenu,
-                    onDismissRequest = { showActionMenu = false },
-                    anchor = moreAnchor,
-                    backdrop = overlayBackdrop,
-                    sizing = GlassPopupSizing(maxHeight = Dp.Infinity),
-                    anchorContent = {
-                        Icon(
-                            imageVector = MapleIcons.More,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = summaryColor,
-                        )
-                    },
-                    // MIUIX probes only eight direct children; measure all actions as one column.
-                    content = { Column(Modifier.fillMaxWidth()) { menuContent() } },
-                )
-            } else {
-                GlassPopup(
-                    show = showActionMenu,
-                    onDismissRequest = { showActionMenu = false },
-                    anchorBounds = rowBounds,
-                    backdrop = overlayBackdrop,
-                    sizing = GlassPopupSizing(maxHeight = Dp.Infinity),
-                    content = { Column(Modifier.fillMaxWidth()) { menuContent() } },
-                )
+            TopLayer {
+                if (selected) {
+                    GlassTransformPopup(
+                        show = showActionMenu,
+                        onDismissRequest = { showActionMenu = false },
+                        anchor = moreAnchor,
+                        backdrop = overlayBackdrop,
+                        sizing = GlassPopupSizing(maxHeight = Dp.Infinity),
+                        anchorContent = {
+                            Icon(
+                                imageVector = MapleIcons.More,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = summaryColor,
+                            )
+                        },
+                        // MIUIX probes only eight direct children; measure all actions as one column.
+                        content = { Column(Modifier.fillMaxWidth()) { menuContent() } },
+                    )
+                } else {
+                    GlassPopup(
+                        show = showActionMenu,
+                        onDismissRequest = { showActionMenu = false },
+                        anchorBounds = rowBounds,
+                        backdrop = overlayBackdrop,
+                        sizing = GlassPopupSizing(maxHeight = Dp.Infinity),
+                        // MIUIX probes only eight direct children; measure all actions as one column.
+                        content = { Column(Modifier.fillMaxWidth()) { menuContent() } },
+                    )
+                }
             }
         }
     }

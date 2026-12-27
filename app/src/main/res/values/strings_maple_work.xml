@@ -58,4 +58,15 @@
     <string name="maple_work_search_label">Search works</string>
     <string name="maple_work_search_empty_title">No matching works</string>
     <string name="maple_work_search_empty_summary">Try a different title or clear the search.</string>
+    <string name="maple_work_filter_type">Type</string>
+    <string name="maple_work_filter_all">All types</string>
+    <string name="maple_work_type_app">App</string>
+    <string name="maple_work_type_game">Game</string>
+    <string name="maple_work_type_tool">Tool</string>
+    <string name="maple_work_type_other">Other</string>
+    <string name="maple_work_sort">Sort</string>
+    <string name="maple_work_sort_updated">Recently updated</string>
+    <string name="maple_work_sort_title">Title</string>
+    <string name="maple_work_open_run">Open and run selected work</string>
+    <string name="maple_work_card_expanded_summary">Tap Open to view this exact delivered version, or keep chatting to revise it.</string>
 </resources>

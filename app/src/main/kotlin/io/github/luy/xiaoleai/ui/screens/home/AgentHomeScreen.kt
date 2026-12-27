@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ import io.github.luy.xiaoleai.ui.model.ConversationSummaryUi
 import io.github.luy.xiaoleai.ui.components.LocalRoleplayChat
 import io.github.luy.xiaoleai.ui.components.LocalAgentBrowserSession
 import io.github.luy.xiaoleai.agent.browser.BrowserSessionRegistry
+import io.github.luy.xiaoleai.data.repository.NetworkStatusRepository
 import io.github.luy.xiaoleai.ui.components.chat.chatConversationCompositionKey
 import io.github.luy.xiaoleai.ui.model.AgentChatHomeUiState
 import io.github.luy.xiaoleai.ui.model.ConversationHistoryLoadState
@@ -36,6 +38,16 @@ import io.github.luy.xiaoleai.ui.model.AgentHomeAction
 import io.github.luy.xiaoleai.ui.model.AgentModelPickerUiState
 import io.github.luy.xiaoleai.ui.model.roleplayChatUi
 import io.github.luy.xiaoleai.ui.state.ReplyVersionReducer
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginNavigate
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginChatAllowed
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginSession
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginComposerAvailable
+import io.github.luy.xiaoleai.ui.components.plugin.PluginActionHost
+import io.github.luy.xiaoleai.ui.components.plugin.PluginBeforeSendHost
+import io.github.luy.xiaoleai.ui.components.plugin.PluginChatSession
+import io.github.luy.xiaoleai.ui.components.plugin.PluginChatCommandDispatcher
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginChatCommands
+import io.github.luy.xiaoleai.ui.components.plugin.LocalPluginCommand
 
 /**
  * AgentChatHome：首屏为聊天主舞台。
@@ -60,6 +72,7 @@ internal fun AgentHomeScreen(
     onOpenPhoneSkills: () -> Unit = {},
     recentConversations: List<ConversationSummaryUi> = emptyList(),
 ) {
+    val isOnline by NetworkStatusRepository.isOnline.collectAsStateWithLifecycle()
     // key 内保持完整分支，避免提前返回遗留无法转换为 DEX 的编译器标记。
     key(chatConversationCompositionKey(conversationKey)) {
         if (!state.isConversationLoaded) {
@@ -95,6 +108,7 @@ internal fun AgentHomeScreen(
                     drafts = state.questionDrafts,
                     interactive = state.isStreaming && state.messageEdit == null,
                     onToggle = { id, question, option -> currentOnAction(AgentHomeAction.QuestionOptionToggled(id, question, option)) },
+                    onCustomFocus = { id, question -> currentOnAction(AgentHomeAction.QuestionCustomAnswerFocused(id, question)) },
                     onCustomText = { id, question, text -> currentOnAction(AgentHomeAction.QuestionCustomTextChanged(id, question, text)) },
                     onNavigate = { id, question -> currentOnAction(AgentHomeAction.QuestionPageChanged(id, question)) },
                     onConfirm = { id, question, text -> currentOnAction(AgentHomeAction.SubmitQuestionAnswer(id, question, text)) },
@@ -106,6 +120,9 @@ internal fun AgentHomeScreen(
                 }
             }
             val growthNavigator = remember { GrowthNavigator { currentOnAction(AgentHomeAction.OpenGrowth) } }
+            val displayedMessages = remember(state.messages, state.replyVersions) { ReplyVersionReducer.displayMessages(state) }
+            val parentPluginNavigate = LocalPluginNavigate.current
+            val pluginCommands = LocalPluginChatCommands.current ?: remember { PluginChatCommandDispatcher() }
             CompositionLocalProvider(
                 LocalRoleplayChat provides state.roleplayChatUi(),
                 LocalWorkCardNavigator provides workCardNavigator,
@@ -115,9 +132,26 @@ internal fun AgentHomeScreen(
                 LocalSubagentShelfItems provides subagentItems,
                 LocalSubagentBackgroundAction provides moveSubagentToBackground,
                 LocalUserQuestionActions provides questionActions,
+                LocalPluginChatAllowed provides !state.privacyMode,
+                LocalPluginSession provides conversationKey.takeUnless { state.privacyMode }.orEmpty(),
+                LocalPluginComposerAvailable provides !state.privacyMode,
+                LocalPluginChatCommands provides pluginCommands,
+                LocalPluginCommand provides pluginCommands::dispatch,
+                LocalPluginNavigate provides { page, params ->
+                    when (page) {
+                        "browser" -> { currentOnAction(AgentHomeAction.OpenBrowser); true }
+                        "providers", "models", "model-providers" -> { currentOnAction(AgentHomeAction.OpenModelProviders); true }
+                        "trace", "run-trace" -> { currentOnAction(AgentHomeAction.ExpandRunTrace); true }
+                        "phone-skills" -> { onOpenPhoneSkills(); true }
+                        else -> parentPluginNavigate(page, params)
+                    }
+                },
             ) {
+                PluginActionHost {
+                PluginBeforeSendHost()
+                PluginChatSession(messages = displayedMessages, hasEarlierMessages = state.hasEarlierMessages) {
                 AgentChatBody(
-                    messages = remember(state.messages, state.replyVersions) { ReplyVersionReducer.displayMessages(state) },
+                    messages = displayedMessages,
                     modelPickerState = modelPickerState,
                     topInset = topInset,
                     isCompacting = state.isCompacting,
@@ -179,13 +213,18 @@ internal fun AgentHomeScreen(
                         draftMaxContinuations = state.draftGoalMaxContinuations,
                     ),
                     onGoalModeArmedChange = { armed -> onAction(AgentHomeAction.GoalModeArmedChanged(armed)) },
+                    mapleDiveArmed = state.mapleDiveArmed,
+                    onMapleDiveArmedChange = { armed -> onAction(AgentHomeAction.MapleDiveArmedChanged(armed)) },
                     onDraftGoalMaxContinuationsChange = { limit -> onAction(AgentHomeAction.DraftGoalMaxContinuationsChanged(limit)) },
                     // 服务商列表加载完成且没有任何可用模型时才显示接入引导，避免启动瞬间闪现。
                     showModelSetup = modelPickerState.isLoaded && modelPickerState.providerGroups.isEmpty(),
                     onOpenModelProviders = { onAction(AgentHomeAction.OpenModelProviders) },
                     conversationId = conversationKey,
                     onOpenPhoneSkills = onOpenPhoneSkills,
+                    isOffline = isOnline == false,
                 )
+                }
+                }
             }
         }
     }

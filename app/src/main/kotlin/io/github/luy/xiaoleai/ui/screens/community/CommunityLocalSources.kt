@@ -15,7 +15,7 @@ import io.github.luy.xiaoleai.data.model.McpServerSetting
 import io.github.luy.xiaoleai.ui.model.SkillItemUi
 
 /**
- * 五类内容库与社区中心共用的本地内容来源。
+ * 六类内容库与社区中心共用的本地内容来源。
  *
  * 这里只把各模块已有的本地数据投影成统一条目，不另存一份状态。
  */
@@ -70,6 +70,7 @@ internal fun localItemsFor(
                 title = it.name,
                 summary = it.description,
                 communityId = communityIdForTitle(it.name),
+                status = if (it.enabled) "enabled" else "disabled",
             )
         }
         CommunityItemKind.Module -> rootModules.map { module ->
@@ -80,6 +81,7 @@ internal fun localItemsFor(
                 summary = module.description,
                 version = module.version.ifBlank { null },
                 communityId = module.communityId,
+                status = module.state.name.lowercase(),
             )
         }
     }

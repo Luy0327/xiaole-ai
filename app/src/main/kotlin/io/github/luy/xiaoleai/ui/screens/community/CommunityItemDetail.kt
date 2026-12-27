@@ -26,6 +26,9 @@ import io.github.luy.xiaoleai.data.library.CommunityMcpAdapter
 import io.github.luy.xiaoleai.data.library.PromptDocument
 import io.github.luy.xiaoleai.ui.components.DialogActions
 import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Switch
+import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleInlineError
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
@@ -44,7 +47,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 五类社区条目共用详情：公共来源、许可证、哈希和兼容性；类型专属动作交给调用方。
+ * 六类社区条目共用详情：公共来源、许可证、哈希和兼容性；类型专属动作交给调用方。
  *
  * 下载、校验与动作状态都由 App 级 Store 或调用方持有，关闭详情不会中断。
  */
@@ -79,6 +82,9 @@ internal fun CommunityItemDetailDialog(
     var promptApplied by remember(item.id, item.version) { mutableStateOf(false) }
     var actionRunning by remember(item.id, item.version) { mutableStateOf(false) }
     var actionError by remember(item.id, item.version) { mutableStateOf<String?>(null) }
+    var permissionsStep by remember(item.id, item.version) { mutableStateOf(false) }
+    var riskChecked by remember(item.id, item.version) { mutableStateOf(false) }
+    val highRisk = kind == CommunityItemKind.Module
 
     LaunchedEffect(item.id, item.version) {
         // 重新打开条目时清掉上一次留下的成功/失败结果，避免直接落到“可安装”而无法重新校验；
@@ -210,14 +216,79 @@ internal fun CommunityItemDetailDialog(
                 null -> Unit
             }
             actionError?.let { MapleInlineError(message = it) }
+            val permissionList = item.permissions.ifEmpty {
+                listOf(stringResource(R.string.community_center_permission_none))
+            }
+            if (permissionsStep) {
+                Text(
+                    text = stringResource(
+                        if (highRisk) R.string.community_center_high_risk_title else R.string.community_center_permission_title,
+                        item.title,
+                    ),
+                    style = MiuixTheme.textStyles.headline1,
+                    modifier = androidx.compose.ui.Modifier.padding(top = MapleDimens.GroupSpacing),
+                )
+                Text(
+                    text = stringResource(
+                        if (highRisk) R.string.community_center_high_risk_summary else R.string.community_center_permission_summary,
+                        permissionList.joinToString("\n"),
+                    ),
+                    style = MiuixTheme.textStyles.footnote1,
+                    modifier = androidx.compose.ui.Modifier.padding(top = MapleDimens.IconEndPadding),
+                )
+                if (highRisk) {
+                    BasicComponent(
+                        title = stringResource(R.string.community_center_high_risk_ack),
+                        onClick = { riskChecked = !riskChecked },
+                        endActions = {
+                            Switch(checked = riskChecked, onCheckedChange = { riskChecked = it })
+                        },
+                    )
+                }
+            }
             DialogActions(
-                confirmText = actionText(kind, completed != null, promptApplied),
-                cancelText = stringResource(R.string.community_center_close),
-                confirmEnabled = task !is CommunityArtifactTask.Running && !actionRunning &&
-                    (!promptApplied || completed == null),
+                confirmText = when {
+                    permissionsStep -> stringResource(
+                        if (kind == CommunityItemKind.Module) {
+                            R.string.community_center_install_module
+                        } else {
+                            R.string.community_center_install_plugin
+                        },
+                    )
+                    else -> actionText(kind, completed != null, promptApplied)
+                },
+                cancelText = if (permissionsStep) {
+                    stringResource(R.string.community_center_close)
+                } else {
+                    stringResource(R.string.community_center_close)
+                },
+                confirmEnabled = (task !is CommunityArtifactTask.Running && !actionRunning &&
+                    (!promptApplied || completed == null)) && (!permissionsStep || !highRisk || riskChecked),
                 onCancel = onDismiss,
                 onConfirm = {
                     when {
+                        permissionsStep -> {
+                            val artifact = completed ?: return@DialogActions
+                            if (kind == CommunityItemKind.Plugin) {
+                                onInstallPluginArchive(File(artifact.filePath))
+                                haptics.confirm()
+                                onDismiss()
+                            } else if (kind == CommunityItemKind.Module) {
+                                val zip = File(artifact.filePath)
+                                val packageInfo = RootModule.readPackage(zip)
+                                val expectedId = item.content.string("module_id")
+                                when {
+                                    packageInfo == null -> actionError = moduleInvalid
+                                    !expectedId.isNullOrBlank() && packageInfo.id != expectedId ->
+                                        actionError = moduleIdMismatch(expectedId, packageInfo.id)
+                                    else -> {
+                                        onInstallModule(zip)
+                                        haptics.confirm()
+                                        onDismiss()
+                                    }
+                                }
+                            }
+                        }
                         completed == null -> store.downloadCommunityArtifact(item)
                         kind == CommunityItemKind.SystemPrompt -> {
                             val body = promptPreview?.trim().orEmpty()
@@ -253,29 +324,16 @@ internal fun CommunityItemDetailDialog(
                                 }
                             }
                         }
-                        kind == CommunityItemKind.Plugin -> {
-                            onInstallPluginArchive(File(completed.filePath))
-                            onDismiss()
-                        }
-                        kind == CommunityItemKind.Module -> {
-                            val zip = File(completed.filePath)
-                            val packageInfo = RootModule.readPackage(zip)
-                            val expectedId = item.content.string("module_id")
-                            when {
-                                packageInfo == null -> actionError = moduleInvalid
-                                !expectedId.isNullOrBlank() && packageInfo.id != expectedId ->
-                                    actionError = moduleIdMismatch(expectedId, packageInfo.id)
-                                else -> {
-                                    onInstallModule(zip)
-                                    onDismiss()
-                                }
-                            }
+                        kind == CommunityItemKind.Plugin || kind == CommunityItemKind.Module -> {
+                            // 权限说明作为详情内的下一步呈现，不再叠一层遮罩。
+                            permissionsStep = true
                         }
                     }
                 },
             )
         }
     }
+
 }
 
 @Composable

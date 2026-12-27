@@ -1,6 +1,5 @@
 package io.github.luy.xiaoleai.ui.components.chat
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +9,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +24,12 @@ import io.github.luy.xiaoleai.agent.experience.ExperienceNoticeSnapshot
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
 import io.github.luy.xiaoleai.data.model.ExperienceStatus
 import io.github.luy.xiaoleai.data.repository.ExperienceRepository
+import io.github.luy.xiaoleai.ui.components.maple.MapleCrossfade
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.maple.MapleExpand
+import io.github.luy.xiaoleai.ui.components.maple.MapleInlineButton
+import io.github.luy.xiaoleai.ui.components.maple.MapleTone
+import io.github.luy.xiaoleai.ui.components.maple.color
 import io.github.luy.xiaoleai.ui.model.ToolActivityMessageUi
 import io.github.luy.xiaoleai.ui.model.ToolActivityStatusUi
 import top.yukonga.miuix.kmp.basic.Card
@@ -31,6 +37,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /** 点开成长提示卡片的动作；由首页导航层提供。 */
 internal fun interface GrowthNavigator {
@@ -62,6 +69,7 @@ internal fun ExperienceCard(
         return
     }
     val navigator = LocalGrowthNavigator.current
+    var expanded by remember(snapshot.id) { mutableStateOf(false) }
     val records by ExperienceRepository.state.collectAsStateWithLifecycle()
     val current = records.firstOrNull { it.id == snapshot.id }
     val status = current?.status?.wire ?: snapshot.status
@@ -73,6 +81,12 @@ internal fun ExperienceCard(
         ExperienceStatus.REVOKED.wire -> stringResource(R.string.maple_growth_section_revoked)
         else -> status
     }
+    val statusTone = when (status) {
+        ExperienceStatus.CANDIDATE.wire -> MapleTone.Warning
+        ExperienceStatus.VERIFIED.wire -> MapleTone.Positive
+        ExperienceStatus.REVOKED.wire -> MapleTone.Neutral
+        else -> MapleTone.Neutral
+    }
     val meta = buildString {
         append(statusLabel)
         if (reuseCount > 0) {
@@ -83,8 +97,10 @@ internal fun ExperienceCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = MapleDimens.PageHorizontal, vertical = MapleDimens.IconEndPadding)
-            .clickable(enabled = navigator != null) { navigator?.open() },
+            .padding(horizontal = MapleDimens.PageHorizontal, vertical = MapleDimens.IconEndPadding),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = { expanded = !expanded },
         colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surface),
     ) {
         Row(
@@ -106,11 +122,33 @@ internal fun ExperienceCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                MapleCrossfade(
+                    state = meta to statusTone,
+                    modifier = Modifier.padding(top = 2.dp),
+                ) { (label, tone) ->
+                    Text(
+                        text = label,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = tone.color(),
+                    )
+                }
+            }
+        }
+        MapleExpand(visible = expanded) {
+            Column(modifier = Modifier.padding(horizontal = MapleDimens.CardContentPadding, vertical = MapleDimens.IconEndPadding)) {
                 Text(
-                    text = meta,
+                    text = stringResource(R.string.maple_growth_card_expanded_summary),
                     style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+                if (navigator != null) {
+                    MapleInlineButton(
+                        text = stringResource(R.string.maple_growth_open),
+                        onClick = navigator::open,
+                        primary = true,
+                        modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+                    )
+                }
             }
         }
     }
