@@ -1,79 +1,54 @@
-# Maple_Code
+# xiaole-ai
 
 **简体中文** | [English](README_EN.md)
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.png">
-    <img src="assets/banner-light.png" alt="Maple_Code" width="100%">
-  </picture>
-</p>
 
 ![minSdk 33](https://img.shields.io/badge/minSdk-33-3DDC84?logo=android&logoColor=white)
 ![ABI arm64-v8a](https://img.shields.io/badge/ABI-arm64--v8a-3DDC84)
 [![GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](LICENSE)
 
-**Maple_Code 是运行在 Android 手机上的 AI Agent。** Agent Loop 在本机运行：它能对话、读写文件、在终端与 Linux 环境里写代码和跑命令，也能操作手机界面、调用系统能力。模型默认由 [Maple_AI](https://mapleai.dev) 提供，也可以接入你自己的模型服务。
+**xiaole-ai 是一款运行在 Android 手机上的个人 AI 助手。** 你可以在对话里让它查资料、操作应用、编写代码，也可以让它做一个能直接使用的小工具。
 
-支持 Android 13 及以上的 ARM64 设备，基础功能不需要 Root；授予 Root 或启用 LSPosed 后可用后台虚拟屏、更深的个人数据检索和系统入口增强。
+比如，发一句「做个记账本，按月统计开销，账目存在手机上」。打开对话里的作品卡片就能记账。以后想加一张分类图表，从「作品」里找到记账本就能接着改。
 
-## 功能
+支持 **Android 13 及以上的 ARM64 设备**，基础功能无需 Root。任务由手机调度，模型推理由你配置的服务提供。
 
-### Agent 与编程
+## 目前已实现（开发版）
 
-- **本地 Agent Runtime**：模型回合、工具调用与增量对话记录都在本机完成；支持运行中排队与实时插话（Steer）、对话分支、上下文压缩和断线恢复。
-- **文件与终端**：读写文件、代码编辑、搜索与命令执行；Android Shell（普通身份或 Root）与触控 PTY 控制台，支持后台常驻任务。
-- **Linux 环境**：Alpine 或 Debian，免 Root 使用 PRoot，Root 设备可用 chroot；安装进度、日志与重试都在应用内完成。
-- **并发 Subagent**：在独立上下文中并行运行子任务，内置 `explore`、`coder`、`plan` 模板，也可自定义，并可单独指定模型。
-- **定时任务**：单次、周期与 Cron 计划，在后台运行，只在有变化时通知；可以直接在对话里让 Maple_Code 创建和管理。
+以下功能以开发版为准，仓库中的 `3.1.1` 源码尚未包含全部功能。
 
-### 手机操作
+- **对话与任务**：切换模型，使用语音、网页搜索和 AI 生图。可以设定定时任务，也可以让多个子助手并行处理不同步骤。
+- **手机操作**：授权后可通过无障碍服务点击、输入和滑动，也可以查询通知、添加日程、设置闹钟。
+- **作品与开发**：在手机上运行 HTML/CSS/JS 作品，查看源码、恢复旧版或导出 ZIP。内置终端支持 Alpine 和 Debian，可在 Debian 中构建 Android 项目。
+- **记忆与成长**：可以搜索、纠正或删除记忆，验证或撤回任务经验。已验证的经验可在类似任务中复用，隐私对话不写入长期记忆。
+- **社区与扩展**：社区中心可搜索提示词、Skills、MCP、角色卡、插件扩展包和 Root 模块。插件页支持管理扩展包、启停运行插件和浏览插件市场。
+- **设备管理**：生成配对邀请，用确认码登记设备，按设备管理和撤销授权。
 
-- **界面操作**：通过无障碍服务观察屏幕、点击、长按、输入与滑动；Root 或 LSPosed 设备上，跨应用任务可在后台虚拟屏中运行，并可随时预览和接管。
-- **系统能力**：日历日程、闹钟与计时器、便签、亮度、音量、勿扰、Wi-Fi、蓝牙、应用冻结等。
-- **个人上下文**：按需检索通知历史、日历、位置、短信验证码、通话与通讯录、相册、剪贴板等，按授权分层开放。
-- **系统入口**：设为默认数字助理后长按电源键唤起全屏助理浮窗；Android 16+ 支持实时活动；LSPosed 适配机型支持电源键路由与识屏搜索增强。
+## 未来规划
 
-### 扩展
+1. **先做好单机体验**：让长任务中断后能从上次完成的步骤继续，换机时能完整迁移作品、数据和技能。
+2. **让手机与电脑接力**：计划支持在另一台手机上继续对话，把编译和测试交给已授权的电脑，再回到手机查看结果。
+3. **从重复任务中学习**：把常用操作整理成可测试、可回退的技能，逐步支持更多离线任务。
 
-- **网页**：网页搜索、正文读取，以及可随时接管的内置 Agent 浏览器。
-- **AI 生图**：文生图与图生图，结果直接显示在对话中并归档到画廊。
-- **记忆、Skills 与 MCP**：`MEMORY.md` 长期记忆；从 GitHub 或 ZIP 安装 Skills；连接 Streamable HTTP、SSE 或本地 stdio MCP 工具，也可将手机工具作为 MCP 服务供电脑调用（[配置说明](docs/MCP.md)）。
-- **角色**：创建或导入 PNG / JSON 角色卡，支持用户人设、世界书与独立剧情记忆。
-- **语音**：聊天语音输入与回答朗读，识别和播报服务分别配置。
-- **数据**：整库备份与恢复、对话导出为 Markdown；界面支持简体中文、繁体中文与英文，深色与浅色主题。
+[设备与权限](docs/ROOTLESS_SUPPORT.md)
 
+<details>
+<summary>源码构建与技术文档</summary>
 
-## 构建
+构建 xiaole-ai 需要 JDK 25 和 Android SDK 37.2（`platforms;android-37.2`）。运行 `./gradlew :app:assembleDebug`，APK 输出到 `app/build/outputs/apk/debug/`。
 
-环境要求：
+- [技术实现](docs/TECHNICAL.md) · [Agent 运行时](docs/AGENT_RUNTIME.md) · [终端](docs/TERMINAL_NATIVE.md) · [界面组件](docs/UI_COMPONENTS.md) · [发布流程](.github/RELEASING.md)
+- [MCP](docs/MCP.md) · [角色](docs/CHARACTERS.md) · [语音](docs/VOICE.md) · [HyperOS 系统入口](docs/HYPEROS_SYSTEM_ENTRY.md)
 
-- JDK 25
-- Android SDK 37.2（`platforms;android-37.2`）
-- 使用仓库自带的 Gradle Wrapper
+</details>
 
-```bash
-./gradlew :app:assembleDebug
-```
+## 致敬与感谢
 
-产物位于 `app/build/outputs/apk/debug/`。Release 构建从环境变量读取签名配置，流程见 [.github/RELEASING.md](.github/RELEASING.md)。
+xiaole-ai 基于 [Maple_Code](https://github.com/FengQiuFQ/Maple_Code) 二次开发，Maple_Code 源自 [Eta](https://github.com/Mangi-11/Eta)（Copyright © 2026 蛮吉 (Mangi-11)）。感谢两个项目的作者和贡献者，为手机上的 Agent 运行、工具调用和模型接入打下基础。
 
-提交前至少通过 `./gradlew :app:compileDebugKotlin`；CI 运行 `lintDebug`、`testDebugUnitTest` 与 `assembleDebug`。
+感谢 [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) 的插件协议与工具包、[Mika](https://github.com/wangzan101/Mika) 的无线调试实现、[Artseek](https://github.com/std-microblock/artseek) 的运行时工具，以及 [FinaSU](https://github.com/LyraVoid/FinaSU) 和 [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova) 的主题方案。
 
-## 技术文档
+感谢 XiaoLe_Ai 对模型接入的支持，以及 Aether 为任务复盘和经验筛选提供的设计思路。
 
-- [设备支持与权限边界](docs/ROOTLESS_SUPPORT.md)：免 Root / Root / LSPosed 能力范围与后台运行
-- [技术实现](docs/TECHNICAL.md)：设备工具、个人数据检索、浏览器、终端与系统集成
-- [Agent Runtime](docs/AGENT_RUNTIME.md)：Agent Loop、Provider、Steer、文件工具与断线恢复
-- [语音配置](docs/VOICE.md)：语音识别与语音播报
-- [角色功能](docs/CHARACTERS.md)：角色卡兼容、世界书与独立记忆
-- [HyperOS 系统入口](docs/HYPEROS_SYSTEM_ENTRY.md)：电源键与识屏搜索适配
-- [终端原生组件](docs/TERMINAL_NATIVE.md)：PTY 与 PRoot 原生组件构建
-- [界面组件](docs/UI_COMPONENTS.md)：设置与管理页面组件
+向 [Miuix](https://github.com/compose-miuix-ui/miuix)、[PRoot](https://github.com/termux/proot)、[DexKit](https://github.com/LuckyPray/DexKit)、REA、[JADX](https://github.com/skylot/jadx)、[Apktool](https://github.com/iBotPeaches/Apktool) 以及所有上游项目、技能、字体和图标的作者与维护者致敬。
 
-## 许可证
-
-Maple_Code 以 [GPL-3.0](LICENSE) 发布。
-
-本项目基于开源项目 [Eta](https://github.com/Mangi-11/Eta)（Copyright © 2026 蛮吉 (Mangi-11)，GPL-3.0）开发，Eta 的版权声明与许可证保持不变。许可证全文见 [LICENSE](LICENSE)，第三方组件的版权与许可见 [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)，应用内「开源许可」页面也可查看。
+xiaole-ai 采用 [GPL-3.0](LICENSE)，保留上游版权和许可声明。详见[第三方声明](docs/THIRD_PARTY_NOTICES.md)、[内置技能声明](app/src/main/assets/licenses/BUILTIN_SKILL_NOTICES.md)和[随应用分发的许可文件](app/src/main/assets/licenses/)。
