@@ -50,6 +50,7 @@ import io.github.luy.xiaoleai.agent.runtime.archive.AgentRunCheckpointStore
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentRuntimeClient
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentRuntimeWire
 import io.github.luy.xiaoleai.agent.runtime.ipc.AgentUiHandoffPayload
+import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.agent.voice.MapleDiveEntry
 import io.github.luy.xiaoleai.agent.scheduler.ScheduledTaskRunContext
 import io.github.luy.xiaoleai.data.model.ScheduledTaskSessionMode
@@ -66,6 +67,8 @@ import io.github.luy.xiaoleai.data.repository.backup.EtaBackupSummary
 import io.github.luy.xiaoleai.data.repository.ProviderRepository
 import io.github.luy.xiaoleai.data.repository.RequestTaskRepository
 import io.github.luy.xiaoleai.data.repository.RuntimeConfigRepository
+import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
+import io.github.luy.xiaoleai.data.model.AgentTaskMode
 import io.github.luy.xiaoleai.data.share.SharedChatDocument
 import io.github.luy.xiaoleai.data.share.SharedChatMessage
 import io.github.luy.xiaoleai.data.workspace.WorkspaceSelectionStore
@@ -2337,7 +2340,9 @@ internal class AgentAppState(
         val currentTitle = conversationTitles[conversationId]
         val roleplay = state.roleplay
         // 目标模式下发出的这条消息成为会话目标；Runtime 读取目标前在准备阶段写入，发出后关闭开关。
-        val goalObjective = prompt.trim().takeIf { state.goalModeArmed && roleplay == null && it.isNotEmpty() }
+        val goalModeEnabled = state.goalModeArmed ||
+            AgentBehaviorSettingsRepository.state.value.taskMode == AgentTaskMode.GOAL
+        val goalObjective = prompt.trim().takeIf { goalModeEnabled && roleplay == null && it.isNotEmpty() }
         val oldAutoTitle = editBoundary
             ?.takeIf { it.userMessageIndex == 0 }
             ?.userMessage
@@ -2673,7 +2678,8 @@ internal class AgentAppState(
         // 只有普通对话轮次按 Ultra 编排；压缩与角色改写不开放子代理。
         val ultraRun = runSelection.ultraMode && operation == AgentRuntimeWire.OP_CHAT
         val draftGoalMaxContinuations = state.draftGoalMaxContinuations.takeIf {
-            operation == AgentRuntimeWire.OP_CHAT && state.roleplay == null && conversationId !in conversationsById
+            it != ConversationTaskState.DEFAULT_MAX_CONTINUATIONS &&
+                operation == AgentRuntimeWire.OP_CHAT && state.roleplay == null && conversationId !in conversationsById
         }
 
         updateConversation(

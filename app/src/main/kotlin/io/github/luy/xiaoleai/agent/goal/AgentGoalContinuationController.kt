@@ -9,7 +9,8 @@ import io.github.luy.xiaoleai.agent.model.AgentGoalContinuationStep
  * - 每轮读一次目标的最新状态：用户在运行中暂停、修改或清除目标，下一次判断立即生效；
  * - 连续 [maxIdleTurns] 个目标回合没有调用任何推进工作的工具（只回答、只更新任务列表不算），本次运行停下，
  *   目标保持进行中，用户可以继续推进；
- * - 单次运行使用启动时的会话续跑上限，达到后同样停下等待用户。
+ * - 资源预算只作为模型调度提示，不作为目标续跑的正常硬停止条件；只有测试注入的
+ *   [maxContinuations] 或连续空转会停止本次运行。
  */
 internal class AgentGoalContinuationController(
     private val store: ConversationTaskStore,
@@ -21,7 +22,6 @@ internal class AgentGoalContinuationController(
     private var idleTurns = 0
     private var seenGoalId: String? = null
     private var seenRevision = 0
-    private var runMaxContinuations: Int? = maxContinuations
 
     /** 运行开始：冻结轮数配置，记下目标版本；用户触发的这一轮也算一个目标回合。 */
     fun onRunStart(): AgentGoal? {
@@ -38,7 +38,6 @@ internal class AgentGoalContinuationController(
                 state
             }
         }
-        runMaxContinuations = maxContinuations ?: state.maxContinuations
         val goal = state.goal
         seenGoalId = goal?.id
         seenRevision = goal?.revision ?: 0
@@ -49,10 +48,9 @@ internal class AgentGoalContinuationController(
         val state = store.read()
         val current = state.goal ?: return null
         if (current.status != AgentGoalStatus.ACTIVE) return null
-        val limit = runMaxContinuations ?: state.maxContinuations.also { runMaxContinuations = it }
         val madeProgress = turnToolNames.any { it !in AgentTaskToolCatalog.bookkeepingNames }
         idleTurns = if (madeProgress) 0 else idleTurns + 1
-        if (idleTurns >= maxIdleTurns || continuations >= limit) return null
+        if (idleTurns >= maxIdleTurns || maxContinuations != null && continuations >= maxContinuations) return null
         // 运行开始时没有目标、由 create_goal 在本次运行中建立的目标不算“被修改”。
         val objectiveChanged = seenGoalId != null &&
             (seenGoalId != current.id || seenRevision != current.revision)
@@ -82,7 +80,6 @@ internal class AgentGoalContinuationController(
     private fun Int.incrementSaturated(): Int = if (this == Int.MAX_VALUE) this else this + 1
 
     companion object {
-        const val MAX_CONTINUATIONS_PER_RUN = ConversationTaskState.DEFAULT_MAX_CONTINUATIONS
         const val MAX_IDLE_TURNS = 3
     }
 }

@@ -59,6 +59,14 @@
     <string name="goal_rounds_label">輪數</string>
     <string name="goal_rounds_value">%1$d 輪</string>
     <string name="goal_rounds_range">輸入 %1$d 到 %2$d 之間的整數</string>
+    <string name="goal_budget_title">目前任務預算</string>
+    <string name="goal_budget_summary">建議模型回合：%1$s · 並行子代理：%2$s</string>
+    <string name="goal_budget_edit">編輯</string>
+    <string name="goal_budget_auto">自動</string>
+    <string name="goal_budget_rounds_label">建議模型回合（留空=自動）</string>
+    <string name="goal_budget_subagents_label">並行子代理（留空=保持預設）</string>
+    <string name="goal_budget_subagents_range">輸入 0 或正整數</string>
+    <string name="goal_budget_footnote">預算用於輔助模型調度。達到預算不會關閉未完成的目標，模型會自行判斷是否繼續。</string>
     <string name="goal_sheet_footnote">目標未完成時，Agent 每輪結束會自動繼續，每次執行最多續跑 %1$d 輪，不含你傳送訊息的首輪；逐條核對完成、回報受阻或你暫停時結束。連續三輪沒有實際操作時，本次執行停止，目標保持進行中。</string>
     <string name="goal_start_failed">目標儲存失敗：%1$s</string>
 

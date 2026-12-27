@@ -4,11 +4,14 @@ import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.terminal.linux.GithubReleaseMirrors
 import io.github.luy.xiaoleai.core.AppStrings
 import io.github.luy.xiaoleai.core.MapleBrand
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import javax.xml.parsers.DocumentBuilderFactory
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import org.w3c.dom.Element
 
 /**
  * 发布清单里的最新版本。[version] 已去掉 v 前缀；[notes] 为空表示清单没有附更新说明。
@@ -27,7 +30,7 @@ internal data class AppLatestRelease(
 )
 
 /**
- * 应用更新检查：读取 Maple_Code 发布清单并与当前版本比较。
+ * 应用更新检查：读取 GitHub Releases Atom feed 中最新的已发布版本，并与当前版本比较。
  *
  * 清单是一份 UTF-8 JSON（字段说明见 [parseManifest]）：
  * `{"version": "1.0.1", "url": "https://…", "notes": "…"}`
@@ -38,31 +41,27 @@ internal data class AppLatestRelease(
  */
 internal object AppUpdateChecker {
 
-    /**
-     * 发布清单地址：GitHub 上最新一个已发布 Release 附带的 update.json（发版工作流自动生成）。
-     * Release 草稿不计入 latest，维护者发布草稿后客户端才看得到新版本。
-     */
-    const val RELEASE_MANIFEST_URL: String =
-        "${MapleBrand.SOURCE_URL}/releases/latest/download/update.json"
+    /** GitHub Releases Atom feed；按 feed 顺序选择最新的已发布版本，包含 prerelease。 */
+    const val RELEASES_FEED_URL: String =
+        "${MapleBrand.SOURCE_URL}/releases.atom"
 
-    val isConfigured: Boolean get() = RELEASE_MANIFEST_URL.isNotBlank()
+    val isConfigured: Boolean get() = RELEASES_FEED_URL.isNotBlank()
 
     /**
-     * 先请求官方地址；网络不通或返回的不是清单时依次改走 GitHub 加速前缀。
-     * 官方地址明确返回 404 表示还没有发布过版本，不再尝试其他地址。
+     * 先读取 Releases Atom feed 找到最新的已发布版本，再请求该版本的 update.json。
+     * update.json 请求失败时依次改走 GitHub 加速前缀；草稿不会出现在公开 feed 中。
      */
-    fun fetchLatest(manifestUrl: String = RELEASE_MANIFEST_URL): AppLatestRelease {
-        if (manifestUrl.isBlank()) {
+    fun fetchLatest(releasesFeedUrl: String = RELEASES_FEED_URL): AppLatestRelease {
+        if (releasesFeedUrl.isBlank()) {
             throw IOException(
                 AppStrings.get(R.string.maple_settings_update_source_missing, "未配置更新源"),
             )
         }
+        val manifestUrl = fetchReleaseManifestUrl(releasesFeedUrl)
         var firstFailure: IOException? = null
-        downloadCandidates(manifestUrl).forEachIndexed { index, url ->
+        downloadCandidates(manifestUrl).forEach { url ->
             try {
-                return fetchFrom(url, official = index == 0)
-            } catch (unpublished: NotPublishedException) {
-                throw unpublished
+                return fetchManifestFrom(url)
             } catch (failure: IOException) {
                 if (firstFailure == null) firstFailure = failure
             }
@@ -78,20 +77,74 @@ internal object AppUpdateChecker {
             listOf(url)
         }
 
-    private class NotPublishedException(message: String) : IOException(message)
+    private fun fetchReleaseManifestUrl(releasesFeedUrl: String): String {
+        val request = Request.Builder()
+            .url(releasesFeedUrl)
+            .header("Accept", "application/atom+xml")
+            .header("User-Agent", MapleBrand.USER_AGENT)
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (response.code == 404) {
+                throw IOException(
+                    AppStrings.get(R.string.maple_update_none_published, "还没有发布的版本"),
+                )
+            }
+            if (!response.isSuccessful) {
+                throw IOException(
+                    AppStrings.get(
+                        R.string.maple_update_err_release_feed_http,
+                        "GitHub 发布源请求失败（HTTP %1\$d）",
+                        response.code,
+                    ),
+                )
+            }
+            return parseReleaseManifestUrl(response.body.string())
+        }
+    }
 
-    private fun fetchFrom(manifestUrl: String, official: Boolean): AppLatestRelease {
+    /** 读取 feed 的第一个 entry；公开 Atom feed 不包含 Release 草稿，但包含 prerelease。 */
+    fun parseReleaseManifestUrl(raw: String): String {
+        val document = runCatching {
+            DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = true
+                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+                runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+                runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+                runCatching { isExpandEntityReferences = false }
+            }.newDocumentBuilder().parse(ByteArrayInputStream(raw.toByteArray(Charsets.UTF_8)))
+        }.getOrElse {
+            throw IOException(
+                AppStrings.get(
+                    R.string.maple_update_err_release_feed_xml,
+                    "GitHub 发布源不是有效的 Atom feed",
+                ),
+                it,
+            )
+        }
+        val entry = document.getElementsByTagName("entry").item(0) as? Element
+            ?: throw IOException(AppStrings.get(R.string.maple_update_none_published, "还没有发布的版本"))
+        val releasePrefix = "${MapleBrand.SOURCE_URL}/releases/tag/"
+        val links = entry.getElementsByTagName("link")
+        for (index in 0 until links.length) {
+            val link = links.item(index) as? Element ?: continue
+            if (link.getAttribute("rel") != "alternate") continue
+            val href = link.getAttribute("href").trim()
+            if (!href.startsWith(releasePrefix)) continue
+            val tag = href.removePrefix(releasePrefix).trimEnd('/')
+            if (tag.isNotEmpty()) {
+                return "${MapleBrand.SOURCE_URL}/releases/download/$tag/update.json"
+            }
+        }
+        throw IOException(AppStrings.get(R.string.maple_update_none_published, "还没有发布的版本"))
+    }
+
+    private fun fetchManifestFrom(manifestUrl: String): AppLatestRelease {
         val request = Request.Builder()
             .url(manifestUrl)
             .header("Accept", "application/json")
             .header("User-Agent", MapleBrand.USER_AGENT)
             .build()
         client.newCall(request).execute().use { response ->
-            if (official && response.code == 404) {
-                throw NotPublishedException(
-                    AppStrings.get(R.string.maple_update_none_published, "还没有发布的版本"),
-                )
-            }
             if (!response.isSuccessful) {
                 throw IOException(
                     AppStrings.get(

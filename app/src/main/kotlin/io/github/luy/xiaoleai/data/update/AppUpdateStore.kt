@@ -69,7 +69,7 @@ internal sealed interface AppUpdateState {
  * 应用更新的 App 级状态所有者：检查、下载、校验、安装都在自己的作用域里运行，
  * 离开关于页或关掉启动弹窗都不会中断下载；关于页与启动弹窗看到的是同一份状态。
  *
- * 未配置更新源（[AppUpdateChecker.RELEASE_MANIFEST_URL] 为空）时一切保持静默：不检查、不弹窗。
+ * 未配置更新源（[AppUpdateChecker.RELEASES_FEED_URL] 为空）时一切保持静默：不检查、不弹窗。
  */
 internal class AppUpdateStore private constructor(
     context: Context,

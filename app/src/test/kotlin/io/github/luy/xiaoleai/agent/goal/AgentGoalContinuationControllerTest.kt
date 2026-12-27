@@ -82,64 +82,64 @@ class AgentGoalContinuationControllerTest {
     }
 
     @Test
-    fun defaultConfigurationStillAllowsFortyAutomaticRounds() {
+    fun defaultConfigurationDoesNotHardStopAtFortyAutomaticRounds() {
         val store = InMemoryTaskStore(ConversationTaskState(goal = activeGoal()))
         val controller = AgentGoalContinuationController(store)
         controller.onRunStart()
 
         repeat(40) { assertEquals(it + 1, controller.next(work)?.turn) }
-        assertNull(controller.next(work))
-        assertEquals(41, store.state.goal?.turnsSinceActivation)
+        assertNotNull(controller.next(work))
+        assertEquals(42, store.state.goal?.turnsSinceActivation)
     }
 
     @Test
-    fun customConversationLimitExcludesTheUserTriggeredRound() {
+    fun legacyConversationLimitIsNotAHardStop() {
         val store = InMemoryTaskStore(ConversationTaskState(goal = activeGoal(), maxContinuations = 1))
         val controller = AgentGoalContinuationController(store)
         controller.onRunStart()
 
         assertEquals(1, controller.next(work)?.turn)
-        assertNull(controller.next(work))
-        assertEquals(2, store.state.goal?.turnsSinceActivation)
+        assertNotNull(controller.next(work))
+        assertEquals(3, store.state.goal?.turnsSinceActivation)
         assertEquals(AgentGoalStatus.ACTIVE, store.state.goal?.status)
     }
 
     @Test
-    fun increasingTheLimitDuringARunAppliesOnlyToTheNextRun() {
+    fun changingLegacyConversationLimitDoesNotCutShortTheCurrentRun() {
         val store = InMemoryTaskStore(ConversationTaskState(goal = activeGoal(), maxContinuations = 1))
         val currentRun = AgentGoalContinuationController(store)
         currentRun.onRunStart()
         store.update { it.copy(maxContinuations = 3) }
 
         assertNotNull(currentRun.next(work))
-        assertNull(currentRun.next(work))
+        assertNotNull(currentRun.next(work))
 
         val nextRun = AgentGoalContinuationController(store)
         nextRun.onRunStart()
         repeat(3) { assertNotNull(nextRun.next(work)) }
-        assertNull(nextRun.next(work))
+        assertNotNull(nextRun.next(work))
     }
 
     @Test
-    fun decreasingTheLimitDoesNotCutShortTheCurrentRun() {
+    fun decreasingLegacyLimitDoesNotCutShortTheCurrentRun() {
         val store = InMemoryTaskStore(ConversationTaskState(goal = activeGoal(), maxContinuations = 3))
         val controller = AgentGoalContinuationController(store)
         controller.onRunStart()
         store.update { it.copy(maxContinuations = 1) }
 
         repeat(3) { assertNotNull(controller.next(work)) }
-        assertNull(controller.next(work))
+        assertNotNull(controller.next(work))
     }
 
     @Test
-    fun limitIsFrozenEvenWhenTheGoalIsCreatedAfterRunStart() {
+    fun goalCreatedAfterRunStartDoesNotInheritAHardLimit() {
         val store = InMemoryTaskStore(ConversationTaskState(maxContinuations = 1))
         val controller = AgentGoalContinuationController(store)
         assertNull(controller.onRunStart())
         store.update { it.copy(goal = activeGoal(), maxContinuations = 3) }
 
         assertNotNull(controller.next(work))
-        assertNull(controller.next(work))
+        assertNotNull(controller.next(work))
     }
 
     @Test

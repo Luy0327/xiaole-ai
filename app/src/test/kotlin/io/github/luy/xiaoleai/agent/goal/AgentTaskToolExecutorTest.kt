@@ -157,7 +157,7 @@ class AgentTaskToolExecutorTest {
         controller.onRunStart()
         assertTrue(controller.next(listOf("terminal")) != null)
         assertTrue(controller.next(listOf("terminal")) != null)
-        assertNull(controller.next(listOf("terminal")))
+        assertTrue(controller.next(listOf("terminal")) != null)
     }
 
     @Test

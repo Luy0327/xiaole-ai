@@ -61,7 +61,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
-import io.github.luy.xiaoleai.agent.behavior.AgentResourceBudget
 import io.github.luy.xiaoleai.agent.goal.AgentGoal
 import io.github.luy.xiaoleai.agent.goal.AgentGoalStatus
 import io.github.luy.xiaoleai.agent.goal.AgentPlanStepStatus
@@ -69,8 +68,10 @@ import io.github.luy.xiaoleai.agent.goal.AgentTaskPlan
 import io.github.luy.xiaoleai.agent.goal.ConversationTaskState
 import io.github.luy.xiaoleai.agent.goal.parseGoalContinuationLimit
 import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
+import io.github.luy.xiaoleai.data.model.AgentBudget
 import io.github.luy.xiaoleai.data.model.AgentBehaviorSettings
 import io.github.luy.xiaoleai.data.model.AgentResourceMode
+import io.github.luy.xiaoleai.data.model.AgentTaskMode
 import io.github.luy.xiaoleai.data.repository.AgentBehaviorSettingsRepository
 import io.github.luy.xiaoleai.data.repository.ConversationTaskRepository
 import io.github.luy.xiaoleai.ui.app.LocalAppearanceSettings
@@ -344,13 +345,26 @@ internal fun AgentGoalSheet(
     val haptics = rememberMapleHaptics()
     val behaviorSettings by AgentBehaviorSettingsRepository.state.collectAsStateWithLifecycle()
     val conversationId = goalMode.conversationId
-    val maxContinuations = if (conversationId == null) goalMode.draftMaxContinuations else tasks.maxContinuations
+    val defaultBudget = behaviorSettings.budget
+    val currentBudget = tasks.budgetOverride ?: AgentBudget(
+        modelRounds = if (conversationId == null &&
+            goalMode.draftMaxContinuations != ConversationTaskState.DEFAULT_MAX_CONTINUATIONS
+        ) {
+            goalMode.draftMaxContinuations
+        } else if (conversationId == null) {
+            defaultBudget.modelRounds
+        } else {
+            tasks.maxContinuations
+        },
+        maxConcurrentSubagents = defaultBudget.maxConcurrentSubagents,
+    )
     var actionError by remember { mutableStateOf<String?>(null) }
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
-    var showRoundsDialog by rememberSaveable(conversationId) { mutableStateOf(false) }
+    var showBudgetDialog by rememberSaveable(conversationId) { mutableStateOf(false) }
     val editState = remember { TextFieldState() }
     val roundsState = rememberTextFieldState()
+    val subagentsState = rememberTextFieldState()
     val resumePrompt = stringResource(R.string.goal_resume_prompt)
     val failureFormat = stringResource(R.string.goal_action_failed)
 
@@ -444,6 +458,7 @@ internal fun AgentGoalSheet(
             RunModeSection(
                 settings = behaviorSettings,
                 onBehaviorModeChange = AgentBehaviorSettingsRepository::setBehaviorMode,
+                onTaskModeChange = AgentBehaviorSettingsRepository::setTaskMode,
                 onResourceModeChange = AgentBehaviorSettingsRepository::setResourceMode,
             )
             Text(
@@ -468,20 +483,25 @@ internal fun AgentGoalSheet(
                         startAction = { SettingsIcon(icon = Icons.Rounded.Flag) },
                     )
                     MapleArrowPreference(
-                        title = stringResource(R.string.goal_rounds_title),
-                        summary = stringResource(R.string.goal_rounds_summary, maxContinuations),
+                        title = stringResource(R.string.goal_budget_title),
+                        summary = stringResource(
+                            R.string.goal_budget_summary,
+                            currentBudget.modelRounds?.toString() ?: stringResource(R.string.goal_budget_auto),
+                            currentBudget.maxConcurrentSubagents?.toString() ?: stringResource(R.string.goal_budget_auto),
+                        ),
                         icon = Icons.Rounded.Repeat,
                         endActions = {
-                            StatusText(text = stringResource(R.string.goal_rounds_value, maxContinuations))
+                            StatusText(text = stringResource(R.string.goal_budget_edit))
                         },
                         onClick = {
-                            roundsState.setTextAndPlaceCursorAtEnd(maxContinuations.toString())
-                            showRoundsDialog = true
+                            roundsState.setTextAndPlaceCursorAtEnd(currentBudget.modelRounds?.toString().orEmpty())
+                            subagentsState.setTextAndPlaceCursorAtEnd(currentBudget.maxConcurrentSubagents?.toString().orEmpty())
+                            showBudgetDialog = true
                         },
                     )
                 }
                 Text(
-                    text = stringResource(R.string.goal_sheet_footnote, maxContinuations),
+                    text = stringResource(R.string.goal_budget_footnote),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(horizontal = MapleDimens.PageHorizontal + MapleDimens.CardContentPadding),
@@ -490,21 +510,28 @@ internal fun AgentGoalSheet(
         }
     }
 
-    val enteredRounds = roundsState.text.toString()
-    val rounds = parseGoalContinuationLimit(enteredRounds)
+    val enteredRounds = roundsState.text.toString().trim()
+    val enteredSubagents = subagentsState.text.toString().trim()
+    val rounds = enteredRounds.takeIf(String::isNotEmpty)?.let(::parseGoalContinuationLimit)
+    val subagents = enteredSubagents.takeIf(String::isNotEmpty)?.let { AgentBudget.parseCount(it, minimum = 0) }
+    val budgetValid = (enteredRounds.isEmpty() || rounds != null) && (enteredSubagents.isEmpty() || subagents != null)
     GlassDialog(
-        show = showRoundsDialog,
+        show = showBudgetDialog,
         backdrop = currentGlassOverlayBackdrop(),
-        title = stringResource(R.string.goal_rounds_title),
-        summary = stringResource(R.string.goal_rounds_summary, rounds ?: maxContinuations),
-        onDismissRequest = { showRoundsDialog = false },
+        title = stringResource(R.string.goal_budget_title),
+        summary = stringResource(
+            R.string.goal_budget_summary,
+            rounds?.toString() ?: stringResource(R.string.goal_budget_auto),
+            subagents?.toString() ?: stringResource(R.string.goal_budget_auto),
+        ),
+        onDismissRequest = { showBudgetDialog = false },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(MapleDimens.GroupSpacing)) {
             GlassTextField(
                 state = roundsState,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                label = stringResource(R.string.goal_rounds_label),
+                label = stringResource(R.string.goal_budget_rounds_label),
                 modifier = Modifier.fillMaxWidth(),
             )
             MapleInlineError(
@@ -514,18 +541,34 @@ internal fun AgentGoalSheet(
                     null
                 },
             )
+            GlassTextField(
+                state = subagentsState,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                label = stringResource(R.string.goal_budget_subagents_label),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            MapleInlineError(
+                message = if (enteredSubagents.isNotEmpty() && subagents == null) {
+                    stringResource(R.string.goal_budget_subagents_range)
+                } else {
+                    null
+                },
+            )
             GlassDialogButton(
                 onClick = {
-                    val limit = rounds ?: return@GlassDialogButton
+                    if (!budgetValid) return@GlassDialogButton
                     haptics.click()
-                    showRoundsDialog = false
+                    showBudgetDialog = false
+                    val budget = AgentBudget(rounds, subagents ?: currentBudget.maxConcurrentSubagents)
                     if (conversationId == null) {
-                        onDraftMaxContinuationsChange(limit)
+                        rounds?.let(onDraftMaxContinuationsChange)
+                        AgentBehaviorSettingsRepository.setBudget(behaviorSettings.resourceMode, budget)
                     } else {
-                        runAction { ConversationTaskRepository.setMaxContinuations(context, it, limit) }
+                        runAction { ConversationTaskRepository.setBudgetOverride(context, it, budget) }
                     }
                 },
-                enabled = rounds != null && rounds != maxContinuations,
+                enabled = budgetValid,
                 role = GlassDialogButtonRole.Primary,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -537,7 +580,7 @@ internal fun AgentGoalSheet(
             GlassDialogButton(
                 onClick = {
                     haptics.click()
-                    showRoundsDialog = false
+                    showBudgetDialog = false
                 },
                 role = GlassDialogButtonRole.Normal,
                 modifier = Modifier.fillMaxWidth(),
@@ -604,6 +647,7 @@ internal fun AgentGoalSheet(
 private fun RunModeSection(
     settings: AgentBehaviorSettings,
     onBehaviorModeChange: (AgentBehaviorMode) -> Unit,
+    onTaskModeChange: (AgentTaskMode) -> Unit,
     onResourceModeChange: (AgentResourceMode) -> Unit,
 ) {
     SmallTitle(text = stringResource(R.string.goal_section_run_mode))
@@ -627,6 +671,26 @@ private fun RunModeSection(
                 },
             ),
             icon = Icons.Rounded.Tune,
+        )
+        SteppedSliderPreference(
+            title = stringResource(R.string.maple_task_mode_title),
+            labels = listOf(
+                stringResource(R.string.maple_task_goal),
+                stringResource(R.string.maple_task_default),
+                stringResource(R.string.maple_task_plan),
+            ),
+            selectedIndex = settings.taskMode.ordinal,
+            onSelectedIndexChange = { index ->
+                AgentTaskMode.entries.getOrNull(index)?.let(onTaskModeChange)
+            },
+            summary = stringResource(
+                when (settings.taskMode) {
+                    AgentTaskMode.GOAL -> R.string.maple_task_goal_summary
+                    AgentTaskMode.DEFAULT -> R.string.maple_task_default_summary
+                    AgentTaskMode.PLAN -> R.string.maple_task_plan_summary
+                },
+            ),
+            icon = Icons.Rounded.Flag,
         )
         SteppedSliderPreference(
             title = stringResource(R.string.maple_resource_mode_title),
@@ -654,9 +718,10 @@ private fun resourceModeSummary(mode: AgentResourceMode): String {
             AgentResourceMode.AUTONOMOUS -> R.string.maple_resource_autonomous_summary
         },
     )
-    val cap = AgentResourceBudget.maxModelRounds(mode)?.let { stringResource(R.string.maple_resource_round_cap, it) }
-        ?: stringResource(R.string.maple_resource_round_uncapped)
-    return "$base $cap"
+    val budget = AgentBehaviorSettingsRepository.state.value.budgets[mode] ?: mode.defaultBudget
+    val rounds = budget.modelRounds?.toString() ?: stringResource(R.string.maple_resource_budget_auto)
+    val agents = budget.maxConcurrentSubagents?.toString() ?: stringResource(R.string.maple_resource_budget_auto)
+    return "$base ${stringResource(R.string.maple_resource_budget_summary, rounds, agents)}"
 }
 
 @Composable

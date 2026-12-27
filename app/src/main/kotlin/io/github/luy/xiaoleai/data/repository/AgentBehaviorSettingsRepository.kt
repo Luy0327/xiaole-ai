@@ -7,6 +7,8 @@ import io.github.luy.xiaoleai.core.safeLogType
 import io.github.luy.xiaoleai.data.model.AgentBehaviorMode
 import io.github.luy.xiaoleai.data.model.AgentBehaviorSettings
 import io.github.luy.xiaoleai.data.model.AgentResourceMode
+import io.github.luy.xiaoleai.data.model.AgentBudget
+import io.github.luy.xiaoleai.data.model.AgentTaskMode
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +40,39 @@ internal object AgentBehaviorSettingsRepository {
 
     fun setResourceMode(mode: AgentResourceMode) = update { it.copy(resourceMode = mode) }
 
+    fun setTaskMode(mode: AgentTaskMode) = update {
+        it.copy(taskMode = mode)
+    }
+
+    fun setBudget(mode: AgentResourceMode, budget: AgentBudget) = update {
+        it.copy(budgets = it.budgets + (mode to budget))
+    }
+
+    internal fun decode(json: JSONObject): AgentBehaviorSettings {
+        val budgets = json.optJSONObject("budgets")
+        return AgentBehaviorSettings(
+            behaviorMode = AgentBehaviorMode.entries.firstOrNull { it.name == json.optString("behavior") }
+                ?: AgentBehaviorMode.ASSISTANT,
+            resourceMode = AgentResourceMode.entries.firstOrNull { it.name == json.optString("resource") }
+                ?: AgentResourceMode.DAILY,
+            taskMode = AgentTaskMode.entries.firstOrNull { it.name == json.optString("taskMode") }
+                ?: AgentTaskMode.DEFAULT,
+            budgets = AgentResourceMode.entries.associateWith { mode ->
+                budgets?.optJSONObject(mode.name)?.let(AgentBudget::fromJson)
+                    ?: mode.defaultBudget
+            },
+        )
+    }
+
+    internal fun encode(settings: AgentBehaviorSettings): JSONObject = JSONObject()
+        .put("version", 2)
+        .put("behavior", settings.behaviorMode.name)
+        .put("resource", settings.resourceMode.name)
+        .put("taskMode", settings.taskMode.name)
+        .put("budgets", JSONObject().apply {
+            settings.budgets.forEach { (mode, budget) -> put(mode.name, budget.toJson()) }
+        })
+
     private fun update(transform: (AgentBehaviorSettings) -> AgentBehaviorSettings) {
         synchronized(lock) {
             val next = transform(mutableState.value)
@@ -52,12 +87,7 @@ internal object AgentBehaviorSettingsRepository {
         if (!file.isFile) return AgentBehaviorSettings()
         return runCatching {
             val json = JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
-            AgentBehaviorSettings(
-                behaviorMode = AgentBehaviorMode.entries.firstOrNull { it.name == json.optString("behavior") }
-                    ?: AgentBehaviorMode.ASSISTANT,
-                resourceMode = AgentResourceMode.entries.firstOrNull { it.name == json.optString("resource") }
-                    ?: AgentResourceMode.DAILY,
-            )
+            decode(json)
         }.getOrElse { failure ->
             AndroidAgentLogger.warnThrottled("agent_behavior_read_failed") {
                 "Agent behavior settings unreadable: type=${failure.safeLogType()}"
@@ -69,11 +99,7 @@ internal object AgentBehaviorSettingsRepository {
     private fun persistLocked(settings: AgentBehaviorSettings) {
         val context = appContext ?: return
         runCatching {
-            val bytes = JSONObject()
-                .put("behavior", settings.behaviorMode.name)
-                .put("resource", settings.resourceMode.name)
-                .toString()
-                .toByteArray(Charsets.UTF_8)
+            val bytes = encode(settings).toString().toByteArray(Charsets.UTF_8)
             val atomic = AtomicFile(File(context.filesDir, FILE_NAME))
             val output = atomic.startWrite()
             try {

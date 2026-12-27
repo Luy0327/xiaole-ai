@@ -123,7 +123,7 @@ class AgentAppStateGoalRoundsTest {
         controller.onRunStart()
         assertEquals(1, controller.next(listOf("terminal"))?.turn)
         assertEquals(2, controller.next(listOf("terminal"))?.turn)
-        assertNull(controller.next(listOf("terminal")))
+        assertEquals(3, controller.next(listOf("terminal"))?.turn)
     }
 
     @Test
@@ -151,19 +151,17 @@ class AgentAppStateGoalRoundsTest {
     }
 
     @Test
-    fun bothDescriptionsShowTheSelectedRoundCountInEverySupportedLanguage() {
+    fun taskBudgetSummaryShowsTheSelectedRoundCountInEverySupportedLanguage() {
         listOf("en-US", "zh-Hans", "zh-Hant").forEach { language ->
             val configuration = Configuration(context.resources.configuration).apply {
                 setLocale(Locale.forLanguageTag(language))
             }
             val localized = context.createConfigurationContext(configuration)
-            listOf(R.string.goal_rounds_summary, R.string.goal_sheet_footnote).forEach { resource ->
-                val first = localized.getString(resource, 7)
-                val changed = localized.getString(resource, 73)
-                assertTrue("$language must show 7: $first", first.contains("7"))
-                assertTrue("$language must show 73: $changed", changed.contains("73"))
-                assertFalse("$language description must update", first == changed)
-            }
+            val first = localized.getString(R.string.goal_budget_summary, "7", "1")
+            val changed = localized.getString(R.string.goal_budget_summary, "73", "1")
+            assertTrue("$language must show 7: $first", first.contains("7"))
+            assertTrue("$language must show 73: $changed", changed.contains("73"))
+            assertFalse("$language description must update", first == changed)
         }
     }
 

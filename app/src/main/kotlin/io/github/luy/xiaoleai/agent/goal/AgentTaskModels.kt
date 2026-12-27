@@ -1,6 +1,7 @@
 package io.github.luy.xiaoleai.agent.goal
 
 import kotlinx.serialization.Serializable
+import io.github.luy.xiaoleai.data.model.AgentBudget
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -75,28 +76,23 @@ internal data class AgentTaskPlan(
     val currentStep: AgentPlanStep? get() = steps.firstOrNull { it.status == AgentPlanStepStatus.IN_PROGRESS }
 }
 
-/** 一个会话的目标、任务列表与自动续跑设置，按会话持久化。 */
 @Serializable
 internal data class ConversationTaskState(
     val goal: AgentGoal? = null,
     val plan: AgentTaskPlan? = null,
-    /** 每次运行的自动续跑上限，不含用户触发的首轮；运行开始时冻结。 */
+    val budgetOverride: AgentBudget? = null,
+    /** 旧字段保留为迁移投影；运行时不再把它当作硬停止条件。 */
     val maxContinuations: Int = DEFAULT_MAX_CONTINUATIONS,
     /** 实际执行这组任务的设备；旧任务没有记录时保持为空。 */
     val executionDeviceId: String? = null,
     val executionDeviceName: String? = null,
 ) {
-    init {
-        require(maxContinuations > 0) { "maxContinuations must be positive" }
-    }
-
     companion object {
         const val DEFAULT_MAX_CONTINUATIONS = 40
         val EMPTY = ConversationTaskState()
     }
 }
 
-/** 输入与持久化共用的正整数解析；避免截断超出 Int 范围的配置。 */
 internal fun parseGoalContinuationLimit(value: String): Int? = value.trim()
     .takeIf { text -> text.all { it in '0'..'9' } }
     ?.toIntOrNull()
@@ -104,10 +100,11 @@ internal fun parseGoalContinuationLimit(value: String): Int? = value.trim()
 
 /** 持久化与工具结果共用的 JSON 形状。解码对缺字段宽容，无法识别的状态按缺失处理。 */
 internal object AgentTaskCodec {
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     fun encode(state: ConversationTaskState): String = JSONObject()
         .put("version", VERSION)
+        .put("budget_override", state.budgetOverride?.toJson())
         .put("max_continuations", state.maxContinuations)
         .put("execution_device_id", state.executionDeviceId)
         .put("execution_device_name", state.executionDeviceName)
@@ -123,6 +120,10 @@ internal object AgentTaskCodec {
         return ConversationTaskState(
             goal = json.optJSONObject("goal")?.let(::decodeGoal),
             plan = json.optJSONObject("plan")?.let(::decodePlan),
+            budgetOverride = json.optJSONObject("budget_override")?.let(AgentBudget::fromJson)
+                ?: if (json.optInt("version", 1) < VERSION) {
+                    AgentBudget.parseCount(json.optString("max_continuations"))?.let { AgentBudget(it) }
+                } else null,
             maxContinuations = json.opt("max_continuations")?.toString()
                 ?.let(::parseGoalContinuationLimit) ?: ConversationTaskState.DEFAULT_MAX_CONTINUATIONS,
             executionDeviceId = json.optString("execution_device_id").takeIf { it.isNotBlank() },

@@ -4,6 +4,8 @@
     <string name="maple_update_err_manifest_size">The update manifest size is not a positive integer</string>
     <string name="maple_update_err_manifest_sha256">The update manifest sha256 is not 64 hexadecimal characters</string>
     <string name="maple_update_none_published">No version has been published yet</string>
+    <string name="maple_update_err_release_feed_http">GitHub release feed request failed (HTTP %1$d)</string>
+    <string name="maple_update_err_release_feed_xml">GitHub release feed is not valid</string>
     <string name="maple_update_err_http">Update download failed (HTTP %1$d)</string>
     <string name="maple_update_err_not_package">The update address returned a web page, not an installation package</string>
     <string name="maple_update_err_network">Download interrupted: %1$s</string>

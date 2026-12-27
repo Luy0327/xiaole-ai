@@ -5,6 +5,12 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.RectF
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -13,6 +19,10 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
+import io.github.luy.xiaoleai.ui.components.maple.MapleMotion
+import io.github.luy.xiaoleai.ui.components.maple.color
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -34,32 +44,56 @@ private const val SEGMENTS = 12
 private const val GLOW_FRACTION = 0.3f
 private const val GLOW_SEGMENTS = 3
 
+/** 破甲小恶魔的冒泡周期；同一周期内位置固定，跨周期才换一组确定性随机位置。 */
+private const val ARMOR_BUBBLE_CYCLE_SECONDS = 3.8f
+private const val ARMOR_BUBBLES = 6
+private val ArmorBubblePhases = floatArrayOf(0.03f, 0.19f, 0.36f, 0.52f, 0.69f, 0.86f)
+
 private val LineWidth = 1.8.dp
 private val LineTailWidth = 0.6.dp
 private val GlowWidth = 5.dp
 private val HairlineWidth = 0.75.dp
 private val EdgeInset = 1.25.dp
 
-/**
- * Ultra 时输入框边缘的流光：两道长线条沿圆角边缘顺时针快速流动，头部最亮并带一层辉光，
- * 向后逐渐变细变淡直到消失；整圈边缘保留一道很淡的色线。
- * 进入 Ultra 时线条从零长到全长。颜色取 [palette] 的点阵色阶，深浅色各一套。
- *
- * [presence] 与 [time] 只在绘制阶段读取，推进不触发重组；[time] 由 [rememberUltraClock] 提供，
- * 只在 Ultra 且界面可见时逐帧推进。[presence] 为 0 时不画。路径与画笔随尺寸缓存，逐帧绘制不分配对象。
- */
-internal fun Modifier.ultraPixelMarquee(
-    palette: UltraPalette,
-    cornerRadius: Dp,
-    presence: () -> Float,
-    time: () -> Float,
-): Modifier = drawWithCache {
+@Stable
+internal class ComposerEffects(
+    val clock: FloatState,
+    val palette: UltraPalette,
+    val ultra: State<Float>,
+    val gpt: State<Float>,
+    val fish: State<Float>,
+    val indigo: Int,
+    val blue: Int,
+    val surface: Int,
+)
+
+@Composable
+internal fun rememberComposerEffects(ultraMode: Boolean, armor: ArmorProfile?, holdingSpeech: Boolean): ComposerEffects {
+    val clock = rememberUltraClock(!holdingSpeech && (ultraMode || armor != null))
+    val palette = ultraPalette()
+    val indigo = ArmorProfile.GPT.tone.color().toArgb()
+    val blue = ArmorProfile.BIG_FISH.tone.color().toArgb()
+    val surface = MiuixTheme.colorScheme.surface.toArgb()
+    @Composable
+    fun presence(active: Boolean, label: String) = animateFloatAsState(
+        if (!holdingSpeech && active) 1f else 0f, MapleMotion.standard(), label = label,
+    )
+    val ultra = presence(ultraMode, "ultra_marquee")
+    val gpt = presence(armor == ArmorProfile.GPT, "gpt_marquee")
+    val fish = presence(armor == ArmorProfile.BIG_FISH, "fish_marquee")
+    return remember(palette, indigo, blue, surface) {
+        ComposerEffects(clock, palette, ultra, gpt, fish, indigo, blue, surface)
+    }
+}
+
+internal fun Modifier.composerMarquee(effects: ComposerEffects, cornerRadius: Dp): Modifier = drawWithCache {
     val streaks = EdgeStreaks(
         width = size.width,
         height = size.height,
         inset = EdgeInset.toPx(),
         cornerRadius = cornerRadius.toPx(),
-        palette = palette,
+        effects = effects,
+        runnerSize = MapleDimens.Composer.ArmorRunner.toPx(),
         lineWidth = LineWidth.toPx(),
         tailWidth = LineTailWidth.toPx(),
         glowWidth = GlowWidth.toPx(),
@@ -67,9 +101,8 @@ internal fun Modifier.ultraPixelMarquee(
     )
     onDrawWithContent {
         drawContent()
-        val alpha = presence().coerceIn(0f, 1f)
-        if (alpha <= 0.01f || streaks.length <= 0f) return@onDrawWithContent
-        drawIntoCanvas { canvas -> streaks.draw(canvas.nativeCanvas, time(), alpha) }
+        if (streaks.length <= 0f) return@onDrawWithContent
+        drawIntoCanvas { canvas -> streaks.draw(canvas.nativeCanvas) }
     }
 }
 
@@ -79,7 +112,8 @@ private class EdgeStreaks(
     height: Float,
     inset: Float,
     cornerRadius: Float,
-    palette: UltraPalette,
+    private val effects: ComposerEffects,
+    private val runnerSize: Float,
     private val lineWidth: Float,
     private val tailWidth: Float,
     private val glowWidth: Float,
@@ -91,11 +125,16 @@ private class EdgeStreaks(
     private val pos = FloatArray(2)
     private val tan = FloatArray(2)
     val length: Float
+    private val centerX: Float
+    private val centerY: Float
     private val lineColors: IntArray
     private val glowColor: Int
     private val headColor: Int
     private val glowAlpha: Float
     private val hairAlpha: Float
+    private val ultraHairColor: Int
+    private val gptDevil by lazy(LazyThreadSafetyMode.NONE) { ArmorDevil(effects, gpt = true) }
+    private val fishDevil by lazy(LazyThreadSafetyMode.NONE) { ArmorDevil(effects, gpt = false) }
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.BUTT
@@ -112,6 +151,8 @@ private class EdgeStreaks(
     }
 
     init {
+        centerX = width / 2f
+        centerY = height / 2f
         val w = width - inset * 2f
         val h = height - inset * 2f
         if (w > 0f && h > 0f) {
@@ -140,6 +181,7 @@ private class EdgeStreaks(
         measure.setPath(ring, true)
         length = measure.length
 
+        val palette = effects.palette
         val cells = palette.cells
         val last = cells.lastIndex
         lineColors = IntArray(SEGMENTS) { index ->
@@ -152,21 +194,96 @@ private class EdgeStreaks(
         val dark = palette.base.luminance() < 0.5f
         glowAlpha = if (dark) 0.22f else 0.12f
         hairAlpha = if (dark) 0.16f else 0.2f
-        hairPaint.color = cells[2.coerceAtMost(last)].toArgb()
+        ultraHairColor = cells[2.coerceAtMost(last)].toArgb()
     }
 
-    fun draw(canvas: Canvas, time: Float, presence: Float) {
+    fun draw(canvas: Canvas) {
+        val ultra = effects.ultra.value
+        val gpt = effects.gpt.value
+        val fish = effects.fish.value
+        if (maxOf(ultra, gpt, fish) <= 0.01f) return
+        val time = effects.clock.floatValue
         val revealLinear = (time / REVEAL_SECONDS).coerceIn(0f, 1f)
         val reveal = 1f - (1f - revealLinear) * (1f - revealLinear) * (1f - revealLinear)
-        hairPaint.alpha = (255f * presence * reveal * hairAlpha).toInt()
-        canvas.drawPath(ring, hairPaint)
+        drawRim(canvas, ultraHairColor, ultra * reveal)
+        drawRim(canvas, effects.indigo, gpt * reveal)
+        drawRim(canvas, effects.blue, fish * reveal)
 
         val streakLength = length * STREAK_FRACTION * reveal
         val laps = time / LOOP_SECONDS
-        for (streak in 0 until STREAKS) {
-            val head = fraction(laps + streak.toFloat() / STREAKS) * length
-            drawStreak(canvas, head, streakLength, presence)
+        if (ultra > 0.01f) {
+            for (streak in 0 until STREAKS) {
+                val head = fraction(laps + streak.toFloat() / STREAKS) * length
+                drawStreak(canvas, head, streakLength, ultra)
+                if (gpt > 0.01f) drawUltraDevil(canvas, head, gpt, ultra, reveal, streak, time, gptDevil)
+                if (fish > 0.01f) drawUltraDevil(canvas, head, fish, ultra, reveal, streak, time, fishDevil)
+            }
         }
+        if (maxOf(gpt, fish) <= 0.01f) return
+        if (gpt > 0.01f) drawArmorBubbles(canvas, gpt, reveal, time, gpt = true)
+        if (fish > 0.01f) drawArmorBubbles(canvas, fish, reveal, time, gpt = false)
+    }
+
+    private fun drawUltraDevil(
+        canvas: Canvas,
+        head: Float,
+        armorPresence: Float,
+        ultraPresence: Float,
+        reveal: Float,
+        streak: Int,
+        time: Float,
+        devil: ArmorDevil,
+    ) {
+        measure.getPosTan(wrap(head), pos, tan)
+        devil.draw(
+            canvas,
+            pos[0],
+            pos[1],
+            runnerSize * 0.82f,
+            tan[0] * 13f,
+            armorPresence * ultraPresence * reveal * 0.9f,
+            time + streak * 0.57f,
+        )
+    }
+
+    private fun drawArmorBubbles(canvas: Canvas, presence: Float, reveal: Float, time: Float, gpt: Boolean) {
+        val cycleProgress = time / ARMOR_BUBBLE_CYCLE_SECONDS
+        val cycle = cycleProgress.toInt()
+        val salt = if (gpt) 0x51_7A else 0x2D_91
+        val devil = if (gpt) gptDevil else fishDevil
+        for (index in 0 until ARMOR_BUBBLES) {
+            val phase = fraction(cycleProgress + ArmorBubblePhases[index])
+            val opacity = marqueeBubbleOpacity(phase) * presence * reveal
+            if (opacity <= 0.01f) continue
+            val distance = marqueeStableRandom(salt + cycle * 73 + index * 31) * length
+            measure.getPosTan(distance, pos, tan)
+            val dx = pos[0] - centerX
+            val dy = pos[1] - centerY
+            val radius = (dx * dx + dy * dy).let { kotlin.math.sqrt(it) }.coerceAtLeast(1f)
+            val normalX = dx / radius
+            val normalY = dy / radius
+            val bubbleSize = runnerSize * (0.62f + marqueeStableRandom(salt + index * 47) * 0.42f)
+            val rise = bubbleSize * (0.18f + 1.35f * marqueeBubbleRise(phase))
+            val sway = kotlin.math.sin(time * (2.8f + index * 0.17f) + index) * bubbleSize * 0.2f
+            val x = pos[0] + normalX * (bubbleSize * 0.48f + rise) - normalY * sway
+            val y = pos[1] + normalY * (bubbleSize * 0.48f + rise) + normalX * sway
+            devil.draw(
+                canvas,
+                x,
+                y,
+                bubbleSize * (0.82f + 0.18f * marqueeBubbleRise(phase)),
+                tan[0] * 13f + if (gpt) -7f else 7f,
+                opacity,
+                time + index * 0.37f,
+            )
+        }
+    }
+
+    private fun drawRim(canvas: Canvas, color: Int, presence: Float) {
+        if (presence <= 0.01f) return
+        hairPaint.color = color
+        hairPaint.alpha = (255f * presence * hairAlpha).toInt()
+        canvas.drawPath(ring, hairPaint)
     }
 
     /** 线条主体：从尾到头逐段绘制，头部在最上层；再叠一层头部辉光和一个亮点。 */
@@ -225,4 +342,20 @@ private class EdgeStreaks(
     }
 
     private fun fraction(value: Float): Float = value - floor(value)
+}
+
+private fun marqueeBubbleOpacity(phase: Float): Float {
+    val appear = (phase / 0.16f).coerceIn(0f, 1f)
+    val disappear = ((1f - phase) / 0.28f).coerceIn(0f, 1f)
+    val appearEase = appear * appear * (3f - 2f * appear)
+    return appearEase * disappear * disappear
+}
+
+private fun marqueeBubbleRise(phase: Float): Float = (phase / 0.72f).coerceIn(0f, 1f)
+
+private fun marqueeStableRandom(seed: Int): Float {
+    var value = seed xor (seed ushr 16)
+    value *= -1640531527
+    value = value xor (value ushr 16)
+    return (value and 0x7fffffff) / 2147483647f
 }

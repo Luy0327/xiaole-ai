@@ -10,12 +10,42 @@ import org.junit.Test
 class AppUpdateCheckerTest {
 
     @Test
-    fun updateSourceIsTheLatestGithubReleaseManifest() {
+    fun updateSourceIsGithubReleasesFeed() {
         assertEquals(
-            "https://github.com/Luy0327/xiaole-ai/releases/latest/download/update.json",
-            AppUpdateChecker.RELEASE_MANIFEST_URL,
+            "https://github.com/Luy0327/xiaole-ai/releases.atom",
+            AppUpdateChecker.RELEASES_FEED_URL,
         )
         assertTrue(AppUpdateChecker.isConfigured)
+    }
+
+    @Test
+    fun releaseFeedSelectsNewestPublishedPrerelease() {
+        val manifestUrl = AppUpdateChecker.parseReleaseManifestUrl(
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <link rel="alternate" type="text/html" href="https://github.com/Luy0327/xiaole-ai/releases/tag/v1.0.0-beta"/>
+              </entry>
+              <entry>
+                <link rel="alternate" type="text/html" href="https://github.com/Luy0327/xiaole-ai/releases/tag/v0.9.0"/>
+              </entry>
+            </feed>
+            """.trimIndent(),
+        )
+        assertEquals(
+            "https://github.com/Luy0327/xiaole-ai/releases/download/v1.0.0-beta/update.json",
+            manifestUrl,
+        )
+    }
+
+    @Test
+    fun releaseFeedRejectsMissingReleaseEntry() {
+        assertThrows(IOException::class.java) {
+            AppUpdateChecker.parseReleaseManifestUrl(
+                """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>""",
+            )
+        }
     }
 
     @Test
@@ -29,7 +59,7 @@ class AppUpdateCheckerTest {
     }
 
     @Test
-    fun blankManifestUrlFailsWithoutNetworkRequest() {
+    fun blankReleaseFeedUrlFailsWithoutNetworkRequest() {
         assertThrows(IOException::class.java) { AppUpdateChecker.fetchLatest("") }
         assertThrows(IOException::class.java) { AppUpdateChecker.fetchLatest("   ") }
     }

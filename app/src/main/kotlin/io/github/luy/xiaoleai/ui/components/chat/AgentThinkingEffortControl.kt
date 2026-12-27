@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -58,6 +59,7 @@ import io.github.luy.xiaoleai.ui.components.currentGlassOverlayBackdrop
 import io.github.luy.xiaoleai.ui.components.maple.MapleCrossfade
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleMotion
+import io.github.luy.xiaoleai.ui.components.maple.color
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.ui.state.AgentUltraMode
 import io.github.luy.xiaoleai.ui.state.ThinkingStop
@@ -86,6 +88,7 @@ internal fun ThinkingEffortControl(
     enabled: Boolean,
     onEffortChange: (ReasoningEffort) -> Unit,
     onUltraModeChange: (Boolean) -> Unit,
+    armor: ArmorProfile? = null,
     modifier: Modifier = Modifier,
     /** 只显示图标：运行中打开输入框时给停止与发送让出宽度，档位文字收起。 */
     compact: Boolean = false,
@@ -225,6 +228,7 @@ internal fun ThinkingEffortControl(
             stops = stops,
             selectedIndex = AgentUltraMode.stopIndex(stops, effort, ultraMode),
             contentPadding = innerPadding,
+            armor = armor,
             onStopSelected = { stop ->
                 if (stop.ultra) {
                     // 进入 Ultra 是全应用唯一的重震：上扬 + 重击 + 收尾点按，拉条同时换成像素轨道。
@@ -243,6 +247,7 @@ private fun ThinkingEffortSheetContent(
     stops: List<ThinkingStop>,
     selectedIndex: Int,
     contentPadding: PaddingValues,
+    armor: ArmorProfile?,
     onStopSelected: (ThinkingStop) -> Unit,
 ) {
     val lastIndex = (stops.size - 1).coerceAtLeast(1)
@@ -301,6 +306,14 @@ private fun ThinkingEffortSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .ultraPixelBackdrop(field = ambientField, clock = clock, presence = presence)
+                    .ultraArmorDevilBackdrop(
+                        profile = armor.takeIf { ultraShown },
+                        palette = palette,
+                        blue = ArmorProfile.BIG_FISH.tone.color().toArgb(),
+                        surface = MiuixTheme.colorScheme.surface.toArgb(),
+                        clock = clock,
+                        presence = presence,
+                    )
                     .padding(MapleDimens.CardContentPadding),
             ) {
                 MapleCrossfade(state = shownStop) { stop ->

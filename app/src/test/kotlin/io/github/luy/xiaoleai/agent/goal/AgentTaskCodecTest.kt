@@ -1,5 +1,6 @@
 package io.github.luy.xiaoleai.agent.goal
 
+import io.github.luy.xiaoleai.data.model.AgentBudget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -30,6 +31,13 @@ class AgentTaskCodecTest {
                 updatedAtMs = 30L,
             ),
         )
+
+        assertEquals(state, AgentTaskCodec.decode(AgentTaskCodec.encode(state)))
+    }
+
+    @Test
+    fun budgetOverrideRoundTripsAutomaticSubagentCapacity() {
+        val state = ConversationTaskState(budgetOverride = AgentBudget(modelRounds = null, maxConcurrentSubagents = null))
 
         assertEquals(state, AgentTaskCodec.decode(AgentTaskCodec.encode(state)))
     }

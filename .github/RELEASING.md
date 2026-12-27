@@ -80,9 +80,9 @@ Artifact（14 天）。维护者独立核对版本、正式证书、文件大小
  "size": 52428800, "sha256": "…", "signing_cert_sha256": "…"}
 ```
 
-应用内更新读取 `https://github.com/Luy0327/xiaole-ai/releases/latest/download/update.json`；
-GitHub 不可达时依次改走加速前缀，安装包按清单里的大小与 SHA-256 校验。草稿不计入 latest，
-维护者发布草稿后用户才会收到更新；仓库需要公开，客户端才能匿名读取。
+应用内更新通过 GitHub Releases Atom feed 选择最新的已发布 Release（包含 prerelease），再读取其中的
+`update.json`；GitHub 不可达时更新清单与安装包依次改走加速前缀，安装包按清单里的大小与 SHA-256
+校验。草稿不会出现在公开 feed 中，维护者发布 Release 后用户才会收到更新；仓库需要公开，客户端才能匿名读取。
 
 正式发布前先更新 `versionCode` 和 `versionName`，然后创建与
 `versionName` 对应的标签。`versionCode` 使用 `yyyyMMdd` 加两位当日序号，

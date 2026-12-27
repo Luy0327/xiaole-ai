@@ -9,7 +9,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -25,9 +24,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -84,6 +85,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import io.github.luy.xiaoleai.ui.state.ComposerDraftStore
@@ -113,6 +115,7 @@ import io.github.luy.xiaoleai.ui.components.SpeechDictationButton
 import io.github.luy.xiaoleai.ui.components.SpeechInputFeedback
 import io.github.luy.xiaoleai.ui.components.rememberSpeechInput
 import io.github.luy.xiaoleai.ui.components.mapleGlassDropShadow
+import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleMotion
 import io.github.luy.xiaoleai.ui.components.maple.rememberMapleHaptics
 import io.github.luy.xiaoleai.agent.plugin.PluginStore
@@ -370,6 +373,8 @@ internal fun AgentChatInputBar(
     var showGoalSheet by rememberSaveable(goalMode.conversationId) { mutableStateOf(false) }
     val accessSheet = rememberSaveable { mutableStateOf(false) }
     val reasoningSheet = rememberSaveable { mutableStateOf(false) }
+    val armor = rememberSaveable(goalMode.conversationId) { mutableStateOf(ArmorPreview()) }
+    val armorPopup = remember(goalMode.conversationId, isEditingMessage) { mutableStateOf(false) }
     val contextPopover = remember { mutableStateOf(false) }
     var attachmentRequest by remember { mutableStateOf<SlashAction.Attach?>(null) }
     val armPhone: () -> Unit = {
@@ -383,6 +388,8 @@ internal fun AgentChatInputBar(
     val canReason = remember(availableReasoningEfforts) {
         AgentUltraMode.thinkingStops(availableReasoningEfforts.ifEmpty { listOf(ReasoningEffort.DEFAULT) }).size > 1
     }
+    val suggestionsActive = inputFocused && !dictationState.active && !showPhoneSetup && !showMapleDiveSheet &&
+        !showGoalSheet && !accessSheet.value && !reasoningSheet.value && !armorPopup.value && !contextPopover.value
 
     Column(
         modifier = modifier
@@ -393,8 +400,7 @@ internal fun AgentChatInputBar(
             SlashMenu(
                 input = slash,
                 host = host,
-                active = inputFocused && !dictationState.active && !showPhoneSetup && !showMapleDiveSheet && !showGoalSheet &&
-                    !accessSheet.value && !reasoningSheet.value && !contextPopover.value,
+                active = suggestionsActive,
                 availability = SlashAvailability(
                     editing = isEditingMessage, running = isStreaming || isCompacting,
                     compact = canCompactContext && !isStreaming && !isCompacting && !isEditingMessage,
@@ -440,8 +446,7 @@ internal fun AgentChatInputBar(
         }
         PluginMentions(
             input = mentions,
-            active = inputFocused && !dictationState.active && !showPhoneSetup && !showMapleDiveSheet && !showGoalSheet &&
-                !accessSheet.value && !reasoningSheet.value && !contextPopover.value,
+            active = suggestionsActive,
         )
         PluginChatDocks()
         if (recognitionEnabled) SpeechInputFeedback(dictation, holdCancelling = holdCancelling)
@@ -593,15 +598,7 @@ internal fun AgentChatInputBar(
         )
         val inputShape = remember { GlassShape(24.dp) }
         val pluginComposer = pluginComposerSurface(inputShape)
-        // Ultra：两道流光线条沿输入框边缘快速流动，尾部散成小像素；按住说话时让位给语音描边。
-        val marqueeActive = ultraMode && !isHoldingSpeech
-        val marqueeClock = rememberUltraClock(marqueeActive)
-        val marqueePresence by animateFloatAsState(
-            targetValue = if (marqueeActive) 1f else 0f,
-            animationSpec = MapleMotion.standard(),
-            label = "ultra_marquee",
-        )
-        val marqueePalette = ultraPalette()
+        val effects = rememberComposerEffects(ultraMode, armor.value.active, isHoldingSpeech)
         var inputContainerTopPx by remember { mutableFloatStateOf(0f) }
         Box(
             modifier = Modifier
@@ -613,6 +610,7 @@ internal fun AgentChatInputBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .composerMarquee(effects, cornerRadius = 24.dp)
                     .mapleGlassDropShadow(inputShape)
                     .then(pluginComposer ?: Modifier.glassPanel(
                         backdrop = glassBackdrop,
@@ -643,12 +641,6 @@ internal fun AgentChatInputBar(
                         } else {
                             Modifier
                         },
-                    )
-                    .ultraPixelMarquee(
-                        palette = marqueePalette,
-                        cornerRadius = 24.dp,
-                        presence = { marqueePresence },
-                        time = { marqueeClock.floatValue },
                     )
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
@@ -717,10 +709,7 @@ internal fun AgentChatInputBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 左侧一组只占剩余宽度：右侧的停止与发送先按原尺寸量好，空间不够时由左侧让出，不会被挤压变形。
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    LeadingInputControls(goalMode.available, Modifier.weight(1f)) { compact, gap ->
                         if (isEditingMessage) {
                             IconButton(
                                 onClick = onCancelMessageEdit,
@@ -764,7 +753,7 @@ internal fun AgentChatInputBar(
                             // 访问权限与思考强度在任何模型上都显示，不随模型能力消失。
                             AgentAccessControl(sheet = accessSheet)
 
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(gap))
 
                             if (goalMode.available) {
                                 AgentGoalButton(
@@ -772,8 +761,17 @@ internal fun AgentChatInputBar(
                                     goal = conversationTasks.goal,
                                     onClick = { showGoalSheet = true },
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(gap))
                             }
+
+                            AgentArmorControl(
+                                selection = armor,
+                                popup = armorPopup,
+                                effects = effects,
+                                inputContainerTopPx = inputContainerTopPx,
+                                glassBackdrop = glassBackdrop,
+                            )
+                            Spacer(modifier = Modifier.width(gap))
 
                             ThinkingEffortControl(
                                 sheet = reasoningSheet,
@@ -783,8 +781,9 @@ internal fun AgentChatInputBar(
                                 enabled = !isStreaming,
                                 onEffortChange = onReasoningEffortChange,
                                 onUltraModeChange = onUltraModeChange,
+                                armor = armor.value.active,
                                 // 运行中打开输入框（聚焦或已有内容）时右侧会多出停止键：思考胶囊收成图标让出宽度。
-                                compact = isStreaming && (inputFocused || canSend),
+                                compact = compact || (isStreaming && (inputFocused || canSend)),
                             )
                         }
                     }
@@ -995,6 +994,23 @@ internal fun AgentChatInputBar(
         onSubmitPrompt = onSubmit,
         onDismiss = { showGoalSheet = false },
     )
+}
+
+@Composable
+private fun LeadingInputControls(hasGoal: Boolean, modifier: Modifier, content: @Composable (Boolean, Dp) -> Unit) {
+    BoxWithConstraints(modifier) {
+        val count = if (hasGoal) 3 else 2
+        val reserved = ChatInputActionSize + MapleDimens.Composer.ControlSize * (count + 1)
+        val gap = ((maxWidth - reserved) / count).coerceIn(MapleDimens.Composer.MinControlGap, MapleDimens.Composer.ControlGap)
+        val labelRoom = MapleDimens.Composer.ThinkingLabelRoom * LocalDensity.current.fontScale
+        val compact = maxWidth < reserved + gap * count + labelRoom
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            content(compact, gap)
+        }
+    }
 }
 
 @Composable

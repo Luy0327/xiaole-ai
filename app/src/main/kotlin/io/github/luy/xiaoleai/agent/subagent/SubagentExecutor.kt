@@ -38,6 +38,7 @@ internal class SubagentExecutor(
     private val mcpTools: JSONArray,
     private val executionContext: TerminalExecutionContext?,
     private val onProgress: (AgentEvent.SubagentProgress) -> Unit,
+    private val maxConcurrentRuns: Int? = null,
     private val nanoTime: () -> Long = System::nanoTime,
 ) : AgentBackgroundWork {
     private val stateLock = ReentrantLock()
@@ -71,6 +72,15 @@ internal class SubagentExecutor(
         val runInBackground = args.optBoolean("run_in_background", false)
         val requestedType = args.optString("subagent_type").trim().lowercase()
         val isResume = resumeId.isNotEmpty()
+
+        if (!isResume && maxConcurrentRuns != null && stateLock.withLock {
+                activeRuns.values.count { it.state != RunState.DELIVERED } >= maxConcurrentRuns
+            }) {
+            return errorResult(
+                "SUBAGENT_CAPACITY_REACHED",
+                "已达到当前资源模式的并发子代理建议数（$maxConcurrentRuns）；请等待已有子代理结束、续接已有子代理，或由主 Agent 直接完成该步骤。",
+            )
+        }
 
         if (isResume && requestedType.isNotEmpty()) {
             return errorResult(

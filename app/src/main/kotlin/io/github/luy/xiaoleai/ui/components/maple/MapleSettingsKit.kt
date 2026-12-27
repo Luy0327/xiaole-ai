@@ -113,6 +113,18 @@ object MapleDimens {
     val PluginCapsuleIconSize: Dp = 16.dp
     val PluginDockBodyMaxHeight: Dp = 180.dp
 
+    object Composer {
+        val ControlSize: Dp = 30.dp
+        val ControlIcon: Dp = 18.dp
+        val ControlGap: Dp = 6.dp
+        val MinControlGap: Dp = 2.dp
+        val ControlBorder: Dp = 0.5.dp
+        val ThinkingLabelRoom: Dp = 56.dp
+        val ArmorPopupWidth: Dp = 244.dp
+        val ArmorMascot: Dp = 50.dp
+        val ArmorRunner: Dp = 18.dp
+    }
+
     /** Small message timestamps sit just below the bubble's trailing edge. */
     val MessageTimeGap: Dp = 4.dp
     val MessageTimeEndInset: Dp = 4.dp
@@ -140,7 +152,7 @@ object MapleDimens {
 }
 
 /** 状态文字与状态点的语义色。页面只选语义，不直接写颜色。 */
-enum class MapleTone { Neutral, Accent, Positive, Warning, Danger, Info }
+enum class MapleTone { Neutral, Accent, Positive, Warning, Danger, Info, ArmorIndigo, ArmorBlue }
 
 @Composable
 fun MapleTone.color(): Color = when (this) {
@@ -150,6 +162,8 @@ fun MapleTone.color(): Color = when (this) {
     MapleTone.Positive -> LocalPluginTheme.current?.color("success") ?: StatusSuccess
     MapleTone.Warning -> LocalPluginTheme.current?.color("warning") ?: StatusWarning
     MapleTone.Danger -> MiuixTheme.colorScheme.error
+    MapleTone.ArmorIndigo -> if (LocalMapleDarkTheme.current) Color(0xFF96A2FF) else Color(0xFF4942E8)
+    MapleTone.ArmorBlue -> if (LocalMapleDarkTheme.current) Color(0xFF60BDFF) else Color(0xFF006BCD)
 }
 
 /** 设置分组卡片：统一左右边距与组间距，内部直接放 MIUIX 的 Preference 行。 */

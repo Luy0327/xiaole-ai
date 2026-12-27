@@ -57,6 +57,7 @@ import io.github.luy.xiaoleai.agent.widget.InlineWidgetToolCatalog
 import io.github.luy.xiaoleai.agent.widget.InlineWidgetToolExecutor
 import io.github.luy.xiaoleai.agent.widget.WebViewInlineWidgetVerifier
 import io.github.luy.xiaoleai.agent.behavior.BehaviorGuidance
+import io.github.luy.xiaoleai.agent.behavior.AgentResourceBudget
 import io.github.luy.xiaoleai.agent.experience.ExperienceContextPrompt
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
 import io.github.luy.xiaoleai.agent.experience.ExperienceToolExecutor
@@ -489,6 +490,8 @@ internal class AgentRuntimeRunExecutor(
                 ?.takeIf { supportsHistoryTool(request.operation) }
                 ?.let { ConversationTaskRepository.storeFor(appContext, it) }
             val goalToolsEnabled = taskStore != null && roleplayContext == null
+            val behaviorSettings = AgentBehaviorSettingsRepository.state.value
+            val runBudget = AgentResourceBudget.current(taskStore?.read()?.budgetOverride)
             val taskToolExecutor = taskStore?.let { AgentTaskToolExecutor(it, goalToolsEnabled) }
             val goalContinuation = taskStore
                 ?.takeIf { goalToolsEnabled && request.operation == AgentRuntimeWire.OP_CHAT }
@@ -530,6 +533,7 @@ internal class AgentRuntimeRunExecutor(
                         checkpointRecorder,
                     )
                 },
+                maxConcurrentRuns = runBudget.maxConcurrentSubagents,
             )
             // 登记后界面可以把前台子代理转到后台；run 结束时在 finally 里注销并停止仍在后台的子代理。
             subagentRunExecutor = subagentExecutor
@@ -791,7 +795,11 @@ internal class AgentRuntimeRunExecutor(
                         request.operation == AgentRuntimeWire.OP_CHAT &&
                             roleplayContext == null && scheduledRunContext == null && !privacyConversation
                     },
-                    BehaviorGuidance.build(AgentBehaviorSettingsRepository.state.value).takeIf {
+                    BehaviorGuidance.build(
+                        behaviorSettings.copy(
+                            budgets = behaviorSettings.budgets + (behaviorSettings.resourceMode to runBudget),
+                        ),
+                    ).takeIf {
                         roleplayContext == null && request.operation != AgentRuntimeWire.OP_REWRITE_REPLY
                     },
                 ).filter(String::isNotBlank).joinToString(separator = "\n\n"),

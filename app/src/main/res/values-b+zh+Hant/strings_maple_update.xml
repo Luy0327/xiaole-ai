@@ -4,6 +4,8 @@
     <string name="maple_update_err_manifest_size">更新清單的 size 不是正整數</string>
     <string name="maple_update_err_manifest_sha256">更新清單的 sha256 不是 64 位十六進位</string>
     <string name="maple_update_none_published">還沒有發佈的版本</string>
+    <string name="maple_update_err_release_feed_http">GitHub 發佈來源請求失敗（HTTP %1$d）</string>
+    <string name="maple_update_err_release_feed_xml">GitHub 發佈來源不是有效的 Atom feed</string>
     <string name="maple_update_err_http">下載更新失敗（HTTP %1$d）</string>
     <string name="maple_update_err_not_package">更新位址回傳的是網頁，不是安裝套件</string>
     <string name="maple_update_err_network">下載中斷：%1$s</string>

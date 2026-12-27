@@ -28,7 +28,6 @@ import io.github.luy.xiaoleai.agent.model.format.CitationSource
 import io.github.luy.xiaoleai.agent.question.UserQuestion
 import io.github.luy.xiaoleai.agent.question.UserQuestionSnapshot
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
-import io.github.luy.xiaoleai.agent.behavior.AgentResourceBudget
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelFailure
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelRetry
 import io.github.luy.xiaoleai.agent.model.provider.AgentProviderClient
@@ -194,7 +193,6 @@ internal class AgentLoop(
 
     fun run(): Result {
         var round = 1
-        val maxModelRounds = AgentResourceBudget.maxModelRounds()
         var toolStep = 0
         var canFinishPlan = mapleDive && roleplayContext == null && purpose == ProviderRequestPurpose.CHAT
         val pluginRoute = if (pluginContext != null && config.providerId.isNotBlank() && config.model.isNotBlank()) {
@@ -203,17 +201,6 @@ internal class AgentLoop(
 
         while (true) {
             runController.throwIfCancelled()
-            if (maxModelRounds != null && round > maxModelRounds) {
-                throw AgentModelFailure(
-                    "RESOURCE_LIMIT",
-                    false,
-                    AppStrings.get(
-                        R.string.loop_err_resource_limit,
-                        "本次运行已达到当前资源模式的模型回合上限（%1\$d 轮）。已完成的内容已保留；可在「目标与任务 → 运行方式」里提高资源模式后继续。",
-                        maxModelRounds,
-                    ),
-                )
-            }
             if (purpose.allowsTools) {
                 // 连续口述可能在一次网络请求内到达多句；同一轮按顺序交付，避免每句空跑一轮。
                 if (mapleDive) {
