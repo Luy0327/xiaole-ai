@@ -10,7 +10,7 @@
     <string name="maple_work_route_title">作品</string>
     <string name="maple_work_list_title">全部作品</string>
     <string name="maple_work_empty_title">還沒有作品</string>
-    <string name="maple_work_empty_summary">告訴小樂要做一個應用程式或遊戲；完成的作品會出現在這裡，之後可以再次開啟。</string>
+    <string name="maple_work_empty_summary">告訴小樂要做應用程式、圖片、影片、小說或其他成果；完成的作品會出現在這裡，之後可以再次開啟。</string>
     <string name="maple_work_loading">正在讀取作品…</string>
     <string name="maple_work_not_found">作品不存在或已被刪除。</string>
     <string name="maple_work_versions_title">版本</string>
@@ -63,10 +63,27 @@
     <string name="maple_work_type_app">應用</string>
     <string name="maple_work_type_game">遊戲</string>
     <string name="maple_work_type_tool">工具</string>
+    <string name="maple_work_type_image">圖片</string>
+    <string name="maple_work_type_video">影片</string>
+    <string name="maple_work_type_novel">小說</string>
+    <string name="maple_work_type_document">文件</string>
+    <string name="maple_work_type_audio">音訊</string>
     <string name="maple_work_type_other">其他</string>
     <string name="maple_work_sort">排序</string>
     <string name="maple_work_sort_updated">最近更新</string>
     <string name="maple_work_sort_title">標題</string>
     <string name="maple_work_open_run">開啟並執行選取的作品</string>
     <string name="maple_work_card_expanded_summary">點按「開啟」查看這則訊息交付的版本，也可以繼續對話修改。</string>
+    <string name="maple_work_no_preview">這個作品暫時沒有可內嵌預覽。</string>
+    <string name="maple_work_asset_unavailable">這項資產無法在本機預覽</string>
+    <string name="maple_work_android_app_open">開啟 APP</string>
+    <string name="maple_work_android_app_install_open">安裝並開啟 APP</string>
+    <string name="maple_work_android_app_install_update">安裝或更新 APP</string>
+    <string name="maple_work_android_app_installing">等待系統完成安裝…</string>
+    <string name="maple_work_android_app_install_complete">安裝完成，正在開啟 APP。</string>
+    <string name="maple_work_android_app_not_launchable">安裝完成，但此 APK 沒有啟動入口。</string>
+    <string name="maple_work_android_app_apk_missing">無法開啟 APK 檔案。請檢查已儲存的 APK 是否仍然存在。</string>
+    <string name="maple_work_android_app_install_failed">安裝未完成：%1$s</string>
+    <string name="maple_work_android_app_checking">正在檢查 APK…</string>
+    <string name="maple_work_source_project_info">這是原始碼專案。可檢視檔案或匯出專案；建置出 APK 前無法安裝。</string>
 </resources>

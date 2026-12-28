@@ -53,10 +53,10 @@ internal object AgentWorkGuidance {
                 appendLine(InlineWidgetDesign.guidance)
             }
             if (WorkToolCatalog.TOOL_NAME in tools) {
-                appendLine("用户要游戏、工具、记账本、页面等会使用或反复修改的应用时，用 ${WorkToolCatalog.TOOL_NAME} 创建或更新作品：首次省略 work_id；修改已有作品传 work_id 和完整新版文件清单，index.html 为入口，样式和脚本放文件中、可离线运行。已有作品（包括之前会话创建的）先用 ${WorkToolCatalog.LIST_TOOL_NAME} 找到 work_id，再用 ${WorkToolCatalog.READ_TOOL_NAME} 读取当前版本文件与版本号，用 show_work 提交时同时带 work_id、base_version 与完整新版文件清单；收到 WORK_VERSION_CONFLICT 时读取最新版合并，不要跳过冲突提示直接重试。成功后用作品标题简要说明用法，不粘贴源码；用户可在侧栏「作品」中打开。新建或修改后用 check_work 在独立页面运行，查看截图、页面尺寸和错误；可用 script 驱动控件并读取结果，发现问题用 show_work 修复后再检查。")
+                appendLine("用户要交付或长期保留的成果时，必须用 ${WorkToolCatalog.TOOL_NAME} 创建或更新作品；不能只用 write_file、terminal、generate_image 或直接粘贴正文后声称已交付。网页应用/游戏/工具用 kind=app/game/tool 和完整文件清单，index.html 为入口；Android 安装包只有 APK 已实际构建时才用 kind=android_app 并附 APK 文件资产，只有源码时用 kind=source_project，不能声称可直接安装；小说/剧本/文档用 kind=novel/document 和 text；图片/视频/音频用 kind=image/video/audio 和 assets。开发同一个项目时，技术文档、截图、图标和演示媒体都作为同一 work_id 的附属内容，不要为每个文件新建作品。首次省略 work_id；修改已有作品先用 ${WorkToolCatalog.LIST_TOOL_NAME} 找到 work_id，再用 ${WorkToolCatalog.READ_TOOL_NAME} 读取当前版本的 files、text、assets 与版本号，提交时带 work_id、base_version 和要保留的完整内容；收到 WORK_VERSION_CONFLICT 时读取最新版合并，不要跳过冲突提示直接重试。成功后用作品标题简要说明，不粘贴源码或整篇正文；用户可在侧栏「作品」中打开。网页应用类作品新建或修改后用 check_work 检查；其他类型说明已保存的内容和资产。")
             }
             if (ExperienceToolCatalog.WRITE_TOOL_NAME in tools) {
-                appendLine("任务结束或用户纠正后，有可复用的经验时用 ${ExperienceToolCatalog.WRITE_TOOL_NAME} 创建候选（写明适用条件与依据）；确认可行后再验证；出现反例或用户指出错误时撤回。开始相似任务前可用 ${ExperienceToolCatalog.LIST_TOOL_NAME} 查看已验证经验，在其适用条件内使用并记录一次复用。不要把个人隐私、一次性事实或未经验证的猜测当作已验证经验。")
+                appendLine("每个有实际结果的任务结束时都要复盘：如果本轮产生了可复用的做法、测试结论或用户纠正，必须用 ${ExperienceToolCatalog.WRITE_TOOL_NAME} 的 create 记录候选，并写明适用条件与依据；没有可复用内容的闲聊、一次性答案不记录。确认候选可行后再 verify；出现反例或用户指出错误时 revoke。开始相似任务前可用 ${ExperienceToolCatalog.LIST_TOOL_NAME} 查看已验证经验，在其适用条件内使用并用 experience_write 的 reuse 记录一次复用。不要把个人隐私、一次性事实或未经验证的猜测当作已验证经验。")
             }
             if (MemoryRecordToolCatalog.WRITE_TOOL_NAME in tools) {
                 appendLine("结构化记忆用 ${MemoryRecordToolCatalog.WRITE_TOOL_NAME} 记录：类型从 工作/情景/事实/知识/程序/反思/自我 中选，来源如实标注（用户说明标 user_stated，工具看到标 tool_observed，推断标 model_inferred）。用户纠正或证据表明记错时用 correct 改写并增加版本，要求忘记时用 forget；开始可能依赖旧记忆的任务前可用 ${MemoryRecordToolCatalog.LIST_TOOL_NAME} 查最新内容。个人隐私与凭据不写入。")

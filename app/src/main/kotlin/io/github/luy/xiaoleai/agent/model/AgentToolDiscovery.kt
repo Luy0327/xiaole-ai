@@ -6,6 +6,8 @@ import io.github.luy.xiaoleai.agent.model.catalog.AgentToolSchema
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
 import io.github.luy.xiaoleai.agent.mcp.ReaMcpCatalog
 import io.github.luy.xiaoleai.agent.scheduler.ScheduledTaskToolCatalog
+import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
+import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
@@ -163,6 +165,9 @@ internal class AgentToolDiscovery(
             "skills_list", "skills_read", "skills_read_resource", "memory_get", "memory_write", "character_memory_get", "character_memory_write",
             "subagent", "update_plan", "get_goal", "create_goal", "update_goal", "generate_image",
             "ask_user", "show_widget",
+            WorkToolCatalog.TOOL_NAME, WorkToolCatalog.LIST_TOOL_NAME,
+            WorkToolCatalog.READ_TOOL_NAME, WorkToolCatalog.CHECK_TOOL_NAME,
+            ExperienceToolCatalog.WRITE_TOOL_NAME, ExperienceToolCatalog.LIST_TOOL_NAME,
             "set_alarm", "set_timer", "media_control", AgentConversationToolCatalog.READ_HISTORY,
             ScheduledTaskToolCatalog.TOOL_MANAGE, ScheduledTaskToolCatalog.TOOL_REPORT, ScheduledTaskToolCatalog.TOOL_UPDATE_MEMO,
             ReaMcpCatalog.SEARCH, ReaMcpCatalog.CALL,

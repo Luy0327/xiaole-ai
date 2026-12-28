@@ -10,7 +10,7 @@
     <string name="maple_work_route_title">Works</string>
     <string name="maple_work_list_title">All works</string>
     <string name="maple_work_empty_title">No works yet</string>
-    <string name="maple_work_empty_summary">Ask xiaole-ai for an app or game. Finished works appear here and can be opened again.</string>
+    <string name="maple_work_empty_summary">Ask xiaole-ai to make an app, image, video, novel or other deliverable. Finished works appear here and can be opened again.</string>
     <string name="maple_work_loading">Loading works…</string>
     <string name="maple_work_not_found">This work does not exist or was removed.</string>
     <string name="maple_work_versions_title">Versions</string>
@@ -63,10 +63,27 @@
     <string name="maple_work_type_app">App</string>
     <string name="maple_work_type_game">Game</string>
     <string name="maple_work_type_tool">Tool</string>
+    <string name="maple_work_type_image">Image</string>
+    <string name="maple_work_type_video">Video</string>
+    <string name="maple_work_type_novel">Novel</string>
+    <string name="maple_work_type_document">Document</string>
+    <string name="maple_work_type_audio">Audio</string>
     <string name="maple_work_type_other">Other</string>
     <string name="maple_work_sort">Sort</string>
     <string name="maple_work_sort_updated">Recently updated</string>
     <string name="maple_work_sort_title">Title</string>
     <string name="maple_work_open_run">Open and run selected work</string>
     <string name="maple_work_card_expanded_summary">Tap Open to view this exact delivered version, or keep chatting to revise it.</string>
+    <string name="maple_work_no_preview">This work has no inline preview yet.</string>
+    <string name="maple_work_asset_unavailable">This asset cannot be previewed on this device</string>
+    <string name="maple_work_android_app_open">Open app</string>
+    <string name="maple_work_android_app_install_open">Install and open app</string>
+    <string name="maple_work_android_app_install_update">Install or update app</string>
+    <string name="maple_work_android_app_installing">Waiting for system installation…</string>
+    <string name="maple_work_android_app_install_complete">Installed; opening app.</string>
+    <string name="maple_work_android_app_not_launchable">Installed, but this APK has no launcher activity.</string>
+    <string name="maple_work_android_app_apk_missing">The APK asset could not be opened. Check that the saved APK file still exists.</string>
+    <string name="maple_work_android_app_install_failed">Installation did not complete: %1$s</string>
+    <string name="maple_work_android_app_checking">Checking APK…</string>
+    <string name="maple_work_source_project_info">This is a source project. View its files or export the project; it is not an installable app until an APK is built.</string>
 </resources>

@@ -2,12 +2,16 @@ package io.github.luy.xiaoleai.agent.work
 
 import android.content.Context
 import io.github.luy.xiaoleai.R
+import io.github.luy.xiaoleai.agent.imagegen.GeneratedImageStore
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
 import io.github.luy.xiaoleai.core.AppStrings
 import io.github.luy.xiaoleai.data.model.WorkAppendResult
+import io.github.luy.xiaoleai.data.model.WorkAsset
 import io.github.luy.xiaoleai.data.model.WorkFile
 import io.github.luy.xiaoleai.data.model.WorkFiles
 import io.github.luy.xiaoleai.data.model.WorkItem
+import io.github.luy.xiaoleai.data.model.WorkKind
+import io.github.luy.xiaoleai.data.model.WorkPayload
 import io.github.luy.xiaoleai.data.model.WorkVersion
 import io.github.luy.xiaoleai.data.repository.WorkRepository
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +50,8 @@ internal class WorkToolExecutor(
                 JSONObject()
                     .put("work_id", work.id)
                     .put("title", work.title)
-                    .put("current_version", work.currentVersion ?: 0),
+                    .put("current_version", work.currentVersion ?: 0)
+                    .put("kind", work.category.wire),
             )
         }
         val json = JSONObject()
@@ -81,7 +86,10 @@ internal class WorkToolExecutor(
             .put("title", version.title)
             .put("version", version.version)
             .put("version_id", version.id)
+            .put("kind", version.kind.wire)
+            .put("text", version.text)
             .put("files", files)
+            .put("assets", assetsJson(version.assets))
             .put(
                 "message",
                 AppStrings.get(
@@ -93,8 +101,7 @@ internal class WorkToolExecutor(
             )
             .put(
                 "next",
-                "To change the work, call show_work with this work_id and the complete new file list. " +
-                    "Keep the files that should stay as they are.",
+                "To change the work, call show_work with this work_id and base_version, keeping the files, text and assets that should stay as they are.",
             )
         return AgentModelClient.ToolResult(json.toString())
     }
@@ -113,6 +120,9 @@ internal class WorkToolExecutor(
         val loaded = runCatching { loadWorkVersion(workId, versionNumber) }
             .getOrElse { error -> return failed(error) } ?: return missing()
         val (work, version) = loaded
+        if (version.kind !in setOf(WorkKind.APP, WorkKind.GAME, WorkKind.TOOL)) {
+            return invalid("check_work only supports app, game and tool works")
+        }
         val ctx = context ?: return checkUnavailable("no application context")
         val seedData = runCatching {
             runBlocking(Dispatchers.IO) { WorkRepository.data(work.id) }
@@ -193,15 +203,15 @@ internal class WorkToolExecutor(
 
     private fun show(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
         val args = runCatching { JSONObject(call.argumentsJson) }.getOrNull()
-            ?: return invalid("arguments must be a JSON object with title and files")
-        val rawFiles = args.optJSONArray("files") ?: return invalid("files is required")
-        if (rawFiles.length() == 0) return invalid("files must contain at least ${WorkFiles.ENTRY_FILE}")
-        if (rawFiles.length() > WorkFiles.MAX_FILES) {
+            ?: return invalid("arguments must be a JSON object with title and content")
+        val rawFiles = args.optJSONArray("files")
+        val files = ArrayList<WorkFile>(rawFiles?.length() ?: 0)
+        if (rawFiles != null && rawFiles.length() > WorkFiles.MAX_FILES) {
             return invalid("files must contain at most ${WorkFiles.MAX_FILES} files")
         }
-        val files = ArrayList<WorkFile>(rawFiles.length())
-        for (index in 0 until rawFiles.length()) {
-            val item = rawFiles.optJSONObject(index)
+        val filesArray = rawFiles ?: JSONArray()
+        for (index in 0 until (rawFiles?.length() ?: 0)) {
+            val item = filesArray.optJSONObject(index)
                 ?: return invalid("files[$index] must be an object with path and content")
             val content = item.optString("content")
             if (content.length > WorkToolCatalog.MAX_FILE_CHARS) {
@@ -211,8 +221,19 @@ internal class WorkToolExecutor(
         }
         val title = runCatching { WorkFiles.normalizeTitle(args.optString("title")) }
             .getOrElse { return invalid(it.message ?: "invalid title") }
-        val normalized = runCatching { WorkFiles.normalize(files) }
-            .getOrElse { return invalid(it.message ?: "invalid files") }
+        val kind = WorkKind.fromWire(args.optString("kind").ifBlank { WorkKind.APP.wire })
+        val assets = runCatching { parseAssets(args.optJSONArray("assets")) }
+            .getOrElse { return invalid(it.message ?: "invalid assets") }
+        val payload = runCatching {
+            WorkFiles.normalizePayload(
+                WorkPayload(
+                    kind = kind.wire,
+                    text = args.optString("text"),
+                    files = files,
+                    assets = assets,
+                ),
+            )
+        }.getOrElse { return invalid(it.message ?: "invalid work content") }
         val workId = args.optString("work_id").trim().takeIf { it.isNotEmpty() }
         val baseVersion = if (workId != null) {
             if (!args.has("base_version")) return baseRequired()
@@ -225,22 +246,30 @@ internal class WorkToolExecutor(
         val outcome = runCatching {
             runBlocking(Dispatchers.IO) {
                 if (workId == null) {
-                    val work = WorkRepository.createWork(
+                    val work = WorkRepository.createWorkPayload(
                         title = title,
-                        files = normalized,
+                        payload = payload,
                         conversationId = conversationId,
                     )
-                    val version = WorkRepository.versions(work.id).firstOrNull()?.version ?: 1
-                    ShowOutcome.Shown(SavedWork(work.id, work.title, version, work.currentVersionId.orEmpty()))
+                    val savedVersion = WorkRepository.versions(work.id).firstOrNull()
+                    ShowOutcome.Shown(
+                        SavedWork(
+                            work.id,
+                            work.title,
+                            savedVersion?.version ?: 1,
+                            work.currentVersionId.orEmpty(),
+                            savedVersion?.kind?.wire ?: payload.workKind.wire,
+                        ),
+                    )
                 } else {
-                    when (val result = WorkRepository.appendVersionChecked(
+                    when (val result = WorkRepository.appendPayloadChecked(
                         workId = workId,
                         expectedBaseVersion = baseVersion,
-                        files = normalized,
+                        payload = payload,
                         title = title,
                     )) {
                         is WorkAppendResult.Appended -> ShowOutcome.Shown(
-                            SavedWork(workId, title, result.version.version, result.version.id),
+                            SavedWork(workId, title, result.version.version, result.version.id, result.version.kind.wire),
                         )
                         is WorkAppendResult.Conflict -> ShowOutcome.Conflict(result.currentVersion)
                         WorkAppendResult.NotFound -> ShowOutcome.NotFound
@@ -250,7 +279,7 @@ internal class WorkToolExecutor(
         }.getOrElse { error -> return failed(error) }
         val saved = when (outcome) {
             ShowOutcome.NotFound -> return notFound()
-            is ShowOutcome.Conflict -> return conflict(outcome.currentVersion, title, normalized, baseVersion ?: 0)
+            is ShowOutcome.Conflict -> return conflict(outcome.currentVersion, title, payload, baseVersion ?: 0)
             is ShowOutcome.Shown -> outcome.saved
         }
 
@@ -260,6 +289,7 @@ internal class WorkToolExecutor(
             .put("work_id", saved.id)
             .put("title", saved.title)
             .put("version", saved.version)
+            .put("kind", saved.kind)
             .put(
                 "message",
                 AppStrings.get(
@@ -272,7 +302,7 @@ internal class WorkToolExecutor(
             .put(
                 "next",
                 "The work card is shown. Continue in text using the work title; do not paste the files. " +
-                    "To revise it later, call show_work again with work_id \"${saved.id}\", base_version ${saved.version} and the complete file list of the new version.",
+                    "To revise it later, call show_work again with work_id \"${saved.id}\", base_version ${saved.version} and the complete files, text and assets of the new version.",
             )
         return AgentModelClient.ToolResult(
             content = json.toString(),
@@ -294,19 +324,19 @@ internal class WorkToolExecutor(
     private fun conflict(
         currentVersion: Int,
         title: String,
-        files: List<WorkFile>,
+        payload: WorkPayload,
         baseVersion: Int,
     ): AgentModelClient.ToolResult {
         val copy = runCatching {
             runBlocking(Dispatchers.IO) {
-                WorkRepository.createWork(
+                WorkRepository.createWorkPayload(
                     title = AppStrings.get(
                         R.string.maple_work_conflict_copy_title,
                         "%1\$s（基于第%2\$d版的修改）",
                         title.take(90),
                         baseVersion,
                     ),
-                    files = files,
+                    payload = payload,
                     conversationId = conversationId,
                 )
             }
@@ -368,7 +398,53 @@ internal class WorkToolExecutor(
                 .toString(),
         )
 
-    private data class SavedWork(val id: String, val title: String, val version: Int, val versionId: String)
+    private fun parseAssets(rawAssets: JSONArray?): List<WorkAsset> {
+        if (rawAssets == null) return emptyList()
+        require(rawAssets.length() <= WorkFiles.MAX_ASSETS) { "assets must contain at most ${WorkFiles.MAX_ASSETS} items" }
+        return buildList(rawAssets.length()) {
+            for (index in 0 until rawAssets.length()) {
+                val item = rawAssets.optJSONObject(index)
+                    ?: throw IllegalArgumentException("assets[$index] must be an object")
+                val id = item.optString("id").trim()
+                var path = item.optString("path").trim()
+                var mimeType = item.optString("mime_type").trim()
+                if (id.startsWith("img_", ignoreCase = true) && path.isEmpty()) {
+                    val record = context?.let { GeneratedImageStore.findById(it, id) }
+                        ?: throw IllegalArgumentException("找不到生成图片资产：$id")
+                    path = record.filePath
+                    if (mimeType.isEmpty()) mimeType = record.mimeType
+                }
+                add(
+                    WorkAsset(
+                        id = id,
+                        path = path,
+                        mimeType = mimeType,
+                        caption = item.optString("caption").trim(),
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun assetsJson(assets: List<WorkAsset>): JSONArray = JSONArray().also { array ->
+        assets.forEach { asset ->
+            array.put(
+                JSONObject()
+                    .put("id", asset.id)
+                    .put("path", asset.path)
+                    .put("mime_type", asset.mimeType)
+                    .put("caption", asset.caption),
+            )
+        }
+    }
+
+    private data class SavedWork(
+        val id: String,
+        val title: String,
+        val version: Int,
+        val versionId: String,
+        val kind: String,
+    )
 
     private sealed interface ShowOutcome {
         data class Shown(val saved: SavedWork) : ShowOutcome

@@ -102,6 +102,11 @@ internal fun WorkLibraryScreen(
         WorkCategory.APP.wire to stringResource(R.string.maple_work_type_app),
         WorkCategory.GAME.wire to stringResource(R.string.maple_work_type_game),
         WorkCategory.TOOL.wire to stringResource(R.string.maple_work_type_tool),
+        WorkCategory.IMAGE.wire to stringResource(R.string.maple_work_type_image),
+        WorkCategory.VIDEO.wire to stringResource(R.string.maple_work_type_video),
+        WorkCategory.NOVEL.wire to stringResource(R.string.maple_work_type_novel),
+        WorkCategory.DOCUMENT.wire to stringResource(R.string.maple_work_type_document),
+        WorkCategory.AUDIO.wire to stringResource(R.string.maple_work_type_audio),
         WorkCategory.OTHER.wire to stringResource(R.string.maple_work_type_other),
     )
     val sortOptions = listOf(
@@ -228,6 +233,8 @@ private fun WorkGridCard(
         WorkCategory.GAME -> MiuixTheme.colorScheme.primary
         WorkCategory.TOOL -> MiuixTheme.colorScheme.secondary
         WorkCategory.APP -> MapleTone.Positive.color()
+        WorkCategory.IMAGE, WorkCategory.VIDEO, WorkCategory.NOVEL, WorkCategory.DOCUMENT, WorkCategory.AUDIO ->
+            MiuixTheme.colorScheme.secondary
         WorkCategory.OTHER -> MiuixTheme.colorScheme.onSurfaceVariantSummary
     }
     val background by animateColorAsState(
@@ -253,6 +260,8 @@ private fun WorkGridCard(
                         WorkCategory.GAME -> Icons.Rounded.SportsEsports
                         WorkCategory.TOOL -> Icons.Rounded.Build
                         WorkCategory.APP -> Icons.Rounded.Apps
+                        WorkCategory.IMAGE, WorkCategory.VIDEO, WorkCategory.NOVEL, WorkCategory.DOCUMENT, WorkCategory.AUDIO ->
+                            Icons.Rounded.MoreHoriz
                         WorkCategory.OTHER -> Icons.Rounded.MoreHoriz
                     },
                     contentDescription = null,
@@ -293,5 +302,10 @@ private fun WorkCategory.labelRes(): Int = when (this) {
     WorkCategory.APP -> R.string.maple_work_type_app
     WorkCategory.GAME -> R.string.maple_work_type_game
     WorkCategory.TOOL -> R.string.maple_work_type_tool
+    WorkCategory.IMAGE -> R.string.maple_work_type_image
+    WorkCategory.VIDEO -> R.string.maple_work_type_video
+    WorkCategory.NOVEL -> R.string.maple_work_type_novel
+    WorkCategory.DOCUMENT -> R.string.maple_work_type_document
+    WorkCategory.AUDIO -> R.string.maple_work_type_audio
     WorkCategory.OTHER -> R.string.maple_work_type_other
 }

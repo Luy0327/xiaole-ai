@@ -1,5 +1,7 @@
 package io.github.luy.xiaoleai.ui.screens.works
 
+import android.app.Activity
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,7 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.work.WorkExporter
+import io.github.luy.xiaoleai.data.update.AppInstallEvent
+import io.github.luy.xiaoleai.data.update.AppUpdateInstaller
+import io.github.luy.xiaoleai.data.model.WorkAsset
 import io.github.luy.xiaoleai.data.model.WorkFile
+import io.github.luy.xiaoleai.data.model.WorkKind
 import io.github.luy.xiaoleai.data.model.WorkVersion
 import io.github.luy.xiaoleai.data.repository.WorkRepository
 import io.github.luy.xiaoleai.ui.components.DialogActions
@@ -41,8 +47,12 @@ import io.github.luy.xiaoleai.ui.components.maple.MapleArrowPreference
 import io.github.luy.xiaoleai.ui.components.maple.MapleDimens
 import io.github.luy.xiaoleai.ui.components.maple.MapleErrorState
 import io.github.luy.xiaoleai.ui.components.maple.MapleLoadingState
+import io.github.luy.xiaoleai.ui.components.maple.MapleInlineError
 import io.github.luy.xiaoleai.ui.components.maple.settingsGroup
+import io.github.luy.xiaoleai.ui.components.work.WorkApkInspection
+import io.github.luy.xiaoleai.ui.components.work.WorkApkManager
 import io.github.luy.xiaoleai.ui.components.work.WorkPlayer
+import io.github.luy.xiaoleai.ui.components.work.WorkPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,6 +88,10 @@ internal fun WorkDetailScreen(
     var busy by remember { mutableStateOf(false) }
     var exportTarget by remember { mutableStateOf<WorkVersion?>(null) }
     var seedData by remember(workId) { mutableStateOf<Map<String, String>?>(null) }
+    var apkInspection by remember(workId) { mutableStateOf<WorkApkInspection?>(null) }
+    var apkInspectionLoading by remember(workId) { mutableStateOf(false) }
+    var apkInstallStatus by remember(workId) { mutableStateOf<String?>(null) }
+    var apkInstallRunning by remember(workId) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val exportDoneTemplate = stringResource(R.string.maple_work_export_done)
@@ -85,6 +99,10 @@ internal fun WorkDetailScreen(
     val continueDraftTemplate = stringResource(R.string.maple_work_continue_draft)
     val restoreDoneTemplate = stringResource(R.string.maple_work_restore_done)
     val restoreFailedTemplate = stringResource(R.string.maple_work_restore_failed)
+    val apkInstallComplete = stringResource(R.string.maple_work_android_app_install_complete)
+    val apkNotLaunchable = stringResource(R.string.maple_work_android_app_not_launchable)
+    val apkInstallFailed = stringResource(R.string.maple_work_android_app_install_failed)
+    val apkInspecting = stringResource(R.string.maple_work_android_app_checking)
     LaunchedEffect(workId) {
         seedData = withContext(Dispatchers.IO) { WorkRepository.data(workId) }
     }
@@ -122,6 +140,65 @@ internal fun WorkDetailScreen(
             ?: list.firstOrNull { it.id == work?.currentVersionId }
             ?: list.firstOrNull()
     }
+    val selectedApk = selected?.assets?.firstOrNull(WorkApkManager::isApkAsset)
+    LaunchedEffect(selected?.id, selectedApk?.path) {
+        apkInspection = null
+        apkInspectionLoading = selectedApk != null
+        try {
+            apkInspection = selectedApk?.let { asset ->
+                withContext(Dispatchers.IO) { runCatching { WorkApkManager.inspect(context, asset) }.getOrNull() }
+            }
+        } finally {
+            apkInspectionLoading = false
+        }
+        apkInstallStatus = null
+    }
+
+    fun installAndOpen(inspection: WorkApkInspection) {
+        if (apkInstallRunning) return
+        val selectionId = selected?.id
+        apkInstallRunning = true
+        apkInstallStatus = context.getString(R.string.maple_work_android_app_installing)
+        scope.launch {
+            try {
+                AppUpdateInstaller.installExternal(context, inspection.apk).collect { event ->
+                    when (event) {
+                        is AppInstallEvent.NeedsConfirmation -> {
+                            if (context !is Activity) event.confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(event.confirmation)
+                        }
+                        AppInstallEvent.Succeeded -> {
+                            val refreshed = inspection.copy(
+                                installed = withContext(Dispatchers.IO) {
+                                    WorkApkManager.isInstalled(context, inspection.packageName)
+                                },
+                                updateAvailable = false,
+                                launchable = withContext(Dispatchers.IO) {
+                                    WorkApkManager.isLaunchable(context, inspection.packageName)
+                                },
+                            )
+                            if (selected?.id == selectionId) apkInspection = refreshed
+                            if (refreshed.installed && refreshed.launchable &&
+                                WorkApkManager.launch(context, refreshed.packageName)
+                            ) {
+                                apkInstallStatus = apkInstallComplete
+                            } else {
+                                apkInstallStatus = apkNotLaunchable
+                            }
+                        }
+                        is AppInstallEvent.Failed -> apkInstallStatus = formatWorkMessage(apkInstallFailed, event.reason)
+                    }
+                }
+            } catch (failure: Exception) {
+                apkInstallStatus = formatWorkMessage(
+                    apkInstallFailed,
+                    failure.localizedMessage?.takeIf(String::isNotBlank) ?: failure.javaClass.simpleName,
+                )
+            } finally {
+                apkInstallRunning = false
+            }
+        }
+    }
 
     ScaffoldPage(
         title = work?.title ?: stringResource(R.string.maple_work_route_title),
@@ -149,7 +226,44 @@ internal fun WorkDetailScreen(
                             .background(MiuixTheme.colorScheme.surface),
                     ) {
                         val seed = seedData
-                        if (seed == null) {
+                        if (selected.kind == WorkKind.ANDROID_APP) {
+                            Column(modifier = Modifier.fillMaxSize().padding(MapleDimens.CardContentPadding)) {
+                                Text(
+                                    text = apkInspection?.label ?: selected.title,
+                                    style = MiuixTheme.textStyles.title2,
+                                )
+                                apkInspection?.let { info ->
+                                    Text(
+                                        text = info.packageName + info.versionName?.let { " · $it" }.orEmpty(),
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                                if (apkInspectionLoading) {
+                                    Text(
+                                        text = apkInspecting,
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+                                    )
+                                } else if (apkInspection == null) {
+                                    MapleInlineError(
+                                        message = stringResource(R.string.maple_work_android_app_apk_missing),
+                                        modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+                                    )
+                                }
+                                apkInstallStatus?.let { message ->
+                                    Text(
+                                        text = message,
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier.padding(top = MapleDimens.IconEndPadding),
+                                    )
+                                }
+                            }
+                        } else if (selected.kind !in setOf(WorkKind.APP, WorkKind.GAME, WorkKind.TOOL)) {
+                            WorkPreview(version = selected, modifier = Modifier.fillMaxSize())
+                        } else if (seed == null) {
                             MapleLoadingState(text = stringResource(R.string.maple_work_loading))
                         } else {
                             WorkPlayer(
@@ -162,18 +276,49 @@ internal fun WorkDetailScreen(
                     }
                 }
                 settingsGroup(key = "work_actions") {
+                    if (selected.kind == WorkKind.ANDROID_APP) {
+                        val inspection = apkInspection
+                        if (inspection?.installed == true && inspection.launchable) {
+                            MapleArrowPreference(
+                                title = stringResource(R.string.maple_work_android_app_open),
+                                onClick = {
+                                    runCatching { WorkApkManager.launch(context, inspection.packageName) }
+                                        .onFailure { apkInstallStatus = it.localizedMessage ?: it.javaClass.simpleName }
+                                },
+                            )
+                        }
+                        if (inspection != null && (!inspection.installed || inspection.updateAvailable)) {
+                            MapleArrowPreference(
+                                title = stringResource(
+                                    if (inspection.installed) R.string.maple_work_android_app_install_update
+                                    else R.string.maple_work_android_app_install_open,
+                                ),
+                                enabled = !apkInstallRunning,
+                                summary = if (apkInstallRunning) stringResource(R.string.maple_work_android_app_installing) else null,
+                                onClick = { installAndOpen(inspection) },
+                            )
+                        } else if (apkInspectionLoading) {
+                            MapleArrowPreference(
+                                title = stringResource(R.string.maple_work_android_app_checking),
+                                enabled = false,
+                                onClick = {},
+                            )
+                        }
+                    }
                     MapleArrowPreference(
                         title = stringResource(R.string.maple_work_source),
                         onClick = { showSource = true },
                     )
-                    MapleArrowPreference(
-                        title = stringResource(R.string.maple_work_export),
-                        enabled = !busy,
-                        onClick = {
-                            exportTarget = selected
-                            exportLauncher.launch(WorkExporter.defaultFileName(workItem.title, selected.version))
-                        },
-                    )
+                    if (selected.files.isNotEmpty()) {
+                        MapleArrowPreference(
+                            title = stringResource(R.string.maple_work_export),
+                            enabled = !busy,
+                            onClick = {
+                                exportTarget = selected
+                                exportLauncher.launch(WorkExporter.defaultFileName(workItem.title, selected.version))
+                            },
+                        )
+                    }
                     if (selected.id != workItem.currentVersionId) {
                         MapleArrowPreference(
                             title = stringResource(R.string.maple_work_switch_latest),
@@ -229,7 +374,7 @@ internal fun WorkDetailScreen(
     }
 
     if (showSource && selected != null) {
-        val rendered = remember(selected) { renderSource(selected.files) }
+        val rendered = remember(selected) { renderSource(selected) }
         GlassDialog(
             show = true,
             backdrop = currentGlassOverlayBackdrop(),
@@ -326,11 +471,29 @@ private fun formatWorkMessage(template: String, vararg args: Any): String =
 
 private data class RenderedSource(val text: String, val truncated: Boolean)
 
-private fun renderSource(files: List<WorkFile>): RenderedSource {
+private fun renderSource(version: WorkVersion): RenderedSource {
     val text = StringBuilder()
     var remaining = SOURCE_DISPLAY_LIMIT
     var truncated = false
-    for (file in files) {
+    text.append("// kind: ").append(version.kind.wire).append('\n')
+    if (version.text.isNotBlank()) {
+        text.append("// text\n")
+        if (version.text.length > remaining) {
+            text.append(version.text, 0, remaining)
+            remaining = 0
+            truncated = true
+        } else {
+            text.append(version.text)
+            remaining -= version.text.length
+        }
+        text.append("\n\n")
+    }
+    for (asset in version.assets) {
+        text.append("// asset ").append(asset.id.ifBlank { asset.path }).append('\n')
+        if (asset.caption.isNotBlank()) text.append(asset.caption).append('\n')
+        text.append('\n')
+    }
+    for (file in version.files) {
         text.append("// ").append(file.path).append('\n')
         if (remaining <= 0) {
             truncated = true

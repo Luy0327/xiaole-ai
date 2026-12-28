@@ -8,9 +8,11 @@ import io.github.luy.xiaoleai.data.db.WorkEntity
 import io.github.luy.xiaoleai.data.db.WorkSummaryRow
 import io.github.luy.xiaoleai.data.db.WorkVersionEntity
 import io.github.luy.xiaoleai.data.model.WorkAppendResult
+import io.github.luy.xiaoleai.data.model.WorkPayload
 import io.github.luy.xiaoleai.data.model.WorkFile
 import io.github.luy.xiaoleai.data.model.WorkFiles
 import io.github.luy.xiaoleai.data.model.WorkItem
+import io.github.luy.xiaoleai.data.model.WorkKind
 import io.github.luy.xiaoleai.data.model.WorkSummary
 import io.github.luy.xiaoleai.data.model.WorkVersion
 import io.github.luy.xiaoleai.data.model.WorkCategory
@@ -93,8 +95,26 @@ internal object WorkRepository {
         now: Long = System.currentTimeMillis(),
         context: Context? = null,
     ): WorkItem {
+        return createWorkPayload(
+            title = title,
+            payload = WorkPayload(kind = WorkKind.APP.wire, files = files),
+            conversationId = conversationId,
+            sourceMessageId = sourceMessageId,
+            now = now,
+            context = context,
+        )
+    }
+
+    suspend fun createWorkPayload(
+        title: String,
+        payload: WorkPayload,
+        conversationId: String? = null,
+        sourceMessageId: String? = null,
+        now: Long = System.currentTimeMillis(),
+        context: Context? = null,
+    ): WorkItem {
         val cleanTitle = WorkFiles.normalizeTitle(title)
-        val cleanFiles = WorkFiles.normalize(files)
+        val cleanPayload = WorkFiles.normalizePayload(payload)
         val workId = UUID.randomUUID().toString()
         val versionId = UUID.randomUUID().toString()
         val work = WorkEntity(
@@ -110,7 +130,7 @@ internal object WorkRepository {
             workId = workId,
             version = 1,
             title = cleanTitle,
-            filesJson = WorkFiles.encode(cleanFiles),
+            filesJson = WorkFiles.encodePayload(cleanPayload),
             sourceMessageId = sourceMessageId,
             createdAt = now,
         )
@@ -152,13 +172,53 @@ internal object WorkRepository {
         now: Long = System.currentTimeMillis(),
         context: Context? = null,
     ): WorkAppendResult = mutationLock.withLock {
+        appendPayloadCheckedLocked(
+            workId = workId,
+            expectedBaseVersion = expectedBaseVersion,
+            payload = WorkPayload(kind = WorkKind.APP.wire, files = files),
+            title = title,
+            sourceMessageId = sourceMessageId,
+            now = now,
+            context = context,
+        )
+    }
+
+    suspend fun appendPayloadChecked(
+        workId: String,
+        expectedBaseVersion: Int?,
+        payload: WorkPayload,
+        title: String? = null,
+        sourceMessageId: String? = null,
+        now: Long = System.currentTimeMillis(),
+        context: Context? = null,
+    ): WorkAppendResult = mutationLock.withLock {
+        appendPayloadCheckedLocked(
+            workId = workId,
+            expectedBaseVersion = expectedBaseVersion,
+            payload = payload,
+            title = title,
+            sourceMessageId = sourceMessageId,
+            now = now,
+            context = context,
+        )
+    }
+
+    private suspend fun appendPayloadCheckedLocked(
+        workId: String,
+        expectedBaseVersion: Int?,
+        payload: WorkPayload,
+        title: String?,
+        sourceMessageId: String?,
+        now: Long,
+        context: Context?,
+    ): WorkAppendResult {
         val dao = dao(context)
-        val work = dao.work(workId) ?: return@withLock WorkAppendResult.NotFound
+        val work = dao.work(workId) ?: return WorkAppendResult.NotFound
         val currentVersion = work.currentVersionId?.let { dao.version(it)?.version } ?: 0
         if (expectedBaseVersion != null && currentVersion != expectedBaseVersion) {
-            return@withLock WorkAppendResult.Conflict(currentVersion)
+            return WorkAppendResult.Conflict(currentVersion)
         }
-        val cleanFiles = WorkFiles.normalize(files)
+        val cleanPayload = WorkFiles.normalizePayload(payload)
         val cleanTitle = title?.let(WorkFiles::normalizeTitle) ?: work.title
         val versionId = UUID.randomUUID().toString()
         dao.appendVersion(
@@ -167,7 +227,7 @@ internal object WorkRepository {
                 workId = workId,
                 version = 0,
                 title = cleanTitle,
-                filesJson = WorkFiles.encode(cleanFiles),
+                filesJson = WorkFiles.encodePayload(cleanPayload),
                 sourceMessageId = sourceMessageId,
                 createdAt = now,
             ),
@@ -175,8 +235,8 @@ internal object WorkRepository {
             title = title?.let(WorkFiles::normalizeTitle),
         )
         val appended = dao.version(versionId)?.let(::toVersion)
-            ?: return@withLock WorkAppendResult.NotFound
-        WorkAppendResult.Appended(appended)
+            ?: return WorkAppendResult.NotFound
+        return WorkAppendResult.Appended(appended)
     }
 
     /**
@@ -192,15 +252,18 @@ internal object WorkRepository {
         val dao = dao(context)
         val source = dao.version(versionId) ?: return null
         if (source.workId != workId) return null
-        return appendVersion(
+        return when (val result = appendPayloadChecked(
             workId = workId,
-            files = WorkFiles.decode(source.filesJson),
-            // 恢复旧版时连同那一版的标题一起恢复（appendVersion 会再规范化）。
+            expectedBaseVersion = null,
+            payload = WorkFiles.decodePayload(source.filesJson),
             title = source.title,
             sourceMessageId = null,
             now = now,
             context = context,
-        )
+        )) {
+            is WorkAppendResult.Appended -> result.version
+            else -> null
+        }
     }
 
     suspend fun saveData(
@@ -266,13 +329,19 @@ internal object WorkRepository {
         updatedAt = entity.updatedAt,
     )
 
-    private fun toVersion(entity: WorkVersionEntity): WorkVersion = WorkVersion(
-        id = entity.id,
-        workId = entity.workId,
-        version = entity.version,
-        title = entity.title,
-        files = WorkFiles.decode(entity.filesJson),
-        sourceMessageId = entity.sourceMessageId,
-        createdAt = entity.createdAt,
-    )
+    private fun toVersion(entity: WorkVersionEntity): WorkVersion {
+        val payload = WorkFiles.decodePayload(entity.filesJson)
+        return WorkVersion(
+            id = entity.id,
+            workId = entity.workId,
+            version = entity.version,
+            title = entity.title,
+            files = payload.files,
+            sourceMessageId = entity.sourceMessageId,
+            createdAt = entity.createdAt,
+            kind = payload.workKind,
+            text = payload.text,
+            assets = payload.assets,
+        )
+    }
 }

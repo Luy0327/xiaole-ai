@@ -26,7 +26,7 @@ class WorkToolTest {
         )
         val show = tools.getJSONObject(0).getJSONObject("function")
         assertEquals(
-            "[\"title\",\"files\"]",
+            "[\"title\"]",
             show.getJSONObject("parameters").getJSONArray("required").toString(),
         )
         val read = tools.getJSONObject(2).getJSONObject("function")
@@ -44,8 +44,19 @@ class WorkToolTest {
         val text = "$description\n${files.getString("description")}"
         listOf(
             "index.html is required and is the entry page",
-            "complete file list of the new version",
-            "Omit work_id to create a new work",
+            "Complete files",
+            "Omit work_id to create a new top-level work",
         ).forEach { phrase -> assertTrue("missing: $phrase", text.contains(phrase)) }
+    }
+
+    @Test
+    fun schemaExposesTextAndAssetsWithoutMakingEveryAssetASeparateWork() {
+        val properties = WorkToolCatalog.schema().getJSONObject("function")
+            .getJSONObject("parameters").getJSONObject("properties")
+        assertTrue(properties.has("text"))
+        assertTrue(properties.has("assets"))
+        assertTrue(properties.getJSONObject("assets").getString("description").contains("supporting", ignoreCase = true))
+        assertTrue(properties.getJSONObject("kind").getJSONArray("enum").toString().contains("android_app"))
+        assertTrue(properties.getJSONObject("kind").getJSONArray("enum").toString().contains("source_project"))
     }
 }

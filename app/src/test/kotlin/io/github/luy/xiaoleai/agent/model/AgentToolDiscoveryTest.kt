@@ -3,8 +3,10 @@ package io.github.luy.xiaoleai.agent.model
 import io.github.luy.xiaoleai.agent.model.catalog.AgentToolCatalog
 import io.github.luy.xiaoleai.agent.model.catalog.AgentToolSchema
 import io.github.luy.xiaoleai.agent.model.provider.AgentModelClient
+import io.github.luy.xiaoleai.agent.experience.ExperienceToolCatalog
 import io.github.luy.xiaoleai.agent.tool.AgentToolCapabilities
 import io.github.luy.xiaoleai.agent.tool.AgentToolRequirements
+import io.github.luy.xiaoleai.agent.work.WorkToolCatalog
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -22,6 +24,19 @@ class AgentToolDiscoveryTest {
         assertTrue("full=${full.length()}, projected=${projection.length()}", projection.length() < full.length())
         assertTrue("full=${full.toString().length}, projected=${projection.toString().length}", projection.toString().length < full.toString().length * 0.75)
         println("DYNAMIC_TOOLS full_count=${full.length()} initial_count=${projection.length()} full_bytes=${full.toString().toByteArray().size} initial_bytes=${projection.toString().toByteArray().size}")
+    }
+
+    @Test
+    fun workAndGrowthToolsAreDirectlyAvailableToTheModel() {
+        val full = JSONArray().also {
+            WorkToolCatalog.appendSchemas(it) { true }
+            ExperienceToolCatalog.appendSchemas(it) { true }
+        }
+        val projection = AgentToolDiscovery(full).update(full)
+        val names = projection.names()
+        assertTrue(names.containsAll(WorkToolCatalog.names + ExperienceToolCatalog.names))
+        assertFalse(AgentToolDiscovery.SEARCH in names)
+        assertFalse(AgentToolDiscovery.INVOKE in names)
     }
 
     @Test

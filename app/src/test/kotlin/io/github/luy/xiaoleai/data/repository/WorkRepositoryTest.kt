@@ -3,6 +3,9 @@ package io.github.luy.xiaoleai.data.repository
 import android.app.Application
 import android.content.Context
 import io.github.luy.xiaoleai.data.model.WorkFile
+import io.github.luy.xiaoleai.data.model.WorkAsset
+import io.github.luy.xiaoleai.data.model.WorkKind
+import io.github.luy.xiaoleai.data.model.WorkPayload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -110,6 +113,26 @@ class WorkRepositoryTest {
                 context = context,
             ),
         )
+    }
+
+    @Test
+    fun createPayloadWorkKeepsTextAndAttachedAssetsAcrossReload() = runBlocking(Dispatchers.IO) {
+        val work = WorkRepository.createWorkPayload(
+            title = "海边小说",
+            payload = WorkPayload(
+                kind = WorkKind.NOVEL.wire,
+                text = "第一章\n风从海上来",
+                assets = listOf(WorkAsset(id = "img_cover", caption = "封面")),
+            ),
+            conversationId = "conversation-text",
+            context = context,
+        )
+        createdIds += work.id
+
+        val version = WorkRepository.versions(work.id, context).single()
+        assertEquals(WorkKind.NOVEL, version.kind)
+        assertEquals("第一章\n风从海上来", version.text)
+        assertEquals("img_cover", version.assets.single().id)
     }
 }
 
