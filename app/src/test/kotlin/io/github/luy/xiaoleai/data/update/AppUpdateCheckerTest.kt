@@ -10,41 +10,59 @@ import org.junit.Test
 class AppUpdateCheckerTest {
 
     @Test
-    fun updateSourceIsGithubReleasesFeed() {
+    fun updateSourceIsGithubReleasesApi() {
         assertEquals(
-            "https://github.com/Luy0327/xiaole-ai/releases.atom",
-            AppUpdateChecker.RELEASES_FEED_URL,
+            "https://api.github.com/repos/Luy0327/xiaole-ai/releases?per_page=100&sort=created&direction=desc",
+            AppUpdateChecker.RELEASES_API_URL,
         )
         assertTrue(AppUpdateChecker.isConfigured)
     }
 
     @Test
-    fun releaseFeedSelectsNewestPublishedPrerelease() {
-        val manifestUrl = AppUpdateChecker.parseReleaseManifestUrl(
-            """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <feed xmlns="http://www.w3.org/2005/Atom">
-              <entry>
-                <link rel="alternate" type="text/html" href="https://github.com/Luy0327/xiaole-ai/releases/tag/v1.0.0-beta"/>
-              </entry>
-              <entry>
-                <link rel="alternate" type="text/html" href="https://github.com/Luy0327/xiaole-ai/releases/tag/v0.9.0"/>
-              </entry>
-            </feed>
-            """.trimIndent(),
-        )
+    fun releaseApiSkipsNewestTagWithoutManifestAndSelectsNewestReleaseAsset() {
+        val manifestUrl = AppUpdateChecker.parseReleaseManifestUrl("""
+            [
+              {"tag_name":"v1.2","draft":false,"prerelease":false,"assets":[]},
+              {"tag_name":"v1.1-beta","draft":false,"prerelease":true,"assets":[
+                {"name":"xiaole-ai-v1.1-beta.apk","browser_download_url":"https://github.com/Luy0327/xiaole-ai/releases/download/v1.1-beta/xiaole-ai-v1.1-beta.apk"},
+                {"name":"update.json","browser_download_url":"https://github.com/Luy0327/xiaole-ai/releases/download/v1.1-beta/update.json"}
+              ]},
+              {"tag_name":"v1.0","draft":false,"assets":[
+                {"name":"update.json","browser_download_url":"https://github.com/Luy0327/xiaole-ai/releases/download/v1.0/update.json"}
+              ]}
+            ]
+        """.trimIndent())
         assertEquals(
-            "https://github.com/Luy0327/xiaole-ai/releases/download/v1.0.0-beta/update.json",
+            "https://github.com/Luy0327/xiaole-ai/releases/download/v1.1-beta/update.json",
             manifestUrl,
         )
     }
 
     @Test
-    fun releaseFeedRejectsMissingReleaseEntry() {
+    fun releaseApiSkipsDraftsAndRejectsManifestUrlsOutsideTheRepository() {
+        val manifestUrl = AppUpdateChecker.parseReleaseManifestUrl("""
+            [
+              {"tag_name":"v9.0-draft","draft":true,"assets":[
+                {"name":"update.json","browser_download_url":"https://github.com/Luy0327/xiaole-ai/releases/download/v9.0-draft/update.json"}
+              ]},
+              {"tag_name":"v8.0","draft":false,"assets":[
+                {"name":"update.json","browser_download_url":"https://example.invalid/update.json"}
+              ]},
+              {"tag_name":"v1.0","draft":false,"assets":[
+                {"name":"update.json","browser_download_url":"https://github.com/Luy0327/xiaole-ai/releases/download/v1.0/update.json"}
+              ]}
+            ]
+        """.trimIndent())
+        assertEquals("https://github.com/Luy0327/xiaole-ai/releases/download/v1.0/update.json", manifestUrl)
+    }
+
+    @Test
+    fun releaseApiRejectsInvalidJsonAndListsWithoutManifestAssets() {
         assertThrows(IOException::class.java) {
-            AppUpdateChecker.parseReleaseManifestUrl(
-                """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>""",
-            )
+            AppUpdateChecker.parseReleaseManifestUrl("not-json")
+        }
+        assertThrows(IOException::class.java) {
+            AppUpdateChecker.parseReleaseManifestUrl("""[{"tag_name":"v1.2","draft":false,"assets":[]}]""")
         }
     }
 
@@ -59,7 +77,7 @@ class AppUpdateCheckerTest {
     }
 
     @Test
-    fun blankReleaseFeedUrlFailsWithoutNetworkRequest() {
+    fun blankReleaseApiUrlFailsWithoutNetworkRequest() {
         assertThrows(IOException::class.java) { AppUpdateChecker.fetchLatest("") }
         assertThrows(IOException::class.java) { AppUpdateChecker.fetchLatest("   ") }
     }

@@ -103,6 +103,7 @@ internal fun WorkDetailScreen(
     val apkNotLaunchable = stringResource(R.string.maple_work_android_app_not_launchable)
     val apkInstallFailed = stringResource(R.string.maple_work_android_app_install_failed)
     val apkInspecting = stringResource(R.string.maple_work_android_app_checking)
+    val apkInstalling = stringResource(R.string.maple_work_android_app_installing)
     LaunchedEffect(workId) {
         seedData = withContext(Dispatchers.IO) { WorkRepository.data(workId) }
     }
@@ -158,7 +159,7 @@ internal fun WorkDetailScreen(
         if (apkInstallRunning) return
         val selectionId = selected?.id
         apkInstallRunning = true
-        apkInstallStatus = context.getString(R.string.maple_work_android_app_installing)
+        apkInstallStatus = apkInstalling
         scope.launch {
             try {
                 AppUpdateInstaller.installExternal(context, inspection.apk).collect { event ->

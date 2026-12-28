@@ -214,7 +214,7 @@ jobs:
           name: xiaole-ai-${{ github.ref_name }}.apk
           path: ${{ runner.temp }}/release
 
-      # 应用内更新通过 GitHub Releases Atom feed 找到最新的已发布 Release，再读取其中的 update.json；
+      # 应用内更新通过 GitHub Releases API 找到最新带 update.json 的已发布 Release；
       # 字段与客户端 AppUpdateChecker.parseManifest 一致，另附签名证书摘要便于核对。
       - name: 生成更新清单
         env:

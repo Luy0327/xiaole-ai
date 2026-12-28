@@ -4,14 +4,12 @@ import io.github.luy.xiaoleai.R
 import io.github.luy.xiaoleai.agent.terminal.linux.GithubReleaseMirrors
 import io.github.luy.xiaoleai.core.AppStrings
 import io.github.luy.xiaoleai.core.MapleBrand
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import javax.xml.parsers.DocumentBuilderFactory
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
-import org.w3c.dom.Element
 
 /**
  * 发布清单里的最新版本。[version] 已去掉 v 前缀；[notes] 为空表示清单没有附更新说明。
@@ -30,7 +28,7 @@ internal data class AppLatestRelease(
 )
 
 /**
- * 应用更新检查：读取 GitHub Releases Atom feed 中最新的已发布版本，并与当前版本比较。
+ * 应用更新检查：读取 GitHub Releases API 中最新有清单资产的公开 Release，并与当前版本比较。
  *
  * 清单是一份 UTF-8 JSON（字段说明见 [parseManifest]）：
  * `{"version": "1.0.1", "url": "https://…", "notes": "…"}`
@@ -41,23 +39,23 @@ internal data class AppLatestRelease(
  */
 internal object AppUpdateChecker {
 
-    /** GitHub Releases Atom feed；按 feed 顺序选择最新的已发布版本，包含 prerelease。 */
-    const val RELEASES_FEED_URL: String =
-        "${MapleBrand.SOURCE_URL}/releases.atom"
+    /** GitHub API 返回公开 Release，包含 prerelease；不返回 draft。 */
+    const val RELEASES_API_URL: String =
+        "https://api.github.com/repos/${MapleBrand.SOURCE_REPOSITORY}/releases?per_page=100&sort=created&direction=desc"
 
-    val isConfigured: Boolean get() = RELEASES_FEED_URL.isNotBlank()
+    val isConfigured: Boolean get() = RELEASES_API_URL.isNotBlank()
 
     /**
-     * 先读取 Releases Atom feed 找到最新的已发布版本，再请求该版本的 update.json。
-     * update.json 请求失败时依次改走 GitHub 加速前缀；草稿不会出现在公开 feed 中。
+     * 查询公开 Release 列表，选择最新带有效 update.json 资产的版本，再请求该清单。
+     * 没有清单的标签/Release 会被跳过；清单下载失败时依次改走 GitHub 加速前缀。
      */
-    fun fetchLatest(releasesFeedUrl: String = RELEASES_FEED_URL): AppLatestRelease {
-        if (releasesFeedUrl.isBlank()) {
+    fun fetchLatest(releasesApiUrl: String = RELEASES_API_URL): AppLatestRelease {
+        if (releasesApiUrl.isBlank()) {
             throw IOException(
                 AppStrings.get(R.string.maple_settings_update_source_missing, "未配置更新源"),
             )
         }
-        val manifestUrl = fetchReleaseManifestUrl(releasesFeedUrl)
+        val manifestUrl = fetchReleaseManifestUrl(releasesApiUrl)
         var firstFailure: IOException? = null
         downloadCandidates(manifestUrl).forEach { url ->
             try {
@@ -77,10 +75,11 @@ internal object AppUpdateChecker {
             listOf(url)
         }
 
-    private fun fetchReleaseManifestUrl(releasesFeedUrl: String): String {
+    private fun fetchReleaseManifestUrl(releasesApiUrl: String): String {
         val request = Request.Builder()
-            .url(releasesFeedUrl)
-            .header("Accept", "application/atom+xml")
+            .url(releasesApiUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
             .header("User-Agent", MapleBrand.USER_AGENT)
             .build()
         client.newCall(request).execute().use { response ->
@@ -92,8 +91,8 @@ internal object AppUpdateChecker {
             if (!response.isSuccessful) {
                 throw IOException(
                     AppStrings.get(
-                        R.string.maple_update_err_release_feed_http,
-                        "GitHub 发布源请求失败（HTTP %1\$d）",
+                        R.string.maple_update_err_release_api_http,
+                        "GitHub Release 列表请求失败（HTTP %1\$d）",
                         response.code,
                     ),
                 )
@@ -102,37 +101,29 @@ internal object AppUpdateChecker {
         }
     }
 
-    /** 读取 feed 的第一个 entry；公开 Atom feed 不包含 Release 草稿，但包含 prerelease。 */
+    /** 跳过没有 update.json 或下载地址不属于本仓库 Release 的条目。 */
     fun parseReleaseManifestUrl(raw: String): String {
-        val document = runCatching {
-            DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = true
-                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-                runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-                runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-                runCatching { isExpandEntityReferences = false }
-            }.newDocumentBuilder().parse(ByteArrayInputStream(raw.toByteArray(Charsets.UTF_8)))
-        }.getOrElse {
+        val releases = runCatching { JSONArray(raw) }.getOrElse {
             throw IOException(
                 AppStrings.get(
-                    R.string.maple_update_err_release_feed_xml,
-                    "GitHub 发布源不是有效的 Atom feed",
+                    R.string.maple_update_err_release_api_json,
+                    "GitHub Release 列表不是有效的 JSON",
                 ),
                 it,
             )
         }
-        val entry = document.getElementsByTagName("entry").item(0) as? Element
-            ?: throw IOException(AppStrings.get(R.string.maple_update_none_published, "还没有发布的版本"))
-        val releasePrefix = "${MapleBrand.SOURCE_URL}/releases/tag/"
-        val links = entry.getElementsByTagName("link")
-        for (index in 0 until links.length) {
-            val link = links.item(index) as? Element ?: continue
-            if (link.getAttribute("rel") != "alternate") continue
-            val href = link.getAttribute("href").trim()
-            if (!href.startsWith(releasePrefix)) continue
-            val tag = href.removePrefix(releasePrefix).trimEnd('/')
-            if (tag.isNotEmpty()) {
-                return "${MapleBrand.SOURCE_URL}/releases/download/$tag/update.json"
+        val releasePrefix = "${MapleBrand.SOURCE_URL}/releases/download/"
+        for (index in 0 until releases.length()) {
+            val release = releases.optJSONObject(index) ?: continue
+            if (release.optBoolean("draft", false)) continue
+            val assets = release.optJSONArray("assets") ?: continue
+            for (assetIndex in 0 until assets.length()) {
+                val asset = assets.optJSONObject(assetIndex) ?: continue
+                if (!asset.optString("name").equals("update.json", ignoreCase = true)) continue
+                val url = asset.optString("browser_download_url").trim()
+                if (url.startsWith(releasePrefix) && url.endsWith("/update.json")) {
+                    return url
+                }
             }
         }
         throw IOException(AppStrings.get(R.string.maple_update_none_published, "还没有发布的版本"))
